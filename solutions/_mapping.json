@@ -1,0 +1,416 @@
+{
+  "_meta": {
+    "role": "solutions/ 目录的**当前**编号事实源：no ↔ 磁盘目录名一一对应。",
+    "generated": "2026-12-09",
+    "rule": "以磁盘目录为准重编号；design 指向 kunai_std/solutions/data/solutions.json 的 id，design 为 null 表示目录名与设计库对不上（原始研究设计，未并入 19 条英文范式）。",
+    "single_source": "kunai_std.solutions.library.get() 磁盘优先、本文件兜底。",
+    "history_note": "下方 _history 保留 2026-11-23「40→18」与 2026-11-29「18→42」两轮旧口径，仅供追溯，不要照着它找目录。"
+  },
+  "items": [
+    {
+      "no": 1,
+      "dir": "sol1.radiomics-single_center-clinical",
+      "design": null
+    },
+    {
+      "no": 2,
+      "dir": "sol2.radiomics-multi_center-clinical-with_tuning",
+      "design": null
+    },
+    {
+      "no": 3,
+      "dir": "sol3.radiomics-multi_center-intratumor_peritumor-clinical",
+      "design": "rad_intratumor_peritumor"
+    },
+    {
+      "no": 4,
+      "dir": "sol4.radiomics-single_center-multimodal-clinical",
+      "design": null
+    },
+    {
+      "no": 5,
+      "dir": "sol5.deep_transfer_learning-single_multi_center",
+      "design": null
+    },
+    {
+      "no": 6,
+      "dir": "sol6.deep-radiomics-fusion",
+      "design": "deep_radiomics_fusion"
+    },
+    {
+      "no": 7,
+      "dir": "sol7.radiomics-multi_center-multimodal-modality_comparison-clinical",
+      "design": null
+    },
+    {
+      "no": 8,
+      "dir": "sol8.deep_transfer_learning-single_multi_center-multichannel-universal_image_fusion-clinical",
+      "design": "deep_radiomics_fusion"
+    },
+    {
+      "no": 9,
+      "dir": "sol9.habitat_analysis-multi_single_center-clinical",
+      "design": null
+    },
+    {
+      "no": 10,
+      "dir": "sol10.radiomics-single_multi_center-multimodal-registration-modality_comparison-clinical",
+      "design": null
+    },
+    {
+      "no": 11,
+      "dir": "sol11.deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+      "design": "deep_radiomics_fusion"
+    },
+    {
+      "no": 12,
+      "dir": "sol12.3D_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+      "design": "deep_radiomics_fusion"
+    },
+    {
+      "no": 13,
+      "dir": "sol13.radiomics-single_multi_center-delta-pre_post_comparison-clinical",
+      "design": null
+    },
+    {
+      "no": 14,
+      "dir": "sol14.radiomics-single_multi_center-survival_analysis-clinical",
+      "design": "deep_radiomics_survival"
+    },
+    {
+      "no": 15,
+      "dir": "sol15.deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical-tree_model_interpretability",
+      "design": "deep_radiomics_fusion"
+    },
+    {
+      "no": 16,
+      "dir": "sol16.multiomics-deep_transfer_learning-single_multi_center-pathology_weakly_supervised-intratumor_peritumor",
+      "design": "pathology_weakly_supervised"
+    },
+    {
+      "no": 17,
+      "dir": "sol17.large_habitat-habitat_peritumor-multi_single_center-clinical",
+      "design": null
+    },
+    {
+      "no": 18,
+      "dir": "sol18.radiomics-single_multi_center-intratumor_peritumor-clinical-arbitrary_comparison",
+      "design": "rad_intratumor_peritumor"
+    },
+    {
+      "no": 19,
+      "dir": "sol19.multiomics-deep_transfer_learning-single_multi_center-pathology_supervised_multiclass-multi_sequence_fusion",
+      "design": "pathology_supervised_multiclass"
+    },
+    {
+      "no": 20,
+      "dir": "sol20.radiomics-single_multi_center-multiclass-clinical-split_binary_comparison-multimodal_compatible",
+      "design": null
+    },
+    {
+      "no": 21,
+      "dir": "sol21.habitat_analysis-multi_single_center-region_comparison-clinical",
+      "design": null
+    },
+    {
+      "no": 22,
+      "dir": "sol22.auto_segmentation_plus",
+      "design": null
+    },
+    {
+      "no": 23,
+      "dir": "sol23.unsupervised_clustering-weakly_supervised_pathology",
+      "design": "pathology_weakly_supervised"
+    },
+    {
+      "no": 24,
+      "dir": "sol24.environmental_exposure-trajectory-spatiotemporal-association",
+      "design": "longitudinal_exposure"
+    },
+    {
+      "no": 25,
+      "dir": "sol25.deep_transfer_learning-single_multi_center-multichannel-universal_fusion_vs_2D-clinical",
+      "design": "deep_radiomics_fusion"
+    },
+    {
+      "no": 26,
+      "dir": "sol26.radiomics-2D_deep_learning-single_multi_center-survival_analysis-clinical",
+      "design": "deep_radiomics_survival"
+    },
+    {
+      "no": 27,
+      "dir": "sol27.radiomics-2.5D_vs_2D_deep_learning-single_multi_center-survival_analysis-clinical",
+      "design": "deep_radiomics_survival"
+    },
+    {
+      "no": 28,
+      "dir": "sol28.deep_transfer_learning-single_multi_center-radiomic_features-ZkeyNet_fusion-clinical",
+      "design": "zkeynet"
+    },
+    {
+      "no": 29,
+      "dir": "sol29.2D_deep_transfer_learning-binary_classification-volume_over_innovation",
+      "design": "deep2d_binary"
+    },
+    {
+      "no": 30,
+      "dir": "sol30.pathology-weakly_vs_fully_supervised-deep_learning-transfer_learning-single_multi_center",
+      "design": "pathology_weakly_supervised"
+    },
+    {
+      "no": 31,
+      "dir": "sol31.pathology-weakly_supervised-deep_learning-Transformer_fusion-single_multi_center",
+      "design": "pathology_weakly_supervised"
+    },
+    {
+      "no": 32,
+      "dir": "sol32.structured_data-Transformer-temporal-single_multi_center",
+      "design": null
+    },
+    {
+      "no": 33,
+      "dir": "sol33.text-clinical-single_multi_center",
+      "design": "text_clinical"
+    },
+    {
+      "no": 34,
+      "dir": "sol34.ZkeyNet_plus",
+      "design": "zkeynet"
+    },
+    {
+      "no": 35,
+      "dir": "sol35.2D_deep_transfer_learning-radiomics-single_multi_center-multiclass-clinical-split_binary_comparison",
+      "design": "deep_radiomics_multiclass"
+    },
+    {
+      "no": 36,
+      "dir": "sol36.auto_segmentation-3D_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+      "design": "deep_radiomics_fusion"
+    },
+    {
+      "no": 37,
+      "dir": "sol37.2.5D_multichannel_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+      "design": "deep_radiomics_fusion"
+    },
+    {
+      "no": 38,
+      "dir": "sol38.3D_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical-ZkeyWeb",
+      "design": "deep_radiomics_fusion"
+    },
+    {
+      "no": 39,
+      "dir": "sol39.radiomics-3D_deep_learning-single_multi_center-survival_analysis-clinical",
+      "design": "deep_radiomics_survival"
+    },
+    {
+      "no": 40,
+      "dir": "sol40.structured_data-survival_analysis-binary_classification",
+      "design": null
+    },
+    {
+      "no": 41,
+      "dir": "sol41.pathology-weakly_supervised_deep_learning-transfer_learning-single_multi_center",
+      "design": "pathology_weakly_supervised",
+      "renamed_from": {
+        "from_no": 6,
+        "date": "2026-11-29",
+        "see": "webapp/content/solutions_alias.json"
+      }
+    },
+    {
+      "no": 42,
+      "dir": "sol42.deep-radiomics-survival",
+      "design": "deep_radiomics_survival",
+      "renamed_from": {
+        "from_no": 14,
+        "date": "2026-11-29",
+        "see": "webapp/content/solutions_alias.json"
+      }
+    }
+  ],
+  "_history": {
+    "date": "2026-11-23 00:10:00",
+    "note": "solutions/ 目录合并：功能去重、只留多中心、重新编号",
+    "items": [
+      {
+        "no": 1,
+        "dir": "sol1.radiomics-clinical-binary",
+        "design": "rad_clinical_binary",
+        "from": "sol2.radiomics-multi_center-clinical-with_tuning",
+        "centers": "多中心（单中心=center_col 留空）",
+        "moved_to_superseded": [
+          "sol1.radiomics-single_center-clinical"
+        ]
+      },
+      {
+        "no": 2,
+        "dir": "sol2.radiomics-intratumor-peritumor",
+        "design": "rad_intratumor_peritumor",
+        "from": "sol18.radiomics-single_multi_center-intratumor_peritumor-clinical-arbitrary_comparison",
+        "centers": "多中心（瘤内/瘤周任意对比）",
+        "moved_to_superseded": [
+          "sol3.radiomics-multi_center-intratumor_peritumor-clinical"
+        ]
+      },
+      {
+        "no": 3,
+        "dir": "sol3.radiomics-multimodal-fusion",
+        "design": "rad_multimodal_fusion",
+        "from": "sol10.radiomics-single_multi_center-multimodal-registration-modality_comparison-clinical",
+        "centers": "多中心（含配准 + 模态对比）",
+        "moved_to_superseded": [
+          "sol4.radiomics-single_center-multimodal-clinical",
+          "sol7.radiomics-multi_center-multimodal-modality_comparison-clinical"
+        ]
+      },
+      {
+        "no": 4,
+        "dir": "sol4.deep2d-binary",
+        "design": "deep2d_binary",
+        "from": "sol5.deep_transfer_learning-single_multi_center",
+        "centers": "多中心（2D 迁移学习）",
+        "moved_to_superseded": [
+          "sol29.2D_deep_transfer_learning-binary_classification-volume_over_innovation"
+        ]
+      },
+      {
+        "no": 5,
+        "dir": "sol5.pathology-weakly-supervised",
+        "design": "pathology_weakly_supervised",
+        "from": "sol16.multiomics-deep_transfer_learning-single_multi_center-pathology_weakly_supervised-intratumor_peritumor",
+        "centers": "多中心（弱监督 + 多组学）",
+        "moved_to_superseded": [
+          "sol23.unsupervised_clustering-weakly_supervised_pathology",
+          "sol30.pathology-weakly_vs_fully_supervised-deep_learning-transfer_learning-single_multi_center",
+          "sol31.pathology-weakly_supervised-deep_learning-Transformer_fusion-single_multi_center",
+          "sol6.pathology-weakly_supervised_deep_learning-transfer_learning-single_multi_center"
+        ]
+      },
+      {
+        "no": 6,
+        "dir": "sol6.deep-radiomics-fusion",
+        "design": "deep_radiomics_fusion",
+        "from": "sol37.2.5D_multichannel_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+        "centers": "多中心（2.5D 多通道 + 组学融合）",
+        "moved_to_superseded": [
+          "sol11.deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+          "sol12.3D_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+          "sol15.deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical-tree_model_interpretability",
+          "sol25.deep_transfer_learning-single_multi_center-multichannel-universal_fusion_vs_2D-clinical",
+          "sol36.auto_segmentation-3D_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+          "sol38.3D_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical-ZkeyWeb",
+          "sol8.deep_transfer_learning-single_multi_center-multichannel-universal_image_fusion-clinical"
+        ]
+      },
+      {
+        "no": 7,
+        "dir": "sol7.habitat-analysis",
+        "design": "rad_habitat",
+        "from": "sol17.large_habitat-habitat_peritumor-multi_single_center-clinical",
+        "centers": "多中心（大生境 + 瘤周）",
+        "moved_to_superseded": [
+          "sol21.habitat_analysis-multi_single_center-region_comparison-clinical",
+          "sol9.habitat_analysis-multi_single_center-clinical"
+        ]
+      },
+      {
+        "no": 8,
+        "dir": "sol8.radiomics-delta",
+        "design": "rad_delta",
+        "from": "sol13.radiomics-single_multi_center-delta-pre_post_comparison-clinical",
+        "centers": "多中心（前后对比）",
+        "moved_to_superseded": []
+      },
+      {
+        "no": 9,
+        "dir": "sol9.radiomics-survival",
+        "design": "rad_survival",
+        "from": "sol14.radiomics-single_multi_center-survival_analysis-clinical",
+        "centers": "多中心（单中心=center_col 留空）",
+        "moved_to_superseded": []
+      },
+      {
+        "no": 10,
+        "dir": "sol10.pathology-supervised-multiclass",
+        "design": "pathology_supervised_multiclass",
+        "from": "sol19.multiomics-deep_transfer_learning-single_multi_center-pathology_supervised_multiclass-multi_sequence_fusion",
+        "centers": "多中心（有监督 + 多序列）",
+        "moved_to_superseded": []
+      },
+      {
+        "no": 11,
+        "dir": "sol11.radiomics-multiclass",
+        "design": "rad_multiclass",
+        "from": "sol20.radiomics-single_multi_center-multiclass-clinical-split_binary_comparison-multimodal_compatible",
+        "centers": "多中心（拆分二分类对比）",
+        "moved_to_superseded": []
+      },
+      {
+        "no": 12,
+        "dir": "sol12.auto-segmentation",
+        "design": "rad_segmentation",
+        "from": "sol22.auto_segmentation_plus",
+        "centers": "不涉及中心数（勾画前端）",
+        "moved_to_superseded": []
+      },
+      {
+        "no": 13,
+        "dir": "sol13.environmental-exposure-trajectory",
+        "design": "longitudinal_exposure",
+        "from": "sol24.environmental_exposure-trajectory-spatiotemporal-association",
+        "centers": "不涉及中心数（纵向轨迹）",
+        "moved_to_superseded": []
+      },
+      {
+        "no": 14,
+        "dir": "sol14.deep-radiomics-survival",
+        "design": "deep_radiomics_survival",
+        "from": "sol39.radiomics-3D_deep_learning-single_multi_center-survival_analysis-clinical",
+        "centers": "多中心（3D 深度 + 组学生存）",
+        "moved_to_superseded": [
+          "sol26.radiomics-2D_deep_learning-single_multi_center-survival_analysis-clinical",
+          "sol27.radiomics-2.5D_vs_2D_deep_learning-single_multi_center-survival_analysis-clinical"
+        ]
+      },
+      {
+        "no": 15,
+        "dir": "sol15.zkeynet",
+        "design": "zkeynet",
+        "from": "sol34.ZkeyNet_plus",
+        "centers": "多中心（专有网络，结构未开源）",
+        "moved_to_superseded": [
+          "sol28.deep_transfer_learning-single_multi_center-radiomic_features-ZkeyNet_fusion-clinical"
+        ]
+      },
+      {
+        "no": 16,
+        "dir": "sol16.tabular-clinical",
+        "design": "tabular_clinical",
+        "from": "sol32.structured_data-Transformer-temporal-single_multi_center",
+        "centers": "多中心（结构化数据 Transformer）",
+        "moved_to_superseded": [
+          "sol40.structured_data-survival_analysis-binary_classification"
+        ]
+      },
+      {
+        "no": 17,
+        "dir": "sol17.text-clinical",
+        "design": "text_clinical",
+        "from": "sol33.text-clinical-single_multi_center",
+        "centers": "多中心（文本 + 临床）",
+        "moved_to_superseded": []
+      },
+      {
+        "no": 18,
+        "dir": "sol18.deep-radiomics-multiclass",
+        "design": "deep_radiomics_multiclass",
+        "from": "sol35.2D_deep_transfer_learning-radiomics-single_multi_center-multiclass-clinical-split_binary_comparison",
+        "centers": "多中心（2D 深度 + 组学多分类）",
+        "moved_to_superseded": []
+      }
+    ],
+    "superseded_2026_12_09": {
+      "metric": "2026-11-29 那轮 18 条重编号（dir 字段已与磁盘脱节）"
+    }
+  }
+}

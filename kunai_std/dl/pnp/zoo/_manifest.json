@@ -1,0 +1,1252 @@
+{
+ "attention/A2Atttention": {
+  "series": "attention",
+  "file": "A2Atttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.A2Atttention",
+  "cls": "DoubleAttention",
+  "classes": [
+   "DoubleAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/ACmixAttention": {
+  "series": "attention",
+  "file": "ACmixAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.ACmixAttention",
+  "cls": "ACmix",
+  "classes": [
+   "ACmix"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/AFT": {
+  "series": "attention",
+  "file": "AFT.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.AFT",
+  "cls": "AFT_FULL",
+  "classes": [
+   "AFT_FULL"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/Axial_attention": {
+  "series": "attention",
+  "file": "Axial_attention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.Axial_attention",
+  "cls": "AxialImageTransformer",
+  "classes": [
+   "Deterministic",
+   "ReversibleBlock",
+   "IrreversibleBlock",
+   "_ReversibleFunction",
+   "ReversibleSequence",
+   "ChanLayerNorm",
+   "PreNorm",
+   "Sequential",
+   "PermuteToFrom",
+   "AxialPositionalEmbedding",
+   "SelfAttention",
+   "AxialAttention",
+   "AxialImageTransformer"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/BAM": {
+  "series": "attention",
+  "file": "BAM.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.BAM",
+  "cls": "BAMBlock",
+  "classes": [
+   "Flatten",
+   "ChannelAttention",
+   "SpatialAttention",
+   "BAMBlock"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/CBAM": {
+  "series": "attention",
+  "file": "CBAM.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.CBAM",
+  "cls": "CBAMBlock",
+  "classes": [
+   "ChannelAttention",
+   "SpatialAttention",
+   "CBAMBlock"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/CoAtNet": {
+  "series": "attention",
+  "file": "CoAtNet.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.CoAtNet",
+  "cls": "CoAtNet",
+  "classes": [
+   "CoAtNet"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/CoordAttention": {
+  "series": "attention",
+  "file": "CoordAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.CoordAttention",
+  "cls": "CoordAtt",
+  "classes": [
+   "h_sigmoid",
+   "h_swish",
+   "CoordAtt"
+  ],
+  "needs": [],
+  "has_selftest": false,
+  "timm_version": null
+ },
+ "attention/CoTAttention": {
+  "series": "attention",
+  "file": "CoTAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.CoTAttention",
+  "cls": "CoTAttention",
+  "classes": [
+   "CoTAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/CrissCrossAttention": {
+  "series": "attention",
+  "file": "CrissCrossAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.CrissCrossAttention",
+  "cls": "CrissCrossAttention",
+  "classes": [
+   "CrissCrossAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/Crossformer": {
+  "series": "attention",
+  "file": "Crossformer.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.Crossformer",
+  "cls": "CrossFormer",
+  "classes": [
+   "Mlp",
+   "DynamicPosBias",
+   "Attention",
+   "CrossFormerBlock",
+   "PatchMerging",
+   "Stage",
+   "PatchEmbed",
+   "CrossFormer"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/DANet": {
+  "series": "attention",
+  "file": "DANet.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.DANet",
+  "cls": "DAModule",
+  "classes": [
+   "PositionAttentionModule",
+   "ChannelAttentionModule",
+   "DAModule"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/DAT": {
+  "series": "attention",
+  "file": "DAT.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.DAT",
+  "cls": "DAT",
+  "classes": [
+   "LocalAttention",
+   "ShiftWindowAttention",
+   "DAttentionBaseline",
+   "TransformerMLP",
+   "LayerNormProxy",
+   "TransformerMLPWithConv",
+   "TransformerStage",
+   "DAT"
+  ],
+  "needs": [
+   "einops"
+  ],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/ECAAttention": {
+  "series": "attention",
+  "file": "ECAAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.ECAAttention",
+  "cls": "ECAAttention",
+  "classes": [
+   "ECAAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/EMSA": {
+  "series": "attention",
+  "file": "EMSA.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.EMSA",
+  "cls": "EMSA",
+  "classes": [
+   "EMSA"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/ExternalAttention": {
+  "series": "attention",
+  "file": "ExternalAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.ExternalAttention",
+  "cls": "ExternalAttention",
+  "classes": [
+   "ExternalAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/gfnet": {
+  "series": "attention",
+  "file": "gfnet.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.gfnet",
+  "cls": "GFNet",
+  "classes": [
+   "PatchEmbed",
+   "GlobalFilter",
+   "Mlp",
+   "Block",
+   "GFNet"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/HaloAttention": {
+  "series": "attention",
+  "file": "HaloAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.HaloAttention",
+  "cls": "HaloAttention",
+  "classes": [
+   "RelPosEmb",
+   "HaloAttention"
+  ],
+  "needs": [
+   "einops"
+  ],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/MOATransformer": {
+  "series": "attention",
+  "file": "MOATransformer.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.MOATransformer",
+  "cls": "MOATransformer",
+  "classes": [
+   "Mlp",
+   "WindowAttention",
+   "GlobalAttention",
+   "LocalTransformerBlock",
+   "PatchMerging",
+   "BasicLayer",
+   "PatchEmbed",
+   "MOATransformer"
+  ],
+  "needs": [
+   "einops"
+  ],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/MobileViTAttention": {
+  "series": "attention",
+  "file": "MobileViTAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.MobileViTAttention",
+  "cls": "MobileViTAttention",
+  "classes": [
+   "PreNorm",
+   "FeedForward",
+   "Attention",
+   "Transformer",
+   "MobileViTAttention"
+  ],
+  "needs": [
+   "einops"
+  ],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/MobileViTv2Attention": {
+  "series": "attention",
+  "file": "MobileViTv2Attention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.MobileViTv2Attention",
+  "cls": "MobileViTv2Attention",
+  "classes": [
+   "MobileViTv2Attention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/MUSEAttention": {
+  "series": "attention",
+  "file": "MUSEAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.MUSEAttention",
+  "cls": "MUSEAttention",
+  "classes": [
+   "Depth_Pointwise_Conv1d",
+   "MUSEAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/OutlookAttention": {
+  "series": "attention",
+  "file": "OutlookAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.OutlookAttention",
+  "cls": "OutlookAttention",
+  "classes": [
+   "OutlookAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/ParNetAttention": {
+  "series": "attention",
+  "file": "ParNetAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.ParNetAttention",
+  "cls": "ParNetAttention",
+  "classes": [
+   "ParNetAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/PolarizedSelfAttention": {
+  "series": "attention",
+  "file": "PolarizedSelfAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.PolarizedSelfAttention",
+  "cls": "SequentialPolarizedSelfAttention",
+  "classes": [
+   "ParallelPolarizedSelfAttention",
+   "SequentialPolarizedSelfAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/PSA": {
+  "series": "attention",
+  "file": "PSA.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.PSA",
+  "cls": "PSA",
+  "classes": [
+   "PSA"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/ResidualAttention": {
+  "series": "attention",
+  "file": "ResidualAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.ResidualAttention",
+  "cls": "ResidualAttention",
+  "classes": [
+   "ResidualAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/S2Attention": {
+  "series": "attention",
+  "file": "S2Attention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.S2Attention",
+  "cls": "S2Attention",
+  "classes": [
+   "SplitAttention",
+   "S2Attention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/SEAttention": {
+  "series": "attention",
+  "file": "SEAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.SEAttention",
+  "cls": "SEAttention",
+  "classes": [
+   "SEAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/SelfAttention": {
+  "series": "attention",
+  "file": "SelfAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.SelfAttention",
+  "cls": "ScaledDotProductAttention",
+  "classes": [
+   "ScaledDotProductAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/SGE": {
+  "series": "attention",
+  "file": "SGE.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.SGE",
+  "cls": "SpatialGroupEnhance",
+  "classes": [
+   "SpatialGroupEnhance"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/ShuffleAttention": {
+  "series": "attention",
+  "file": "ShuffleAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.ShuffleAttention",
+  "cls": "ShuffleAttention",
+  "classes": [
+   "ShuffleAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/SimAM": {
+  "series": "attention",
+  "file": "SimAM.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.SimAM",
+  "cls": "SimAM",
+  "classes": [
+   "SimAM"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/SimplifiedSelfAttention": {
+  "series": "attention",
+  "file": "SimplifiedSelfAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.SimplifiedSelfAttention",
+  "cls": "SimplifiedScaledDotProductAttention",
+  "classes": [
+   "SimplifiedScaledDotProductAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/SKAttention": {
+  "series": "attention",
+  "file": "SKAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.SKAttention",
+  "cls": "SKAttention",
+  "classes": [
+   "SKAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/TripletAttention": {
+  "series": "attention",
+  "file": "TripletAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.TripletAttention",
+  "cls": "TripletAttention",
+  "classes": [
+   "BasicConv",
+   "ZPool",
+   "AttentionGate",
+   "TripletAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/UFOAttention": {
+  "series": "attention",
+  "file": "UFOAttention.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.UFOAttention",
+  "cls": "UFOAttention",
+  "classes": [
+   "UFOAttention"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "attention/ViP": {
+  "series": "attention",
+  "file": "ViP.py",
+  "module": "kunai_std.dl.pnp.zoo.attention.ViP",
+  "cls": "WeightedPermuteMLP",
+  "classes": [
+   "MLP",
+   "WeightedPermuteMLP"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/CaiT": {
+  "series": "backbone",
+  "file": "CaiT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.CaiT",
+  "cls": "CaiT",
+  "classes": [
+   "Class_Attention",
+   "LayerScale_Block_CA",
+   "Attention_talking_head",
+   "LayerScale_Block",
+   "CaiT"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/CeiT": {
+  "series": "backbone",
+  "file": "CeiT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.CeiT",
+  "cls": "CeIT",
+  "classes": [
+   "Image2Tokens",
+   "Mlp",
+   "LocallyEnhancedFeedForward",
+   "Attention",
+   "AttentionLCA",
+   "Block",
+   "HybridEmbed",
+   "CeIT"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": true,
+  "timm_version": "0.6.x（用了 timm.models.layers / helpers 旧 API）"
+ },
+ "backbone/CMT": {
+  "series": "backbone",
+  "file": "CMT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.CMT",
+  "cls": "CMT",
+  "classes": [
+   "SwishImplementation",
+   "MemoryEfficientSwish",
+   "Mlp",
+   "Attention",
+   "Block",
+   "PatchEmbed",
+   "CMT"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": true,
+  "timm_version": "0.6.x（用了 timm.models.layers / helpers 旧 API）"
+ },
+ "backbone/CoaT": {
+  "series": "backbone",
+  "file": "CoaT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.CoaT",
+  "cls": "CoaT",
+  "classes": [
+   "Mlp",
+   "ConvRelPosEnc",
+   "FactorAtt_ConvRelPosEnc",
+   "ConvPosEnc",
+   "SerialBlock",
+   "ParallelBlock",
+   "PatchEmbed",
+   "CoaT"
+  ],
+  "needs": [
+   "einops"
+  ],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/Container": {
+  "series": "backbone",
+  "file": "Container.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.Container",
+  "cls": "VisionTransformer",
+  "classes": [
+   "Mlp",
+   "CMlp",
+   "Attention",
+   "Attention_pure",
+   "MixBlock",
+   "CBlock",
+   "Block",
+   "PatchEmbed",
+   "HybridEmbed",
+   "VisionTransformer"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": true,
+  "timm_version": "0.6.x（用了 timm.models.layers / helpers 旧 API）"
+ },
+ "backbone/ConTNet": {
+  "series": "backbone",
+  "file": "ConTNet.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.ConTNet",
+  "cls": "ConTNet",
+  "classes": [
+   "ConvBN",
+   "MHSA",
+   "MLP",
+   "STE",
+   "ConTBlock",
+   "ConTNet"
+  ],
+  "needs": [
+   "einops"
+  ],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/ConViT": {
+  "series": "backbone",
+  "file": "ConViT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.ConViT",
+  "cls": "VisionTransformer",
+  "classes": [
+   "Mlp",
+   "GPSA",
+   "MHSA",
+   "Block",
+   "PatchEmbed",
+   "HybridEmbed",
+   "VisionTransformer"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/ConvMixer": {
+  "series": "backbone",
+  "file": "ConvMixer.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.ConvMixer",
+  "cls": "Residual",
+  "classes": [
+   "Residual"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/convnextv2": {
+  "series": "backbone",
+  "file": "convnextv2.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.convnextv2",
+  "cls": "ConvNeXtV2",
+  "classes": [
+   "Block",
+   "LayerNorm",
+   "GRN",
+   "ConvNeXtV2"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/CPVT": {
+  "series": "backbone",
+  "file": "CPVT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.CPVT",
+  "cls": "ALTGVT",
+  "classes": [
+   "Mlp",
+   "GroupAttention",
+   "Attention",
+   "Block",
+   "SBlock",
+   "GroupBlock",
+   "PatchEmbed",
+   "PyramidVisionTransformer",
+   "PosCNN",
+   "CPVTV2",
+   "PCPVT",
+   "ALTGVT"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": true,
+  "timm_version": "0.6.x（用了 timm.models.layers / helpers 旧 API）"
+ },
+ "backbone/CrossViT": {
+  "series": "backbone",
+  "file": "CrossViT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.CrossViT",
+  "cls": "VisionTransformer",
+  "classes": [
+   "PatchEmbed",
+   "CrossAttention",
+   "CrossAttentionBlock",
+   "MultiScaleBlock",
+   "VisionTransformer"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": true,
+  "timm_version": "0.6.x（用了 timm.models.layers / helpers 旧 API）"
+ },
+ "backbone/DeiT": {
+  "series": "backbone",
+  "file": "DeiT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.DeiT",
+  "cls": "DistilledVisionTransformer",
+  "classes": [
+   "DistilledVisionTransformer"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": true,
+  "timm_version": "0.6.x（用了 timm.models.layers / helpers 旧 API）"
+ },
+ "backbone/DViT": {
+  "series": "backbone",
+  "file": "DViT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.DViT",
+  "cls": "DeepVisionTransformer",
+  "classes": [
+   "Mlp",
+   "Attention",
+   "ReAttention",
+   "Block",
+   "PatchEmbed_CNN",
+   "PatchEmbed",
+   "HybridEmbed",
+   "DeepVisionTransformer"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": true,
+  "timm_version": "0.6.x（用了 timm.models.layers / helpers 旧 API）"
+ },
+ "backbone/EfficientFormer": {
+  "series": "backbone",
+  "file": "EfficientFormer.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.EfficientFormer",
+  "cls": "EfficientFormer",
+  "classes": [
+   "Attention",
+   "Embedding",
+   "Flat",
+   "Pooling",
+   "LinearMlp",
+   "Mlp",
+   "Meta3D",
+   "Meta4D",
+   "EfficientFormer"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/HATNet": {
+  "series": "backbone",
+  "file": "HATNet.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.HATNet",
+  "cls": "HATNet",
+  "classes": [
+   "InvertedResidual",
+   "Attention",
+   "Block",
+   "Downsample",
+   "HATNet"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/LeViT": {
+  "series": "backbone",
+  "file": "LeViT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.LeViT",
+  "cls": "LeViT",
+  "classes": [
+   "Conv2d_BN",
+   "Linear_BN",
+   "BN_Linear",
+   "Residual",
+   "Attention",
+   "Subsample",
+   "AttentionSubsample",
+   "LeViT"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/MobileNetV3": {
+  "series": "backbone",
+  "file": "MobileNetV3.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.MobileNetV3",
+  "cls": "MobileNetV3Features",
+  "classes": [
+   "MobileNetV3",
+   "MobileNetV3Features"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": false,
+  "timm_version": ">=0.9（用了 timm.layers 新 API）"
+ },
+ "backbone/MobileViT": {
+  "series": "backbone",
+  "file": "MobileViT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.MobileViT",
+  "cls": "MobileViT",
+  "classes": [
+   "PreNorm",
+   "FeedForward",
+   "Attention",
+   "Transformer",
+   "MobileViTAttention",
+   "MV2Block",
+   "MobileViT"
+  ],
+  "needs": [
+   "einops"
+  ],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/PatchConvnet": {
+  "series": "backbone",
+  "file": "PatchConvnet.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.PatchConvnet",
+  "cls": "PatchConvnet",
+  "classes": [
+   "Mlp",
+   "Learned_Aggregation_Layer",
+   "Learned_Aggregation_Layer_multi",
+   "Layer_scale_init_Block_only_token",
+   "Conv_blocks_se",
+   "Layer_scale_init_Block",
+   "ConvStem",
+   "PatchConvnet"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/PIT": {
+  "series": "backbone",
+  "file": "PIT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.PIT",
+  "cls": "DistilledPoolingTransformer",
+  "classes": [
+   "Transformer",
+   "conv_head_pooling",
+   "conv_embedding",
+   "PoolingTransformer",
+   "DistilledPoolingTransformer"
+  ],
+  "needs": [
+   "einops",
+   "timm"
+  ],
+  "has_selftest": true,
+  "timm_version": "0.6.x（用了 timm.models.layers / helpers 旧 API）"
+ },
+ "backbone/PVT": {
+  "series": "backbone",
+  "file": "PVT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.PVT",
+  "cls": "PyramidVisionTransformer",
+  "classes": [
+   "Mlp",
+   "Attention",
+   "Block",
+   "PatchEmbed",
+   "PyramidVisionTransformer"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/resnet": {
+  "series": "backbone",
+  "file": "resnet.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.resnet",
+  "cls": "ResNet",
+  "classes": [
+   "BottleNeck",
+   "ResNet"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/resnext": {
+  "series": "backbone",
+  "file": "resnext.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.resnext",
+  "cls": "ResNeXt",
+  "classes": [
+   "BottleNeck",
+   "ResNeXt"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/ShuffleTransformer": {
+  "series": "backbone",
+  "file": "ShuffleTransformer.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.ShuffleTransformer",
+  "cls": "ShuffleTransformer",
+  "classes": [
+   "Mlp",
+   "Attention",
+   "Block",
+   "PatchMerging",
+   "StageModule",
+   "PatchEmbedding",
+   "ShuffleTransformer"
+  ],
+  "needs": [
+   "einops"
+  ],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "backbone/swin_transformer": {
+  "series": "backbone",
+  "file": "swin_transformer.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.swin_transformer",
+  "cls": "SwinTransformer",
+  "classes": [
+   "WindowAttention",
+   "SwinTransformerBlock",
+   "PatchMerging",
+   "BasicLayer",
+   "SwinTransformer"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": false,
+  "timm_version": ">=0.9（用了 timm.layers 新 API）"
+ },
+ "backbone/swin_transformer_v2": {
+  "series": "backbone",
+  "file": "swin_transformer_v2.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.swin_transformer_v2",
+  "cls": "SwinTransformerV2",
+  "classes": [
+   "WindowAttention",
+   "SwinTransformerBlock",
+   "PatchMerging",
+   "BasicLayer",
+   "SwinTransformerV2"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": false,
+  "timm_version": ">=0.9（用了 timm.layers 新 API）"
+ },
+ "backbone/swin_transformer_v2_cr": {
+  "series": "backbone",
+  "file": "swin_transformer_v2_cr.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.swin_transformer_v2_cr",
+  "cls": "SwinTransformerV2Cr",
+  "classes": [
+   "WindowMultiHeadAttention",
+   "SwinTransformerBlock",
+   "PatchMerging",
+   "PatchEmbed",
+   "SwinTransformerStage",
+   "SwinTransformerV2Cr"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": false,
+  "timm_version": ">=0.9（用了 timm.layers 新 API）"
+ },
+ "backbone/TnT": {
+  "series": "backbone",
+  "file": "TnT.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.TnT",
+  "cls": "TNT",
+  "classes": [
+   "Mlp",
+   "SE",
+   "Attention",
+   "Block",
+   "PatchEmbed",
+   "TNT"
+  ],
+  "needs": [
+   "timm"
+  ],
+  "has_selftest": true,
+  "timm_version": "0.6.x（用了 timm.models.layers / helpers 旧 API）"
+ },
+ "backbone/VOLO": {
+  "series": "backbone",
+  "file": "VOLO.py",
+  "module": "kunai_std.dl.pnp.zoo.backbone.VOLO",
+  "cls": "VOLO",
+  "classes": [
+   "OutlookAttention",
+   "Outlooker",
+   "Mlp",
+   "Attention",
+   "Transformer",
+   "ClassAttention",
+   "ClassBlock",
+   "PatchEmbed",
+   "Downsample",
+   "VOLO"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "conv/CondConv": {
+  "series": "conv",
+  "file": "CondConv.py",
+  "module": "kunai_std.dl.pnp.zoo.conv.CondConv",
+  "cls": "CondConv",
+  "classes": [
+   "Attention",
+   "CondConv"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "conv/DepthwiseSeparableConvolution": {
+  "series": "conv",
+  "file": "DepthwiseSeparableConvolution.py",
+  "module": "kunai_std.dl.pnp.zoo.conv.DepthwiseSeparableConvolution",
+  "cls": "DepthwiseSeparableConvolution",
+  "classes": [
+   "DepthwiseSeparableConvolution"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "conv/DynamicConv": {
+  "series": "conv",
+  "file": "DynamicConv.py",
+  "module": "kunai_std.dl.pnp.zoo.conv.DynamicConv",
+  "cls": "DynamicConv",
+  "classes": [
+   "Attention",
+   "DynamicConv"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "conv/HorNet": {
+  "series": "conv",
+  "file": "HorNet.py",
+  "module": "kunai_std.dl.pnp.zoo.conv.HorNet",
+  "cls": "LayerNorm",
+  "classes": [
+   "GlobalLocalFilter",
+   "gnconv",
+   "Block",
+   "HorNet",
+   "LayerNorm"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "conv/Involution": {
+  "series": "conv",
+  "file": "Involution.py",
+  "module": "kunai_std.dl.pnp.zoo.conv.Involution",
+  "cls": "Involution",
+  "classes": [
+   "Involution"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "conv/MBConv": {
+  "series": "conv",
+  "file": "MBConv.py",
+  "module": "kunai_std.dl.pnp.zoo.conv.MBConv",
+  "cls": "MBConvBlock",
+  "classes": [
+   "SwishImplementation",
+   "MemoryEfficientSwish",
+   "Conv2dStaticSamePadding",
+   "Identity",
+   "MBConvBlock"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "mlp/g_mlp": {
+  "series": "mlp",
+  "file": "g_mlp.py",
+  "module": "kunai_std.dl.pnp.zoo.mlp.g_mlp",
+  "cls": "gMLP",
+  "classes": [
+   "Residual",
+   "SpatialGatingUnit",
+   "gMLP"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "mlp/mlp_mixer": {
+  "series": "mlp",
+  "file": "mlp_mixer.py",
+  "module": "kunai_std.dl.pnp.zoo.mlp.mlp_mixer",
+  "cls": "MlpMixer",
+  "classes": [
+   "MlpBlock",
+   "MixerBlock",
+   "MlpMixer"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "mlp/repmlp": {
+  "series": "mlp",
+  "file": "repmlp.py",
+  "module": "kunai_std.dl.pnp.zoo.mlp.repmlp",
+  "cls": "RepMLP",
+  "classes": [
+   "RepMLP"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "mlp/resmlp": {
+  "series": "mlp",
+  "file": "resmlp.py",
+  "module": "kunai_std.dl.pnp.zoo.mlp.resmlp",
+  "cls": "ResMLP",
+  "classes": [
+   "Rearange",
+   "Affine",
+   "PreAffinePostLayerScale",
+   "ResMLP"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "mlp/sMLP_block": {
+  "series": "mlp",
+  "file": "sMLP_block.py",
+  "module": "kunai_std.dl.pnp.zoo.mlp.sMLP_block",
+  "cls": "sMLPBlock",
+  "classes": [
+   "sMLPBlock"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "mlp/vip-mlp": {
+  "series": "mlp",
+  "file": "vip-mlp.py",
+  "module": "kunai_std.dl.pnp.zoo.mlp.vip-mlp",
+  "cls": "VisionPermutator",
+  "classes": [
+   "Mlp",
+   "WeightedPermuteMLP",
+   "PermutatorBlock",
+   "PatchEmbed",
+   "Downsample",
+   "VisionPermutator"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "rep/acnet": {
+  "series": "rep",
+  "file": "acnet.py",
+  "module": "kunai_std.dl.pnp.zoo.rep.acnet",
+  "cls": "ACNet",
+  "classes": [
+   "ACNet"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "rep/ddb": {
+  "series": "rep",
+  "file": "ddb.py",
+  "module": "kunai_std.dl.pnp.zoo.rep.ddb",
+  "cls": null,
+  "classes": [],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ },
+ "rep/repvgg": {
+  "series": "rep",
+  "file": "repvgg.py",
+  "module": "kunai_std.dl.pnp.zoo.rep.repvgg",
+  "cls": "RepBlock",
+  "classes": [
+   "RepBlock"
+  ],
+  "needs": [],
+  "has_selftest": true,
+  "timm_version": null
+ }
+}

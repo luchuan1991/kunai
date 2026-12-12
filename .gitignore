@@ -43,6 +43,9 @@ tmp_*/
 _cdp_*.mjs
 _*.png
 _*.json
+# 例外：下面两个是源码的一部分，不是调试散件（运行时/测试会读取）
+!/solutions/_mapping.json
+!/kunai_std/dl/pnp/zoo/_manifest.json
 _*.npy
 _*.log
 _*.txt
