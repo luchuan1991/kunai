@@ -1,0 +1,3 @@
+[submodule "TCM-ES_iMeta2026_source"]
+	path = docs/delivery/papers/TCM-ES_iMeta2026_source
+	url = https://github.com/kulasimu/TCM-embedding-space.git
