@@ -36,7 +36,7 @@ def test_platform_numbers_match_authoritative_implementations():
         pytest.skip("按 KUNAI_SKIP_NUMBER_CHECK 跳过")
 
     proc = subprocess.run([sys.executable, str(SCRIPT)], cwd=str(WEBAPP),
-                          capture_output=True, text=True, timeout=900)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
     tail = ((proc.stdout or "")[-3000:] + "\n" + (proc.stderr or "")[-1500:]).strip()
     assert proc.returncode == 0, f"数值核对未通过：\n{tail}"
 

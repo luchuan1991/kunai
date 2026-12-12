@@ -59,7 +59,9 @@ def has_r_package(pkg: str) -> bool:
     if pkg in st.packages and not st.packages[pkg]:
         return False
     code = (
-        f'ok <- suppressWarnings(suppressMessages(tryCatch({{library({pkg}, '
+        # character.only = TRUE 要求传**字符串**：写成 library(survival, ...) 会把
+        # survival 当变量求值，报 "object 'survival' not found"，所有包都被判成缺失。
+        f'ok <- suppressWarnings(suppressMessages(tryCatch({{library({_r_str(pkg)}, '
         f'character.only = TRUE); TRUE}}, error = function(e) FALSE)))\n'
         'cat(if (isTRUE(ok)) "TRUE" else "FALSE")\n'
     )

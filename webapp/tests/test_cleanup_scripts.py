@@ -29,7 +29,7 @@ WEBAPP = Path(__file__).resolve().parents[1]
 def test_self_check_script_passes(script: str) -> None:
     proc = subprocess.run(
         [sys.executable, str(WEBAPP / "tests" / script)],
-        cwd=str(WEBAPP), capture_output=True, text=True, timeout=300,
+        cwd=str(WEBAPP), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
     )
     tail = (proc.stdout or "")[-2500:] + (proc.stderr or "")[-1500:]
     assert proc.returncode == 0, f"{script} 自测失败：\n{tail}"

@@ -28,6 +28,26 @@ PIDFILE = os.path.join(ROOT, "var", "kunai.pid")
 LOGFILE = os.path.join(ROOT, "var", "kunai_server.log")
 
 
+STATEFILE = os.path.join(ROOT, "var", "env_ready.json")
+
+
+def _find_python() -> str:
+    """解释器：就绪标记（env/setup_env.ps1 写）> webapp/.venv > 当前解释器。
+
+    与 kunai.bat、env/update_and_launch.ps1 同一顺序。venv 可以建在仓库外
+    （如 D:/kunai/_nosync/venv），只看 webapp/.venv 会找不到它。
+    """
+    try:
+        with open(STATEFILE, encoding="utf-8-sig") as f:
+            py = (json.load(f) or {}).get("python") or ""
+        if py and os.path.exists(py):
+            return py
+    except (OSError, ValueError):
+        pass
+    py = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
+    return py if os.path.exists(py) else sys.executable
+
+
 def port_open(timeout: float = 0.6) -> bool:
     s = socket.socket()
     s.settimeout(timeout)
@@ -94,9 +114,7 @@ def start() -> None:
 
     os.makedirs(os.path.join(ROOT, "var"), exist_ok=True)
     log = open(LOGFILE, "ab", buffering=0)
-    py = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
-    if not os.path.exists(py):
-        py = sys.executable
+    py = _find_python()
     proc = subprocess.Popen(
         [py, "-u", "run.py", "--host", "127.0.0.1", "--port", str(PORT)],
         cwd=ROOT, env=env, stdin=subprocess.DEVNULL,

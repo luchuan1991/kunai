@@ -23,7 +23,15 @@ cd /d "%~dp0"
 
 set "PORT=8000"
 set "URL=http://127.0.0.1:%PORT%/portal.html"
-set "PY=%~dp0.venv\Scripts\python.exe"
+rem Interpreter: ready marker (written by env\setup_env.ps1) > .venv > PATH.
+rem Same order as kunai.bat. The venv may live outside the repo.
+set "PY="
+set "STATE=%~dp0var\env_ready.json"
+if exist "%STATE%" (
+  for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "try { (Get-Content -Raw -Encoding UTF8 '%STATE%' | ConvertFrom-Json).python } catch { }"`) do set "PY=%%P"
+)
+if defined PY if not exist "%PY%" set "PY="
+if not defined PY if exist "%~dp0.venv\Scripts\python.exe" set "PY=%~dp0.venv\Scripts\python.exe"
 
 echo.
 echo   ===============================================
@@ -31,8 +39,9 @@ echo     kunai  medical AI platform
 echo   ===============================================
 echo.
 
-if not exist "%PY%" (
-    echo   .venv not found - falling back to python from PATH
+if not defined PY (
+    echo   No usable Python found - falling back to python from PATH.
+    echo   If startup fails, run the env setup first: ..\env\setup_env.ps1
     set "PY=python"
 )
 

@@ -7,6 +7,9 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 # 服务端密钥→角色映射：角色由服务端判定，客户端 X-Kunai-Role 头被忽略。
+# 业务逻辑测试，用匿名请求；鉴权中间件由 test_security.py 覆盖（见 conftest._security_mode）
+KUNAI_TEST_SECURITY = "off"
+
 PRINCIPALS = {
     "researcher-key": "researcher",
     "clinician-key": "clinician",

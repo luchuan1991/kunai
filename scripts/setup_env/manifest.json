@@ -1255,6 +1255,61 @@
       "import": [
         "opengate"
       ]
+    },
+    "scanpy": {
+      "name": "scanpy + anndata",
+      "pip": [
+        "scanpy",
+        "anndata",
+        "leidenalg",
+        "harmonypy"
+      ],
+      "import": [
+        "scanpy",
+        "anndata",
+        "leidenalg",
+        "harmonypy"
+      ]
+    },
+    "scvi-tools": {
+      "name": "scvi-tools",
+      "pip": [
+        "scvi"
+      ],
+      "import": [
+        "scvi"
+      ]
+    },
+    "cellpose": {
+      "name": "Cellpose",
+      "pip": [
+        "cellpose"
+      ],
+      "import": [
+        "cellpose"
+      ]
+    },
+    "biopython": {
+      "name": "Biopython / pysam",
+      "pip": [
+        "Bio",
+        "pysam"
+      ],
+      "import": [
+        "Bio",
+        "pysam"
+      ]
+    },
+    "gseapy": {
+      "name": "gseapy + goatools",
+      "pip": [
+        "gseapy",
+        "goatools"
+      ],
+      "import": [
+        "gseapy",
+        "goatools"
+      ]
     }
   },
   "r": {
@@ -1743,6 +1798,102 @@
         "readr",
         "ggplot2",
         "data.table"
+      ]
+    },
+    "seurat-signac": {
+      "name": "Seurat + Signac",
+      "r": [
+        "Seurat",
+        "Signac"
+      ]
+    },
+    "deseq2": {
+      "name": "DESeq2",
+      "r": [
+        "DESeq2"
+      ]
+    },
+    "clusterprofiler": {
+      "name": "clusterProfiler + enrichplot",
+      "r": [
+        "clusterProfiler",
+        "enrichplot"
+      ]
+    },
+    "scran-sce": {
+      "name": "scran / scater / SingleCellExperiment",
+      "r": [
+        "scran",
+        "scater",
+        "SingleCellExperiment"
+      ]
+    },
+    "monocle3": {
+      "name": "monocle3 / CellChat",
+      "r": [
+        "monocle3",
+        "CellChat"
+      ]
+    },
+    "edger-limma": {
+      "name": "edgeR + limma",
+      "r": [
+        "edgeR",
+        "limma"
+      ]
+    },
+    "tximport": {
+      "name": "tximport",
+      "r": [
+        "tximport"
+      ]
+    },
+    "fgsea": {
+      "name": "fgsea / GSVA",
+      "r": [
+        "fgsea"
+      ]
+    },
+    "complexheatmap": {
+      "name": "ComplexHeatmap / EnhancedVolcano",
+      "r": [
+        "ComplexHeatmap",
+        "EnhancedVolcano"
+      ]
+    },
+    "ggtree": {
+      "name": "ggtree + treeio",
+      "r": [
+        "ggtree",
+        "treeio"
+      ]
+    },
+    "genomicranges": {
+      "name": "GenomicRanges / rtracklayer / Rsamtools",
+      "r": [
+        "GenomicRanges",
+        "rtracklayer",
+        "Rsamtools"
+      ]
+    },
+    "org-eg-db": {
+      "name": "org.*.eg.db / TxDb / BSgenome",
+      "r": [
+        "org.Hs.eg.db",
+        "TxDb.Hsapiens.UCSC.hg38.knownGene"
+      ]
+    },
+    "dada2": {
+      "name": "DADA2 + phyloseq",
+      "r": [
+        "dada2",
+        "phyloseq"
+      ]
+    },
+    "wgcna": {
+      "name": "WGCNA",
+      "r": [
+        "WGCNA"
       ]
     }
   },

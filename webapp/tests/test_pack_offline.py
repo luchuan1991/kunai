@@ -145,7 +145,7 @@ def test_end_to_end_run_produces_metrics(tmp_path: Path, csv_data: Path) -> None
                        params={"target": "event", "folds": 3})
     root = _unzip(out, tmp_path / "x")
     proc = subprocess.run(["bash", "run.sh"], cwd=str(root), capture_output=True,
-                          text=True, timeout=300)
+                          text=True, encoding="utf-8", errors="replace", timeout=300)
     assert proc.returncode == 0, (proc.stdout or "")[-800:] + (proc.stderr or "")[-400:]
     metrics = json.loads((root / "outputs" / "metrics.json").read_text(encoding="utf-8"))
     assert "auc" in metrics and metrics["folds"] == 3

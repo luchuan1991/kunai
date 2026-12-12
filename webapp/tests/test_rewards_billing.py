@@ -53,7 +53,9 @@ from app import accounts  # noqa: E402
 def client():
     """独立一份账号库：本模块要断言"第一个注册的是管理员"，
     与别的模块共用库时会因为已有账号而失败。"""
-    from tests._isolation import isolate
+    # 不写 tests._isolation：webapp/tests 没有 __init__.py，全量跑时别的 tests 包
+    # 会先占住这个名字。pytest prepend 模式已把本目录放进 sys.path。
+    from _isolation import isolate
 
     isolate(_TMP)
     _acc.init_db()

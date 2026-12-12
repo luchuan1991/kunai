@@ -172,12 +172,19 @@ def test_invite_flow(client, admin):
     assert again.status_code == 400, "邀请码只能用一次"
 
 
+def test_apply_endpoint_is_offline(client, admin):
+    """学术计划申请入口已下线（api/account.py::apply_plan 固定返回 410）。"""
+    r = client.post("/api/account/apply", json={
+        "kind": "academic", "form": {"topic": "血透通路失功预测"}}, headers=_h(admin))
+    assert r.status_code == 410, r.text
+
+
 def test_application_and_review(client, admin):
+    """前台入口已关，但老数据的后台审核链路仍在：直接走 accounts 建单再审。"""
     from app import accounts
 
-    sub = client.post("/api/account/apply", json={
-        "kind": "academic", "form": {"topic": "血透通路失功预测"}}, headers=_h(admin)).json()
-    aid = sub["application"]["id"]
+    aid = accounts.submit_application(
+        admin["user"]["id"], "academic", {"topic": "血透通路失功预测"})["id"]
     pending = client.get("/api/admin/applications?status=pending", headers=_h(admin)).json()
     assert any(a["id"] == aid for a in pending["applications"])
 
@@ -2654,7 +2661,7 @@ def test_human_eval_review_renders_offline_html(tmp_path):
 
     r = subprocess.run([sys.executable, str(root / "scripts" / "review_builder.py"),
                         str(jp), "-o", str(out)],
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert r.returncode == 0, f"渲染失败：{r.stderr[:300]}"
     assert "1 items" in r.stdout and "1 questions" in r.stdout
 
@@ -2843,7 +2850,7 @@ def test_humanizer_paper_own_tests_pass():
     r = subprocess.run([sys.executable, "-m", "pytest",
                         str(root / "tests" / "test_polish_lint.py"), "-q",
                         "--no-header", "-p", "no:cacheprovider"],
-                       capture_output=True, text=True, timeout=180)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert r.returncode == 0, f"自带测试失败：\n{r.stdout[-800:]}\n{r.stderr[-400:]}"
     assert "6 passed" in r.stdout, f"测试数不对：{r.stdout[-300:]}"
 
@@ -2868,7 +2875,7 @@ def test_humanizer_lint_detects_zh_tells(tmp_path):
         encoding="utf-8")
     r = subprocess.run([sys.executable, str(root / "scripts" / "polish_lint.py"),
                         "--target", "zh-dissertation", "--file", str(src)],
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert r.returncode == 0, f"lint 执行失败：{r.stderr[:300]}"
     out = r.stdout
     assert "em dash" in out
@@ -3006,7 +3013,7 @@ def test_hypothesis_kdense_scripts_runnable():
     r = subprocess.run(
         [sys.executable, str(root / "scripts" / "validate_hypothesis_schema.py"),
          str(root / "assets" / "hypothesis_record_template.json")],
-        capture_output=True, text=True, timeout=120)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert r.returncode == 0, f"脚本执行失败：{r.stderr[:400]}"
     d = json.loads(r.stdout)
     assert d["counts"]["hypotheses"] == 2
@@ -3031,7 +3038,7 @@ def test_causal_lint_english_only():
     script = root / "scripts" / "lint_causal_claims.py"
 
     zh = subprocess.run(
-        [sys.executable, str(script), "--help"], capture_output=True, text=True)
+        [sys.executable, str(script), "--help"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert zh.returncode == 0
 
     # 中文：不该报出因果触发
@@ -3041,7 +3048,7 @@ def test_causal_lint_english_only():
         with open(f, "w", encoding="utf-8") as fh:
             fh.write("置管导致了通路失功。观察性数据显示 X 引起 Y。\n")
         r = subprocess.run([sys.executable, str(script), f],
-                           capture_output=True, text=True, timeout=60)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         d = json.loads(r.stdout)
         assert d["causal_trigger_line_count"] == 0, "中文被误报，说明词表变了"
 
@@ -3049,7 +3056,7 @@ def test_causal_lint_english_only():
         with open(f2, "w", encoding="utf-8") as fh:
             fh.write("Catheter use caused higher failure. X leads to Y.\n")
         r2 = subprocess.run([sys.executable, str(script), f2],
-                            capture_output=True, text=True, timeout=60)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         d2 = json.loads(r2.stdout)
         assert d2["causal_trigger_line_count"] >= 1, "英文没检出因果词"
         assert any(e["code"] == "UNMARKED_CAUSAL_LANGUAGE" for e in d2["errors"])
@@ -3206,7 +3213,7 @@ def test_latex_defense_extract_runs_on_fixture():
             [sys.executable, "-B", str(root / "scripts" / "extract_thesis.py"),
              "--thesis", str(root / "assets" / "fixture"),
              "--out", out, "--json"],
-            capture_output=True, text=True, timeout=180)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         assert r.returncode == 0, f"extract 失败：{r.stderr[-500:]}"
         # counts 打在 stdout，--out 写的是清单本体，两者不是一回事
         c = json.loads(r.stdout)["counts"]

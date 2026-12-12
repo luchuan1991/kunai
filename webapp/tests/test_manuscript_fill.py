@@ -28,6 +28,9 @@ import pytest
 
 from app import backfill, manuscript, manuscript_fill
 
+# 业务逻辑测试，用匿名请求；鉴权中间件由 test_security.py 覆盖（见 conftest._security_mode）
+KUNAI_TEST_SECURITY = "off"
+
 PH = manuscript.PH
 
 

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -77,9 +78,11 @@ def test_install_reports_failure_with_nonzero_exit(tmp_path):
     """指定一个不存在的解释器，脚本应以非 0 退出并写出失败原因。"""
     if not INSTALL.is_file():
         pytest.skip("install.sh 不存在")
+    if not shutil.which("bash"):
+        pytest.skip("没有 bash（Git Bash / WSL），跳过真执行")
     env = {"PATH": "/usr/bin:/bin", "PYTHON": "/nonexistent/python3", "HOME": str(tmp_path)}
     r = subprocess.run(["bash", str(INSTALL), "python"], cwd=str(SETUP), env=env,
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert r.returncode != 0, "失败了却返回 0"
     out = r.stdout + r.stderr
     assert "失败" in out

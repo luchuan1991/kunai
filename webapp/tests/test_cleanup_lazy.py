@@ -22,6 +22,9 @@ import pytest
 from app import analysis_artifacts, cleanup
 
 
+# 业务逻辑测试，用匿名请求；鉴权中间件由 test_security.py 覆盖（见 conftest._security_mode）
+KUNAI_TEST_SECURITY = "off"
+
 @pytest.fixture()
 def var(tmp_path, monkeypatch):
     """把 var 整棵树搬到临时目录，并指好两个模块的常量。"""

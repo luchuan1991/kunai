@@ -11,8 +11,15 @@ rem =====================================================================
 
 cd /d "%~dp0"
 
-set "PY=%~dp0.venv\Scripts\python.exe"
-if not exist "%PY%" set "PY=python"
+rem Interpreter: ready marker > .venv > PATH (same order as start_server.bat).
+set "PY="
+set "STATE=%~dp0var\env_ready.json"
+if exist "%STATE%" (
+  for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "try { (Get-Content -Raw -Encoding UTF8 '%STATE%' | ConvertFrom-Json).python } catch { }"`) do set "PY=%%P"
+)
+if defined PY if not exist "%PY%" set "PY="
+if not defined PY if exist "%~dp0.venv\Scripts\python.exe" set "PY=%~dp0.venv\Scripts\python.exe"
+if not defined PY set "PY=python"
 
 echo.
 echo   Stopping kunai ...

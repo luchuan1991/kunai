@@ -54,9 +54,25 @@ def seed() -> None:
     touch("uploads/keep.csv", 2048)
 
 
+def _admin_headers() -> dict:
+    """清理接口（preview/run/restore/config）挂了 admin_guard：在临时库里建一个管理员会话。
+
+    不走 /api/account/register：注册策略默认关闭，且与本脚本要测的东西无关。
+    """
+    from app import accounts
+
+    accounts.ACCOUNTS_DIR = TMP / "accounts"
+    accounts.DB_PATH = TMP / "accounts" / "account.db"
+    accounts._PHONE_SALT = None
+    accounts.init_db()
+    user = accounts.create_user("13900009999", "清理测试管理员", "kunai123", "")
+    accounts.set_role(user["id"], "admin")
+    return {"Authorization": "Bearer " + accounts.issue_session(user["id"], "test")}
+
+
 def main() -> int:
     seed()
-    c = TestClient(app)
+    c = TestClient(app, headers=_admin_headers())
 
     r = c.get("/api/cleanup/status")
     data = r.json()

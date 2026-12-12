@@ -12,6 +12,9 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.projects import ProjectStore
 
+# 业务逻辑测试，用匿名请求；鉴权中间件由 test_security.py 覆盖（见 conftest._security_mode）
+KUNAI_TEST_SECURITY = "off"
+
 client = TestClient(app)
 
 

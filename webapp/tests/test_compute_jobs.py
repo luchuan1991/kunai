@@ -12,10 +12,14 @@
 """
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
 import pytest
+
+# 业务逻辑测试，用匿名请求；鉴权中间件由 test_security.py 覆盖（见 conftest._security_mode）
+KUNAI_TEST_SECURITY = "off"
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO / "packages") not in sys.path:
@@ -125,6 +129,7 @@ def test_oversize_file_is_rejected_with_reason(tmp_path, monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 # 四、真跑一次（本机 CPU，唯一能自证的路径）
 # ---------------------------------------------------------------------------
+@pytest.mark.skipif(not shutil.which("bash"), reason="没有 bash（Git Bash / WSL），跳过真执行")
 def test_tabular_job_runs_end_to_end(tmp_path) -> None:
     """本机有 sklearn 无 torch：所以只有这一条是真验证过的执行链。"""
     import time

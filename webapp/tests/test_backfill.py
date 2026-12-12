@@ -27,6 +27,9 @@ from app import backfill
 # ---------------------------------------------------------------------------
 # 夹具：真跑一次分析，拿真实产物
 # ---------------------------------------------------------------------------
+# 业务逻辑测试，用匿名请求；鉴权中间件由 test_security.py 覆盖（见 conftest._security_mode）
+KUNAI_TEST_SECURITY = "off"
+
 def _synth_csv() -> bytes:
     random.seed(31)
     rows = [["age", "sex", "egfr", "albumin", "crp", "bmi", "dm",
