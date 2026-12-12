@@ -1,0 +1,671 @@
+{
+ "count": 19,
+ "original_count": 42,
+ "naming": "Zkey",
+ "note": "单中心/多中心不是两条方案，而是同一条的 centers 参数；执行时用 center_col 切换（空=单中心，填列名=按中心留出验证集）",
+ "solutions": [
+  {
+   "id": "rad_clinical_binary",
+   "name": "Radiomics + Clinical (Binary)",
+   "task": "binary",
+   "recipe": "radiomics_binary",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol1",
+    "sol2"
+   ],
+   "parameters": {
+    "tuning": "optional (grid search on the modelling step)"
+   },
+   "desc": "Intratumoral radiomics with clinical baseline; single- or multi-centre, optional hyper-parameter search.",
+   "coverage": "full",
+   "gaps": [],
+   "tags": [
+    "radiomics",
+    "tuning"
+   ],
+   "original_steps": 11,
+   "plans": [
+    "sol1",
+    "sol2"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "rad_intratumor_peritumor",
+   "name": "Intratumoral + Peritumoral Radiomics",
+   "task": "binary",
+   "recipe": "radiomics_binary",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol3",
+    "sol18"
+   ],
+   "parameters": {
+    "ring_mm": [
+     3,
+     5,
+     10
+    ],
+    "region_comparison": "any pairwise"
+   },
+   "desc": "Tumour and peritumoral rings extracted separately, then compared across regions and modalities.",
+   "coverage": "full",
+   "gaps": [],
+   "tags": [
+    "radiomics"
+   ],
+   "original_steps": 17,
+   "plans": [
+    "sol3",
+    "sol18"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "rad_multimodal_fusion",
+   "name": "Multimodal Radiomics Fusion",
+   "task": "binary",
+   "recipe": "radiomics_binary",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol4",
+    "sol7",
+    "sol10"
+   ],
+   "parameters": {
+    "modalities": [
+     "CT",
+     "MR"
+    ],
+    "registration": "optional",
+    "comparison": "early fusion vs modality-wise"
+   },
+   "desc": "Features from several sequences fused at feature level, with optional registration and modality-wise comparison.",
+   "coverage": "full",
+   "gaps": [],
+   "tags": [
+    "radiomics",
+    "fusion",
+    "registration"
+   ],
+   "original_steps": 26,
+   "plans": [
+    "sol4",
+    "sol7",
+    "sol10"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "rad_delta",
+   "name": "Radiomics Delta (Pre vs Post)",
+   "task": "binary",
+   "recipe": "radiomics_binary",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol13"
+   ],
+   "parameters": {
+    "delta": "post - pre or ratio"
+   },
+   "desc": "Longitudinal feature change between two time points used as the predictor.",
+   "coverage": "full",
+   "gaps": [],
+   "tags": [
+    "radiomics",
+    "delta"
+   ],
+   "original_steps": 9,
+   "plans": [
+    "sol13"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "rad_survival",
+   "name": "Radiomics + Clinical (Survival)",
+   "task": "survival",
+   "recipe": "radiomics_survival",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol14"
+   ],
+   "parameters": {
+    "horizon_months": 60
+   },
+   "desc": "Lasso-Cox signature, KM by median risk, C-index and time-dependent AUC.",
+   "coverage": "full",
+   "gaps": [],
+   "tags": [
+    "radiomics"
+   ],
+   "original_steps": 7,
+   "plans": [
+    "sol14"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "rad_multiclass",
+   "name": "Radiomics + Clinical (Multiclass)",
+   "task": "multiclass",
+   "recipe": "radiomics_multiclass",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol20"
+   ],
+   "parameters": {
+    "strategy": "one-vs-rest report per class"
+   },
+   "desc": "Multi-class outcome; each class evaluated as one-vs-rest to avoid a single inflated accuracy figure.",
+   "coverage": "full",
+   "gaps": [],
+   "tags": [
+    "radiomics"
+   ],
+   "original_steps": 9,
+   "plans": [
+    "sol20"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "rad_habitat",
+   "name": "Habitat / Sub-region Analysis",
+   "task": "binary",
+   "recipe": "habitat",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol9",
+    "sol17",
+    "sol21"
+   ],
+   "parameters": {
+    "k_habitats": 3,
+    "region": "intratumoral / peritumoral"
+   },
+   "desc": "Intensity-based habitat partitioning inside the ROI, plus the unsupervised intratumoral heterogeneity score.",
+   "coverage": "full",
+   "gaps": [],
+   "tags": [
+    "habitat"
+   ],
+   "original_steps": 32,
+   "plans": [
+    "sol9",
+    "sol17",
+    "sol21"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "rad_segmentation",
+   "name": "Automatic Segmentation",
+   "task": "binary",
+   "recipe": "segmentation",
+   "centers": [],
+   "merged_from": [
+    "sol22"
+   ],
+   "parameters": {
+    "model": "2D U-Net per slice"
+   },
+   "desc": "Auto-delineation front-end that feeds any radiomics pipeline.",
+   "coverage": "partial",
+   "gaps": [
+    "sol22: 自动勾画需 torch 与训练数据"
+   ],
+   "tags": [
+    "segmentation"
+   ],
+   "original_steps": 5,
+   "plans": [
+    "sol22"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "deep2d_binary",
+   "name": "Deep Learning 2D (Binary)",
+   "task": "binary",
+   "recipe": "deep_binary",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol5",
+    "sol29"
+   ],
+   "parameters": {
+    "backbone": "resnet18",
+    "cv": "optional 5-fold"
+   },
+   "desc": "Transfer-learning classifier on 2D slices (or crops) only, with cross-validation for stability.",
+   "coverage": "partial",
+   "gaps": [
+    "sol5: 深度分支需 torch（本机未装）",
+    "sol29: 深度分支需 torch（本机未装）"
+   ],
+   "tags": [
+    "deep2d",
+    "cv"
+   ],
+   "original_steps": 18,
+   "plans": [
+    "sol5",
+    "sol29"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "deep_radiomics_fusion",
+   "name": "Deep + Radiomics Fusion",
+   "task": "binary",
+   "recipe": "deep_binary",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol8",
+    "sol11",
+    "sol12",
+    "sol15",
+    "sol25",
+    "sol36",
+    "sol37",
+    "sol38"
+   ],
+   "parameters": {
+    "depth": [
+     "2d",
+     "2.5d",
+     "3d"
+    ],
+    "segmentation_frontend": "optional",
+    "web_calculator": "ZkeyWeb variant"
+   },
+   "desc": "Deep features (2D / 2.5D multi-channel / 3D) fused with radiomics and clinical variables; includes interpretability and ZkeyWeb calculator variants.",
+   "coverage": "partial",
+   "gaps": [
+    "sol8: 深度分支需 torch（本机未装）",
+    "sol11: 深度分支需 torch（本机未装）",
+    "sol12: 深度分支需 torch（本机未装）",
+    "sol15: 深度分支需 torch（本机未装）",
+    "sol25: 深度分支需 torch（本机未装）",
+    "sol36: 自动勾画需 torch 与训练数据",
+    "sol37: 深度分支需 torch（本机未装）",
+    "sol38: 深度分支需 torch（本机未装）"
+   ],
+   "tags": [
+    "multichannel",
+    "fusion",
+    "deep2d",
+    "deep3d",
+    "web_calculator",
+    "interpretability",
+    "segmentation"
+   ],
+   "original_steps": 93,
+   "plans": [
+    "sol8",
+    "sol11",
+    "sol12",
+    "sol15",
+    "sol25",
+    "sol36",
+    "sol37",
+    "sol38"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "deep_radiomics_survival",
+   "name": "Radiomics + Deep Learning (Survival)",
+   "task": "survival",
+   "recipe": "radiomics_survival",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol26",
+    "sol27",
+    "sol39"
+   ],
+   "parameters": {
+    "depth": [
+     "2d",
+     "2.5d",
+     "3d"
+    ]
+   },
+   "desc": "Deep features combined with radiomics for survival endpoints; the deep branch supplies the signature, Cox supplies the risk score.",
+   "coverage": "partial",
+   "gaps": [
+    "sol26: 深度分支需 torch（本机未装）",
+    "sol27: 深度分支需 torch（本机未装）",
+    "sol39: 深度分支需 torch（本机未装）"
+   ],
+   "tags": [
+    "deep2d",
+    "radiomics",
+    "multichannel",
+    "deep3d"
+   ],
+   "original_steps": 34,
+   "plans": [
+    "sol26",
+    "sol27",
+    "sol39"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "deep_radiomics_multiclass",
+   "name": "Deep + Radiomics (Multiclass)",
+   "task": "multiclass",
+   "recipe": "radiomics_multiclass",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol35"
+   ],
+   "parameters": {
+    "depth": "2d",
+    "strategy": "one-vs-rest"
+   },
+   "desc": "Multi-class outcome with deep + radiomics features, reported per class.",
+   "coverage": "partial",
+   "gaps": [
+    "sol35: 深度分支需 torch（本机未装）"
+   ],
+   "tags": [
+    "deep2d",
+    "radiomics"
+   ],
+   "original_steps": 14,
+   "plans": [
+    "sol35"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "pathology_weakly_supervised",
+   "name": "Pathology Weakly Supervised (incl. MIL)",
+   "task": "binary",
+   "recipe": "pathology",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol6",
+    "sol16",
+    "sol23",
+    "sol30",
+    "sol31",
+    "sol41"
+   ],
+   "parameters": {
+    "supervision": [
+     "weakly",
+     "fully"
+    ],
+    "aggregation": [
+     "attention",
+     "MIL"
+    ],
+    "endpoint": [
+     "binary",
+     "survival"
+    ]
+   },
+   "desc": "Whole-slide pipeline: patch extraction, weakly supervised training, Transformer/MIL aggregation. Blocked here — needs openslide and a GPU.",
+   "coverage": "blocked",
+   "gaps": [
+    "sol6: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol16: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol23: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol30: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol31: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol41: WSI 全片流程未迁（需 openslide + 大显存）"
+   ],
+   "tags": [
+    "deep2d",
+    "pathology",
+    "multiomics",
+    "fusion",
+    "mil"
+   ],
+   "original_steps": 71,
+   "plans": [
+    "sol6",
+    "sol16",
+    "sol23",
+    "sol30",
+    "sol31",
+    "sol41"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "pathology_supervised_multiclass",
+   "name": "Pathology Fully Supervised (Multiclass)",
+   "task": "multiclass",
+   "recipe": "pathology",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol19"
+   ],
+   "parameters": {
+    "fusion": "multi-sequence"
+   },
+   "desc": "Patch-level supervision with multi-class labels and multi-sequence fusion.",
+   "coverage": "blocked",
+   "gaps": [
+    "sol19: WSI 全片流程未迁（需 openslide + 大显存）"
+   ],
+   "tags": [
+    "deep2d",
+    "pathology",
+    "multiomics",
+    "fusion"
+   ],
+   "original_steps": 13,
+   "plans": [
+    "sol19"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "tabular_clinical",
+   "name": "Structured Clinical Data (Transformer)",
+   "task": "binary",
+   "recipe": "tabular",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol32",
+    "sol40"
+   ],
+   "parameters": {
+    "encoder": [
+     "transformer",
+     "gbdt"
+    ],
+    "endpoint": [
+     "binary",
+     "survival"
+    ]
+   },
+   "desc": "Tabular clinical series modelled with a Transformer or gradient boosting.",
+   "coverage": "full",
+   "gaps": [
+    "sol40: 专有网络结构（无源码/权重）"
+   ],
+   "tags": [
+    "tabular",
+    "proprietary"
+   ],
+   "original_steps": 7,
+   "plans": [
+    "sol32",
+    "sol40"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "text_clinical",
+   "name": "Clinical Text + Tabular",
+   "task": "binary",
+   "recipe": "text",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol33"
+   ],
+   "parameters": {
+    "vectorizer": "char n-gram TF-IDF"
+   },
+   "desc": "Free-text clinical notes turned into TF-IDF features and combined with structured variables.",
+   "coverage": "full",
+   "gaps": [],
+   "tags": [
+    "text"
+   ],
+   "original_steps": 8,
+   "plans": [
+    "sol33"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "zkeynet",
+   "name": "ZkeyNet / ZkeyNet Ultra (Proprietary)",
+   "task": "binary",
+   "recipe": "proprietary",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol28",
+    "sol34"
+   ],
+   "parameters": {
+    "inputs": "multi",
+    "outputs": "multi"
+   },
+   "desc": "ZkeyNet family: multi-input multi-output end-to-end networks. Blocked — structure and weights are not open-source.",
+   "coverage": "blocked",
+   "gaps": [
+    "sol28: 专有网络结构（无源码/权重）",
+    "sol34: 专有网络结构（无源码/权重）"
+   ],
+   "tags": [
+    "deep2d",
+    "fusion",
+    "proprietary"
+   ],
+   "original_steps": 44,
+   "plans": [
+    "sol28",
+    "sol34"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "mechanism_plus",
+   "name": "Mechanism Plus (Omics / Pathway)",
+   "task": "mechanism",
+   "recipe": "mechanism",
+   "centers": [],
+   "merged_from": [
+    "sol42"
+   ],
+   "parameters": {
+    "libraries": [
+     "KEGG",
+     "GO",
+     "Hallmark"
+    ]
+   },
+   "desc": "Mechanistic add-on: differential expression, enrichment and signature construction on top of the imaging model.",
+   "coverage": "full",
+   "gaps": [
+    "图 10 张（原 36 张）；七板块齐全，单板块图更少"
+   ],
+   "tags": [],
+   "original_steps": 3,
+   "plans": [
+    "sol42"
+   ],
+   "provenance": "data/registry.json"
+  },
+  {
+   "id": "longitudinal_exposure",
+   "name": "Environmental Exposure Trajectory",
+   "task": "longitudinal",
+   "recipe": "tabular_survival",
+   "centers": [
+    "single",
+    "multi"
+   ],
+   "merged_from": [
+    "sol24"
+   ],
+   "parameters": {
+    "model": [
+     "LMM",
+     "GEE",
+     "trajectory k-means"
+    ]
+   },
+   "desc": "Repeated exposure measurements analysed as trajectories and linked to spatiotemporal outcomes.",
+   "coverage": "full",
+   "gaps": [],
+   "tags": [
+    "tabular",
+    "longitudinal"
+   ],
+   "original_steps": 0,
+   "plans": [
+    "sol24"
+   ],
+   "provenance": "data/registry.json"
+  }
+ ]
+}

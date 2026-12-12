@@ -1,0 +1,80 @@
+# 语法修复规则（字面量替换）
+#
+# 每条规则：
+#   name        —— 规则标识（报告中显示）
+#   pattern     —— 错误片段（必须是不应出现在正确代码中的完整字符串）
+#   replacement —— 正确片段
+#   description —— 说明（可选）
+#
+# 注意：
+#   - 仅当某文件 compile() 失败时才应用规则；每条规则应用后会再次编译验证，
+#     确保不会引入新错误（见 commands/fix_syntax.py）。
+#   - 以下规则多数来自早期 notebook 转换 / 品牌替换产生的机械性括号错位，
+#     属一次性清理产物；如不再匹配可安全删除，不影响检测能力。
+#   - 新增项目特定修复时，在此追加 [[rules]] 即可，无需改代码。
+
+[[rules]]
+name = "list_close_svm"
+pattern = "['SVM'), 'KNN', 'RandomForest', 'ExtraTrees', 'XGBoost', 'LightGBM', 'MLP', 'LR']"
+replacement = "['SVM', 'KNN', 'RandomForest', 'ExtraTrees', 'XGBoost', 'LightGBM', 'MLP', 'LR'])"
+description = "列表首元素后误写 )，结尾缺 )"
+
+[[rules]]
+name = "list_close_int"
+pattern = "[12), 24, 36]"
+replacement = "[12, 24, 36])"
+description = "数值列表首元素后误写 )"
+
+[[rules]]
+name = "list_close_anatomy"
+pattern = "['ALL'), 'INTRA', 'PERI']"
+replacement = "['ALL', 'INTRA', 'PERI'])"
+description = "解剖分区列表首元素后误写 )"
+
+[[rules]]
+name = "list_close_path"
+pattern = "['Rad'), 'PathHisto', 'PathTFIDF']"
+replacement = "['Rad', 'PathHisto', 'PathTFIDF'])"
+description = "病理特征列表首元素后误写 )"
+
+[[rules]]
+name = "list_close_clinic"
+pattern = "['age'), 'BMI', 'chemotherapy', 'gender', 'drink', 'smoke']"
+replacement = "['age', 'BMI', 'chemotherapy', 'gender', 'drink', 'smoke'])"
+description = "临床特征列表首元素后误写 )"
+
+[[rules]]
+name = "list_close_cn"
+pattern = "['改'), '成', '自', '己', '的', '模', '态']"
+replacement = "['改', '成', '自', '己', '的', '模', '态'])"
+description = "中文占位特征列表首元素后误写 )"
+
+[[rules]]
+name = "list_close_radlr"
+pattern = "['Rad_LR'), 'Clinic_LR', 'DLR_LR']"
+replacement = "['Rad_LR', 'Clinic_LR', 'DLR_LR'])"
+description = "RadLR 列表首元素后误写 )"
+
+[[rules]]
+name = "list_close_intraperi"
+pattern = "['IntraPeri'), 'INTRA', 'PERI', 'Clinic']"
+replacement = "['IntraPeri', 'INTRA', 'PERI', 'Clinic'])"
+description = "IntraPeri 列表首元素后误写 )"
+
+[[rules]]
+name = "list_close_clinic_dl"
+pattern = "['Clinic'), 'DL', 'Rad']"
+replacement = "['Clinic', 'DL', 'Rad'])"
+description = "Clinic 列表首元素后误写 )"
+
+[[rules]]
+name = "comprehension_close"
+pattern = "for c in test_data.columns[1:-2])"
+replacement = "for c in test_data.columns[1:-2]])"
+description = "列表推导结尾 ] 误写为 )"
+
+[[rules]]
+name = "bracket_swap_label"
+pattern = "'task_column', 'label'])"
+replacement = "'task_column', 'label')]"
+description = "] 与 ) 顺序颠倒"

@@ -1,0 +1,1490 @@
+{
+ "source": "HuangSir-Radiomics-Linux-x86_64-v0.6.21-r41 docs/LINUX_FUNCTION_LEDGER.md",
+ "count": 212,
+ "items": [
+  {
+   "family": "普通工具箱",
+   "id": "route.toolbox",
+   "name": "科研工具箱",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.image_convert",
+   "name": "医学图像Nii格式转化",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.ctp_workbench",
+   "name": "CTP 四维影像工作台",
+   "category": "菜单",
+   "status": "已实现待验"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.itksnap_compatibility",
+   "name": "ITK-SNAP 版本兼容",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.multimodal_image_registration",
+   "name": "多模态影像配准",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.jpg_crop_anonymizer",
+   "name": "超声 JPG/PNG 批量裁剪脱敏",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.image_super_resolution",
+   "name": "医学影像超分重建（研究增强）",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.image_batch_preprocess",
+   "name": "图像批量预处理",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.roi_regions",
+   "name": "瘤内留周ROI生成",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.radiomics_texture_maps",
+   "name": "影像组学纹理图",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.stats_workbench",
+   "name": "统计分析与论文三线表",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.research_plotting",
+   "name": "科研绘图",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.tabular_ml",
+   "name": "结构化数据机器学习分析",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.public_database_hub",
+   "name": "公共数据库集合",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.open_literature_assistant",
+   "name": "医学影像 AI、影像组学与生物机制文献助手",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.literature_compilation",
+   "name": "文献汇编",
+   "category": "菜单",
+   "status": "已验证"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "toolbox.protocol_planner",
+   "name": "技术路线蓝图浏览器",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.png",
+   "name": "医学图像Nii格式转化 · .png",
+   "category": "格式",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.jpg",
+   "name": "医学图像Nii格式转化 · .jpg",
+   "category": "格式",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.jpeg",
+   "name": "医学图像Nii格式转化 · .jpeg",
+   "category": "格式",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.bmp",
+   "name": "医学图像Nii格式转化 · .bmp",
+   "category": "格式",
+   "status": "未实现"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.tif",
+   "name": "医学图像Nii格式转化 · .tif",
+   "category": "格式",
+   "status": "未实现"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.tiff",
+   "name": "医学图像Nii格式转化 · .tiff",
+   "category": "格式",
+   "status": "未实现"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.nrrd",
+   "name": "医学图像Nii格式转化 · .nrrd",
+   "category": "格式",
+   "status": "已合并"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.nhdr",
+   "name": "医学图像Nii格式转化 · .nhdr",
+   "category": "格式",
+   "status": "未实现"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.dcm",
+   "name": "医学图像Nii格式转化 · .dcm",
+   "category": "格式",
+   "status": "未实现"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.ima",
+   "name": "医学图像Nii格式转化 · .ima",
+   "category": "格式",
+   "status": "未实现"
+  },
+  {
+   "family": "普通工具箱",
+   "id": "format.image_convert.dic",
+   "name": "医学图像Nii格式转化 · .dic",
+   "category": "格式",
+   "status": "未实现"
+  },
+  {
+   "family": "传统影像主流程",
+   "id": "route.solution_beginner",
+   "name": "一键模式",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "传统影像主流程",
+   "id": "route.solution_guided",
+   "name": "引导模式",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "传统影像主流程",
+   "id": "route.solution_expert",
+   "name": "专家模式",
+   "category": "菜单",
+   "status": "已合并"
+  },
+  {
+   "family": "传统影像主流程",
+   "id": "workflow.survival.clinical_radiomics.beginner",
+   "name": "生存任务 · 临床 + Radiomics · 一键模式",
+   "category": "模式",
+   "status": "已合并"
+  },
+  {
+   "family": "传统影像主流程",
+   "id": "workflow.survival.clinical_radiomics.guided",
+   "name": "生存任务 · 临床 + Radiomics · 引导模式",
+   "category": "模式",
+   "status": "已合并"
+  },
+  {
+   "family": "传统影像主流程",
+   "id": "workflow.survival.clinical_radiomics.expert",
+   "name": "生存任务 · 临床 + Radiomics · 专家模式",
+   "category": "模式",
+   "status": "已合并"
+  },
+  {
+   "family": "传统影像主流程",
+   "id": "workflow.classification.clinical_radiomics.beginner",
+   "name": "分类任务 · 临床 + Radiomics · 一键模式",
+   "category": "模式",
+   "status": "已合并"
+  },
+  {
+   "family": "传统影像主流程",
+   "id": "workflow.classification.clinical_radiomics.guided",
+   "name": "分类任务 · 临床 + Radiomics · 引导模式",
+   "category": "模式",
+   "status": "已合并"
+  },
+  {
+   "family": "传统影像主流程",
+   "id": "workflow.classification.clinical_radiomics.expert",
+   "name": "分类任务 · 临床 + Radiomics · 专家模式",
+   "category": "模式",
+   "status": "已合并"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_radiomics_dl.beginner",
+   "name": "生存任务 · 临床 + Radiomics + Deep Learning · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_radiomics_dl.guided",
+   "name": "生存任务 · 临床 + Radiomics + Deep Learning · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_radiomics_dl.expert",
+   "name": "生存任务 · 临床 + Radiomics + Deep Learning · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.multimodal_fusion.guided",
+   "name": "生存任务 · 多模态影像融合 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.multimodal_fusion.expert",
+   "name": "生存任务 · 多模态影像融合 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_habitat.beginner",
+   "name": "生存任务 · 临床 + 生境 · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_habitat.guided",
+   "name": "生存任务 · 临床 + 生境 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_habitat.expert",
+   "name": "生存任务 · 临床 + 生境 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_he.beginner",
+   "name": "生存任务 · 临床 + HE 病理组学 · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_he.guided",
+   "name": "生存任务 · 临床 + HE 病理组学 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_he.expert",
+   "name": "生存任务 · 临床 + HE 病理组学 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_report.beginner",
+   "name": "生存任务 · 临床 + 报告 · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_report.guided",
+   "name": "生存任务 · 临床 + 报告 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.clinical_report.expert",
+   "name": "生存任务 · 临床 + 报告 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.digital_twin.beginner",
+   "name": "生存任务 · 数字孪生 · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.digital_twin.guided",
+   "name": "生存任务 · 数字孪生 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.survival.digital_twin.expert",
+   "name": "生存任务 · 数字孪生 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_radiomics_dl.beginner",
+   "name": "分类任务 · 临床 + Radiomics + Deep Learning · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_radiomics_dl.guided",
+   "name": "分类任务 · 临床 + Radiomics + Deep Learning · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_radiomics_dl.expert",
+   "name": "分类任务 · 临床 + Radiomics + Deep Learning · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.multimodal_fusion.guided",
+   "name": "分类任务 · 多模态影像融合 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.multimodal_fusion.expert",
+   "name": "分类任务 · 多模态影像融合 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_habitat.beginner",
+   "name": "分类任务 · 临床 + 生境 · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_habitat.guided",
+   "name": "分类任务 · 临床 + 生境 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_habitat.expert",
+   "name": "分类任务 · 临床 + 生境 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_he.beginner",
+   "name": "分类任务 · 临床 + HE 病理组学 · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_he.guided",
+   "name": "分类任务 · 临床 + HE 病理组学 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_he.expert",
+   "name": "分类任务 · 临床 + HE 病理组学 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_report.beginner",
+   "name": "分类任务 · 临床 + 报告 · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_report.guided",
+   "name": "分类任务 · 临床 + 报告 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.clinical_report.expert",
+   "name": "分类任务 · 临床 + 报告 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.digital_twin.beginner",
+   "name": "分类任务 · 数字孪生 · 一键模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.digital_twin.guided",
+   "name": "分类任务 · 数字孪生 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "workflow.classification.digital_twin.expert",
+   "name": "分类任务 · 数字孪生 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnet18",
+   "name": "ResNet18（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnet34",
+   "name": "ResNet34（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnet50",
+   "name": "ResNet50（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnet101",
+   "name": "ResNet101（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnet152",
+   "name": "ResNet152（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnext50_32x4d",
+   "name": "ResNeXt50-32x4d（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnext101_32x8d",
+   "name": "ResNeXt101-32x8d（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnext101_64x4d",
+   "name": "ResNeXt101-64x4d（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.wide_resnet50_2",
+   "name": "Wide ResNet50-2（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.wide_resnet101_2",
+   "name": "Wide ResNet101-2（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.densenet121",
+   "name": "DenseNet121（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.densenet161",
+   "name": "DenseNet161（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.densenet169",
+   "name": "DenseNet169（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.densenet201",
+   "name": "DenseNet201（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_b0",
+   "name": "EfficientNet-B0（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_b1",
+   "name": "EfficientNet-B1（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_b2",
+   "name": "EfficientNet-B2（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_b3",
+   "name": "EfficientNet-B3（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_b4",
+   "name": "EfficientNet-B4（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_b5",
+   "name": "EfficientNet-B5（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_b6",
+   "name": "EfficientNet-B6（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_b7",
+   "name": "EfficientNet-B7（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_v2_s",
+   "name": "EfficientNet-V2-S（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_v2_m",
+   "name": "EfficientNet-V2-M（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientnet_v2_l",
+   "name": "EfficientNet-V2-L（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.convnext_tiny",
+   "name": "ConvNeXt-Tiny（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.convnext_small",
+   "name": "ConvNeXt-Small（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.convnext_base",
+   "name": "ConvNeXt-Base（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.convnext_large",
+   "name": "ConvNeXt-Large（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.mobilenet_v2",
+   "name": "MobileNet-V2（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.mobilenet_v3_small",
+   "name": "MobileNet-V3-Small（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.mobilenet_v3_large",
+   "name": "MobileNet-V3-Large（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_x_400mf",
+   "name": "RegNet-X-400MF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_x_800mf",
+   "name": "RegNet-X-800MF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_x_1_6gf",
+   "name": "RegNet-X-1.6GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_x_3_2gf",
+   "name": "RegNet-X-3.2GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_x_8gf",
+   "name": "RegNet-X-8GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_x_16gf",
+   "name": "RegNet-X-16GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_x_32gf",
+   "name": "RegNet-X-32GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_y_400mf",
+   "name": "RegNet-Y-400MF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_y_800mf",
+   "name": "RegNet-Y-800MF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_y_1_6gf",
+   "name": "RegNet-Y-1.6GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_y_3_2gf",
+   "name": "RegNet-Y-3.2GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_y_8gf",
+   "name": "RegNet-Y-8GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_y_16gf",
+   "name": "RegNet-Y-16GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.regnet_y_32gf",
+   "name": "RegNet-Y-32GF（CNN 经典）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.vit_base",
+   "name": "ViT-Base（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.vit_b32",
+   "name": "ViT-B/32（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.swin_tiny",
+   "name": "Swin-Tiny（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.swin_v2_tiny",
+   "name": "Swin-V2-Tiny（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.maxvit_tiny",
+   "name": "MaxViT-Tiny（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.medical_transformer",
+   "name": "Medical ViT-B/16（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.deit3_small",
+   "name": "DeiT III-S/16（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.dinov2_small",
+   "name": "DINOv2-S/14（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.beit_base",
+   "name": "BEiT-B/16（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.pvt_v2_b2",
+   "name": "PVTv2-B2（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.coatnet_0",
+   "name": "CoAtNet-0（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.efficientformer_v2_s1",
+   "name": "EfficientFormerV2-S1（Transformer）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnet3d10",
+   "name": "3D ResNet10（3D Medical）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnet3d18",
+   "name": "3D ResNet18（3D Medical）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnet3d34",
+   "name": "3D ResNet34（3D Medical）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "高级影像",
+   "id": "model.resnet3d50",
+   "name": "3D ResNet50（3D Medical）",
+   "category": "模型",
+   "status": "未实现"
+  },
+  {
+   "family": "临床研究",
+   "id": "clinical_research.discrete_choice_experiment.guided",
+   "name": "临床研究 · 离散选择实验 · 引导模式",
+   "category": "模式",
+   "status": "已实现待验"
+  },
+  {
+   "family": "临床研究",
+   "id": "clinical_research.discrete_choice_experiment.expert",
+   "name": "临床研究 · 离散选择实验 · 专家模式",
+   "category": "模式",
+   "status": "已实现待验"
+  },
+  {
+   "family": "临床研究",
+   "id": "clinical_research.mendelian_randomization.guided",
+   "name": "临床研究 · 孟德尔随机化 · 引导模式",
+   "category": "模式",
+   "status": "已实现待验"
+  },
+  {
+   "family": "临床研究",
+   "id": "clinical_research.mendelian_randomization.expert",
+   "name": "临床研究 · 孟德尔随机化 · 专家模式",
+   "category": "模式",
+   "status": "已实现待验"
+  },
+  {
+   "family": "临床研究",
+   "id": "clinical_research.human_ai_reader_study.guided",
+   "name": "临床研究 · 人机协同效能研究 · 引导模式",
+   "category": "模式",
+   "status": "已合并"
+  },
+  {
+   "family": "临床研究",
+   "id": "clinical_research.human_ai_reader_study.expert",
+   "name": "临床研究 · 人机协同效能研究 · 专家模式",
+   "category": "模式",
+   "status": "已实现待验"
+  },
+  {
+   "family": "临床研究",
+   "id": "clinical_research.automatic_contouring.guided",
+   "name": "临床研究 · 自动勾画模型研究 · 引导模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "临床研究",
+   "id": "clinical_research.automatic_contouring.expert",
+   "name": "临床研究 · 自动勾画模型研究 · 专家模式",
+   "category": "模式",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "route.singlecell",
+   "name": "单细胞与多组学",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.layer.scrna",
+   "name": "单细胞转录组",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.layer.spatial",
+   "name": "空间转录组",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.layer.bulk",
+   "name": "Bulk 转录组",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m01",
+   "name": "单细胞转录组 · 预处理与质控",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m02",
+   "name": "单细胞转录组 · 细胞注释与恶性识别",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m03",
+   "name": "单细胞转录组 · 差异表达与功能富集",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m04",
+   "name": "单细胞转录组 · 细胞通讯分析",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m05",
+   "name": "单细胞转录组 · 发育与轨迹分析",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m06",
+   "name": "单细胞转录组 · 肿瘤特异性分析",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m07",
+   "name": "单细胞转录组 · 基因调控网络分析",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m08",
+   "name": "单细胞转录组 · 患者级特征提取",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m09",
+   "name": "单细胞转录组 · 多模态验证与整合",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.m10",
+   "name": "单细胞转录组 · 机制深挖与验证",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.s01",
+   "name": "空间转录组 · 空间切片质控与区域定位",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.s02",
+   "name": "空间转录组 · 空间×单细胞联合解析",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.s03",
+   "name": "空间转录组 · 空间生态与共定位",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b01",
+   "name": "Bulk 转录组 · 预处理与定量质控",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b02",
+   "name": "Bulk 转录组 · 差异表达与功能富集",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b03",
+   "name": "Bulk 转录组 · 基因集打分与通路活性",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b04",
+   "name": "Bulk 转录组 · 细胞去卷积与组成估计",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b05",
+   "name": "Bulk 转录组 · 调控网络与转录因子活性",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b06",
+   "name": "Bulk 转录组 · 预后建模与生存分析",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b07",
+   "name": "Bulk 转录组 · 影像联合预后分层",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b08",
+   "name": "Bulk 转录组 · 影像联合免疫治疗响应",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b09",
+   "name": "Bulk 转录组 · 机制深挖与靶点排序",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b10",
+   "name": "Bulk 转录组 · 细胞型特异表达反推",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.module.b11",
+   "name": "Bulk 转录组 · 表型反推单细胞关联",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.pipeline.hotspot_differential_pathway",
+   "name": "差异表达与通路热点",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.pipeline.hotspot_cell_communication",
+   "name": "细胞通讯与微环境",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.pipeline.hotspot_tumor_state",
+   "name": "肿瘤亚群与状态",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.pipeline.imaging_bulk_prognosis",
+   "name": "影像 × Bulk RNA 预后分层",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.pipeline.imaging_bulk_immunotherapy",
+   "name": "影像 × Bulk RNA 免疫治疗响应",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.pipeline.imaging_molecular_association",
+   "name": "影像/深度特征 × 分子表型",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_de_enrichment",
+   "name": "差异表达与富集",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_communication",
+   "name": "细胞通讯",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_cell_death",
+   "name": "细胞死亡状态",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_pathway_state",
+   "name": "通路活性",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_pseudotime",
+   "name": "发育轨迹",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_immune_receptor",
+   "name": "TCR / BCR 免疫受体",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_composition",
+   "name": "细胞组成：供体级两组比较",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_cnv",
+   "name": "肿瘤专项：CNV 与恶性候选",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_expression_programs",
+   "name": "表达状态：表达程序发现",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_trajectory_dynamics",
+   "name": "轨迹专项：动态基因与两组比较",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_coexpression",
+   "name": "共表达网络：hdWGCNA",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_de_nebula",
+   "name": "方法变体 · single_cell_de_nebula",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_communication_nichenet",
+   "name": "方法变体 · single_cell_communication_nichenet",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_trajectory_monocle",
+   "name": "方法变体 · single_cell_trajectory_monocle",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_virtual_knockout",
+   "name": "虚拟敲除",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "机制与组学",
+   "id": "singlecell.workflow.single_cell_metaflux",
+   "name": "METAFlux 代谢通量",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "写作与 AI",
+   "id": "route.writing",
+   "name": "写作平台",
+   "category": "菜单",
+   "status": "已实现待验"
+  },
+  {
+   "family": "写作与 AI",
+   "id": "programme.writing.references",
+   "name": "参考文献与分析关联",
+   "category": "计划项",
+   "status": "已实现待验"
+  },
+  {
+   "family": "写作与 AI",
+   "id": "programme.writing.ai_services",
+   "name": "已实现的 AI 能力（合法配置的服务）",
+   "category": "计划项",
+   "status": "未实现"
+  },
+  {
+   "family": "数据交换与项目",
+   "id": "route.data_exchange",
+   "name": "数据交流平台",
+   "category": "菜单",
+   "status": "已验证"
+  },
+  {
+   "family": "数据交换与项目",
+   "id": "programme.exchange.import_export",
+   "name": "导入导出",
+   "category": "计划项",
+   "status": "未实现"
+  },
+  {
+   "family": "数据交换与项目",
+   "id": "programme.exchange.project_persistence",
+   "name": "项目与任务持久化",
+   "category": "计划项",
+   "status": "未实现"
+  },
+  {
+   "family": "数据交换与项目",
+   "id": "programme.exchange.result_recovery",
+   "name": "保存结果恢复",
+   "category": "计划项",
+   "status": "未实现"
+  },
+  {
+   "family": "身份与授权",
+   "id": "programme.identity.device_identity",
+   "name": "Linux 自有设备身份",
+   "category": "计划项",
+   "status": "已实现待验"
+  },
+  {
+   "family": "身份与授权",
+   "id": "programme.identity.secret_store",
+   "name": "密钥保护",
+   "category": "计划项",
+   "status": "已验证"
+  },
+  {
+   "family": "身份与授权",
+   "id": "programme.identity.membership",
+   "name": "会员校验",
+   "category": "计划项",
+   "status": "已验证"
+  },
+  {
+   "family": "身份与授权",
+   "id": "programme.identity.offline",
+   "name": "离线授权",
+   "category": "计划项",
+   "status": "已验证"
+  },
+  {
+   "family": "身份与授权",
+   "id": "programme.identity.authenticated_download",
+   "name": "认证下载",
+   "category": "计划项",
+   "status": "未实现"
+  },
+  {
+   "family": "安装与发布",
+   "id": "route.welcome",
+   "name": "欢迎页",
+   "category": "菜单",
+   "status": "未实现"
+  },
+  {
+   "family": "安装与发布",
+   "id": "programme.release.toolbox_source_install",
+   "name": "工具箱源码安装与启动（Ubuntu 26.04 · x86_64 · ext4 · WSL2，未签名）",
+   "category": "计划项",
+   "status": "已合并"
+  },
+  {
+   "family": "安装与发布",
+   "id": "programme.release.resource_bounds",
+   "name": "资源上限（主机推导或部署配置，安全默认值）",
+   "category": "计划项",
+   "status": "已合并"
+  },
+  {
+   "family": "安装与发布",
+   "id": "programme.release.full_dependencies",
+   "name": "完整依赖安装（含深度学习科学角色与官方来源模型资产）",
+   "category": "计划项",
+   "status": "未实现"
+  },
+  {
+   "family": "安装与发布",
+   "id": "programme.release.upgrade_rollback",
+   "name": "升级与回滚",
+   "category": "计划项",
+   "status": "已实现待验"
+  },
+  {
+   "family": "安装与发布",
+   "id": "programme.release.data_retention",
+   "name": "数据保留",
+   "category": "计划项",
+   "status": "已实现待验"
+  },
+  {
+   "family": "安装与发布",
+   "id": "programme.release.report_layout",
+   "name": "实际报告排版（Word）",
+   "category": "计划项",
+   "status": "已实现待验"
+  },
+  {
+   "family": "安装与发布",
+   "id": "programme.release.release_package",
+   "name": "签名发布包与更新通道",
+   "category": "计划项",
+   "status": "已实现待验"
+  },
+  {
+   "family": "安装与发布",
+   "id": "programme.release.final_acceptance",
+   "name": "最终交付验收（第 6 步）",
+   "category": "计划项",
+   "status": "未实现"
+  }
+ ]
+}

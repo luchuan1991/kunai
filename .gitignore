@@ -72,7 +72,22 @@ Thumbs.db
 desktop.ini
 
 # ---- 数据、权重与运行产物（2026-11-29 补）----
-data/
+# data/ 下的数据本体不进 git，只有清单与说明进（tools/data_manifest.py 生成、校验）。
+# 必须写 data/* 而不是 data/：整目录被忽略后，git 不再看里面的文件，! 例外不生效。
+/data/*
+!/data/MANIFEST.csv
+!/data/README.md
+# 其余层级的 data/：默认忽略内容（示例数据集，如 solutions/*/data、packages/medstat/*/data）。
+# 写 data/* 而不是 data/，下面的 ! 例外才生效。*/**/data/* 不匹配根目录 data/。
+*/**/data/*
+# 例外：这些 data/ 里是运行时读取的源码与配置，不是数据集。
+# 旧规则 data/ 不分层级，导致它们从未进 git，克隆后 import 即报错。
+!/kunai_std/*/data/*
+!/webapp/app/data/*
+!/scripts/kunai/data/*
+!/packages/medml/structured/*/src/data/*
+!/skills/nature-downloader/data/*
+!/skills/literature-search/references/legacy/nature-downloader/data/*
 _data/
 var/
 pretrain/

@@ -1,0 +1,1224 @@
+{
+ "count": 42,
+ "note": "两处方案目录按 sol 编号合并；coverage 为保守口径（需 GPU/权重算部分迁移）",
+ "solutions": [
+  {
+   "id": "sol1",
+   "name": "传统组学-单中心-临床",
+   "task": "binary",
+   "tags": [
+    "radiomics"
+   ],
+   "recipe": "radiomics_binary",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 4,
+   "step_titles": [
+    "Comp1-传统组学",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol1.radiomics-single_center-clinical",
+    "platform": "sol1. 传统组学-单中心-临床"
+   }
+  },
+  {
+   "id": "sol2",
+   "name": "传统组学-多中心 -临床 -带模型调参",
+   "task": "binary",
+   "tags": [
+    "radiomics",
+    "tuning"
+   ],
+   "recipe": "radiomics_binary",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 7,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol2.radiomics-multi_center-clinical-with_tuning",
+    "platform": "sol2. 传统组学-多中心 -临床 -带模型调参"
+   }
+  },
+  {
+   "id": "sol3",
+   "name": "传统组学-多中心-瘤内瘤周-临床",
+   "task": "binary",
+   "tags": [
+    "radiomics",
+    "fusion"
+   ],
+   "recipe": "radiomics_binary",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 7,
+   "step_titles": [
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol3.radiomics-multimodal-fusion",
+    "platform": "sol3. 传统组学-多中心-瘤内瘤周-临床"
+   }
+  },
+  {
+   "id": "sol4",
+   "name": "传统组学-单(多)中心-多模态融合-临床",
+   "task": "binary",
+   "tags": [
+    "radiomics",
+    "fusion"
+   ],
+   "recipe": "radiomics_binary",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 8,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol4.radiomics-single_center-multimodal-clinical",
+    "platform": "sol4. 传统组学-单(多)中心-多模态融合-临床"
+   }
+  },
+  {
+   "id": "sol5",
+   "name": "深度（迁移）学习-crop对比-单（多）中心-with交叉验证",
+   "task": "binary",
+   "tags": [
+    "deep2d",
+    "pathology",
+    "cv"
+   ],
+   "recipe": "pathology",
+   "coverage": "blocked",
+   "gap": "WSI 全片流程未迁（需 openslide + 大显存）",
+   "steps_total": 12,
+   "step_titles": [
+    "拆分数据集",
+    "What",
+    "Metrics",
+    "Grad-CAM",
+    "深度学习特征",
+    "Comp1-传统组学",
+    "Comp2 结构化数据",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol5.pathology-weakly-supervised",
+    "platform": "sol5. 深度（迁移）学习-crop对比-单（多）中心-with交叉验证"
+   }
+  },
+  {
+   "id": "sol6",
+   "name": "病理-弱监督深度学习-迁移学习-单（多）中心",
+   "task": "binary",
+   "tags": [
+    "deep2d",
+    "pathology"
+   ],
+   "recipe": "pathology",
+   "coverage": "blocked",
+   "gap": "WSI 全片流程未迁（需 openslide + 大显存）",
+   "steps_total": 11,
+   "step_titles": [
+    "拆分数据集",
+    "Onekey CNN based Patch Recognition",
+    "读取DataPattern下的文件",
+    "What",
+    "Metrics",
+    "Grad-CAM",
+    "Key2",
+    "病理结构化数据建模",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol6.pathology-weakly_supervised_deep_learning-transfer_learning-single_multi_center",
+    "platform": "sol6. 病理-弱监督深度学习-迁移学习-单（多）中心"
+   }
+  },
+  {
+   "id": "sol7",
+   "name": "传统组学-多中心-多模态 - 模态对比 -临床",
+   "task": "binary",
+   "tags": [
+    "radiomics"
+   ],
+   "recipe": "radiomics_binary",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 9,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol7.radiomics-multi_center-multimodal-modality_comparison-clinical",
+    "platform": "sol7. 传统组学-多中心-多模态 - 模态对比 -临床"
+   }
+  },
+  {
+   "id": "sol8",
+   "name": "深度（迁移）学习-单（多）中心-多通道-万能图像融合-临床",
+   "task": "binary",
+   "tags": [
+    "multichannel",
+    "radiomics",
+    "fusion",
+    "delta"
+   ],
+   "recipe": "radiomics_binary",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 8,
+   "step_titles": [
+    "拆分数据集",
+    "What",
+    "Grad-CAM",
+    "深度学习特征",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol8.radiomics-delta",
+    "platform": "sol8. 深度（迁移）学习-单（多）中心-多通道-万能图像融合-临床"
+   }
+  },
+  {
+   "id": "sol9",
+   "name": "生境分析-(多)单中心-临床-with极速教程",
+   "task": "survival",
+   "tags": [
+    "habitat",
+    "radiomics"
+   ],
+   "recipe": "habitat",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 9,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Step3. 生境特征可视化",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol9.radiomics-survival",
+    "platform": "sol9. 生境分析-(多)单中心-临床-with极速教程"
+   }
+  },
+  {
+   "id": "sol10",
+   "name": "传统组学-(单)多中心-多模态-配准-模态对比 -临床",
+   "task": "binary",
+   "tags": [
+    "radiomics",
+    "registration"
+   ],
+   "recipe": "radiomics_binary",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 9,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol10.radiomics-single_multi_center-multimodal-registration-modality_comparison-clinical",
+    "platform": "sol10. 传统组学-(单)多中心-多模态-配准-模态对比 -临床"
+   }
+  },
+  {
+   "id": "sol11",
+   "name": "深度（迁移）学习-单（多）中心-组学特征-融合-临床",
+   "task": "multiclass",
+   "tags": [
+    "deep2d",
+    "radiomics",
+    "fusion"
+   ],
+   "recipe": "radiomics_multiclass",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 12,
+   "step_titles": [
+    "拆分数据集",
+    "What",
+    "深度学习特征",
+    "Grad-CAM",
+    "Comp1-传统组学",
+    "Comp2 结构化数据",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "Metrics",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol11.radiomics-multiclass",
+    "platform": "sol11. 深度（迁移）学习-单（多）中心-组学特征-融合-临床"
+   }
+  },
+  {
+   "id": "sol12",
+   "name": "3D深度（迁移）学习-单（多）中心-组学特征-融合-临床",
+   "task": "binary",
+   "tags": [
+    "deep3d",
+    "segmentation",
+    "fusion"
+   ],
+   "recipe": "segmentation",
+   "coverage": "partial",
+   "gap": "自动勾画需 torch 与训练数据",
+   "steps_total": 9,
+   "step_titles": [
+    "拆分数据集",
+    "What3D",
+    "What3D可视化",
+    "深度学习特征",
+    "Comp1-传统组学",
+    "Comp2 结构化数据",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol12.auto-segmentation",
+    "platform": "sol12. 3D深度（迁移）学习-单（多）中心-组学特征-融合-临床"
+   }
+  },
+  {
+   "id": "sol13",
+   "name": "传统组学-(单)多中心-Delta-前后对比 -临床",
+   "task": "binary",
+   "tags": [
+    "radiomics",
+    "delta"
+   ],
+   "recipe": "radiomics_binary",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 9,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol13.radiomics-single_multi_center-delta-pre_post_comparison-clinical",
+    "platform": "sol13. 传统组学-(单)多中心-Delta-前后对比 -临床"
+   }
+  },
+  {
+   "id": "sol14",
+   "name": "传统组学-(单)多中心-生存分析 -临床",
+   "task": "survival",
+   "tags": [
+    "radiomics"
+   ],
+   "recipe": "radiomics_survival",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 7,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "统计分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Step4.2 时间依赖AUC"
+   ],
+   "sources": {
+    "kunai": "sol14.radiomics-single_multi_center-survival_analysis-clinical",
+    "platform": "sol14. 传统组学-(单)多中心-生存分析 -临床"
+   }
+  },
+  {
+   "id": "sol15",
+   "name": "深度（迁移）学习-单（多）中心-组学特征-融合-临床各种可解释性-Web计算器",
+   "task": "binary",
+   "tags": [
+    "deep2d",
+    "fusion",
+    "web_calculator",
+    "interpretability"
+   ],
+   "recipe": "deep_binary",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 15,
+   "step_titles": [
+    "拆分数据集",
+    "OnekeyStyle预览",
+    "What",
+    "Metrics",
+    "深度学习特征",
+    "Comp1-传统组学",
+    "Comp2 结构化数据",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "提供高级模型的可解释性",
+    "模型全部样本的SHAP分布",
+    "Grad-CAM"
+   ],
+   "sources": {
+    "kunai": "sol15.zkeynet",
+    "platform": "sol15. 深度（迁移）学习-单（多）中心-组学特征-融合-临床各种可解释性-Web计算器"
+   }
+  },
+  {
+   "id": "sol16",
+   "name": "-多组学-深度（迁移）学习-单（多）中心-病理弱监督-瘤内瘤周",
+   "task": "binary",
+   "tags": [
+    "deep2d",
+    "pathology",
+    "multiomics"
+   ],
+   "recipe": "pathology",
+   "coverage": "blocked",
+   "gap": "WSI 全片流程未迁（需 openslide + 大显存）",
+   "steps_total": 15,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "训练集-Nomogram",
+    "读取DataPattern下的文件",
+    "What",
+    "Metrics",
+    "Key2",
+    "Comp2 结构化数据",
+    "What可视化",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol16.tabular-clinical",
+    "platform": "sol16-多组学-深度（迁移）学习-单（多）中心-病理弱监督-瘤内瘤周"
+   }
+  },
+  {
+   "id": "sol17",
+   "name": "“大”生境（生境、瘤周）-多(单)中心-临床",
+   "task": "binary",
+   "tags": [
+    "habitat",
+    "text"
+   ],
+   "recipe": "habitat",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 12,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Step1.3.2 生境特征可视化",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol17.text-clinical",
+    "platform": "sol17. “大”生境（生境、瘤周）-多(单)中心-临床"
+   }
+  },
+  {
+   "id": "sol18",
+   "name": "传统组学-单多中心-瘤内瘤周-临床-任意对比",
+   "task": "binary",
+   "tags": [
+    "radiomics"
+   ],
+   "recipe": "radiomics_binary",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 10,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol18.radiomics-single_multi_center-intratumor_peritumor-clinical-arbitrary_comparison",
+    "platform": "sol18. 传统组学-单多中心-瘤内瘤周-临床-任意对比"
+   }
+  },
+  {
+   "id": "sol19",
+   "name": "多组学-深度（迁移）学习-单（多）中心-病理监督(多分类)-多序列融合",
+   "task": "multiclass",
+   "tags": [
+    "deep2d",
+    "pathology",
+    "multiomics",
+    "fusion"
+   ],
+   "recipe": "pathology",
+   "coverage": "blocked",
+   "gap": "WSI 全片流程未迁（需 openslide + 大显存）",
+   "steps_total": 13,
+   "step_titles": [
+    "此步骤针对单中心数据，可以随机生成训练集和测试集，模拟多中心的数据配置，如果自己数据是多中心，可以忽略此步骤",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "训练集-Nomogram",
+    "读取DataPattern下的文件, 读取所有标注信息",
+    "What",
+    "Key2",
+    "Comp2 结构化数据",
+    "What可视化",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "文字细节"
+   ],
+   "sources": {
+    "kunai": "sol19.multiomics-deep_transfer_learning-single_multi_center-pathology_supervised_multiclass-multi_sequence_fusion",
+    "platform": "sol19. 多组学-深度（迁移）学习-单（多）中心-病理监督(多分类)-多序列融合"
+   }
+  },
+  {
+   "id": "sol20",
+   "name": "传统组学-(单)多中心-多分类-临床-拆分二分类对比-兼容多模态",
+   "task": "multiclass",
+   "tags": [
+    "radiomics"
+   ],
+   "recipe": "radiomics_multiclass",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 9,
+   "step_titles": [
+    "拆分数据集",
+    "OnekeyStyle预览",
+    "Comp1-传统组学",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "Onekey步骤",
+    "Onekey步骤",
+    "拆分评估",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol20.radiomics-single_multi_center-multiclass-clinical-split_binary_comparison-multimodal_compatible",
+    "platform": "sol20. 传统组学-(单)多中心-多分类-临床-拆分二分类对比-兼容多模态"
+   }
+  },
+  {
+   "id": "sol21",
+   "name": "生境分析-(多)单中心-不同区域对比-临床",
+   "task": "binary",
+   "tags": [
+    "habitat"
+   ],
+   "recipe": "habitat",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 11,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Step3. 生境特征可视化",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol21.habitat_analysis-multi_single_center-region_comparison-clinical",
+    "platform": "sol21. 生境分析-(多)单中心-不同区域对比-临床"
+   }
+  },
+  {
+   "id": "sol22",
+   "name": "自动勾画+",
+   "task": "binary",
+   "tags": [
+    "segmentation"
+   ],
+   "recipe": "segmentation",
+   "coverage": "partial",
+   "gap": "自动勾画需 torch 与训练数据",
+   "steps_total": 5,
+   "step_titles": [
+    "Which",
+    "Which",
+    "Which3D",
+    "Step0.4 2D指标评估",
+    "Step0.5 3D自动分割模型评估"
+   ],
+   "sources": {
+    "kunai": "sol22.auto_segmentation_plus",
+    "platform": "sol22. 自动勾画+"
+   }
+  },
+  {
+   "id": "sol23",
+   "name": "无监督聚类 + 弱监督病理",
+   "task": "unsupervised",
+   "tags": [
+    "pathology"
+   ],
+   "recipe": "pathology",
+   "coverage": "blocked",
+   "gap": "WSI 全片流程未迁（需 openslide + 大显存）",
+   "steps_total": 2,
+   "step_titles": [
+    "深度学习特征",
+    "PCA降维，聚类可视化"
+   ],
+   "sources": {
+    "kunai": "sol23.unsupervised_clustering-weakly_supervised_pathology",
+    "platform": "Sol23. 无监督聚类 + 弱监督病理"
+   }
+  },
+  {
+   "id": "sol24",
+   "name": "环境暴露-轨迹-时空关联",
+   "task": "longitudinal",
+   "tags": [
+    "tabular",
+    "longitudinal"
+   ],
+   "recipe": "tabular",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 0,
+   "step_titles": [],
+   "sources": {
+    "kunai": "sol24.environmental_exposure-trajectory-spatiotemporal-association",
+    "platform": null
+   }
+  },
+  {
+   "id": "sol25",
+   "name": "深度（迁移）学习-单（多）中心-多通道-万能图像融合 vs 2D深度学习-临床",
+   "task": "binary",
+   "tags": [
+    "multichannel",
+    "fusion"
+   ],
+   "recipe": "deep_binary",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 11,
+   "step_titles": [
+    "拆分数据集",
+    "What",
+    "Grad-CAM",
+    "深度学习特征",
+    "What",
+    "Grad-CAM",
+    "深度学习特征",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol25.deep_transfer_learning-single_multi_center-multichannel-universal_fusion_vs_2D-clinical",
+    "platform": "sol25. 深度（迁移）学习-单（多）中心-多通道-万能图像融合 vs 2D深度学习-临床"
+   }
+  },
+  {
+   "id": "sol26",
+   "name": "传统组学-2D深度学习-(单)多中心-生存分析 -临床",
+   "task": "survival",
+   "tags": [
+    "deep2d",
+    "radiomics"
+   ],
+   "recipe": "radiomics_survival",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 10,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "What",
+    "What可视化",
+    "深度学习特征",
+    "统计分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Step4.2 时间依赖AUC"
+   ],
+   "sources": {
+    "kunai": "sol26.radiomics-2D_deep_learning-single_multi_center-survival_analysis-clinical",
+    "platform": "sol26. 传统组学-2D深度学习-(单)多中心-生存分析 -临床"
+   }
+  },
+  {
+   "id": "sol27",
+   "name": "传统组学-2.5D vs 2D深度学习-(单)多中心-生存分析 -临床",
+   "task": "survival",
+   "tags": [
+    "multichannel",
+    "radiomics"
+   ],
+   "recipe": "radiomics_survival",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 13,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "What",
+    "What",
+    "What可视化",
+    "What可视化",
+    "深度学习特征",
+    "深度学习特征",
+    "统计分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Step4.2 时间依赖AUC"
+   ],
+   "sources": {
+    "kunai": "sol27.radiomics-2.5D_vs_2D_deep_learning-single_multi_center-survival_analysis-clinical",
+    "platform": "sol27. 传统组学-2.5D vs 2D深度学习-(单)多中心-生存分析 -临床"
+   }
+  },
+  {
+   "id": "sol28",
+   "name": "深度（迁移）学习-单（多）中心-组学特征-OnekeyNet融合-临床",
+   "task": "binary",
+   "tags": [
+    "deep2d",
+    "fusion",
+    "proprietary"
+   ],
+   "recipe": "proprietary",
+   "coverage": "blocked",
+   "gap": "专有网络结构（无源码/权重）",
+   "steps_total": 10,
+   "step_titles": [
+    "拆分数据集",
+    "What",
+    "Grad-CAM",
+    "深度学习特征",
+    "Comp1-传统组学",
+    "Comp2 结构化数据",
+    "支持的模型名称",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol28.deep_transfer_learning-single_multi_center-radiomic_features-ZkeyNet_fusion-clinical",
+    "platform": "sol28. 深度（迁移）学习-单（多）中心-组学特征-OnekeyNet融合-临床"
+   }
+  },
+  {
+   "id": "sol29",
+   "name": "2D深度(迁移)学习-二分类-创新不够、工作量来凑",
+   "task": "binary",
+   "tags": [
+    "deep2d"
+   ],
+   "recipe": "deep_binary",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 6,
+   "step_titles": [
+    "拆分数据集",
+    "支持的模型名称",
+    "What可视化",
+    "深度学习特征",
+    "Comp2 结构化数据",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol29.2D_deep_transfer_learning-binary_classification-volume_over_innovation",
+    "platform": "sol29. 2D深度(迁移)学习-二分类-创新不够、工作量来凑"
+   }
+  },
+  {
+   "id": "sol30",
+   "name": "病理-弱监督 vs 有监督-深度学习-迁移学习-单（多）中心",
+   "task": "binary",
+   "tags": [
+    "deep2d",
+    "pathology"
+   ],
+   "recipe": "pathology",
+   "coverage": "blocked",
+   "gap": "WSI 全片流程未迁（需 openslide + 大显存）",
+   "steps_total": 16,
+   "step_titles": [
+    "拆分数据集",
+    "Onekey CNN based Patch Recognition",
+    "读取DataPattern下的文件",
+    "What",
+    "Metrics",
+    "Grad-CAM",
+    "Key2",
+    "病理结构化数据建模",
+    "What",
+    "Metrics",
+    "Grad-CAM",
+    "Key2",
+    "病理结构化数据建模",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol30.pathology-weakly_vs_fully_supervised-deep_learning-transfer_learning-single_multi_center",
+    "platform": "sol30. 病理-弱监督 vs 有监督-深度学习-迁移学习-单（多）中心"
+   }
+  },
+  {
+   "id": "sol31",
+   "name": "病理-弱监督-深度学习-Transformer融合-单（多）中心",
+   "task": "binary",
+   "tags": [
+    "deep2d",
+    "pathology",
+    "fusion"
+   ],
+   "recipe": "pathology",
+   "coverage": "blocked",
+   "gap": "WSI 全片流程未迁（需 openslide + 大显存）",
+   "steps_total": 13,
+   "step_titles": [
+    "拆分数据集",
+    "Onekey CNN based Patch Recognition",
+    "读取DataPattern下的文件",
+    "What",
+    "Metrics",
+    "Grad-CAM",
+    "Key2",
+    "病理结构化数据建模",
+    "获取待提取特征的文件",
+    "拆分数据",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol31.pathology-weakly_supervised-deep_learning-Transformer_fusion-single_multi_center",
+    "platform": "sol31. 病理-弱监督-深度学习-Transformer融合-单（多）中心"
+   }
+  },
+  {
+   "id": "sol32",
+   "name": "结构化数据-Transformer-时序-单（多）中心",
+   "task": "binary",
+   "tags": [
+    "tabular"
+   ],
+   "recipe": "tabular",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 6,
+   "step_titles": [
+    "拆分数据集",
+    "拆分数据",
+    "Step2. Transformer SHAP可解释性",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol32.structured_data-Transformer-temporal-single_multi_center",
+    "platform": "sol32. 结构化数据-Transformer-时序-单（多）中心"
+   }
+  },
+  {
+   "id": "sol33",
+   "name": "文本-临床-单（多）中心",
+   "task": "binary",
+   "tags": [
+    "text"
+   ],
+   "recipe": "text",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 8,
+   "step_titles": [
+    "拆分数据集",
+    "PCA压缩特征",
+    "文本模型构建",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol33.text-clinical-single_multi_center",
+    "platform": "sol33. 文本-临床-单（多）中心"
+   }
+  },
+  {
+   "id": "sol34",
+   "name": "OnekeyNet+",
+   "task": "binary",
+   "tags": [
+    "proprietary"
+   ],
+   "recipe": "proprietary",
+   "coverage": "blocked",
+   "gap": "专有网络结构（无源码/权重）",
+   "steps_total": 34,
+   "step_titles": [
+    "拆分数据集",
+    "拆分数据集",
+    "拆分数据集",
+    "Comp1-传统组学",
+    "What",
+    "PCA压缩特征",
+    "文本模型构建",
+    "Grad-CAM",
+    "统计分析",
+    "Comp1-传统组学",
+    "Comp2-1 量表类型数据",
+    "Comp1-传统组学",
+    "Comp1-传统组学",
+    "Step3. 生境特征可视化",
+    "深度学习特征",
+    "统计分析",
+    "训练集-Nomogram",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "支持的模型名称",
+    "统计分析",
+    "Comp1-传统组学",
+    "Comp2-1 量表类型数据",
+    "Comp2 结构化数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "统计分析",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol34.ZkeyNet_plus",
+    "platform": "sol34. OnekeyNet+"
+   }
+  },
+  {
+   "id": "sol35",
+   "name": "2D深度（迁移）学习-传统组学-(单)多中心-多分类-临床-拆分二分类对比",
+   "task": "multiclass",
+   "tags": [
+    "deep2d",
+    "radiomics"
+   ],
+   "recipe": "radiomics_multiclass",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 14,
+   "step_titles": [
+    "拆分数据集",
+    "OnekeyStyle预览",
+    "Comp1-传统组学",
+    "What",
+    "Step2.2 深度学习-多分类指标分析",
+    "深度学习特征",
+    "Grad-CAM",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "Onekey步骤",
+    "Onekey步骤",
+    "Onekey步骤",
+    "拆分评估",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol35.2D_deep_transfer_learning-radiomics-single_multi_center-multiclass-clinical-split_binary_comparison",
+    "platform": "sol35. 2D深度（迁移）学习-传统组学-(单)多中心-多分类-临床-拆分二分类对比"
+   }
+  },
+  {
+   "id": "sol36",
+   "name": "自动勾画+3D深度（迁移）学习-单（多）中心-组学特征-融合-临床",
+   "task": "binary",
+   "tags": [
+    "deep3d",
+    "segmentation",
+    "fusion"
+   ],
+   "recipe": "segmentation",
+   "coverage": "partial",
+   "gap": "自动勾画需 torch 与训练数据",
+   "steps_total": 14,
+   "step_titles": [
+    "拆分数据集",
+    "Which3D",
+    "Step0.2 3D自动分割模型评估",
+    "What3D",
+    "Metrics",
+    "深度学习特征",
+    "What3D可视化",
+    "Comp1-传统组学",
+    "Comp2 结构化数据",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol36.auto_segmentation-3D_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+    "platform": "sol36. 自动勾画+3D深度（迁移）学习-单（多）中心-组学特征-融合-临床"
+   }
+  },
+  {
+   "id": "sol37",
+   "name": "2.5D 多通道深度（迁移）学习-单（多）中心-组学特征-融合-临床",
+   "task": "binary",
+   "tags": [
+    "multichannel",
+    "fusion"
+   ],
+   "recipe": "deep_binary",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 12,
+   "step_titles": [
+    "拆分数据集",
+    "What",
+    "深度学习特征",
+    "Grad-CAM",
+    "Comp1-传统组学",
+    "Comp2 结构化数据",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "Metrics",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol37.2.5D_multichannel_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical",
+    "platform": "sol37. 2.5D 多通道深度（迁移）学习-单（多）中心-组学特征-融合-临床"
+   }
+  },
+  {
+   "id": "sol38",
+   "name": "3D深度（迁移）学习-单（多）中心-组学特征-融合-临床-☆OnekeyWeb☆",
+   "task": "binary",
+   "tags": [
+    "deep3d",
+    "fusion",
+    "web_calculator"
+   ],
+   "recipe": "deep_binary",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 12,
+   "step_titles": [
+    "拆分数据集",
+    "What3D",
+    "深度学习特征",
+    "What3D可视化",
+    "Comp1-传统组学",
+    "Comp2 结构化数据",
+    "统计分析",
+    "Comp2-1 量表类型数据",
+    "Metrics",
+    "训练集-Nomogram",
+    "训练集-Nomogram",
+    "训练集-Nomogram"
+   ],
+   "sources": {
+    "kunai": "sol38.3D_deep_transfer_learning-single_multi_center-radiomic_features-fusion-clinical-ZkeyWeb",
+    "platform": "sol38. 3D深度（迁移）学习-单（多）中心-组学特征-融合-临床-☆OnekeyWeb☆"
+   }
+  },
+  {
+   "id": "sol39",
+   "name": "传统组学-3D深度学习-(单)多中心-生存分析 -临床",
+   "task": "survival",
+   "tags": [
+    "deep3d",
+    "radiomics"
+   ],
+   "recipe": "radiomics_survival",
+   "coverage": "partial",
+   "gap": "深度分支需 torch（本机未装）",
+   "steps_total": 11,
+   "step_titles": [
+    "拆分数据集",
+    "Comp1-传统组学",
+    "What",
+    "深度学习特征",
+    "What3D可视化",
+    "Comp1-传统组学",
+    "统计分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Step6.2 时间依赖AUC"
+   ],
+   "sources": {
+    "kunai": "sol39.radiomics-3D_deep_learning-single_multi_center-survival_analysis-clinical",
+    "platform": "sol39. 传统组学-3D深度学习-(单)多中心-生存分析 -临床"
+   }
+  },
+  {
+   "id": "sol40",
+   "name": "OnekeyNetUltra，多输入，多输出",
+   "task": "survival",
+   "tags": [
+    "tabular",
+    "proprietary"
+   ],
+   "recipe": "proprietary",
+   "coverage": "blocked",
+   "gap": "专有网络结构（无源码/权重）",
+   "steps_total": 1,
+   "step_titles": [
+    "支持的模型名称"
+   ],
+   "sources": {
+    "kunai": "sol40.structured_data-survival_analysis-binary_classification",
+    "platform": "Sol40. OnekeyNetUltra，多输入，多输出"
+   }
+  },
+  {
+   "id": "sol41",
+   "name": "病理-弱监督-深度学习-MIL-生存问题-单（多）中心",
+   "task": "survival",
+   "tags": [
+    "deep2d",
+    "pathology",
+    "mil"
+   ],
+   "recipe": "pathology",
+   "coverage": "blocked",
+   "gap": "WSI 全片流程未迁（需 openslide + 大显存）",
+   "steps_total": 14,
+   "step_titles": [
+    "拆分数据集",
+    "Onekey CNN based Patch Recognition",
+    "获取Patches",
+    "What",
+    "Step1.2 预测删失样本",
+    "Metrics",
+    "Key2",
+    "What可视化",
+    "指定数据",
+    "统计分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Cox生存分析",
+    "Step5.2 时间依赖AUC"
+   ],
+   "sources": {
+    "kunai": null,
+    "platform": "sol41. 病理-弱监督-深度学习-MIL-生存问题-单（多）中心"
+   }
+  },
+  {
+   "id": "sol42",
+   "name": "机制+",
+   "task": "mechanism",
+   "tags": [],
+   "recipe": "mechanism",
+   "coverage": "full",
+   "gap": "",
+   "steps_total": 3,
+   "step_titles": [
+    "基因表达探索分析 · Matplotlib / Seaborn 版",
+    "训练集-Nomogram",
+    "Comp2 结构化数据"
+   ],
+   "sources": {
+    "kunai": null,
+    "platform": "Sol42. 机制+"
+   }
+  }
+ ]
+}

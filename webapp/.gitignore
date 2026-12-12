@@ -15,3 +15,13 @@ var/
 # 示例数据需纳入版本控制（供「从示例数据开始」与冒烟测试使用）
 !static/sample/demo_clinical.csv
 !static/sample/demo_formula_herb.csv
+
+# app/data/ 是随代码发布的内置资源（词典、KEGG/KSEA 快照、富集示例），
+# 6 个模块在导入期按 Path(__file__).parent / "data" 读取，缺了就报错。
+# 必须放在 data/ 与 *.csv 之后，否定规则才能生效。
+!/app/data/
+!/app/data/*
+
+# 运行期联网查询的缓存（ppi_service / 结构域查询写入），不进 git
+app/data/ppi_cache/
+app/data/domain_cache/

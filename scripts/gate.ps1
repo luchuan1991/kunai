@@ -66,6 +66,7 @@ Invoke-Step 'ruff 正确性' {
 }
 Invoke-Step '路径不变量' { & $Python tools\check_paths.py }
 Invoke-Step '文档链接' { & $Python tools\check_links.py }
+Invoke-Step '数据清单' { & $Python tools\data_manifest.py --check }
 Invoke-Step 'kunai_std 单测' { & $Python -m pytest kunai_std\tests -q -p no:cacheprovider }
 if (-not $Quick) {
     Invoke-Step 'webapp 测试' { Push-Location webapp; & $Python -m pytest tests -q -p no:cacheprovider; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
