@@ -255,9 +255,14 @@ kunai 的**功能密度**已经很高（106 种统计方法、217 张图、17 �
 - [x] 两个 `pyproject.toml` 的 `requires-python` 改为 `>=3.11`
 - [x] 仓库复制到 `D:\kunai\kunai`（89,865 个文件，6.6 GB；11 个拒绝访问的目录均为 pytest 临时目录）
 - [x] `setup_env.ps1`：默认源改为腾讯镜像；解释器扫描支持联接点
-- [ ] venv 建在 `D:\kunai\_nosync\venv`，从新仓库经腾讯镜像装 `stat,ml,imaging`（进行中）
-- [ ] 装 pip-tools，由 `webapp/pyproject.toml` 生成含 web 依赖的锁文件
-- [ ] 验收：`kunai doctor` 无 FAIL；`/api/health` 返回 200
+- [x] venv 建在 `D:\kunai\_nosync\venv`，从新仓库经腾讯镜像装 `stat,ml,imaging,chemistry`
+- [x] `chemistry`（rdkit）改为默认安装组：`webapp/app/api/tools.py` 在导入期就 `import rdkit`，缺它后端起不来
+- [x] `agent_catalog._probe_manifest`：`find_spec("google.genai")` 在父包缺失时抛异常，曾让整个 `seed()` 失败；已兜住
+- [x] 装 pip-tools，由 `webapp/pyproject.toml` 生成 `requirements-cpu.txt`（89 个锁定版本，含 fastapi/uvicorn）；二次编译无 diff，`pip check` 无冲突
+- [x] 验收：`kunai doctor` 0 FAIL / 1 WARN（未装 torch）；`/api/health` 返回 200
+- [x] 装 MinGit 2.56.1（npmmirror 镜像，SHA256 与 GitHub 发布一致），装在用户目录并加入用户 PATH
+- [x] `.gitignore` 排除模型权重（`*.pth` 等）与 `tools/` 下的二进制，首次提交从 2.7 GB 降到约 720 MB
+- [x] 首次提交 `bf65656a`（16,325 个文件，pack 161 MiB）；`54b5a101` 把 `docs/delivery/papers/TCM-ES_iMeta2026_source` 登记为子模块；`git fsck` 无错
 
 ### 仓库迁出同步盘（2026-12-12，已决定）
 
@@ -272,8 +277,9 @@ kunai 的**功能密度**已经很高（106 种统计方法、217 张图、17 �
 
 ### 待放行
 
-- [ ] 锁文件重新生成：在 venv 装 `pip-tools`（或 uv）后，从两个 `pyproject.toml` 生成 `requirements-cpu.txt`；需等当前依赖安装结束，避免两个 pip 同时写一个 venv
-- [ ] 装 git 并做首次提交（基线）
+- [ ] 删除旧副本 `D:\kunai\BaiduSyncdisk`：用户已决定「只删本地、保留云端」，需先在百度网盘客户端暂停同步或移出同步列表，再删
+- [ ] git 提交身份目前是占位值（`Kun Zou <kunzou@localhost.invalid>`），推送到远程前要改成真实邮箱
+- [ ] 第二个嵌套仓库 `_data/_orig_src/.git`：`_data/` 已被忽略，未进提交；是否保留待定
 
 ### 下一步（顺序固定）
 
