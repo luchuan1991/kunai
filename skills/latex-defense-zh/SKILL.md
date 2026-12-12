@@ -52,17 +52,17 @@ LLM 按内容规范填写结论句、要点与讲稿，再渲染、编译并用�
 
 ## Module Router
 
-> 命令约定：随包脚本在 `D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/`，下表命令已写全路径，用系统 `python3` 运行。`$THESIS` 为论文仓库，`$OUT` 为用户同意的工作目录。
+> 命令约定：随包脚本在 `D:/kunai/kunai/skills/latex-defense-zh/scripts/`，下表命令已写全路径，用系统 `python3` 运行。`$THESIS` 为论文仓库，`$OUT` 为用户同意的工作目录。
 
 | 模块      | 用途                                                   | 命令                                                                                                                                                                       | 参考                                                                                   |
 | --------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `extract` | 只读提取元数据、章节树与章角色建议、图表、公式、成果与结论条目 | `python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/extract_thesis.py --thesis $THESIS --out $OUT/inventory.json --json`                                                                  | `references/plan-schema.md`                                                            |
-| `plan`    | 按时长与阶段生成规划骨架；填写后输出串读大纲                 | `python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py --inventory $OUT/inventory.json --out $OUT/slide_plan.yaml --minutes 40 --stage predefense --theme generic`            | `references/defense-framework.md`、`references/time-budget.md`、`references/content-rules.md` |
-| `build`   | 校验规划，渲染答辩稿、讲稿与主题，并编译                   | `python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/build_deck.py --plan $OUT/slide_plan.yaml --inventory $OUT/inventory.json --out $OUT/deck --compile`                                   | `references/slide-layouts.md`、`references/visual-spec.md`、`references/speaker-notes.md` |
-| `check`   | D-* 质量门：结构、图、源文本、密度、时长、讲稿、编译         | `python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/check_deck.py --deck $OUT/deck/defense.tex --inventory $OUT/inventory.json --plan $OUT/slide_plan.yaml --json`                        | `references/quality-gate.md`                                                           |
-| `preview` | 逐页 PNG 与带页码的总览图，供目视检查                       | `python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/render_preview.py --pdf $OUT/deck/defense.pdf --out $OUT/deck/preview --cols 4`                                                       | `references/quality-gate.md`（预览与目视检查）                                         |
+| `extract` | 只读提取元数据、章节树与章角色建议、图表、公式、成果与结论条目 | `python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/extract_thesis.py --thesis $THESIS --out $OUT/inventory.json --json`                                                                  | `references/plan-schema.md`                                                            |
+| `plan`    | 按时长与阶段生成规划骨架；填写后输出串读大纲                 | `python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/plan_deck.py --inventory $OUT/inventory.json --out $OUT/slide_plan.yaml --minutes 40 --stage predefense --theme generic`            | `references/defense-framework.md`、`references/time-budget.md`、`references/content-rules.md` |
+| `build`   | 校验规划，渲染答辩稿、讲稿与主题，并编译                   | `python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/build_deck.py --plan $OUT/slide_plan.yaml --inventory $OUT/inventory.json --out $OUT/deck --compile`                                   | `references/slide-layouts.md`、`references/visual-spec.md`、`references/speaker-notes.md` |
+| `check`   | D-* 质量门：结构、图、源文本、密度、时长、讲稿、编译         | `python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/check_deck.py --deck $OUT/deck/defense.tex --inventory $OUT/inventory.json --plan $OUT/slide_plan.yaml --json`                        | `references/quality-gate.md`                                                           |
+| `preview` | 逐页 PNG 与带页码的总览图，供目视检查                       | `python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/render_preview.py --pdf $OUT/deck/defense.pdf --out $OUT/deck/preview --cols 4`                                                       | `references/quality-gate.md`（预览与目视检查）                                         |
 
-串读大纲：`python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py --plan $OUT/slide_plan.yaml --outline`。
+串读大纲：`python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/plan_deck.py --plan $OUT/slide_plan.yaml --outline`。
 主文件有多个候选（例如正式版与盲审版并存）时，`extract` 加 `--main document.tex`。重建已有输出时 `build` 加 `--force`；
 `--logo PATH` 覆盖规划与清单中的校徽。
 

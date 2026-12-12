@@ -5,10 +5,10 @@
 ## 流水线
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/extract_thesis.py --thesis <THESIS_REPO> --out inventory.json [--main FILE] [--json]
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py --inventory inventory.json --out slide_plan.yaml [--minutes 40] [--stage predefense|defense] [--theme yanshan|generic]
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py --plan slide_plan.yaml --outline
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/build_deck.py --plan slide_plan.yaml --inventory inventory.json --out DIR [--logo PATH] [--force] [--compile]
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/extract_thesis.py --thesis <THESIS_REPO> --out inventory.json [--main FILE] [--json]
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/plan_deck.py --inventory inventory.json --out slide_plan.yaml [--minutes 40] [--stage predefense|defense] [--theme yanshan|generic]
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/plan_deck.py --plan slide_plan.yaml --outline
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/build_deck.py --plan slide_plan.yaml --inventory inventory.json --out DIR [--logo PATH] [--force] [--compile]
 ```
 
 1. `extract_thesis.py` 只读论文仓库，写出清单。

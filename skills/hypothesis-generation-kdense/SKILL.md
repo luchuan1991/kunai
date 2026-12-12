@@ -178,7 +178,7 @@ For every construct record:
 Do not treat a convenient proxy as the construct itself. Validate with:
 
 ```bash
-python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/check_operationalization.py local-operationalization.json
+python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/check_operationalization.py local-operationalization.json
 ```
 
 ### 9. Match design and analysis to the claim
@@ -247,13 +247,13 @@ All CLIs are bounded, dependency-free, local, deterministic, and non-scoring:
 
 | Task | Asset | Command |
 |---|---|---|
-| Hypothesis-record schema | `assets/hypothesis_record_template.json` | `python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/validate_hypothesis_schema.py record.json` |
-| Measurement checklist | `assets/operationalization_template.json` | `python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/check_operationalization.py checklist.json` |
-| Prediction/rival matrix | `assets/prediction_rival_matrix_template.csv` | `python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/validate_prediction_matrix.py matrix.csv` |
-| Claim-language lint | Annotated Markdown | `python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/lint_causal_claims.py draft.md` |
-| Falsification/controls | `assets/falsification_controls_template.json` | `python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/check_falsification_controls.py controls.json` |
-| Evidence/source audit | `assets/evidence_ledger_template.csv` + `assets/search_boundary_template.json` | `python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/audit_evidence_ledger.py ledger.csv boundary.json` |
-| Preregistration scaffold | `assets/preregistration_scaffold_template.md` | `python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/generate_preregistration_scaffold.py record.json -o preregistration.md` |
+| Hypothesis-record schema | `assets/hypothesis_record_template.json` | `python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/validate_hypothesis_schema.py record.json` |
+| Measurement checklist | `assets/operationalization_template.json` | `python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/check_operationalization.py checklist.json` |
+| Prediction/rival matrix | `assets/prediction_rival_matrix_template.csv` | `python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/validate_prediction_matrix.py matrix.csv` |
+| Claim-language lint | Annotated Markdown | `python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/lint_causal_claims.py draft.md` |
+| Falsification/controls | `assets/falsification_controls_template.json` | `python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/check_falsification_controls.py controls.json` |
+| Evidence/source audit | `assets/evidence_ledger_template.csv` + `assets/search_boundary_template.json` | `python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/audit_evidence_ledger.py ledger.csv boundary.json` |
+| Preregistration scaffold | `assets/preregistration_scaffold_template.md` | `python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/generate_preregistration_scaffold.py record.json -o preregistration.md` |
 
 Exit codes are `0` for structurally valid output, `1` for completed validation with errors, and `2` for malformed/unsafe input. Reports validate declarations and internal consistency only; they do not verify scientific truth or choose a hypothesis. Full schemas are in `references/tool_reference.md`.
 

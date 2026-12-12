@@ -44,7 +44,7 @@
 安装命令（本地 CPU）：
 
 ```powershell
-cd D:\kunai\BaiduSyncdisk\webapp
+cd D:\kunai\kunai\webapp
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -U pip
 .venv\Scripts\python.exe -m pip install -e ".[stat,ml,imaging]"

@@ -5,8 +5,8 @@
 ## 用法
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/check_deck.py --deck DIR/defense.tex --inventory inventory.json [--plan slide_plan.yaml] [--log DIR/defense.log] [--minutes 40] [--json]
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/render_preview.py --pdf DIR/defense.pdf --out DIR/preview [--dpi 110] [--cols 4]
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/check_deck.py --deck DIR/defense.tex --inventory inventory.json [--plan slide_plan.yaml] [--log DIR/defense.log] [--minutes 40] [--json]
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/render_preview.py --pdf DIR/defense.pdf --out DIR/preview [--dpi 110] [--cols 4]
 ```
 
 - `check_deck.py` 读取答辩稿、同目录的 `notes.md` 与 `defense.log`、清单与论文源文件，不写文件。

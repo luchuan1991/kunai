@@ -11,10 +11,10 @@
 # B. 服务器定时拉（需要中转仓）
 #    代码先 push 到 GitHub 私有库，服务器每天 git pull 再重启。
 #    优点：本机可以关机。
-#    缺点：多一步提交；本项目把 BaiduSyncdisk 当工作区，git 历史可能不干净。
+#    缺点：多一步提交（仓库已于 2026-12-12 移出同步盘并纳入 git，此项不再是障碍）。
 #
 # 这里实现 A。配 Windows 任务计划：
-#   schtasks /create /tn "kunai 每日上云" /tr "bash D:\kunai\BaiduSyncdisk\scripts\deploy\auto-push.sh root@IP" /sc daily /st 08:00
+#   schtasks /create /tn "kunai 每日上云" /tr "bash D:\kunai\kunai\scripts\deploy\auto-push.sh root@IP" /sc daily /st 08:00
 
 set -uo pipefail
 

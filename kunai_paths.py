@@ -38,7 +38,7 @@ def local_root() -> Path:
     """返回不参与网盘同步的大文件根目录。
 
     可用 KUNAI_LOCAL_DIR 覆盖，默认取仓库根的同级目录 ``_local``
-    （仓库在 D:/kunai/BaiduSyncdisk 时即 D:/kunai/_local）。
+    （仓库在 D:/kunai/kunai 时即 D:/kunai/_local）。
     影像数据集、预训练权重这类可重新下载的大文件放这里，不进网盘。
     """
     env = os.getenv("KUNAI_LOCAL_DIR", "").strip()

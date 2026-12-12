@@ -10,10 +10,22 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
 import argparse
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from scipy import stats
+
+
+def _kunai_data() -> Path:
+    """仓库 data 目录：向上找 kunai_paths.py，交给 data_dir()（尊重 KUNAI_DATA_DIR）。"""
+    for p in Path(__file__).resolve().parents:
+        if (p / "kunai_paths.py").is_file():
+            if str(p) not in sys.path:
+                sys.path.insert(0, str(p))
+            from kunai_paths import data_dir
+            return data_dir()
+    return Path.cwd() / "data"
 
 
 def generate_table1(data, group_col, continuous=None, categorical=None, output="table1.xlsx"):
@@ -113,7 +125,7 @@ if __name__ == "__main__":
         print("Loading survival data for demonstration...")
         try:
             # Try to load real data from zcode if available
-            survival_data = pd.read_csv("E:/kunai/data/structured/survival.csv")
+            survival_data = pd.read_csv(_kunai_data() / "structured" / "survival.csv")
 
             # Select appropriate columns for demonstration
             demo_data = survival_data[['chemotherapy', 'age', 'BMI', 'gender', 'result']].dropna()

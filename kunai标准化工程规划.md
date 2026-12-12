@@ -269,15 +269,25 @@ kunai 的**功能密度**已经很高（106 种统计方法、217 张图、17 �
 - [x] 用 robocopy 复制到 `D:\kunai\kunai`：89,865 个文件、6.6 GB；排除 `.venv*`、`node_modules`、`__pycache__`、`.pytest_cache`、`desktop.ini`，不跟随 junction
 - [x] 抽查 5 个关键文件哈希一致；`.git` 的 18 个文件完整复制
 - [x] 复制失败的 33 个目录全是「拒绝访问」的 pytest 临时目录（`_archive\cleanup_20261129\_pytest_tmp\*`、`var\_pt_old_*`），不是源码，不补
-- [ ] 旧副本 `D:\kunai\BaiduSyncdisk` **仍保留**，百度网盘仍在同步它。确认新副本可用后再由你决定删除或改为只读归档
-- [ ] 正在安装的 venv 是从旧位置以 editable 方式装的，`kunai-webapp` 指向旧的 `webapp`；装完后从新位置重跑一次 `env\setup_env.ps1 -VenvDir D:\kunai\_nosync\venv`（复用 venv，只重新登记 editable 与就绪标记）
-- [ ] 残留的 `BaiduSyncdisk` 字面量：`skills/latex-defense-zh/scripts/*.py` 用法注释、`scripts/deploy/auto-push.sh`、`kunai_paths.py` 注释，属文档性质，W2 统一改为相对写法
+- [x] 旧副本 `D:\kunai\BaiduSyncdisk` 已移入回收站（百度网盘先断开同步，云端保留）；删前核对：多出的只有一份日志和账号库的 WAL/SHM，32 张表行数一致
+- [x] venv 的 editable 安装已指向 `D:\kunai\kunai\webapp`
+- [x] 残留的 `BaiduSyncdisk` 字面量已在 W2 清理（见下）
 
 **新发现**：`.git` 里没有任何对象（`objects/` 为空，无 `index`），即仓库**从未提交过**。第七节「每阶段打 tag、回滚到上一个 tag」目前无从做起；`git fsck` 验收也无意义。W1 需要补：装 git → 首次提交作为基线。
 
+### W2 本轮改动（2026-12-12）
+
+- [x] `tools/check_paths.py`：ERROR 从 8 条清零（WARN 288 条为 `_KP` 兼容写法与 `scripts/` 批处理，按设计保留）
+  - `packages/kunairuntime`：两处文档示例改为不含盘符的写法
+  - `packages/medstat` 下 6 个文件：`E:/kunai/...` 字面量改为向上查找 `kunai_paths.py` 再取 `data_dir()`（尊重 `KUNAI_DATA_DIR`）；冒烟测试 `load_data` 读到 `data/clinical/clinical.csv` 237 行
+- [x] 旧根 `D:/kunai/BaiduSyncdisk` 字面量：`skills/latex-defense-zh/scripts/` 6 个脚本的用法注释改为仓库相对路径；43 个受跟踪的 `.md` 共 84 处改为 `D:/kunai/kunai`；`kunai_paths.py` 注释与 `scripts/deploy/auto-push.sh` 同步更新
+  - 不改：`_data/_outputs/runs/*/summary.md`（运行产物、被忽略）；`webapp/app/ticket_files.py`、`webapp/static/assets/pages_work.js` 里的注释是在描述当年踩过的坑，保留原样
+- [x] 临时散件移到 `D:\kunai\_nosync\stray\`（未删除）：`webapp/dbg_ticks_tmp.js`、`webapp/tmp_manifest.json`、`webapp/tmp_manifest_final.json`、根目录 `-w`（内容是一条 404 响应）
+- [x] 保留 `webapp/gap_console.py`、`webapp/worker_agent.py`、`compute.py`：都有代码或测试在引用
+- [x] 运行产物目录（`var`、`output`、`outputs`、`_data`、`_backup`、`_archive`、`figures`、`data`、`webapp/var`）均已被 `.gitignore` 覆盖，受跟踪文件数为 0；`tmp_edge_profile2` `tmp_fig` `tmp_hz` 已不存在
+
 ### 待放行
 
-- [ ] 删除旧副本 `D:\kunai\BaiduSyncdisk`：用户已决定「只删本地、保留云端」，需先在百度网盘客户端暂停同步或移出同步列表，再删
 - [ ] git 提交身份目前是占位值（`Kun Zou <kunzou@localhost.invalid>`），推送到远程前要改成真实邮箱
 - [ ] 第二个嵌套仓库 `_data/_orig_src/.git`：`_data/` 已被忽略，未进提交；是否保留待定
 

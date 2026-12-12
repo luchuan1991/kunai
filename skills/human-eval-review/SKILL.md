@@ -82,7 +82,7 @@ items + questions. The fluent builder is usually the most direct:
 
 ```python
 import os, sys
-sys.path.insert(0, os.path.expanduser("D:/kunai/BaiduSyncdisk/skills/human-eval-review/scripts"))
+sys.path.insert(0, os.path.expanduser("D:/kunai/kunai/skills/human-eval-review/scripts"))
 from review_builder import ReviewBuilder
 
 rb = ReviewBuilder(
@@ -126,7 +126,7 @@ item.add_question(type="text", placeholder="Enter the corrected transcription", 
 `rb.save_html("review.html")` — or, if you assembled a data dict / JSON file instead:
 
 ```bash
-python3 D:/kunai/BaiduSyncdisk/skills/human-eval-review/scripts/review_builder.py data.json -o review.html
+python3 D:/kunai/kunai/skills/human-eval-review/scripts/review_builder.py data.json -o review.html
 ```
 
 where `data.json` is `{"config": {...}, "items": [...]}` (get this shape from `rb.to_dict()` /
@@ -196,7 +196,7 @@ type-specific answer. Use it to build gold labels, compute agreement, or feed th
 
 ## Resources
 
-- `D:/kunai/BaiduSyncdisk/skills/human-eval-review/scripts/review_builder.py` — zero-dependency Python builder + CLI.
+- `D:/kunai/kunai/skills/human-eval-review/scripts/review_builder.py` — zero-dependency Python builder + CLI.
 - `scripts/template.html` — the HTML/CSS/JS template (edit only to change look or behavior for
   *all* reviews; per-task changes go in the data).
 - `references/review_format.md` — complete data schema, every field, theming variables, and the

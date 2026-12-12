@@ -183,7 +183,7 @@ sudo apt update && sudo apt upgrade -y
 sudo apt install -y python3.12 python3.12-venv git nginx ufw build-essential
 
 # 2. 上传代码（排除 Windows 的 .venv 与本地测试数据）
-cd /d/kunai/BaiduSyncdisk
+cd /d/kunai/kunai
 tar --exclude='webapp/.venv' --exclude='webapp/var' --exclude='**/__pycache__' \
     -czf /tmp/kunai.tgz webapp skills packages data
 scp /tmp/kunai.tgz kunai@<公网IP>:/tmp/
@@ -299,7 +299,7 @@ sudo ufw enable
 
 ```bash
 # 在你本机（Git Bash / PowerShell）执行，把代码打包上传
-cd /d/kunai/BaiduSyncdisk
+cd /d/kunai/kunai
 tar --exclude='webapp/.venv' --exclude='webapp/var' --exclude='**/__pycache__' \
     --exclude='**/.git' -czf /tmp/kunai.tgz webapp skills packages data
 

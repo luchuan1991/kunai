@@ -16,7 +16,7 @@ of the plotting script:
 
 ```python
 import os, sys
-sys.path.insert(0, os.path.expanduser("D:/kunai/BaiduSyncdisk/skills/figure-style"))
+sys.path.insert(0, os.path.expanduser("D:/kunai/kunai/skills/figure-style"))
 from kernel import (apply_figure_style, focal_palette, bar_with_points, strip_with_median,
                     end_of_line_labels, panel_letter, set_frame, panel_crops, goodness_arrow)
 ```

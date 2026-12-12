@@ -9,7 +9,7 @@ D-* findings. It does not write files.
 Codes, criteria, thresholds, and fixes: references/quality-gate.md.
 
 Usage:
-    python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/check_deck.py --deck DIR/defense.tex \
+    python3 -B skills/latex-defense-zh/scripts/check_deck.py --deck DIR/defense.tex \
         --inventory inventory.json [--plan slide_plan.yaml] [--log DIR/defense.log] \
         [--minutes 40] [--json]
 

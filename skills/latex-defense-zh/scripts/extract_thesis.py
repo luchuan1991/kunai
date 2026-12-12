@@ -10,7 +10,7 @@ preamble macros, and the logo candidate. The script never writes into the thesis
 Field details: references/plan-schema.md.
 
 Usage:
-    python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/extract_thesis.py --thesis DIR [--main FILE] \
+    python3 -B skills/latex-defense-zh/scripts/extract_thesis.py --thesis DIR [--main FILE] \
         --out inventory.json [--json]
 
 Exit codes: 0 success (warnings allowed); 2 main file missing or ambiguous.

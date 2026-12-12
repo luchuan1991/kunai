@@ -11,7 +11,7 @@
 | Molscrub | `pip install molscrub` | `scrub.py`, for SMILES → 3D with protonation; not in the ClawsGO cloud environment, which uses the RDKit route in ligand-preparation.md |
 | AutoGrid4 | AutoDock Suite / ADFR Suite | Only needed for `--scoring ad4` |
 
-`python3 D:/kunai/BaiduSyncdisk/skills/molecular-docking/scripts/dock_batch.py check` reports what is present.
+`python3 D:/kunai/kunai/skills/molecular-docking/scripts/dock_batch.py check` reports what is present.
 
 The Python bindings mirror the CLI. In the ClawsGO cloud environment they live in the `docking`
 conda environment: save the snippet as `dock.py` and run `conda-run docking python dock.py`.

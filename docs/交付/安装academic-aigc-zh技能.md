@@ -26,7 +26,7 @@
 ## 二、你补齐后，一条命令搞定
 
 ```bash
-cd /d/kunai/BaiduSyncdisk
+cd /d/kunai/kunai
 
 # 只检查（不动任何文件）
 python scripts/build_skill_pack.py --src "C:/Users/rd14-stu122/Downloads" --check

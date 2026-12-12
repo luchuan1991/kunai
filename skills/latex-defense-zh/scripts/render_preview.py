@@ -10,7 +10,7 @@ directory. It does not delete other files.
 Visual checklist: references/quality-gate.md.
 
 Usage:
-    python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/render_preview.py --pdf DIR/defense.pdf \
+    python3 -B skills/latex-defense-zh/scripts/render_preview.py --pdf DIR/defense.pdf \
         --out DIR/preview [--dpi 110] [--cols 4]
 
 Exit codes: 0 done; 2 input error; 3 PyMuPDF is not installed.

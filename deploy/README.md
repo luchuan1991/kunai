@@ -31,7 +31,7 @@
 
 ```bash
 # 本地打包（排除虚拟环境和大文件）
-cd D:/kunai/BaiduSyncdisk
+cd D:/kunai/kunai
 tar --exclude='.venv*' --exclude='__pycache__' --exclude='.git' \
     -czf kunai.tar.gz .
 scp kunai.tar.gz root@<你的公网IP>:/tmp/

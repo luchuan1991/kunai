@@ -195,7 +195,7 @@ Share the maximum responsibly permitted, not the maximum technically possible. U
 Generate a local draft only after the hypothesis record validates:
 
 ```bash
-python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/generate_preregistration_scaffold.py \
+python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/generate_preregistration_scaffold.py \
   local-hypothesis-record.json \
   -o local-preregistration.md
 ```

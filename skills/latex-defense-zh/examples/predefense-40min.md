@@ -9,7 +9,7 @@
 ## 1. 提取与检查点 1
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/extract_thesis.py --thesis mini-thesis --out defense-work/inventory.json --json
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/extract_thesis.py --thesis mini-thesis --out defense-work/inventory.json --json
 ```
 
 输出摘要（退出码 0）：章 7、图 17、表 5、公式 7、算法 1、成果 4、贡献 3、展望 2；告警 `W-MAIN`：
@@ -30,7 +30,7 @@ python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/extract_thesis
 ## 2. 规划骨架与填写
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py --inventory defense-work/inventory.json --out defense-work/slide_plan.yaml --minutes 40 --stage predefense --theme yanshan
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/plan_deck.py --inventory defense-work/inventory.json --out defense-work/slide_plan.yaml --minutes 40 --stage predefense --theme yanshan
 ```
 
 输出：帧数 54，内容页数 45，占位符 279。LLM 按 `references/content-rules.md` 逐帧填写 `〔待填写〕`。一帧填写后的样子：
@@ -60,7 +60,7 @@ python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py -
 ## 3. 串读与检查点 2
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py --plan defense-work/slide_plan.yaml --outline
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/plan_deck.py --plan defense-work/slide_plan.yaml --outline
 ```
 
 ```text
@@ -76,8 +76,8 @@ python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py -
 ## 4. 构建、检查与修复
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/build_deck.py --plan defense-work/slide_plan.yaml --inventory defense-work/inventory.json --out defense-work/deck --compile
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/check_deck.py --deck defense-work/deck/defense.tex --inventory defense-work/inventory.json --plan defense-work/slide_plan.yaml
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/build_deck.py --plan defense-work/slide_plan.yaml --inventory defense-work/inventory.json --out defense-work/deck --compile
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/check_deck.py --deck defense-work/deck/defense.tex --inventory defense-work/inventory.json --plan defense-work/slide_plan.yaml
 ```
 
 第一轮检查常见结果是讲稿偏短（输出节选，行号与计数随规划变化）：
@@ -92,7 +92,7 @@ python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/check_deck.py 
 ## 5. 预览与检查点 3
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/render_preview.py --pdf defense-work/deck/defense.pdf --out defense-work/deck/preview
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/render_preview.py --pdf defense-work/deck/defense.pdf --out defense-work/deck/preview
 ```
 
 逐页看 `contact-sheet.png`：章前目录高亮当前章；子图网格三幅子图都显示；强调色每页不超过 3 处；页脚不遮挡正文。

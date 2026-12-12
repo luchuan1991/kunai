@@ -10,10 +10,10 @@ line per frame so that the takeaway sentences can be read in page order.
 Field details: references/plan-schema.md.
 
 Usage:
-    python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py --inventory inventory.json \
+    python3 -B skills/latex-defense-zh/scripts/plan_deck.py --inventory inventory.json \
         --out slide_plan.yaml [--minutes 40] [--stage predefense|defense] \
         [--theme yanshan|generic]
-    python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py --plan slide_plan.yaml --outline
+    python3 -B skills/latex-defense-zh/scripts/plan_deck.py --plan slide_plan.yaml --outline
 
 Exit codes: 0 success; 2 argument or input error.
 """

@@ -10,7 +10,7 @@ D-DENSITY（过密）、D-NUM-SRC（论文外数字）、D-OVERFLOW-V（纵向�
 ## 1. 检查结果
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/check_deck.py --deck defense-work/deck/defense.tex --inventory defense-work/inventory.json --plan defense-work/slide_plan.yaml
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/check_deck.py --deck defense-work/deck/defense.tex --inventory defense-work/inventory.json --plan defense-work/slide_plan.yaml
 ```
 
 ```text
@@ -38,8 +38,8 @@ python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/check_deck.py 
 ## 3. 重建与复查
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/build_deck.py --plan defense-work/slide_plan.yaml --inventory defense-work/inventory.json --out defense-work/deck --force --compile
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/check_deck.py --deck defense-work/deck/defense.tex --inventory defense-work/inventory.json --plan defense-work/slide_plan.yaml
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/build_deck.py --plan defense-work/slide_plan.yaml --inventory defense-work/inventory.json --out defense-work/deck --force --compile
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/check_deck.py --deck defense-work/deck/defense.tex --inventory defense-work/inventory.json --plan defense-work/slide_plan.yaml
 ```
 
 ```text

@@ -69,7 +69,7 @@ molecules on top. Rank with ligand efficiency alongside; the parser computes it.
 
 ```bash
 # 1. box, from the co-crystal ligand of a holo structure
-python3 D:/kunai/BaiduSyncdisk/skills/molecular-docking/scripts/make_box.py 1iep.cif \
+python3 D:/kunai/kunai/skills/molecular-docking/scripts/make_box.py 1iep.cif \
     --reference-ligand STI --out box.txt --box-pdb box.pdb
 
 # 2. receptor and ligand PDBQT (Meeko, external)
@@ -79,12 +79,12 @@ obabel ligands.smi -O ligands_ph.smi -p 7.4
 # then 3D with RDKit (references/ligand-preparation.md) -> ligands_3d.sdf, one file for the library
 
 # 3. dock (a multi-molecule SDF is split and every molecule is prepared and docked)
-python3 D:/kunai/BaiduSyncdisk/skills/molecular-docking/scripts/dock_batch.py run \
+python3 D:/kunai/kunai/skills/molecular-docking/scripts/dock_batch.py run \
     --receptor receptor.pdbqt --config box.txt --ligands ligands_3d.sdf \
     --exhaustiveness 32 --seed 42 --workers 2 --out-dir docking/
 
 # 4. read the results, with the sanity checks
-python3 D:/kunai/BaiduSyncdisk/skills/molecular-docking/scripts/parse_vina_output.py docking/*_out.pdbqt \
+python3 D:/kunai/kunai/skills/molecular-docking/scripts/parse_vina_output.py docking/*_out.pdbqt \
     --config box.txt --summary
 ```
 
@@ -99,11 +99,11 @@ result.
 
 ```bash
 # see what is bound before choosing
-python3 D:/kunai/BaiduSyncdisk/skills/molecular-docking/scripts/make_box.py 1iep.cif --list-ligands
+python3 D:/kunai/kunai/skills/molecular-docking/scripts/make_box.py 1iep.cif --list-ligands
 # component  chain  resseq  atoms
 # STI        A      201     37
 
-python3 D:/kunai/BaiduSyncdisk/skills/molecular-docking/scripts/make_box.py 1iep.cif --reference-ligand STI
+python3 D:/kunai/kunai/skills/molecular-docking/scripts/make_box.py 1iep.cif --reference-ligand STI
 # center_x = 15.190   size_x = 18.664
 # center_y = 53.903   size_y = 26.739
 # center_z = 16.917   size_z = 23.526
@@ -122,7 +122,7 @@ takes ten seconds and catches the coordinate mix-ups that produce a whole campai
 ## Reading results, including the failure flags
 
 ```bash
-python3 D:/kunai/BaiduSyncdisk/skills/molecular-docking/scripts/parse_vina_output.py out.pdbqt --config box.txt
+python3 D:/kunai/kunai/skills/molecular-docking/scripts/parse_vina_output.py out.pdbqt --config box.txt
 ```
 
 ```

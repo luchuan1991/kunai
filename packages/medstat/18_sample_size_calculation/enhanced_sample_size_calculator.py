@@ -1,10 +1,22 @@
 import math
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
+
+
+def _kunai_data() -> Path:
+    """仓库 data 目录：向上找 kunai_paths.py，交给 data_dir()（尊重 KUNAI_DATA_DIR）。"""
+    for p in Path(__file__).resolve().parents:
+        if (p / "kunai_paths.py").is_file():
+            if str(p) not in sys.path:
+                sys.path.insert(0, str(p))
+            from kunai_paths import data_dir
+            return data_dir()
+    return Path.cwd() / "data"
 
 
 def two_proportions(p1: float, p2: float, alpha: float = 0.05, power: float = 0.80, ratio: float = 1.0) -> dict:
@@ -278,7 +290,7 @@ def analyze_clinical_data():
     base_paths = [
         './vscode/zcode/data/',
         '../zcode/data/',
-        'E:/kunai/data/',
+        str(_kunai_data()) + '/',
         './data/',
     ]
 

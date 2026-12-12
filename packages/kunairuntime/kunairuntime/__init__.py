@@ -21,7 +21,7 @@
 
     from kunairuntime import Runtime, Task
 
-    rt = Runtime(root="D:/kunai")
+    rt = Runtime(root=".")        # 或设环境变量 KUNAI_RUNTIME_HOME
     g = rt.graph([Task("clean", "python", "scripts/clean.py"),
                   Task("model", "python", "scripts/model.py", depends=["clean"])])
     rt.loop.run(g, run_id="demo")

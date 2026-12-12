@@ -11,7 +11,7 @@ inventory source text. The script escapes all plain text fields.
 Field and transformation rules: references/plan-schema.md.
 
 Usage:
-    python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/build_deck.py --plan slide_plan.yaml \
+    python3 -B skills/latex-defense-zh/scripts/build_deck.py --plan slide_plan.yaml \
         --inventory inventory.json --out DIR [--logo PATH] [--force] [--compile]
 
 Exit codes: 0 success; 2 input error; 4 an output file exists and --force is

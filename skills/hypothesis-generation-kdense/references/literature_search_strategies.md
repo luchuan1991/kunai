@@ -146,7 +146,7 @@ Complete `assets/evidence_ledger_template.csv` with one row per source:
 The audit validates structure and links only:
 
 ```bash
-python3 D:/kunai/BaiduSyncdisk/skills/hypothesis-generation-kdense/scripts/audit_evidence_ledger.py \
+python3 D:/kunai/kunai/skills/hypothesis-generation-kdense/scripts/audit_evidence_ledger.py \
   local-evidence-ledger.csv \
   local-search-boundary.json \
   --record local-hypothesis-record.json

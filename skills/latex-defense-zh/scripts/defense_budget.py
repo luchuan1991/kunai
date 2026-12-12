@@ -6,7 +6,7 @@ Implements the formula in references/time-budget.md. plan_deck.py and the
 quality gate share this module.
 
 Usage:
-    python -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/defense_budget.py \
+    python -B skills/latex-defense-zh/scripts/defense_budget.py \
         --roles intro,foundation,research,research,research,application,conclusion \
         [--minutes 40] [--stage predefense|defense]
 """

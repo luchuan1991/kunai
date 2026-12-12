@@ -104,7 +104,7 @@ tautomers wrong.
 
 ```bash
 # library_3d.sdf from the obabel + RDKit route above; --workers at most the number of cores
-python3 D:/kunai/BaiduSyncdisk/skills/molecular-docking/scripts/dock_batch.py run --receptor rec.pdbqt \
+python3 D:/kunai/kunai/skills/molecular-docking/scripts/dock_batch.py run --receptor rec.pdbqt \
     --config box.txt --ligands library_3d.sdf --workers 2 --exhaustiveness 32 --seed 42
 ```
 

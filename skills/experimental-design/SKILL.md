@@ -89,7 +89,7 @@ Detailed guidance per branch:
 ## Generating the design
 
 Two scripts produce ready-to-use, reproducible layouts. Work in the user's working
-directory and import them after `sys.path.insert(0, os.path.expanduser("D:/kunai/BaiduSyncdisk/skills/experimental-design/scripts"))`. Seeds support reproducible layouts
+directory and import them after `sys.path.insert(0, os.path.expanduser("D:/kunai/kunai/skills/experimental-design/scripts"))`. Seeds support reproducible layouts
 within the recorded software environment.
 The default seed is for demonstrations; choose and securely record a study-specific
 seed for a real allocation. These helpers do not implement an enrollment system

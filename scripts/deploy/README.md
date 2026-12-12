@@ -12,7 +12,7 @@
 ## 最短路径
 
 ```bash
-cd /d/kunai/BaiduSyncdisk
+cd /d/kunai/kunai
 
 # 1. 配免密（只需一次）
 ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
@@ -80,7 +80,7 @@ ssh root@IP 'cd /srv/kunai && venv/bin/pip install -r requirements-cpu.txt'
 ```bash
 # Windows 任务计划，每天早上 8 点
 schtasks /create /tn "kunai 每日上云" /sc daily /st 08:00 ^
-  /tr "bash D:\kunai\BaiduSyncdisk\scripts\deploy\auto-push.sh root@你的服务器IP"
+  /tr "bash D:\kunai\kunai\scripts\deploy\auto-push.sh root@你的服务器IP"
 
 # 立即看会不会执行（不实际推送）
 schtasks /run /tn "kunai 每日上云"

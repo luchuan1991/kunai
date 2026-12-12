@@ -14,13 +14,24 @@ sys.path.insert(0, str(Path(__file__).parent / "src"))
 from three_line_table_generator import ThreeLineTableGenerator
 
 
+def _kunai_data() -> Path:
+    """仓库 data 目录：向上找 kunai_paths.py，交给 data_dir()（尊重 KUNAI_DATA_DIR）。"""
+    for p in Path(__file__).resolve().parents:
+        if (p / "kunai_paths.py").is_file():
+            if str(p) not in sys.path:
+                sys.path.insert(0, str(p))
+            from kunai_paths import data_dir
+            return data_dir()
+    return Path.cwd() / "data"
+
+
 def main():
     print("=" * 80)
     print("THREE-LINE TABLE GENERATOR - ZCODE CLINICAL DATA ANALYSIS")
     print("=" * 80)
 
     # Path to zcode data
-    data_dir = Path("E:/kunai/data/structured")
+    data_dir = _kunai_data() / "structured"
     print(f"Data directory: {data_dir}")
 
     # Available clinical datasets

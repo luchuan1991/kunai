@@ -9,8 +9,8 @@
 ## 1. 生成规划
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/extract_thesis.py --thesis mini-thesis --out defense-work/inventory.json
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py --inventory defense-work/inventory.json --out defense-work/slide_plan.yaml --minutes 30 --stage defense --theme generic
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/extract_thesis.py --thesis mini-thesis --out defense-work/inventory.json
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/plan_deck.py --inventory defense-work/inventory.json --out defense-work/slide_plan.yaml --minutes 30 --stage defense --theme generic
 ```
 
 输出：帧数 45，内容页数 36。与 40 分钟预答辩相比：
@@ -44,8 +44,8 @@ python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/plan_deck.py -
 ## 3. 构建与检查
 
 ```bash
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/build_deck.py --plan defense-work/slide_plan.yaml --inventory defense-work/inventory.json --out defense-work/deck --compile
-python3 -B D:/kunai/BaiduSyncdisk/skills/latex-defense-zh/scripts/check_deck.py --deck defense-work/deck/defense.tex --inventory defense-work/inventory.json --plan defense-work/slide_plan.yaml --json
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/build_deck.py --plan defense-work/slide_plan.yaml --inventory defense-work/inventory.json --out defense-work/deck --compile
+python3 -B D:/kunai/kunai/skills/latex-defense-zh/scripts/check_deck.py --deck defense-work/deck/defense.tex --inventory defense-work/inventory.json --plan defense-work/slide_plan.yaml --json
 ```
 
 `--json` 的 `summary` 为 `{"Critical": 0, "Major": 0, "Minor": 0, "Info": 0}` 后进入预览。
