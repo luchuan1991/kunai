@@ -117,20 +117,3 @@ def test_coerce_union_annotation_keeps_list():
     assert _coerce("收缩压_基线", "str | list[str]") == "收缩压_基线"
     # list[float] 不受影响
     assert _coerce(["1", "2"], "list[float]") == [1.0, 2.0]
-
-
-def test_coerce_union_annotation_keeps_list():
-    """``str | list[str]`` 这种联合注解：列表不能被 str() 成 "['a']" 当列名用。
-
-    真实症状：临床试验差值分析的 baseline 是多选下拉，传进来的是列表，
-    但注解以 "str" 开头 -> 走 str 分支 -> 变成字符串 "['收缩压_基线']"，
-    报「缺少必需列：["['收缩压_基线']"]」，完全看不出是类型转换的问题。
-    """
-    from kunai_std.cap_driver import _coerce
-
-    assert _coerce(["收缩压_基线"], "str | list[str]") == ["收缩压_基线"]
-    assert _coerce(["a", "b"], "str | list[str]") == ["a", "b"]
-    # 单个字符串仍原样交给函数（函数自己 df[列名]）
-    assert _coerce("收缩压_基线", "str | list[str]") == "收缩压_基线"
-    # list[float] 不受影响
-    assert _coerce(["1", "2"], "list[float]") == [1.0, 2.0]

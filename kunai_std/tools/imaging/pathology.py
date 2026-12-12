@@ -263,8 +263,6 @@ def gen_feature_cluster(input_dir: str, output_dir: str, n_clusters: int = 3,
     from sklearn.decomposition import PCA
 
     xy = PCA(n_components=2, random_state=42).fit_transform(Xs)
-    import matplotlib.pyplot as plt
-
     plt = __import__("kunai_std.core.io", fromlist=["style"]).style()
     fig, ax = plt.subplots(figsize=(5.2, 4.2))
     for k in range(int(n_clusters)):

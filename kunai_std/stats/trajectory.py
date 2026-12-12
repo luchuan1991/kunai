@@ -311,18 +311,18 @@ def trajectory_lcga(
         ax.set_xlabel("时间")
         ax.set_ylabel(y)
         ax.set_xlabel("时间（随访）")
-        ax.set_title(f"轨迹分组（k={best['k']}，BIC={best['bic']:.1f}，AvePP={best["avepp"]:.2f}）")
+        ax.set_title(f"轨迹分组（k={best['k']}，BIC={best['bic']:.1f}，AvePP={best['avepp']:.2f}）")
         ax.legend(frameon=False)
         res.add_figure(fig, "trajectory_plot")
         plt.close(fig)
 
     res.add_text(
         f"在 k={k_range[0]}–{k_range[1]} 中按 BIC 选中 {best['k']} 组"
-        f"（BIC={best['bic']:.1f}，熵={best['entropy']:.2f}，AvePP={best["avepp"]:.2f}）。"
+        f"（BIC={best['bic']:.1f}，熵={best['entropy']:.2f}，AvePP={best['avepp']:.2f}）。"
     )
     if fallback is not None:
         res.warn(
-            f"k={fallback['k']} 的 BIC 更低但 AvePP 仅 {fallback["avepp"]:.2f}（<0.6），"
+            f"k={fallback['k']} 的 BIC 更低但 AvePP 仅 {fallback['avepp']:.2f}（<0.6），"
             f"分组不够清晰，已改用 k={best['k']}；建议增加样本或减少组数再试"
         )
     if best["min_share"] < min_share:

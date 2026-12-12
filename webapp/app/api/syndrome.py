@@ -14,11 +14,12 @@ import sys
 from typing import List, Optional
 
 import pandas as pd
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .. import syndrome_latent
 from ..analysis_service import load_upload
+from ..auth_dep import current_user
 from ..config import package_paths
 
 for _p in package_paths():
@@ -173,8 +174,8 @@ class CorrectRequest(BaseModel):
     grid_steps: int = Field(default=3, ge=0, le=5, description=">0 时另做 Se/Sp 网格敏感性分析")
 
 
-def _pick_labels(req: LatentRequest) -> pd.DataFrame:
-    df = load_upload(req.file_id, _uid_of(user))
+def _pick_labels(req: LatentRequest, uid: int) -> pd.DataFrame:
+    df = load_upload(req.file_id, uid)
     missing = [c for c in req.raters if c not in df.columns]
     if missing:
         raise HTTPException(400, f"这些列不在数据里：{missing}；可选列：{list(df.columns)[:20]}")
@@ -186,7 +187,7 @@ def _pick_labels(req: LatentRequest) -> pd.DataFrame:
 
 
 @router.post("/latent")
-async def api_latent(req: LatentRequest):
+async def api_latent(req: LatentRequest, user: dict = Depends(current_user)):
     """一致性 + 无金标潜类别模型（Hui–Walter / Dawid–Skene）。
 
     返回三段，任何一段都不省略：
@@ -197,7 +198,7 @@ async def api_latent(req: LatentRequest):
        条件独立诊断。2 位判读者时返回 ``ok=false`` 并说明不可识别。
     3. **怎么写进论文**：``methods_sentence`` 给一段可直接改写的方法学描述。
     """
-    labels = _pick_labels(req)
+    labels = _pick_labels(req, _uid_of(user))
     cats = sorted({str(v) for v in labels.values.ravel() if pd.notna(v)})
     pos = req.positive_class
     if pos is not None and pos not in cats:
@@ -277,14 +278,14 @@ def _methods_sentence(ag: dict, fit: dict | None, pos: str | None, n_raters: int
 
 
 @router.post("/invariance")
-async def api_invariance(req: InvarianceRequest):
+async def api_invariance(req: InvarianceRequest, user: dict = Depends(current_user)):
     """跨中心测量不变性（多组潜类别）。
 
     回答的是「这两个中心的数据能不能合」：判读标准一致（metric）才能合并；
     不一致（configural）时合并会把**判读差异**误读成**人群差异**——
     这是多中心研究里最难在事后发现的一类错误。
     """
-    labels = _pick_labels(req)
+    labels = _pick_labels(req, _uid_of(user))
     df = load_upload(req.file_id, _uid_of(user))
     if req.group_col not in df.columns:
         raise HTTPException(400, f"列「{req.group_col}」不在数据里")
@@ -305,7 +306,7 @@ async def api_invariance(req: InvarianceRequest):
 
 
 @router.post("/correct")
-async def api_correct(req: CorrectRequest):
+async def api_correct(req: CorrectRequest, user: dict = Depends(current_user)):
     """把「用错分标签做的组学比较」换算成真实效应，并给样本量代价。
 
     这是 P0 的落地方式：证候标签必然有错分，直接比较两组得到的差异是被压缩过的。

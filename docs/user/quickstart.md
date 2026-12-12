@@ -77,7 +77,7 @@ python main.py --mode infer
 ```
 
 !!! info "方案命名规范"
-    `solN.方向-数据-任务-临床`，例如 `sol16.multiomics-...-pathology_weakly_supervised` 表示多组学 + 病理弱监督方向。完整清单见 [完整方案清单](solutions_catalog.md)。
+    `solN.方向-数据-任务-临床`，例如 `sol16.multiomics-...-pathology_weakly_supervised` 表示多组学 + 病理弱监督方向。完整清单见 [完整方案清单](../methods/solutions.md)。
 
 ## 5. 运行测试与代码检查
 

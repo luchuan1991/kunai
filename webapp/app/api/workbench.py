@@ -158,7 +158,7 @@ class ModelSelectRequest(BaseModel):
 
 
 @router.get("/columns")
-async def file_columns(file_id: str):
+async def file_columns(file_id: str, user: dict = Depends(current_user)):
     """列出某上传文件的列与行数。
 
     比选模型要用户自己指定结局列与特征列——**系统不替他决定哪些变量进模型**，

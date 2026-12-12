@@ -242,8 +242,8 @@ kunai 的**功能密度**已经很高（106 种统计方法、217 张图、17 �
 ### 已完成
 
 - [x] 功能与架构梳理（README / ARCHITECTURE / 设计方案 / 智能体 API / 实验室目录）
-- [x] [`requirements.md`](../BaiduSyncdisk/requirements.md)：环境契约（三份依赖文件的分工、装什么、配什么、怎么验收）
-- [x] [`agents/research/agent.md`](../BaiduSyncdisk/agents/research/agent.md)：科研智能体契约（九阶段机 + 三角色 + 证据规则 + 与 ScientistTwo 的对应）
+- [x] [`requirements.md`](requirements.md)：环境契约（三份依赖文件的分工、装什么、配什么、怎么验收）
+- [x] [`agents/research/agent.md`](agents/research/agent.md)：科研智能体契约（九阶段机 + 三角色 + 证据规则 + 与 ScientistTwo 的对应）
 - [x] 本规划
 
 ### W1 本轮改动（2026-12-12）

@@ -105,6 +105,7 @@ def test_list_result_becomes_table_not_string():
 
 # ---------------- 3. 骨干装配 ----------------
 def test_enhance_reports_param_cost():
+    pytest.importorskip("torch", reason="未安装 torch（dl 组），跳过")
     out = dl_enhance(backbone="resnet18", attn="se", in_channels=1)
     tbl = out["装配对比"].set_index("项目")["取值"]
     assert int(tbl["装配后参数量"]) > int(tbl["原始参数量"])
@@ -118,6 +119,7 @@ def test_enhance_requires_something_to_assemble():
 
 
 def test_enhance_unknown_backbone_message():
+    pytest.importorskip("torch", reason="未安装 torch（dl 组），跳过")
     with pytest.raises(ValueError, match="不支持的骨干"):
         dl_enhance(backbone="不存在的网络", attn="se")
 
@@ -138,6 +140,7 @@ def test_best_epoch_moves_past_saturated_auc(tmp_path):
       2. 模型没有停在"未训练的初始化权重"：ckpt 记录的最优轮必须真的训过；
       3. 推理概率不塌陷：至少判出一个阳性。
     """
+    pytest.importorskip("torch", reason="未安装 torch（dl 组），跳过")
     from PIL import Image
 
     from kunai_std.dl.predict import predict_folder

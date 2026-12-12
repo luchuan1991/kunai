@@ -142,7 +142,7 @@ def test_gradcam_warns_when_feature_map_too_small(tmp_path):
 
 
 def test_gradcam_with_mask_reports_enrichment(tmp_path):
-    import torch
+    torch = pytest.importorskip("torch", reason="未安装 torch（dl 组），跳过")
 
     from kunai_std.dl.models import build_model
 

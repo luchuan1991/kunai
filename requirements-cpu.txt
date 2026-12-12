@@ -20,8 +20,12 @@ autograd==1.9.1
     #   lifelines
 autograd-gamma==0.5.0
     # via lifelines
+certifi==2026.11.20
+    # via requests
 charset-normalizer==3.5.3
-    # via reportlab
+    # via
+    #   reportlab
+    #   requests
 cleo==2.1.0
     # via dcmrtstruct2nii
 click==8.5.1
@@ -53,7 +57,9 @@ gemmi==0.7.5
 h11==0.16.0
     # via uvicorn
 idna==3.22
-    # via anyio
+    # via
+    #   anyio
+    #   requests
 imageio==2.38.2
     # via scikit-image
 interface-meta==2.0.1
@@ -193,6 +199,8 @@ reportlab==5.1.0
     # via
     #   kunai-webapp (pyproject.toml)
     #   svglib
+requests==2.34.2
+    # via kunai-webapp (pyproject.toml)
 resvg-py==0.5.0
     # via kunai-webapp (pyproject.toml)
 scikit-image==0.26.0
@@ -259,6 +267,8 @@ tzdata==2026.6
     # via
     #   pandas
     #   python-dateutil
+urllib3==2.8.0
+    # via requests
 uvicorn==0.56.0
     # via kunai-webapp (pyproject.toml)
 wcwidth==0.9.6

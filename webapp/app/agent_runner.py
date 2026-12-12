@@ -769,6 +769,10 @@ def _step_latex(task: dict, ws: Path, spec: dict):
                      r"\includegraphics[width=0.85\textwidth]{figure1.png}" "\n"
                      r"\caption{组间评分分布与事件发生率。}" "\n"
                      r"\end{figure}" "\n")
+    # 反斜杠不能出现在 f-string 的表达式里（Python 3.11 报 SyntaxError，3.12 才放开），
+    # 而 pyproject 的下限是 3.11，所以这两段先在外面拼好。
+    cite_tex = ("~\\cite{" + cites + "}") if cites else ""
+    bib_tex = "\\bibliographystyle{plain}\\bibliography{refs}" if refs else ""
 
     body = rf"""\documentclass[11pt]{{article}}
 \usepackage[fontset=fandol]{{ctex}}
@@ -786,7 +790,7 @@ def _step_latex(task: dict, ws: Path, spec: dict):
 
 \section{{方法}}
 数据为可复现样例表（$n={stats.get('n', '—')}$），比较干预组与对照组的连续结局，
-采用 Welch $t$ 检验，并以 1{{,}}000 次 Bootstrap 重抽样做稳健性检验{'~\\cite{' + cites + '}' if cites else ''}。
+采用 Welch $t$ 检验，并以 1{{,}}000 次 Bootstrap 重抽样做稳健性检验{cite_tex}。
 
 \section{{结果}}
 干预组评分均值 {stats.get('score_mean_干预组', '—')}，对照组 {stats.get('score_mean_对照组', '—')}，
@@ -802,7 +806,7 @@ Bootstrap 复算 95\% CI 为 {bci[0]} 至 {bci[1]}。
 \section*{{致谢}}
 含 {len(refs)} 条 PubMed 检索记录，全流程可重放审计。
 
-{'\\bibliographystyle{plain}\\bibliography{refs}' if refs else ''}
+{bib_tex}
 \end{{document}}
 """
     (ws / "main.tex").write_text(body, encoding="utf-8")

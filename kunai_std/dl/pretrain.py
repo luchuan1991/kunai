@@ -18,6 +18,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -33,6 +34,9 @@ from ..core.gaputil import (
     stratified_split,
 )
 from ..core.result import Result
+
+if TYPE_CHECKING:  # 只给类型注解用；运行期 torch 仍按需导入（require_torch）
+    import torch
 
 
 @dataclass

@@ -170,6 +170,9 @@ GUARDS: dict[str, Guard] = {
     )
 }
 
+#: 已在 ``__all__`` 中导出；此前只有名字没有定义，``import *`` 会抛 AttributeError。
+PHI_GUARD: Guard = GUARDS["no_phi"]
+
 
 # ---------------------------------------------------------------------------
 # Regime 定义

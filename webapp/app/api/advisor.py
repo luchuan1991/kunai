@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ..advisor import recommend
 from ..analysis_service import _load_df, _resolve_upload, inspect_file
+from ..auth_dep import current_user
 from ..profiling import build_chart_data
 
 router = APIRouter(prefix="/api/advisor", tags=["advisor"])
@@ -31,7 +32,7 @@ class RecommendRequest(BaseModel):
 
 
 @router.post("/recommend")
-async def api_recommend(req: RecommendRequest):
+async def api_recommend(req: RecommendRequest, user: dict = Depends(current_user)):
     """生成推荐报告（含画像 / 主推荐 / 参考 / 全局缺口）。"""
     preview = inspect_file(req.file_id, _uid_of(user))
     result = recommend(preview["columns"], preview["rows"], req.overrides or {})
@@ -46,7 +47,7 @@ async def api_recommend(req: RecommendRequest):
 
 
 @router.get("/profile_charts/{file_id}")
-async def api_profile_charts(file_id: str):
+async def api_profile_charts(file_id: str, user: dict = Depends(current_user)):
     """生成数据画像可视化图表数据（缺失热图 / 直方图 / 类别平衡）。
 
     图表计算在 ``app.profiling``（持有 pandas 访问权），本路由只做「加载 DF → 计算」

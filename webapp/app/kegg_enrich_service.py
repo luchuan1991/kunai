@@ -37,12 +37,7 @@ LFC_COLS = ('avg_log2fc', 'avg_log2_fc', 'log2fc', 'log2_fold_change', 'logfc', 
 PADJ_COLS = ('p_val_adj', 'pval_adj', 'p_adj', 'padj', 'p_adjust', 'fdr', 'qvalue', 'q_val', 'qval')
 P_COLS = ('p_val', 'pval', 'p_value', 'pvalue', 'p')
 
-R_SNIPPET = (
-    'library(Seurat)\n'
-    'obj <- readRDS("seurat.rds")\n'
-    'mk  <- FindAllMarkers(obj, only.pos = TRUE, logfc.threshold = 0.25)\n'
-    'write.csv(mk, "markers.csv", row.names = FALSE)\n'
-)
+# R_SNIPPET 来自 app/rds_io.py（文件末尾导入），这里不再重复定义一份。
 
 
 def info() -> dict:

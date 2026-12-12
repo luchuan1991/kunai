@@ -79,6 +79,7 @@ def test_auc_is_insensitive_but_warning_fires():
 
 def test_single_process_is_deterministic():
     """计时改造加了预热步，不能因此破坏可复现性。"""
+    pytest.importorskip("torch", reason="未安装 torch（dl 组），跳过")
     from kunai_std.dl.distributed import _single
 
     cfg = {"n": 256, "dim": 8, "seed": 7, "steps": 10, "batch": 32, "lr": 3e-3,
