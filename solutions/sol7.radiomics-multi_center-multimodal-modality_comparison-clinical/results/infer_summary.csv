@@ -1,0 +1,2 @@
+model,model_file,n_samples,auc
+DWI_CT_LR,DWI_CT_LR_label.pkl,72,0.7524

@@ -1,0 +1,83 @@
+﻿key,系列,主类,依赖,自测块,状态,输出末行,耗时s
+attention/A2Atttention,注意力,DoubleAttention,torch,有,PASS,"torch.Size([50, 512, 7, 7])",15.9
+attention/ACmixAttention,注意力,ACmix,torch,有,PASS,"torch.Size([50, 256, 7, 7])",16.8
+attention/AFT,注意力,AFT_FULL,torch,有,PASS,"torch.Size([50, 49, 512])",16.3
+attention/Axial_attention,注意力,AxialImageTransformer,torch,有,PASS,"torch.Size([3, 128, 7, 7])",19.9
+attention/BAM,注意力,BAMBlock,torch,有,PASS,"torch.Size([50, 512, 7, 7])",15.9
+attention/CBAM,注意力,CBAMBlock,torch,有,PASS,"torch.Size([50, 512, 7, 7])",16.2
+attention/CoAtNet,注意力,CoAtNet,torch,有,PASS,"torch.Size([1, 768, 14, 14])",16.5
+attention/CoordAttention,注意力,CoordAtt,torch,无,PASS,,15.9
+attention/CoTAttention,注意力,CoTAttention,torch,有,PASS,"torch.Size([50, 512, 7, 7])",16.7
+attention/CrissCrossAttention,注意力,CrissCrossAttention,torch,有,PASS,"torch.Size([3, 64, 7, 7])",15.2
+attention/Crossformer,注意力,CrossFormer,torch,有,PASS,"torch.Size([1, 1000])",19.0
+attention/DANet,注意力,DAModule,torch,有,PASS,"torch.Size([50, 512, 7, 7])",15.6
+attention/DAT,注意力,DAT,einops,有,PASS,"torch.Size([1, 1000])",23.7
+attention/ECAAttention,注意力,ECAAttention,torch,有,PASS,"torch.Size([50, 512, 7, 7])",15.6
+attention/EMSA,注意力,EMSA,torch,有,PASS,"torch.Size([50, 64, 512])",15.7
+attention/ExternalAttention,注意力,ExternalAttention,torch,有,PASS,"torch.Size([50, 49, 512])",15.9
+attention/gfnet,注意力,GFNet,torch,有,PASS,"torch.Size([1, 1000])",16.1
+attention/HaloAttention,注意力,HaloAttention,einops,有,PASS,"torch.Size([1, 512, 8, 8])",23.9
+attention/MOATransformer,注意力,MOATransformer,einops,有,PASS,"torch.Size([1, 1000])",23.8
+attention/MobileViTAttention,注意力,MobileViTAttention,einops,有,PASS,"torch.Size([1, 3, 49, 49])",23.6
+attention/MobileViTv2Attention,注意力,MobileViTv2Attention,torch,有,PASS,"torch.Size([50, 49, 512])",14.9
+attention/MUSEAttention,注意力,MUSEAttention,torch,有,PASS,"torch.Size([50, 49, 512])",15.3
+attention/OutlookAttention,注意力,OutlookAttention,torch,有,PASS,"torch.Size([50, 28, 28, 512])",17.6
+attention/ParNetAttention,注意力,ParNetAttention,torch,有,PASS,"torch.Size([50, 512, 7, 7])",15.5
+attention/PolarizedSelfAttention,注意力,SequentialPolarizedSelfAttention,torch,有,PASS,"torch.Size([1, 512, 7, 7])",15.8
+attention/PSA,注意力,PSA,torch,有,PASS,"torch.Size([50, 512, 7, 7])",15.2
+attention/ResidualAttention,注意力,ResidualAttention,torch,有,PASS,"torch.Size([50, 1000])",15.2
+attention/S2Attention,注意力,S2Attention,torch,有,PASS,"torch.Size([50, 512, 7, 7])",14.7
+attention/SEAttention,注意力,SEAttention,torch,有,PASS,"torch.Size([50, 512, 7, 7])",14.4
+attention/SelfAttention,注意力,ScaledDotProductAttention,torch,有,PASS,"torch.Size([50, 49, 512])",14.4
+attention/SGE,注意力,SpatialGroupEnhance,torch,有,PASS,"torch.Size([50, 512, 7, 7])",15.2
+attention/ShuffleAttention,注意力,ShuffleAttention,torch,有,PASS,"torch.Size([50, 512, 7, 7])",15.1
+attention/SimAM,注意力,SimAM,torch,有,PASS,"torch.Size([3, 64, 7, 7])",15.1
+attention/SimplifiedSelfAttention,注意力,SimplifiedScaledDotProductAttention,torch,有,PASS,"torch.Size([50, 49, 512])",14.1
+attention/SKAttention,注意力,SKAttention,torch,有,PASS,"torch.Size([50, 512, 7, 7])",14.3
+attention/TripletAttention,注意力,TripletAttention,torch,有,PASS,"torch.Size([50, 512, 7, 7])",14.2
+attention/UFOAttention,注意力,UFOAttention,torch,有,PASS,"torch.Size([50, 49, 512])",17.5
+attention/ViP,注意力,WeightedPermuteMLP,torch,有,PASS,"torch.Size([64, 8, 8, 512])",16.6
+backbone/CaiT,骨干网络,CaiT,torch,有,PASS,"torch.Size([1, 1000])",16.8
+backbone/CeiT,骨干网络,CeIT,timm,有,FAIL 缺依赖 timm,,15.1
+backbone/CMT,骨干网络,CMT,timm,有,FAIL 缺依赖 timm,,14.9
+backbone/CoaT,骨干网络,CoaT,einops,有,PASS,"torch.Size([1, 1000])",21.9
+backbone/Container,骨干网络,VisionTransformer,timm,有,FAIL 缺依赖 timm,,14.4
+backbone/ConTNet,骨干网络,ConTNet,einops,有,PASS,"torch.Size([1, 1000])",21.2
+backbone/ConViT,骨干网络,VisionTransformer,torch,有,PASS,"torch.Size([1, 1000])",17.0
+backbone/ConvMixer,骨干网络,Residual,torch,有,PASS,"torch.Size([1, 1000])",14.6
+backbone/convnextv2,骨干网络,ConvNeXtV2,torch,有,PASS,"torch.Size([1, 1000])",14.1
+backbone/CPVT,骨干网络,ALTGVT,timm,有,FAIL 缺依赖 timm,,13.3
+backbone/CrossViT,骨干网络,VisionTransformer,timm,有,FAIL 缺依赖 timm,,13.7
+backbone/DeiT,骨干网络,DistilledVisionTransformer,timm,有,FAIL 缺依赖 timm,,13.7
+backbone/DViT,骨干网络,DeepVisionTransformer,timm,有,FAIL 缺依赖 timm,,13.6
+backbone/EfficientFormer,骨干网络,EfficientFormer,torch,有,PASS,"torch.Size([1, 1000])",14.5
+backbone/HATNet,骨干网络,HATNet,torch,有,PASS,"torch.Size([1, 1000])",16.2
+backbone/LeViT,骨干网络,LeViT,torch,有,PASS,"torch.Size([1, 1000])",20.8
+backbone/MobileNetV3,骨干网络,MobileNetV3Features,timm,无,FAIL 缺依赖 timm,,16.5
+backbone/MobileViT,骨干网络,MobileViT,einops,有,PASS,"torch.Size([1, 1000])",24.6
+backbone/PatchConvnet,骨干网络,PatchConvnet,torch,有,PASS,"torch.Size([1, 1000])",15.0
+backbone/PIT,骨干网络,DistilledPoolingTransformer,"einops,timm",有,FAIL 缺依赖 timm,,14.3
+backbone/PVT,骨干网络,PyramidVisionTransformer,torch,有,PASS,"torch.Size([1, 1000])",15.0
+backbone/resnet,骨干网络,ResNet,torch,有,PASS,"torch.Size([50, 1000])",19.7
+backbone/resnext,骨干网络,ResNeXt,torch,有,PASS,"torch.Size([50, 1000])",23.1
+backbone/ShuffleTransformer,骨干网络,ShuffleTransformer,einops,有,PASS,"torch.Size([1, 1000])",24.4
+backbone/swin_transformer,骨干网络,SwinTransformer,timm,无,FAIL 缺依赖 timm,,15.6
+backbone/swin_transformer_v2,骨干网络,SwinTransformerV2,timm,无,FAIL 缺依赖 timm,,18.0
+backbone/swin_transformer_v2_cr,骨干网络,SwinTransformerV2Cr,timm,无,FAIL 缺依赖 timm,,17.2
+backbone/TnT,骨干网络,TNT,timm,有,FAIL 缺依赖 timm,,14.1
+backbone/VOLO,骨干网络,VOLO,torch,有,PASS,"torch.Size([1, 1000])",15.1
+conv/CondConv,卷积/动态卷积,CondConv,torch,有,PASS,"torch.Size([2, 64, 64, 64])",14.7
+conv/DepthwiseSeparableConvolution,卷积/动态卷积,DepthwiseSeparableConvolution,torch,有,PASS,"torch.Size([1, 64, 224, 224])",14.6
+conv/DynamicConv,卷积/动态卷积,DynamicConv,torch,有,PASS,"torch.Size([2, 64, 64, 64])",14.4
+conv/HorNet,卷积/动态卷积,LayerNorm,torch,有,PASS,"torch.Size([1, 1000])",15.3
+conv/Involution,卷积/动态卷积,Involution,torch,有,PASS,"torch.Size([1, 4, 32, 32])",14.4
+conv/MBConv,卷积/动态卷积,MBConvBlock,torch,有,PASS,"torch.Size([1, 3, 112, 112])",14.7
+mlp/g_mlp,MLP 结构,gMLP,torch,有,PASS,"torch.Size([50, 49, 10000])",16.2
+mlp/mlp_mixer,MLP 结构,MlpMixer,torch,有,PASS,"torch.Size([50, 1000])",16.1
+mlp/repmlp,MLP 结构,RepMLP,torch,有,PASS,"tensor(3.9602e-08, grad_fn=<SumBackward0>)",20.4
+mlp/resmlp,MLP 结构,ResMLP,torch,有,PASS,"torch.Size([50, 1000])",16.1
+mlp/sMLP_block,MLP 结构,sMLPBlock,torch,有,PASS,"torch.Size([50, 3, 224, 224])",16.4
+mlp/vip-mlp,MLP 结构,VisionPermutator,torch,有,PASS,"torch.Size([1, 1000])",14.9
+rep/acnet,重参数化,ACNet,torch,有,PASS,"tensor(2.9098e-06, grad_fn=<SumBackward0>)",17.3
+rep/ddb,重参数化,（函数式）,torch,有,PASS,difference: 2.520741948508487e-10,14.5
+rep/repvgg,重参数化,RepBlock,torch,有,PASS,"tensor(5.2392e-06, grad_fn=<SumBackward0>)",17.3

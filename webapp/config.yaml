@@ -1,0 +1,48 @@
+app:
+  name: "kunai 医学AI平台"
+  # 临床环境先绑定本机，再由医院反向代理提供 TLS、SSO 与网络隔离。
+  host: "127.0.0.1"
+  port: 8000
+
+paths:
+  scripts_dir: "scripts"       # 教学脚本目录（相对 webapp 根）
+  static_dir: "static"         # 前端静态目录
+  packages_dir: "../packages"  # 平台核心库（相对 webapp 根）
+
+execution:
+  timeout_seconds: 300         # 单个脚本执行超时（秒）
+  max_output_chars: 8000       # 单次返回的最大输出字符数
+  # 脚本执行解释器：留空则回退到当前解释器（环境自包含，推荐）。
+  # 不要在 config.yaml 里写绝对路径：换机器、换用户名后必然失效。
+  # 如需指定含科学库的解释器，用环境变量 KUNAI_PYTHON_EXECUTABLE 覆盖。
+  python_executable: ""
+  # 分析执行开关：默认关闭（false）。临床部署环境必须保持 false。
+  # 本机研究环境如需「点按钮真跑」统计/ML 分析，用环境变量 KUNAI_ALLOW_SCRIPT_EXECUTION=1 显式开启。
+  allow_script_execution: false
+
+security:
+  # 仅在需要跨域部署前端时填写精确的 https 域名；空数组代表同源访问。
+  allowed_origins: []
+
+clinical:
+  # 仅存任务与审计元数据，禁止存放原始病历、姓名、身份证号、手机号或 DICOM 文件。
+  state_db_path: "var/kunai-clinical.sqlite3"
+
+# 调度规则：CPU 保持在本机；明确标记为 gpu_remote 的已登记任务才会 SSH 到 2 号机。
+# 不在此保存 SSH 密码；生产环境应使用受限服务账户和密钥认证。
+# 远程 GPU 主机/账号/解释器/worker 路径经环境变量注入（不落仓库）：
+#   KUNAI_GPU_HOST / KUNAI_GPU_USER / KUNAI_GPU_PYTHON / KUNAI_GPU_WORKER_PATH
+gpu_execution:
+  enabled: false
+  timeout_seconds: 1800
+
+# 科研智能体执行策略。环境变量同名覆盖（见 .env.example）：
+#   KUNAI_AGENT_COLLAB / KUNAI_AGENT_INTERACTIVE / KUNAI_AGENT_MEMORY
+#   KUNAI_AGENT_MEMORY_TOPK / KUNAI_AGENT_MEMORY_MIN_SCORE / KUNAI_AGENT_MAX_REPAIRS
+agent:
+  collab: true                 # mode="collab" 时启用 planner/coder/executor 协作
+  interactive_default: false   # 新建任务默认是否在规划后等人工确认
+  memory: true                 # 成功经验记忆读写
+  memory_top_k: 3              # 每阶段最多注入几条历史经验
+  memory_min_score: 0.12       # 低于该相似度不注入
+  max_repairs: 1               # executor 失败后原样重试次数

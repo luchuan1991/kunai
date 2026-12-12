@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "medlongitudinal"
+version = "0.1.0"
+description = "纵向时序医学分析包：delta 影像组学、轨迹特征、混合效应模型、GEE、时变生存、联合模型、多期时序深度学习"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = [
+    "longitudinal",
+    "delta-radiomics",
+    "trajectory",
+    "mixed-effects",
+    "gee",
+    "time-varying-cox",
+    "joint-model",
+    "time-series",
+]
+
+dependencies = [
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+pandas = ["pandas>=2.0"]
+statsmodels = ["statsmodels>=0.13"]
+lifelines = ["lifelines==0.30.3"]
+torch = ["torch>=2.0"]
+viz = ["matplotlib>=3.6"]
+full = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "statsmodels>=0.13",
+    "lifelines==0.30.3",
+    "matplotlib>=3.6",
+]
+dev = ["pytest", "ruff", "black"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.hatch.build.targets.wheel]
+packages = ["medlongitudinal"]
+exclude = ["**/data", "**/outputs", "**/__pycache__", "**/*.pyc", "**/.ruff_cache", "tests"]

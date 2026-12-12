@@ -1,0 +1,26 @@
+{
+  "id": "rad_survival",
+  "name": "Radiomics + Clinical (Survival)",
+  "task": "survival",
+  "recipe": "radiomics_survival",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol14"
+  ],
+  "parameters": {
+    "horizon_months": 60
+  },
+  "desc": "Lasso-Cox signature, KM by median risk, C-index and time-dependent AUC.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 7,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"rad_survival\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution rad_survival --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

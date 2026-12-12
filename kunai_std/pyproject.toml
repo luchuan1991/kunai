@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kunai-std"
+version = "0.1.0"
+description = "kunai 医学 AI 标准代码库：临床统计 / 机器学习 / 深度学习 / 大模型 / 知识图谱 / 智能体"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "kunai" }]
+keywords = ["medical-ai", "clinical-statistics", "radiomics", "tcm", "npu", "ascend"]
+
+# 核心只依赖 numpy/pandas/scipy/matplotlib：统计线与 ML 基线在裸环境可跑
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+# 机器学习模型库（默认的 logit_np 不需要）
+ml = ["scikit-learn>=1.4", "xgboost>=2.0", "lightgbm>=4.0", "joblib>=1.3"]
+
+# 深度学习（NPU 环境请先按 kunai/README §4.3 装 torch + torch_npu，不要从这里装 torch）
+dl = ["torch>=2.4", "torchvision>=0.19", "pillow>=10.0", "timm>=1.0"]
+
+# 开发与测试
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+kunai-std = "kunai_std.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["kunai_std"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# 上游整库原样迁入（MIT）：改风格就等于改上游代码，无法与原始仓库对照，
+# 因此只对本目录豁免代码风格检查；算法与依赖仍由 tests/test_zoo.py + zoo/_check.py 守着。
+extend-exclude = ["dl/pnp/zoo"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".."]

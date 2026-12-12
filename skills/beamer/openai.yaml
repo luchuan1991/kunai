@@ -1,0 +1,4 @@
+interface:
+  display_name: Beamer 幻灯片
+  short_description: 从论文或笔记生成 LaTeX Beamer 讲稿，XeLaTeX 编译、逐页审查并打分后再交付，支持中文
+  example_prompts: ["用 distillation.pdf 做一份 20 分钟的讨论班 Beamer", "校对 talk.tex，列出所有溢出的彩色框", "把这份中文笔记做成 8 页左右的组会 Beamer"]

@@ -1,0 +1,12 @@
+train:
+  data_path: data/processed/train.txt
+  val_ratio: 0.1
+  epochs: 10
+  batch_size: 32
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  max_length: 128
+  checkpoint_dir: checkpoints/
+
+  log:
+    log_dir: logs/

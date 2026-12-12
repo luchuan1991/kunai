@@ -1,0 +1,27 @@
+# kunai 许可证
+
+Copyright (c) 2026 Kun Zou. All rights reserved.
+
+本平台（kunai）为专有软件（Proprietary），保留所有权利。
+
+未经版权所有者明确书面许可，任何人不得以任何形式复制、分发、修改、公开传播或商业使用本平台的代码与资产。
+
+## 第三方组件说明
+
+本平台包含以下第三方开源组件的代码，其版权归各自原作者所有，并受各自开源许可证约束：
+
+- **MONAI**（Apache License 2.0）—— `packages/meddl/backbones/` 中部分医学影像模型定义
+- **PyTorch / torchvision**（BSD-3-Clause）—— backbone 网络参考实现
+- **scikit-learn / scipy / networkx / numpy** 等基础科学计算库（各自 BSD / MIT 许可证）
+
+上述第三方组件的许可证文件随其源码保留，使用本平台时须一并遵守。
+
+## 商用说明
+
+若计划进行**课程售卖、商业分发或闭源产品集成**，须先完成以下审查：
+
+1. 确认所有第三方依赖（库、预训练权重、训练数据集）的许可证是否允许商用分发；
+2. 确认 `data/`、`pretrain/` 中的真实临床数据已完成去标识化并取得合法授权；
+3. 真实临床数据不得进入课程分发。
+
+详见 `CONTRIBUTING.md` 与 `docs/`。

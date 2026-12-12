@@ -1,0 +1,62 @@
+sequenceDiagram
+    actor U as 用户(医生/研究生)
+    participant FE as 前端(index.html)
+    participant API as skill_executor 路由
+    participant SV as SkillExecutorService
+    participant FS as 本机文件系统(~/.workbuddy/)
+
+    Note over U,FE: ① 进入执行器
+    U->>FE: 点「▶ 执行」(卡片 / 详情弹窗)
+    FE->>FE: openExecutor(skillPath)
+    FE->>API: GET /api/skill/{skill_path} (取 name/description 展示头部)
+    API-->>FE: {name, description, icon, ...}
+
+    Note over U,API: ①.5 上传材料文件(可选，新增)
+    U->>FE: 在②材料区点「上传文件」选择文件
+    FE->>API: POST /api/skill/upload (multipart: file)
+    API->>SV: save_upload(file) → 校验类型/大小 → 清洗文件名
+    SV->>FS: 流式写入 ~/.workbuddy/kunai_uploads/<唯一名>
+    SV-->>API: {filename, local_path, size_bytes}
+    API-->>FE: 上传结果
+    FE->>FE: 展示文件名+大小+可移除 chip，记入 EXEC.files[]
+
+    Note over U,API: ② 生成调用指令(机制 C，核心主线)
+    U->>FE: 填「诉求」+「材料」(+上传文件)→ 点「生成指令」
+    FE->>API: POST /api/skill/execute {skill_path, goal, material, files[]}
+    API->>SV: build_command(goal, material, files)
+    SV-->>API: command = "/技能名 诉求\n\n【任务材料】…\n\n【材料文件】\n- name: path"
+    API->>SV: build_deep_link(command, goal, material, files)
+    SV-->>API: deep_link = workbuddy://chat?...&prompt=…
+    API-->>FE: {command, deep_link, template_version}
+    FE->>FE: 渲染结果区(指令代码块 + 复制/深链按钮)
+    U->>FE: 点「复制调用指令」
+    FE->>FE: navigator.clipboard.writeText(command) → ✅ 已复制
+
+    Note over U,FE: ③ 深链唤起(机制 A，尽力而为)
+    U->>FE: 点「打开 WorkBuddy」
+    FE->>FE: location.href = deep_link
+    alt 本机已注册 workbuddy:// 协议
+        FE-->>U: 唤起 WorkBuddy 并预填指令(含材料文件路径)
+    else 未注册 / 唤起失败
+        FE-->>U: 提示「未检测到 WorkBuddy，请用复制指令」
+    end
+
+    Note over U,FS: ④ 一键安装(机制 B)
+    U->>FE: 点「一键安装到 WorkBuddy」
+    FE->>API: POST /api/skill/install/preflight {skill_path}
+    API->>SV: preflight()
+    SV->>FS: 检查 target_dir 是否已存在 + 计算同名将被覆盖条目
+    FS-->>SV: exists / existing_entries / overwritten_entries
+    SV-->>API: InstallPreflightResponse
+    API-->>FE: {exists, action, target_dir, overwritten_entries, ...}
+    alt 同名冲突(exists=true)
+        FE->>U: 弹二次确认：目标路径 + 将被覆盖的同名文件
+        U->>FE: 确认覆盖
+    end
+    FE->>API: POST /api/skill/install {skill_path, overwrite:true}
+    API->>SV: install(overwrite)
+    SV->>FS: copytree(source_dir → target_dir, dirs_exist_ok=True, 排除 __pycache__/.git)
+    Note over SV,FS: 合并覆盖：只覆盖同名文件、保留旧目录多出文件、不删除不备份
+    SV-->>API: InstallResponse{ok, action, files_copied, overwritten_count}
+    API-->>FE: 安装结果
+    FE->>U: ✅ 已安装到 ~/.workbuddy/skills/<name> + 下一步图文引导

@@ -1,0 +1,62 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>临床经验丰富，可计算的证据仍然稀缺</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>01 研究背景与发展现状</Text>
+    </Box>
+
+    <Box style={{ height: 56, marginTop: 24, background: '#F4F8FD', borderRadius: 6, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 20, gap: 14 }}>
+        <Text style={{ fontSize: 17, color: '#123A73', fontWeight: 'bold' }}>政策方向已明确</Text>
+        <Text style={{ fontSize: 16, color: '#5C6B80' }}>中医药信息化 · 人工智能+ 医疗健康</Text>
+        <Box style={{ flex: 1 }} />
+        <Text style={{ fontSize: 15, color: '#1F54A4' }}>缺的不是方向，是可落地的技术路径</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 22 }}>
+        <Box style={{ width: 512, flexDirection: 'column', gap: 16 }}>
+            {[
+                { t: '辨证标准不一', d: '分类与评价依据未统一' },
+                { t: '四诊难以量化', d: '采集条件与表型表达受限' },
+                { t: '多源信息割裂', d: '舌脉、影像、理化结构异质' },
+                { t: '模型可信不足', d: '泛化与解释缺少验证' },
+            ].map((it, i) => (
+                <Box key={i} style={{ height: 92, border: '1px solid #E2EAF5', borderRadius: 6, flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 16, gap: 12 }}>
+                    <FAIcon name='exclamation-circle' style={{ fill: '#9CB9DE', width: 20, height: 20 }} />
+                    <Box style={{ flexDirection: 'column', gap: 6 }}>
+                        <Text style={{ fontSize: 21, color: '#16273D', fontWeight: 'bold' }}>{it.t}</Text>
+                        <Text style={{ fontSize: 15, color: '#6B7A8D' }}>{it.d}</Text>
+                    </Box>
+                </Box>
+            ))}
+        </Box>
+
+        <Box style={{ width: 56, flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
+            {[0, 1, 2, 3].map((i) => (
+                <Box key={i} style={{ height: 92, justifyContent: 'center', alignItems: 'center' }}>
+                    <FAIcon name='arrow-right' style={{ fill: '#9CB9DE', width: 22, height: 22 }} />
+                </Box>
+            ))}
+        </Box>
+
+        <Box style={{ flex: 1, flexDirection: 'column', gap: 16 }}>
+            {[
+                { t: '证候标准化', d: '概念 · 标准 · 数据表达' },
+                { t: '四诊客观化', d: '规范采集 · 客观表型' },
+                { t: '多模态建模', d: '融合表征 · 风险预测' },
+                { t: '评价与验证', d: '校准 · 外部验证 · 临床效用' },
+            ].map((it, i) => (
+                <Box key={i} style={{ height: 92, background: '#F4F8FD', borderRadius: 6, flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 16, gap: 12 }}>
+                    <FAIcon name='check-circle' style={{ fill: '#1F54A4', width: 20, height: 20 }} />
+                    <Box style={{ flexDirection: 'column', gap: 6 }}>
+                        <Text style={{ fontSize: 21, color: '#123A73', fontWeight: 'bold' }}>{it.t}</Text>
+                        <Text style={{ fontSize: 15, color: '#5C6B80' }}>{it.d}</Text>
+                    </Box>
+                </Box>
+            ))}
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>依据：十四五中医药信息化发展规划、关于深入实施"人工智能+"行动的意见</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>03</Text>
+    </Box>
+</Slide>

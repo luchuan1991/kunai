@@ -1,0 +1,187 @@
+C:\Users\24030\.workbuddy\skills\pubmed-clinical-search\scripts\pubmed_search.py:171: DeprecationWarning: Testing an element's truth value will always return True in future versions.  Use specific 'len(elem)' or 'elem is not None' test instead.
+  pmid = mc.findtext("PMID", "") if mc else ""
+
+🔍 PubMed 检索中...
+   检索式：(IgA nephropathy machine learning prediction)
+   共找到 55 条结果，展示前 20 条
+
+──────────────────────────────────────────────────────────────────────
+[1] PMID: 41900938
+    标题：Prognostic Stratification in Primary Glomerulonephritis: Integrating Histology, Biomarkers, and Risk Prediction Models.
+    作者：Covic Andreea Simona, Covic Adrian, Caruntu Irina Draga et al.
+    期刊：Life (Basel, Switzerland) 2026;16(3):
+    DOI：10.1159/000529773
+    类型：Journal Article, Review
+    摘要：Primary glomerulonephritis encompasses a diverse group of kidney diseases with variable clinical trajectories and outcomes. Accurate prognostic stratification is critical for guiding individualized ma...
+
+──────────────────────────────────────────────────────────────────────
+[2] PMID: 41714845
+    标题：The shared mechanisms and potential diagnostic markers for IgA nephropathy and celiac disease.
+    作者：Tao Shaoguo, Fan Xuemei, Liu Xiaoyou et al.
+    期刊：Autoimmunity 2026;59(1):2635179
+    DOI：10.1080/08916934.2026.2635179
+    类型：Journal Article
+    摘要：IgA nephropathy (IgAN) and celiac disease (CeD) are autoimmune disorders characterized by dysregulated immune responses; however, the molecular mechanisms underlying their comorbidity remain incomplet...
+
+──────────────────────────────────────────────────────────────────────
+[3] PMID: 41656155
+    标题：Risk prediction in IgA nephropathy: from conventional models to machine learning, deep learning, and precision nephrology.
+    作者：Xu Han, Ge Shuwang
+    期刊：Renal failure 2026;48(1):2613606
+    DOI：10.1080/0886022X.2025.2528106
+    类型：Journal Article, Review
+    摘要：IgA nephropathy (IgAN) is the most prevalent primary glomerular disease worldwide and a leading cause of end-stage kidney disease (ESKD). Its clinical heterogeneity results in divergent renal outcomes...
+
+──────────────────────────────────────────────────────────────────────
+[4] PMID: 41647258
+    标题：Noninvasive Serum LOX: A Prognostic Signature for Fibrosis Progression and Renal Survival in IgA Nephropathy.
+    作者：Zhang Xiaoqin, Lin Yi, Fan Jingjing et al.
+    期刊：Kidney diseases (Basel, Switzerland) 2026;12(1):113-128
+    DOI：10.1159/000549734
+    类型：Journal Article
+    摘要：INTRODUCTION: IgA nephropathy (IgAN), the most common primary glomerulonephritis, often presents with advanced renal failure and end-stage renal disease at diagnosis. Till now, there remains a lack of...
+
+──────────────────────────────────────────────────────────────────────
+[5] PMID: 41607418
+    标题：Serum proteome analysis detects early molecular signatures of disease progression in IgA nephropathy.
+    作者：Chen Tony Jialiang, Skandalou Eleni, Fritz-Wallace Katarina et al.
+    期刊：Clinical kidney journal 2025;18(12):sfaf344
+    DOI：10.1016/j.kint.2023.12.010
+    类型：Journal Article
+    摘要：BACKGROUND: Immunoglobulin A nephropathy (IgAN) is a common cause of chronic kidney disease (CKD) and identifying early molecular signatures is crucial for IgAN risk stratification and timely interven...
+
+──────────────────────────────────────────────────────────────────────
+[6] PMID: 41585811
+    标题：Noninvasive prediction of T-score in IgA nephropathy using machine learning within the Oxford classification system.
+    作者：Dou Jingyu, Jin Shuhua, Ma Xiaoyue et al.
+    期刊：Frontiers in endocrinology 2025;16():1686670
+    DOI：10.1038/s41581-024-00885-3
+    类型：Journal Article
+    摘要：INTRODUCTION: IgA nephropathy (IgAN) is the most common glomerulonephritis worldwide. However, studies utilizing computed tomography (CT) to evaluate the severity of renal interstitial fibrosis in IgA...
+
+──────────────────────────────────────────────────────────────────────
+[7] PMID: 41447859
+    标题：Integrated analysis of single-cell and bulk RNA-seq data identifies NR4A1-associated macrophages in immunoglobulin A nephropathy.
+    作者：Zhang Xueqin, Chao Peng, Zhang Lei et al.
+    期刊：Colloids and surfaces. B, Biointerfaces 2026;260():115395
+    DOI：10.1016/j.colsurfb.2025.115395
+    类型：Journal Article
+    摘要：Immunoglobulin A nephropathy (IgAN), the most prevalent primary glomerulonephritis worldwide, is characterized by chronic renal inflammation and progressive decline toward end-stage renal disease. In ...
+
+──────────────────────────────────────────────────────────────────────
+[8] PMID: 41424317
+    标题：Renal interstitial inflammation predicts IgA nephropathy progression via multiple machine learning models.
+    作者：Wei Qing, Wu Min, Cao Jing et al.
+    期刊：Clinical nephrology 2026;105(3):206-221
+    DOI：10.5414/CN111789
+    类型：Journal Article
+    摘要：BACKGROUND: Renal interstitial inflammation (RII) is a frequent pathological feature in IgA nephropathy (IgAN), but its prognostic value remains uncertain. This study investigated the effect of RII on...
+
+──────────────────────────────────────────────────────────────────────
+[9] PMID: 41392050
+    标题：Development and preliminary validation of a predictive model for IgA nephropathy progression.
+    作者：Wang Jinjin, Chen Tianmu, Fu Yan et al.
+    期刊：Scientific reports 2025;16(1):2486
+    DOI：10.1291/hypres.29.15
+    类型：Journal Article, Validation Study
+    摘要：IgA nephropathy (IgAN), the most common primary glomerular disease worldwide, poses challenges in predicting progression at diagnosis-particularly in primary care. This study developed and validated a...
+
+──────────────────────────────────────────────────────────────────────
+[10] PMID: 41352509
+    标题：Dysregulation of argininosuccinate synthase 1, phosphoenolpyruvate carboxykinase 1, and carbonyl reductase 3: Key arginine-proline metabolic mediators in mesangioproliferative glomerulopathies.
+    作者：He Jiayi, Peng Fei, Qu Yilun et al.
+    期刊：International journal of biological macromolecules 2026;337(Pt 2):149479
+    DOI：10.1016/j.ijbiomac.2025.149479
+    类型：Journal Article
+    摘要：Aberrant proliferation of mesangial cells (MCs) is a central driver of glomerular injury in IgA nephropathy (IgAN) and lupus nephritis (LN), the two most common mesangioproliferative glomerulopathies....
+
+──────────────────────────────────────────────────────────────────────
+[11] PMID: 41287774
+    标题：Integrative Bulk and Single-Cell Transcriptome Analyses Reveal Mitochondrial Metabolism-Related Biomarkers in IgA Nephropathy with Experimental Validation.
+    作者：Wajid Ibtasam, Nie Xuedan, Liu Hao et al.
+    期刊：Journal of inflammation research 2025;18():16209-16230
+    DOI：10.1038/s41598-021-89758-4
+    类型：Journal Article
+    摘要：BACKGROUND: Abnormalities in mitochondrial metabolism have been linked to renal disease; however, the precise mechanism underlying its involvement in immunoglobulin A nephropathy (IgAN) remains incomp...
+
+──────────────────────────────────────────────────────────────────────
+[12] PMID: 41282804
+    标题：Individualized treatment effects of corticosteroids in IgA nephropathy.
+    作者：Hoelscher David L, Schmitz Nikolas Ej, Niggemeier Leon et al.
+    期刊：medRxiv : the preprint server for health sciences 2025;():
+    DOI：10.1101/2025.10.08.25337548
+    类型：Journal Article, Preprint
+    摘要：IgA nephropathy (IgAN) is a leading cause of kidney failure with diverse clinical presentations and treatment responses, particularly to corticosteroids, with conflicting evidence. Due to potentially ...
+
+──────────────────────────────────────────────────────────────────────
+[13] PMID: 41155346
+    标题：Transcriptomic Signatures in IgA Nephropathy: From Renal Tissue to Precision Risk Stratification.
+    作者：Delrue Charlotte, Speeckaert Marijn M
+    期刊：International journal of molecular sciences 2025;26(20):
+    DOI：10.1038/s41698-021-00184-1
+    类型：Journal Article, Review
+    摘要：IgA nephropathy (IgAN) is the most prevalent type of primary glomerulonephritis, with heterogeneous clinical outcomes. Conventional prognostic factors, such as proteinuria, eGFR, and Oxford histologic...
+
+──────────────────────────────────────────────────────────────────────
+[14] PMID: 41150862
+    标题：Development and Validation of a Predictive Model for Severe Tubular Atrophy/Interstitial Fibrosis in Patients with IgA Nephropathy: Multicenter Retrospective Study.
+    作者：Yu Caizheng, Niu Zhitong, Fang Qin et al.
+    期刊：JMIR medical informatics 2025;13():e78761
+    DOI：10.1016/j.kint.2023.10.018
+    类型：Journal Article, Multicenter Study, Validation Study
+    摘要：BACKGROUND: Severe tubular atrophy/interstitial fibrosis are critical pathological features associated with poor prognosis in IgA nephropathy (IgAN). The early identification of patients at high risk ...
+
+──────────────────────────────────────────────────────────────────────
+[15] PMID: 41087951
+    标题：Presence of crescents in IgA nephropathy-prediction from ultrasound images using deep learning.
+    作者：Hu Xiaomin, Xiao Weihan, Wang Di et al.
+    期刊：BMC medical imaging 2025;25(1):411
+    DOI：10.1038/538020a
+    类型：Journal Article
+    摘要：BACKGROUND: This study aimed to develop an ultrasound (US)-based deep learning (DL) model to evaluate the presence of crescents in patients with immunoglobulin A nephropathy (IgAN). METHODS: We create...
+
+──────────────────────────────────────────────────────────────────────
+[16] PMID: 40743805
+    标题：A multi-task deep sequential neural network for IgA nephropathy Oxford classification and prognosis prediction.
+    作者：Pan Sai, Fu Yibing, Jiang Lai et al.
+    期刊：International journal of medical informatics 2025;204():106052
+    DOI：10.1016/j.ijmedinf.2025.106052
+    类型：Journal Article
+    摘要：BACKGROUND: While deep learning has advanced pathological analysis in IgA nephropathy (IgAN), the lack of integrated models that combine multi-label structural identification, Oxford classification, a...
+
+──────────────────────────────────────────────────────────────────────
+[17] PMID: 40643794
+    标题：Development and validation of personalized risk prediction models for patients with IgA nephropathy: a nationwide multicenter cohort study.
+    作者：Hirano Keita, Ikenoue Tatsuyoshi, Seki Tomohisa et al.
+    期刊：Journal of nephrology 2025;38(6):1573-1582
+    DOI：10.4172/2161-1165.1000227
+    类型：Journal Article, Multicenter Study, Validation Study
+    摘要：BACKGROUND: Effective prediction of immunoglobulin A nephropathy (IgAN) progression is crucial for early intervention and management. We aimed to develop and validate distinct IgAN prediction models f...
+
+──────────────────────────────────────────────────────────────────────
+[18] PMID: 40604100
+    标题：Deep learning-based quantitative analysis of glomerular morphology in IgA nephropathy whole slide images and its prognostic implications.
+    作者：Cho Seung Yeon, Kim Yisak, Park Sehoon et al.
+    期刊：Scientific reports 2025;15(1):23566
+    DOI：10.1038/ki.2014.63
+    类型：Journal Article
+    摘要：Kidney pathology of immunoglobulin A nephropathy (IgAN), which is the key finding of both diagnosis and risk stratification, involves labor-intensive manual interpretation as well as unavoidable inter...
+
+──────────────────────────────────────────────────────────────────────
+[19] PMID: 40551127
+    标题：Classification of primary glomerulonephritis using machine learning models: a focus on IgA nephropathy prediction.
+    作者：Hu Zhengbiao, Bu Shuangshan, Wang Kai et al.
+    期刊：BMC nephrology 2025;26(1):289
+    DOI：10.1093/ndt/gfad200
+    类型：Journal Article
+    摘要：OBJECTIVE: IgA nephropathy (IgAN) is the most common form of glomerulonephritis worldwide, characterized by immune complex deposition in the glomerular mesangium, leading to mesangial hypercellularity...
+
+──────────────────────────────────────────────────────────────────────
+[20] PMID: 40481563
+    标题：Predicting rapid kidney function decline in middle-aged and elderly Chinese adults using machine learning techniques.
+    作者：Li Yang, Zou Kun, Wang Yixuan et al.
+    期刊：BMC medical informatics and decision making 2025;25(1):210
+    DOI：10.1371/journal.pone.0278944
+    类型：Journal Article
+    摘要：The rapid decline of kidney function in middle-aged and elderly people has become an increasingly serious public health problem. Machine learning (ML) technology has substantial potential to disease p...
+

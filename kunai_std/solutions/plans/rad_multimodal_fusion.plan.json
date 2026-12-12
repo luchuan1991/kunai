@@ -1,0 +1,33 @@
+{
+  "id": "rad_multimodal_fusion",
+  "name": "Multimodal Radiomics Fusion",
+  "task": "binary",
+  "recipe": "radiomics_binary",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol4",
+    "sol7",
+    "sol10"
+  ],
+  "parameters": {
+    "modalities": [
+      "CT",
+      "MR"
+    ],
+    "registration": "optional",
+    "comparison": "early fusion vs modality-wise"
+  },
+  "desc": "Features from several sequences fused at feature level, with optional registration and modality-wise comparison.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 26,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"rad_multimodal_fusion\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution rad_multimodal_fusion --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

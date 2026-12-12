@@ -1,0 +1,30 @@
+{
+ "name": "3D 金字塔示例（平台截图那 5 步漏斗）",
+ "note": "照截图数据面板原样抄录：name/value 两列，值大的铺在最下面，锥尖是最后一行",
+ "rows": [
+  [
+   "name",
+   "value"
+  ],
+  [
+   "Website Visits",
+   5654
+  ],
+  [
+   "Downloads",
+   4064
+  ],
+  [
+   "Requested Price list",
+   1987
+  ],
+  [
+   "Invoice sent",
+   976
+  ],
+  [
+   "Finalized",
+   846
+  ]
+ ]
+}

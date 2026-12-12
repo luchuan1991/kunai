@@ -1,0 +1,27 @@
+{
+  "id": "rad_clinical_binary",
+  "name": "Radiomics + Clinical (Binary)",
+  "task": "binary",
+  "recipe": "radiomics_binary",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol1",
+    "sol2"
+  ],
+  "parameters": {
+    "tuning": "optional (grid search on the modelling step)"
+  },
+  "desc": "Intratumoral radiomics with clinical baseline; single- or multi-centre, optional hyper-parameter search.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 11,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"rad_clinical_binary\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution rad_clinical_binary --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

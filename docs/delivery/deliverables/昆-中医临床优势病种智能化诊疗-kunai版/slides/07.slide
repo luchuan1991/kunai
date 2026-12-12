@@ -1,0 +1,48 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>kunai 技术路线：五层贯通，一条命令跑完</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>03 kunai 技术路线</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 26 }}>
+        <Box style={{ width: 52, height: 408, justifyContent: 'center', alignItems: 'center' }}>
+            <svg width={26} height={400} viewBox='0 0 26 400'>
+                <line x1='13' y1='396' x2='13' y2='18' stroke='#C9DAF0' strokeWidth='2' />
+                <path d='M13 4 L20 22 L6 22 Z' fill='#1F54A4' />
+            </svg>
+        </Box>
+
+        <Box style={{ flex: 1, flexDirection: 'column', gap: 12 }}>
+            {[
+                { l: '应用层', icon: 'stethoscope', chips: ['风险预警', '辅助决策', '经验传承', '方药筛选'], c: '#1F54A4' },
+                { l: '智能体层', icon: 'users', chips: ['专家包', '任务规划', '工具编排', '人工复核'], c: '#1F54A4' },
+                { l: '算法层', icon: 'cogs', chips: ['影像组学', '深度学习', '多模态融合', 'RAG / KG'], c: '#1F54A4' },
+                { l: '数据层', icon: 'database', chips: ['专病库', '数据字典', '去标识化', '版本化'], c: '#1F54A4' },
+                { l: '算力层', icon: 'server', chips: ['鲲鹏 CPU', '昇腾 NPU', 'GPU', '分布式存储'], c: '#123A73' },
+            ].map((row, i) => (
+                <Box key={i} style={{ height: 72, flexDirection: 'row', alignItems: 'center', background: '#F4F8FD', borderRadius: 6 }}>
+                    <Box style={{ width: 138, height: 72, background: row.c, borderTopLeftRadius: 6, borderBottomLeftRadius: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                        <FAIcon name={row.icon} style={{ fill: '#FFFFFF', width: 19, height: 19 }} />
+                        <Text style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }}>{row.l}</Text>
+                    </Box>
+                    <Box style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 22, paddingRight: 16, flexWrap: 'wrap' }}>
+                        {row.chips.map((c, j) => (
+                            <Box key={j} style={{ paddingLeft: 14, paddingRight: 14, paddingTop: 8, paddingBottom: 8, background: '#FFFFFF', borderRadius: 4 }}>
+                                <Text style={{ fontSize: 17, color: '#16273D' }}>{c}</Text>
+                            </Box>
+                        ))}
+                    </Box>
+                </Box>
+            ))}
+        </Box>
+    </Box>
+
+    <Box style={{ height: 58, marginTop: 26, background: '#123A73', borderRadius: 6, flexDirection: 'row', alignItems: 'center', paddingLeft: 22, paddingRight: 22 }}>
+        <Text style={{ fontSize: 18, color: '#FFFFFF' }}>临床问题向下拆解，证据与复现记录向上交付；每一层可替换、可审计。</Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>kunai 平台：15 个核心包 · 40 个通用方案 · 25 个工具注册 · 10 个专家角色</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>07</Text>
+    </Box>
+</Slide>

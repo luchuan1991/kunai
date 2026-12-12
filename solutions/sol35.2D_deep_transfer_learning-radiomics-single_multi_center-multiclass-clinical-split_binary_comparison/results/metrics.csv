@@ -1,0 +1,16 @@
+Signature,Acc,AUC,95% CI,Sensitivity,Specificity,PPV,NPV,Model,Cohort
+Clinical,,0.585984,nan - nan,,,,,SVM,train
+Clinical,,0.6634659350708734,nan - nan,,,,,SVM,val
+Clinical,,0.6202933016250496,nan - nan,,,,,SVM,test
+Radiomics,,0.6093435794311979,nan - nan,,,,,RandomForest,train
+Radiomics,,0.5584375,nan - nan,,,,,RandomForest,val
+Radiomics,,0.6122416279442396,nan - nan,,,,,RandomForest,test
+DL2D,,0.6966351606805294,nan - nan,,,,,resnet18,train
+DL2D,,0.6469333333333334,nan - nan,,,,,resnet18,val
+DL2D,,0.5958076131687243,nan - nan,,,,,resnet18,test
+DLR,,0.6400459638035046,nan - nan,,,,,RandomForest,train
+DLR,,0.5872496529843347,nan - nan,,,,,RandomForest,val
+DLR,,0.5922638614946306,nan - nan,,,,,RandomForest,test
+Combined,,0.632201646090535,nan - nan,,,,,SVM,train
+Combined,,0.5289351851851851,nan - nan,,,,,SVM,val
+Combined,,0.484717416378316,nan - nan,,,,,SVM,test

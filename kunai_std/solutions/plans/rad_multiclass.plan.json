@@ -1,0 +1,26 @@
+{
+  "id": "rad_multiclass",
+  "name": "Radiomics + Clinical (Multiclass)",
+  "task": "multiclass",
+  "recipe": "radiomics_multiclass",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol20"
+  ],
+  "parameters": {
+    "strategy": "one-vs-rest report per class"
+  },
+  "desc": "Multi-class outcome; each class evaluated as one-vs-rest to avoid a single inflated accuracy figure.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 9,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"rad_multiclass\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution rad_multiclass --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

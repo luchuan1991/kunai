@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fig4sci-rmd"
+version = "1.0.0"
+description = "fig4sci 的 R 后端：Rscript 探测、ggplot2/patchwork 模板、渲染与产物收集、R 源码预检"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "CC-BY-NC-4.0" }
+authors = [{ name = "kunai 集成改造（R 模板改编自 nature-figure 归档）" }]
+keywords = ["r", "ggplot2", "patchwork", "publication-figures", "sci"]
+
+# Python 侧零第三方依赖：R 是系统级运行时，靠 Rscript 调用，不在 pip 里。
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+# 与 fig4sci 联动：装了 fig4sci 才能用 `fig4sci-rmd check` 的完整 20 项预检
+fig4sci = ["fig4sci>=1.1"]
+
+[project.scripts]
+fig4sci-rmd = "fig4sci_rmd.cli:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.hatch.build.targets.wheel]
+packages = ["fig4sci_rmd"]
+
+[tool.hatch.build]
+include = ["fig4sci_rmd/**/*.py", "fig4sci_rmd/r_assets/*.R", "fig4sci_rmd/README.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501", "E402"]

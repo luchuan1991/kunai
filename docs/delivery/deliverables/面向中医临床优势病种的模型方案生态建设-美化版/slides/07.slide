@@ -1,0 +1,117 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>把临床需求翻译成可交付的实验室方案</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>三、面向中医优势病种模型方案生态建设</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 14, height: 230, gap: 16 }}>
+        <Box style={{ width: 620, flexDirection: 'column', gap: 10 }}>
+            <Box style={{ height: 134, border: '1px solid #E2EAF5', borderRadius: 8, padding: '10px 16px', flexDirection: 'column' }}>
+                <Box style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <FAIcon name='hospital-alt' style={{ fill: '#1F54A4', width: 20, height: 20 }} />
+                    <Text style={{ fontSize: 20, color: '#123A73', fontWeight: 'bold' }}>医院端</Text>
+                    <Box style={{ flex: 1 }} />
+                    <Text style={{ fontSize: 13, color: '#8A96A6' }}>需求与挑战</Text>
+                </Box>
+                <Box style={{ flexDirection: 'row', gap: 15, marginTop: 6 }}>
+                    {['缺中医装备', '有数据，缺专病库', '有临床问题，无智能方案'].map((t, i) => (
+                        <Box key={i} style={{ width: 186, height: 34, background: '#F4F8FD', borderRadius: 4, justifyContent: 'center', alignItems: 'center' }}>
+                            <Text style={{ fontSize: 14, color: '#4A5B70' }}>{t}</Text>
+                        </Box>
+                    ))}
+                </Box>
+                <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 6 }}>
+                    <Text style={{ fontSize: 14, color: '#1F54A4', fontWeight: 'bold' }}>需求</Text>
+                    {['论文', '课题', '研究生培养', '专病库建设'].map((t, i) => (
+                        <Box key={i} style={{ width: 120, height: 38, background: '#E4EDF9', borderRadius: 4, justifyContent: 'center', alignItems: 'center' }}>
+                            <Text style={{ fontSize: 14, color: '#123A73', fontWeight: 'bold' }}>{t}</Text>
+                        </Box>
+                    ))}
+                </Box>
+            </Box>
+
+            <Box style={{ height: 86, border: '1px solid #E2EAF5', borderRadius: 8, padding: '10px 16px', flexDirection: 'column' }}>
+                <Box style={{ height: 26, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <FAIcon name='user-graduate' style={{ fill: '#1F54A4', width: 19, height: 19 }} />
+                    <Text style={{ fontSize: 19, color: '#123A73', fontWeight: 'bold' }}>医学研究生</Text>
+                    <Box style={{ flex: 1 }} />
+                    <Text style={{ fontSize: 13, color: '#8A96A6' }}>需求</Text>
+                </Box>
+                <Box style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
+                    {['论文', '课题'].map((t, i) => (
+                        <Box key={i} style={{ width: 150, height: 32, background: '#E4EDF9', borderRadius: 4, justifyContent: 'center', alignItems: 'center' }}>
+                            <Text style={{ fontSize: 14, color: '#123A73', fontWeight: 'bold' }}>{t}</Text>
+                        </Box>
+                    ))}
+                </Box>
+            </Box>
+        </Box>
+
+        <Box style={{ width: 70, height: 230, justifyContent: 'center', alignItems: 'center' }}>
+            <svg width={70} height={120} viewBox='0 0 70 120'>
+                <line x1='4' y1='60' x2='56' y2='60' stroke='#1F54A4' strokeWidth='3' />
+                <path d='M56 60 L40 48 L40 72 Z' fill='#1F54A4' />
+                <circle cx='4' cy='60' r='5' fill='#18A848' />
+            </svg>
+        </Box>
+
+        <Box style={{ flex: 1, background: '#F4F8FD', borderRadius: 8, padding: '10px 16px', flexDirection: 'column' }}>
+            <Box style={{ height: 26, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <FAIcon name='flask' style={{ fill: '#1F54A4', width: 20, height: 20 }} />
+                <Text style={{ fontSize: 20, color: '#123A73', fontWeight: 'bold' }}>实验室方案</Text>
+                <Box style={{ flex: 1 }} />
+                <Text style={{ fontSize: 13, color: '#8A96A6' }}>供给</Text>
+            </Box>
+            <Box style={{ flexDirection: 'column', gap: 6, marginTop: 6 }}>
+                {[
+                    { n: '01', t: '中医装备部署', d: '补齐中医装备' },
+                    { n: '02', t: 'kunai 系统订阅', d: '提供智能方案' },
+                    { n: '03', t: 'MedSyn 专病数据库平台', d: '建设专病库' },
+                ].map((s, i) => (
+                    <Box key={i} style={{ height: 54, background: '#FFFFFF', borderRadius: 6, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 12, gap: 10 }}>
+                        <Box style={{ width: 32, height: 32, borderRadius: 5, background: '#1F54A4', justifyContent: 'center', alignItems: 'center' }}>
+                            <Text style={{ fontSize: 13, color: '#FFFFFF', fontWeight: 'bold', fontFamily: 'Arial' }}>{s.n}</Text>
+                        </Box>
+                        <Box style={{ flex: 1, flexDirection: 'column', gap: 2 }}>
+                            <Text style={{ fontSize: 17, color: '#123A73', fontWeight: 'bold' }}>{s.t}</Text>
+                            <Text style={{ fontSize: 13, color: '#6B7A8D' }}>{s.d}</Text>
+                        </Box>
+                        <FAIcon name='check-circle' style={{ fill: '#18A848', width: 16, height: 16 }} />
+                    </Box>
+                ))}
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, height: 24 }}>
+        <Box style={{ width: 3, height: 18, background: '#18A848' }} />
+        <Text style={{ fontSize: 19, color: '#16273D', fontWeight: 'bold' }}>六条落地约定</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>按算力条件与合作方式选择交付形态</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
+        {[
+            { n: '1', t: '医院有算力', d: '部署 kunai 系统，提供临床统计、机器学习、深度学习、知识图谱通用方案。' },
+            { n: '2', t: '无算力', d: '租用实验室算力，由实验室提供成熟的通用代码技术。' },
+            { n: '3', t: '使用门槛', d: '简化操作，让医学生在大模型辅助下即可使用。' },
+            { n: '4', t: '特殊方案', d: '签约横向合作，提供免费装备采集。' },
+            { n: '5', t: '部署形态', d: 'kunai 需 NPU + Linux；提供 Python 版、Web 版与 Harness 版。' },
+            { n: '6', t: '本地部署', d: '数据可出院且医院有英伟达算力时，提供 NVIDIA + Windows 版。' },
+        ].map((it, i) => (
+            <Box key={i} style={{ width: 380, height: 106, background: '#F4F8FD', borderRadius: 6, padding: '12px 14px', flexDirection: 'column' }}>
+                <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 24 }}>
+                    <Box style={{ width: 22, height: 22, borderRadius: 4, background: '#1F54A4', justifyContent: 'center', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 12, color: '#FFFFFF', fontWeight: 'bold', fontFamily: 'Arial' }}>{it.n}</Text>
+                    </Box>
+                    <Text style={{ fontSize: 17, color: '#123A73', fontWeight: 'bold' }}>{it.t}</Text>
+                </Box>
+                <Text style={{ fontSize: 14, color: '#5C6B80', lineHeight: 1.5, marginTop: 8 }}>{it.d}</Text>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>交付路径：需求识别 → 方案匹配 → 算力与部署形态选择 → 横向签约</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>07</Text>
+    </Box>
+</Slide>

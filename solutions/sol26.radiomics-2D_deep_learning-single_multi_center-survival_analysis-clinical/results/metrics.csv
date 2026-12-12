@@ -1,0 +1,9 @@
+Model,Cohort,C-index,95% CI
+Clinical,train,0.7322,0.6612-0.7854
+Clinical,test,0.4879,0.3369-0.6541
+Radiomics,train,0.5729,0.4930-0.6463
+Radiomics,test,0.4879,0.3607-0.6208
+DL,train,0.4734,0.3994-0.5456
+DL,test,0.5545,0.4003-0.6976
+Combined,train,0.7408,0.6715-0.7985
+Combined,test,0.4606,0.3189-0.6175

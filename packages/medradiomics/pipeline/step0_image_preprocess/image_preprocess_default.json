@@ -1,0 +1,35 @@
+{
+  "schema": "huangsir.radiomics.image_preprocess_config.v2",
+  "enabled": true,
+  "normalizeMethod": "auto",
+  "normalizationScope": "mask",
+  "clipPercentiles": [1.0, 99.0],
+  "resampleSpacing": null,
+  "imageInterpolator": "sitkBSpline",
+  "maskInterpolator": "sitkNearestNeighbor",
+  "maskLabel": null,
+  "forceMaskBinary": false,
+  "copyIfNormalizeNone": true,
+  "profiles": {
+    "ct_hu_preserve_v1": {
+      "normalizeMethod": "none",
+      "normalizationScope": "mask",
+      "clipPercentiles": null
+    },
+    "mr_roi_zscore_v1": {
+      "normalizeMethod": "zscore",
+      "normalizationScope": "mask",
+      "clipPercentiles": [1.0, 99.0]
+    },
+    "us_roi_zscore_v1": {
+      "normalizeMethod": "zscore",
+      "normalizationScope": "mask",
+      "clipPercentiles": [1.0, 99.0]
+    },
+    "generic_roi_zscore_v1": {
+      "normalizeMethod": "zscore",
+      "normalizationScope": "mask",
+      "clipPercentiles": [1.0, 99.0]
+    }
+  }
+}

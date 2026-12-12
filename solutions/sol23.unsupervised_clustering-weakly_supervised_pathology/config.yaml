@@ -1,0 +1,18 @@
+# ----------------------------------------------------------------------- #
+# Sol23: 无监督聚类 + 弱监督病理
+# ----------------------------------------------------------------------- #
+
+# 病理 patch 图像目录（.jpg/.png）。本机无 .svs patch，用 crop2d 的 2D 图像验证链路。
+data_root: E:/kunai/data/imaging/CT/crop2d
+# 图像扩展名
+img_exts: ['.jpg', '.png']
+# 深度学习特征提取模型（torchvision 预训练）
+model_name: resnet50
+# 提取特征的层名
+feature_layer: avgpool
+# PCA 压缩维度（须小于样本数）
+dim: 32
+# 聚类数
+n_clusters: 8
+DISABLE_VIDEO: True
+PAPER_TMP: UnsupCluster

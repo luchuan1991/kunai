@@ -1,0 +1,23 @@
+[Desktop Entry]
+# ============================================================================
+# kunai · Linux 桌面入口模板
+#
+# @EXEC@ 与 @ICON@ 在安装时替换为实际路径：
+#   sed -e "s|@EXEC@|/opt/kunai/kunai|g" -e "s|@ICON@|/opt/kunai/icon.png|g" \
+#       release/linux/kunai.desktop > ~/.local/share/applications/kunai.desktop
+# ============================================================================
+Type=Application
+Name=kunai 医学 AI 研究平台
+Name[en]=kunai Medical AI Research Platform
+GenericName=医学 AI 科研工作台
+Comment=临床统计 · 机器学习 · 影像组学 · 组学 · 论文方案（数据不出本机）
+Comment[en]=Clinical statistics, ML, radiomics, omics and manuscript workflows, fully local
+Exec=@EXEC@
+Icon=@ICON@
+Terminal=false
+Categories=Science;MedicalSoftware;Education;
+Keywords=医学;科研;统计;机器学习;影像组学;论文;medical;research;statistics;
+StartupNotify=true
+StartupWMClass=kunai
+# 单实例：重复点击聚焦已有窗口而不是再起一个后端
+SingleMainWindow=true

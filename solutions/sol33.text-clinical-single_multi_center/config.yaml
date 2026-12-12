@@ -1,0 +1,63 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                          YAML 配置（sol33 文本-临床-单/多中心）            #
+#                                                                         #
+# ----------------------------------------------------------------------- #
+
+# 文本数据路径（ID + 若干中文文本列）
+text_file: E:/kunai/data/structured/complaint.csv
+# 词典文件（哪些词不要切开）。留空则用 sklearn char n-gram，无需分词。
+dict_file:
+# 停用词文件。留空则不额外停用。
+stopwords_file:
+# 临床数据路径（ID + 临床特征列，不含 label/group）
+clinic_file: E:/kunai/data/clinical/clinical.csv
+# 原始单中心 label 文件（ID + label，无 group 列）。data 模式据此生成 split。
+raw_label_file: E:/kunai/data/clinical/label.csv
+# 任务列名
+task_column: label
+# 分组列名
+dataset_column: group
+# 结局文件，带有 group 列。基于 data 模式生成的【伪】多中心数据。
+label_file: split_info/label-RND-0.csv
+# 是否使用 PCA 压缩之后的文本特征。
+use_compress: False
+# 需要做文本分析的列名。留空则自动取文本文件里所有非 ID 列。
+analysis_columns:
+# TF-IDF 特征上限（每列），控制特征维度。
+tfidf_max_features: 500
+# mRMR 特征筛选，默认不做。
+mrmr_sel_feature_num:
+# SMOTE 采样，默认 False。
+use_smote: False
+# 使用的机器学习算法建模的模型
+ml_models:
+  - LR
+  - SVM
+  - RandomForest
+  - ExtraTrees
+  - XGBoost
+  - LightGBM
+  - MLP
+  - KNN
+  - GradientBoosting
+  - NaiveBayes
+  - AdaBoost
+# 对比不同的算法（签名_算法 组合）
+compare_algos: [Text_LR, Text_SVM, Clinic_AdaBoost, Clinic_GradientBoosting]
+# 对比不同 Signature（不涉及融合）
+compare_models: [Clinic, Text]
+# 汇总的模型，会生成 Combined（LR Nomogram）
+summary_models: [Clinic, Text, Combined]
+# 每个 Signature 选择的算法。每个 Signature 必须指定一个算法。
+sel_model:
+  Clinic: LR
+  Text: LR
+# 要拆分的亚组，必须在 label 文件 group 列存在
+subsets: [train, val, test]
+DISABLE_VIDEO: True
+# 字体
+font.sans-serif: Microsoft YaHei
+font.size: 12
+### ZkeyStyle 同样支持 ###
+PAPER_TMP: Text

@@ -1,0 +1,254 @@
+{
+  "schema": "kunai.sample.v1",
+  "generated_by": "scripts/make_sample_data.py",
+  "seed": 20261125,
+  "note": "全部为合成数据，不含任何真实病例或个人健康信息（PHI）；仅用于教学与流程演示。",
+  "clinical": {
+    "file": "demo_clinical.csv",
+    "rows": 200,
+    "columns": [
+      "id",
+      "age",
+      "sex",
+      "bmi",
+      "group",
+      "treatment",
+      "duration",
+      "event",
+      "label",
+      "feature_1",
+      "feature_2",
+      "feature_3",
+      "feature_4",
+      "feature_5",
+      "feature_6",
+      "feature_7",
+      "feature_8"
+    ]
+  },
+  "tcm": {
+    "file": "demo_formula_herb.csv",
+    "formulas": 12,
+    "rows": 64
+  },
+  "tasks": {
+    "descriptive": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "descriptive",
+      "params": {
+        "continuous_cols": [
+          "age",
+          "bmi"
+        ],
+        "categorical_cols": [
+          "sex",
+          "group"
+        ]
+      }
+    },
+    "table1": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "table1",
+      "params": {
+        "group_col": "group",
+        "continuous_cols": [
+          "age",
+          "bmi"
+        ],
+        "categorical_cols": [
+          "sex"
+        ]
+      }
+    },
+    "hypothesis": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "hypothesis",
+      "params": {
+        "group_col": "group",
+        "continuous_cols": [
+          "age",
+          "bmi"
+        ],
+        "categorical_cols": [
+          "sex"
+        ]
+      }
+    },
+    "logistic": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "logistic",
+      "params": {
+        "outcome": "label",
+        "features": [
+          "age",
+          "bmi",
+          "feature_1",
+          "feature_2"
+        ]
+      }
+    },
+    "cox": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "cox",
+      "params": {
+        "duration": "duration",
+        "event": "event",
+        "exposure": "age",
+        "covariates": [
+          "bmi"
+        ]
+      }
+    },
+    "km": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "km",
+      "params": {
+        "duration": "duration",
+        "event": "event",
+        "group": "group"
+      }
+    },
+    "psm": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "psm",
+      "params": {
+        "treatment": "treatment",
+        "covariates": [
+          "age",
+          "bmi"
+        ],
+        "caliper": 0.2,
+        "ratio": 1
+      }
+    },
+    "subgroup": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "subgroup",
+      "params": {
+        "outcome": "label",
+        "treatment": "treatment",
+        "subgroup_var": "sex",
+        "covariates": []
+      }
+    },
+    "ml_feature_select": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "ml_feature_select",
+      "params": {
+        "label": "label",
+        "features": [
+          "feature_1",
+          "feature_2",
+          "feature_3",
+          "feature_4",
+          "feature_5",
+          "feature_6",
+          "feature_7",
+          "feature_8"
+        ],
+        "topn": 10,
+        "threshold": 0.9
+      }
+    },
+    "ml_model": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "ml_model",
+      "params": {
+        "label": "label",
+        "features": [
+          "feature_1",
+          "feature_2",
+          "feature_3",
+          "feature_4",
+          "feature_5",
+          "feature_6",
+          "feature_7",
+          "feature_8"
+        ],
+        "models": [
+          "LR",
+          "RandomForest"
+        ],
+        "test_size": 0.2
+      }
+    },
+    "ml_evaluate": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "ml_evaluate",
+      "params": {
+        "label": "label",
+        "features": [
+          "feature_1",
+          "feature_2",
+          "feature_3",
+          "feature_4",
+          "feature_5",
+          "feature_6",
+          "feature_7",
+          "feature_8"
+        ],
+        "model": "RandomForest"
+      }
+    },
+    "ml_interpretability": {
+      "sample": "demo_clinical.csv",
+      "tutorial": "ml_interpretability",
+      "params": {
+        "label": "label",
+        "features": [
+          "feature_1",
+          "feature_2",
+          "feature_3",
+          "feature_4",
+          "feature_5",
+          "feature_6",
+          "feature_7",
+          "feature_8"
+        ],
+        "model": "RandomForest",
+        "topn": 8
+      }
+    },
+    "tcm_freq": {
+      "sample": "demo_formula_herb.csv",
+      "tutorial": "tcm_freq",
+      "params": {
+        "herb_col": "herb"
+      }
+    },
+    "tcm_property": {
+      "sample": "demo_formula_herb.csv",
+      "tutorial": "tcm_property",
+      "params": {
+        "herb_col": "herb"
+      }
+    },
+    "tcm_effect": {
+      "sample": "demo_formula_herb.csv",
+      "tutorial": "tcm_effect",
+      "params": {
+        "herb_col": "herb"
+      }
+    },
+    "tcm_assoc": {
+      "sample": "demo_formula_herb.csv",
+      "tutorial": "tcm_assoc",
+      "params": {
+        "formula_col": "formula",
+        "herb_col": "herb",
+        "min_support": 0.1,
+        "min_confidence": 0.5
+      }
+    },
+    "tcm_cluster": {
+      "sample": "demo_formula_herb.csv",
+      "tutorial": "tcm_cluster",
+      "params": {
+        "formula_col": "formula",
+        "herb_col": "herb",
+        "method": "average",
+        "top_n": 30
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cox_confounding"
+version = "0.1.0"
+description = "cox_confounding 临床统计分析模块"
+requires-python = ">=3.9"
+dependencies = ["pandas", "numpy", "scipy", "statsmodels", "matplotlib", "lifelines", "scikit-learn"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

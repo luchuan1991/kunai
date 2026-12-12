@@ -1,0 +1,45 @@
+# Binary Classification Configuration
+# Using skin cancer images from zcode/data for binary classification
+
+data:
+  # Path to the skin cancer images directory
+  image_dir: '/mnt/data/vscode/zcode/data/imaging/skin4seg'
+  # Label file - not used in our current approach, but kept for compatibility
+  label_file: '/mnt/data/vscode/zcode/data/clinical/label.csv'
+  # Alternative label file that may contain relevant binary labels
+  alt_label_file: '/mnt/data/vscode/zcode/data/imaging/CT/label.csv'
+
+model:
+  # Model architecture
+  name: 'resnet18'
+  num_classes: 2
+  pretrained: True
+
+training:
+  # Training parameters
+  batch_size: 16
+  epochs: 10
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  val_split: 0.2
+  test_split: 0.2
+
+output:
+  # Output directories
+  model_dir: 'outputs/models'
+  plot_dir: 'outputs/plots'
+  log_dir: 'outputs/logs'
+
+preprocessing:
+  # Data preprocessing settings
+  image_size: [224, 224]
+  normalize_mean: [0.485, 0.456, 0.406]
+  normalize_std: [0.229, 0.224, 0.225]
+  augmentations:
+    - 'resize'
+    - 'horizontal_flip'
+    - 'color_jitter'
+
+evaluation:
+  # Evaluation metrics
+  metrics: ['accuracy', 'roc_auc', 'precision', 'recall', 'f1']

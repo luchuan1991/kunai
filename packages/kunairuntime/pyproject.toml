@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kunairuntime"
+version = "0.1.0"
+description = "kunai 统一科研运行时：SSH 主机、三引擎（Python/R/LaTeX）、GPU 设备、graph DAG 编排、loop 断点续跑"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = ["research-runtime", "ssh", "dag", "checkpoint", "gpu", "reproducibility"]
+# 零重依赖：networkx 用于 DAG；其余全部 stdlib。SSH 走系统 ssh 命令，不引 paramiko。
+dependencies = [
+    "networkx>=3.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+kunairt = "kunairuntime.cli:main"
+
+[tool.ruff]
+line-length = 100
+
+[tool.hatch.build.targets.wheel]
+packages = ["kunairuntime"]
+exclude = ["**/__pycache__", "**/*.pyc", "**/tests"]

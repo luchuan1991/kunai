@@ -1,0 +1,4 @@
+interface:
+  display_name: 参考文献管理（K-Dense）
+  short_description: 把 DOI、PMID 与 arXiv 号转成规范的 BibTeX，补全缺失字段，去除重复条目，核对稿件中的引用
+  example_prompts: ["把这几个 DOI 转成 references.bib", "检查 references.bib 和 paper.tex 里有没有引用了却没定义、或定义了没引用的条目", "这份 bib 文件有重复和缺页码的，帮我清理"]

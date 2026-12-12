@@ -1,0 +1,73 @@
+# ============================================================
+# kunai · 华为昇腾 NPU（Linux）运行环境
+# 对应 README §4.3–§4.4
+#
+# 重要：本文件**不含 torch / torchvision / torch_npu**。
+#   这三个必须单独装，且顺序固定（见 README §4.3）：
+#     1) pip install torch==2.7.1 torchvision==0.22.1   （CPU wheel，不是 cu118）
+#     2) pip install --no-deps torch_npu==2.7.1.postN   （与 CANN 匹配，见矩阵）
+#   装完先验证 torch.npu.is_available()，再装本文件。
+#
+# 版本对齐原则：与 kunai 的 requirements-gpu.txt 保持一致（同一套 torch 2.7.1），
+# 只替换设备后端。CUDA 专属包（cu118 wheel、apex、flash-attn）一律不装。
+#
+# 安装：
+#   pip install --no-index --find-links wheelhouse -r requirements-npu.txt
+#   或内网源：pip install -r requirements-npu.txt -i https://<内网pypi>/simple
+# ============================================================
+
+# --- 深度学习（NPU 后端由 torch_npu 提供）---
+monai==1.4.0
+timm==1.0.28
+tensorboard==2.21.0
+einops==0.8.1
+
+# --- 大模型（客户端侧；推理服务在独立容器）---
+transformers==4.57.6
+sentence-transformers==5.7.0
+datasets==5.0.1
+
+# --- 影像 / 组学 ---
+nibabel==5.4.2
+opencv-python-headless==4.12.0.88   # 服务器无图形界面，必须用 headless（否则缺 libxcb）
+SimpleITK==2.5.2
+pydicom==3.0.2
+pillow==12.3.0
+
+# --- 机器学习 / 统计 ---
+# numpy 锁 1.26.4：torch 2.7 与 xgboost/lightgbm 在该版本下组合最稳
+numpy==1.26.4
+pandas==2.3.3
+scikit-learn==1.7.2
+scipy==1.15.2
+statsmodels==0.14.6
+lifelines==0.30.0
+shap==0.49.1
+xgboost==3.0.5
+lightgbm==4.6.0
+joblib==1.4.2
+
+# --- 可视化（期刊图）---
+# matplotlib 3.9.x + seaborn 0.13 是已验证组合，勿升 3.10（norm 参数重构会报错）
+matplotlib==3.9.4
+seaborn==0.13.2
+
+# --- 表格 / 配置 / Web 门户 ---
+openpyxl==3.1.5
+XlsxWriter==3.2.0
+python-docx==1.1.2
+PyYAML==6.0.2
+python-multipart==0.0.9
+fastapi==0.115.0
+uvicorn==0.30.6
+requests==2.32.3
+tqdm==4.66.5
+
+# --- 知识图谱 ---
+networkx==3.3
+
+# --- 可选（按需解注；不装不影响六线主流程）---
+# rdkit==2024.9.6                 # meddrug 分子指纹 / QSAR
+# neo4j==5.24.0                   # medkg 写入 Neo4j
+# chromadb==0.5.5                 # medllm RAG 向量库（轻量场景可用 sqlite 版）
+# ipython==8.27.0                 # 交互调试

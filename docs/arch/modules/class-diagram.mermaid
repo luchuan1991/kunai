@@ -1,0 +1,70 @@
+classDiagram
+    class Storage {
+        +save_upload(upload_file) dict
+        +dataset_path(dataset_id) Path
+        +read_dataframe(path) DataFrame
+        +infer_columns(df) list
+        +resolve_artifact(task_id, name) Path
+        +list_artifacts(task_id) list
+        +zip_artifacts(task_id) Path
+    }
+    class AnalysisEngine {
+        +upload(upload_file) dict
+        +get_dataset(dataset_id) dict
+        +list_modules() dict
+        +run(dataset_id, module, params) AnalysisManifest
+        +get_manifest(task_id) AnalysisManifest
+        +download_artifact(task_id, name, as_attachment) Path
+        +download_zip(task_id) Path
+        -_check_enabled() None
+        -_spawn_worker(payload) dict
+    }
+    class WorkerDispatcher {
+        +main() int
+        +execute(payload) dict
+    }
+    class AdapterRegistry {
+        +MODULES dict
+        +resolve(module_id) dict
+        +validate(module_id, params) dict
+    }
+    class MedstatAdapters {
+        +run_table1(df, params, out_dir) list
+        +run_descriptive(df, params, out_dir) list
+        +run_hypothesis(df, params, out_dir) list
+        +run_logistic(df, params, out_dir) list
+        +run_cox(df, params, out_dir) list
+        +run_km(df, params, out_dir) list
+        +run_psm(df, params, out_dir) list
+        +run_subgroup(df, params, out_dir) list
+    }
+    class AnalysisRunRequest {
+        +dataset_id str
+        +module str
+        +params dict
+    }
+    class Artifact {
+        +name str
+        +type str
+        +size int
+        +url str
+        +preview dict
+    }
+    class AnalysisManifest {
+        +ok bool
+        +task_id str
+        +status str
+        +module str
+        +elapsed_sec float
+        +artifacts list~Artifact~
+        +stdout str
+        +stderr str
+    }
+
+    AnalysisEngine --> Storage : uses
+    AnalysisEngine --> WorkerDispatcher : spawns subprocess
+    AnalysisEngine --> AnalysisManifest : returns
+    WorkerDispatcher --> AdapterRegistry : validates
+    WorkerDispatcher --> MedstatAdapters : dispatches via getattr
+    MedstatAdapters ..> medstat : imports (packages/)
+    AnalysisManifest --> Artifact : contains

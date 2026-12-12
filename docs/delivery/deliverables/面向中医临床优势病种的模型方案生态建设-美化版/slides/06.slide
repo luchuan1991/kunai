@@ -1,0 +1,70 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>三类采集与一个数据底座，决定模型上限</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>二、整体研究布局与技术基础</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 18, gap: 28 }}>
+        {[
+            {
+                n: '01', img: 'assets/device_wangzhen.png', iw: 148, ih: 113,
+                t: '传统封闭式望诊仪', sub: '标准化望诊采集',
+                pts: ['固定光源和遮光结构，有助于控制舌面图像的采集条件。', '适用于固定场景下的舌象、面象规范化采集。'],
+                v: '研究价值：为图像质量控制与客观表型提取提供一致的采集条件。',
+            },
+            {
+                n: '02', img: 'assets/device_pingban.png', iw: 110, ih: 114,
+                t: '平板四诊系统', sub: '灵活开展四诊采集',
+                pts: ['面向门诊场景，整合望诊、脉诊及问诊相关采集功能。', '支持患者信息录入、采集结果保存及四诊资料管理。'],
+                v: '研究价值：拓展临床采集场景，促进多源四诊信息结构化记录。',
+            },
+            {
+                n: '03', img: 'assets/medsyn.png', iw: 330, ih: 95,
+                t: 'MedSyn 专病数据库平台', sub: '专病数据组织与管理',
+                pts: ['按科室、病种库与课题组织数据，支持标准化字段及病例表单。', '提供数据管理、权限配置、统计分析与知识资料组织功能。'],
+                v: '研究价值：为跨病种研究的数据治理、分析及追溯提供平台基础。',
+            },
+        ].map((c, i) => (
+            <Box key={i} style={{ flex: 1, height: 424, border: '1px solid #E2EAF5', borderRadius: 8, padding: '16px 16px', flexDirection: 'column' }}>
+                <Box style={{ height: 132, background: '#F4F8FD', borderRadius: 6, justifyContent: 'center', alignItems: 'center' }}>
+                    <Image src={c.img} style={{ width: c.iw, height: c.ih }} />
+                </Box>
+                <Box style={{ height: 40, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Box style={{ width: 30, height: 30, borderRadius: 5, background: '#1F54A4', justifyContent: 'center', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 13, color: '#FFFFFF', fontWeight: 'bold', fontFamily: 'Arial' }}>{c.n}</Text>
+                    </Box>
+                    <Text style={{ flex: 1, fontSize: 20, color: '#123A73', fontWeight: 'bold' }}>{c.t}</Text>
+                </Box>
+                <Text style={{ fontSize: 16, color: '#1F54A4', fontWeight: 'bold', marginTop: 6, height: 26 }}>{c.sub}</Text>
+                <Box style={{ flexDirection: 'column', gap: 6, marginTop: 10 }}>
+                    {c.pts.map((t, j) => (
+                        <Box key={j} style={{ height: 50, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Box style={{ width: 6, height: 6, borderRadius: 3, background: '#18A848' }} />
+                            <Text style={{ flex: 1, fontSize: 14, color: '#5C6B80', lineHeight: 1.45 }}>{t}</Text>
+                        </Box>
+                    ))}
+                </Box>
+                <Box style={{ flex: 1 }} />
+                <Box style={{ borderTop: '1px solid #EDF1F7', paddingTop: 12 }}>
+                    <Text style={{ fontSize: 14, color: '#4A5B70', lineHeight: 1.5 }}>{c.v}</Text>
+                </Box>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, height: 52 }}>
+        {['规范采集条件', '灵活采集场景', '专病数据治理', '可信多模态研究'].map((t, i) => (
+            <Box key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Box style={{ height: 52, paddingLeft: 20, paddingRight: 20, background: i === 3 ? '#123A73' : '#F4F8FD', borderRadius: 6, justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 17, color: i === 3 ? '#FFFFFF' : '#123A73', fontWeight: i === 3 ? 'bold' : 'normal' }}>{t}</Text>
+                </Box>
+                {i < 3 ? <FAIcon name='arrow-right' style={{ fill: '#9CB9DE', width: 18, height: 18 }} /> : null}
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>技术基础的互补关系：规范化采集条件、灵活化四诊获取与专病数据管理，共同支撑临床多模态研究</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>06</Text>
+    </Box>
+</Slide>

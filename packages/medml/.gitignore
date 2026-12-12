@@ -1,0 +1,50 @@
+# 数据目录（不上传原始数据）
+data/raw/
+data/processed/
+data/external/
+*.nii
+*.nii.gz
+*.dcm
+
+# 模型权重
+models/*.pkl
+models/*.pth
+models/*.h5
+models/*.ckpt
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# 虚拟环境
+venv/
+.env/
+env/
+
+# Jupyter Notebook 检查点
+.ipynb_checkpoints/
+*.ipynb_checkpoints/
+
+# 实验输出（不提交图表和报告，只提交代码）
+reports/figures/
+reports/*.html
+img/
+results/
+features/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# 日志
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db

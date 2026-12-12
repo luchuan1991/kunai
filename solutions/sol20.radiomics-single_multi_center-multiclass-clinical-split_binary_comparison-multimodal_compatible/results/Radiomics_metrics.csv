@@ -1,0 +1,19 @@
+Label,AUC,Acc,95% CI,Sensitivity,Specificity,PPV,NPV,Cohort,Model
+Zkey,1.0,,1.000 - 1.000,,,,,train,RandomForest
+AI,0.9988913525498891,,0.996 - 1.000,,,,,train,RandomForest
+NB,1.0,,1.000 - 1.000,,,,,train,RandomForest
+Class,1.0,,1.000 - 1.000,,,,,train,RandomForest
+Micro-AUC,0.99763074984247,,nan - nan,,,,,train,RandomForest
+Macro-AUC,0.9997228381374723,,nan - nan,,,,,train,RandomForest
+Zkey,0.6288998357963875,,0.470 - 0.788,,,,,val,RandomForest
+AI,0.6150793650793651,,0.446 - 0.785,,,,,val,RandomForest
+NB,0.5714285714285714,,0.321 - 0.822,,,,,val,RandomForest
+Class,0.3255813953488372,,0.069 - 0.582,,,,,val,RandomForest
+Micro-AUC,0.65,,nan - nan,,,,,val,RandomForest
+Macro-AUC,0.5352472919132903,,nan - nan,,,,,val,RandomForest
+Zkey,0.5119047619047619,,0.368 - 0.655,,,,,test,RandomForest
+AI,0.5009615384615385,,0.351 - 0.651,,,,,test,RandomForest
+NB,0.526080476900149,,0.337 - 0.715,,,,,test,RandomForest
+Class,0.4828614008941878,,0.273 - 0.692,,,,,test,RandomForest
+Micro-AUC,0.5948431069958847,,nan - nan,,,,,test,RandomForest
+Macro-AUC,0.5054520445401592,,nan - nan,,,,,test,RandomForest

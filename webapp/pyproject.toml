@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kunai-webapp"
+version = "0.2.0"
+description = "kunai 临床AI研究平台：教学导航壳 + FastAPI 后端"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.100",
+    "uvicorn>=0.23",
+    "pyyaml>=6.0",
+    "python-multipart>=0.0.5",
+    "pandas>=2.0",
+    "numpy>=1.23",
+    "openpyxl>=3.1",
+    "XlsxWriter>=3.1",
+    "python-docx>=1.1.0",
+]
+
+[project.optional-dependencies]
+stat = ["scipy", "statsmodels", "lifelines", "matplotlib", "seaborn"]
+ml = ["scikit-learn", "xgboost", "lightgbm"]
+dl = ["torch", "torchvision"]
+llm = ["transformers"]
+# 科研工具页的影像工具：SimpleITK/pydicom/OpenCV 是硬依赖，
+# dcmrtstruct2nii 只服务 RTSTRUCT，svglib+reportlab+resvg-py 服务「SVG 转投稿图」。
+imaging = [
+    "SimpleITK>=2.3",
+    "pydicom>=3.0",
+    "opencv-python-headless>=4.8",
+    "scikit-image>=0.22",
+    "Pillow>=10.0",
+    "dcmrtstruct2nii>=5.0",
+    "svglib>=1.5",
+    "reportlab>=4.0",
+    "resvg-py>=0.3",
+    # NIfTI 读写：solutions/ 与 packages/ 的组学流程直接 import nibabel
+    "nibabel>=5.0",
+]
+# solutions/ 里的训练脚本用 IPython.display 输出表格；平台本体不依赖
+notebook = ["ipython>=8.0"]
+# 分子对接：Vina 可执行文件随 bin/ 提供，配体准备用 meeko（依赖 gemmi）
+chemistry = ["rdkit>=2023.9", "meeko>=0.5", "gemmi>=0.6"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.24",
+    "pytest>=8.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

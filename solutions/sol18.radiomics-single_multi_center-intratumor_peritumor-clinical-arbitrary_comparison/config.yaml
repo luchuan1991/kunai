@@ -1,0 +1,38 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+# 你自己的影像数据【目录】
+radio_dir: E:/kunai/data/imaging/CT
+# 掩膜子目录（多标签 0/1/2：1=瘤内 2=瘤周）
+mask_dir: masks_multi
+# 带有group分组的label文件位置
+label_file: split_info\label-RND-0.csv
+# 瘤内的Mask中的ID
+intra_mask_id: 1
+# 瘤周的Mask中的ID
+peri_mask_id: 2
+# 提取特征的配置文件，在custom_settings文件夹里面按需选择
+extractor_settings: 
+# 一般不用动
+task_column: label
+dataset_column: group
+# 临床数据位置，不要有label和group信息
+clinic_file: E:/kunai/data/imaging/CT/clinical.csv
+# 使用MRMR模型筛选特征, 不输入数据的时候，不使用mRMR，默认不使用
+mrmr_sel_feature_num: 
+# 对比不同算法（算法名，需为 ml_models 子集）
+compare_algos: [LR, SVM, XGBoost, KNN, RandomForest, LightGBM]
+# 对比不同模型（对齐 train.py 生成的签名前缀）
+compare_models: [IntraPeri, INTRA, PERI, Clinic]
+# 汇总的模型
+summary_models: [Clinic, IntraPeri, Combined]
+subsets: [train, test]
+# 筛选的模型（签名对比/列线图所用算法）
+sel_model: LR
+font.size: 12
+# 是否显示视频
+DISABLE_VIDEO: True
+PAPER_TMP: RadiomicsPeri

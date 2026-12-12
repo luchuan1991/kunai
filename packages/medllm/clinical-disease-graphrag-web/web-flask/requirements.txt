@@ -1,0 +1,28 @@
+# 临床病种知识图谱 RAG 问答系统 - 后端依赖
+# 安装：pip install -r requirements.txt
+# 版本采用「下限 + 大版本上界」约束，避免漂移到不兼容的主版本。
+
+# Web 框架
+flask>=3.0,<4.0
+flask-cors>=6.0,<7.0
+python-dotenv>=1.0,<2.0
+
+# 认证
+PyJWT>=2.10,<3.0
+
+# 大模型（兼容 OpenAI / 阿里云 DashScope compatible-mode）
+openai>=2.0,<3.0
+
+# 知识图谱
+neo4j>=5.28,<6.0
+
+# 图像处理
+numpy>=1.24,<3.0
+opencv-python>=4.12,<5.0
+
+# 文档解析
+pdfplumber>=0.11,<1.0
+python-docx>=1.2,<2.0
+
+# 网络请求
+requests>=2.32,<3.0

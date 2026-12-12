@@ -1,0 +1,80 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>三条研究脉络已经成形，卡点都落在验证环节</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>一、研究背景与发展现状</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 18, gap: 30 }}>
+        {[
+            {
+                n: '01', icon: 'sitemap', t: '证候标准化与智能识别',
+                p: ['症状量表、潜类分析与潜在树模型用于证候要素提取和分型研究。', '机器学习、BERT 等模型已应用于电子病历文本的证候分类。'],
+                g: ['证候标签受诊断标准与专家判断影响，跨医师、跨中心一致性仍需评价。', '模型可能学习记录习惯及文本差异，跨中心泛化是关键挑战。'],
+            },
+            {
+                n: '02', icon: 'camera', t: '四诊客观化与多模态融合',
+                p: ['舌象细粒度表型提取、图像分割及深度学习推动望诊量化。', '舌象、面象和临床文本融合用于证候识别与疾病相关预测。'],
+                g: ['采集条件、设备差异和图像质量影响客观表型的可重复性。', '多模态信息的独立贡献与融合增益需要严格比较和独立验证。'],
+            },
+            {
+                n: '03', icon: 'project-diagram', t: '知识增强与临床预测',
+                p: ['可解释机器学习用于量化症状、理化指标与预测结果的关联。', '知识图谱、检索增强生成及大模型被探索用于知识检索和辅助解释。'],
+                g: ['特征归因不等于病机因果解释，生成内容仍需证据核验。', '模型校准、临床效用、外部验证与真实场景应用证据仍需加强。'],
+            },
+        ].map((c, i) => (
+            <Box key={i} style={{ flex: 1, height: 372, flexDirection: 'column' }}>
+                <Box style={{ height: 38, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Box style={{ width: 34, height: 34, borderRadius: 8, background: '#E4EDF9', justifyContent: 'center', alignItems: 'center' }}>
+                        <FAIcon name={c.icon} style={{ fill: '#1F54A4', width: 18, height: 18 }} />
+                    </Box>
+                    <Text style={{ flex: 1, fontSize: 21, color: '#123A73', fontWeight: 'bold' }}>{c.t}</Text>
+                    <Text style={{ fontSize: 14, color: '#C9DAF0', fontFamily: 'Arial', fontWeight: 'bold' }}>{c.n}</Text>
+                </Box>
+
+                <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, height: 20 }}>
+                    <Box style={{ width: 8, height: 8, borderRadius: 2, background: '#18A848' }} />
+                    <Text style={{ fontSize: 15, color: '#1F54A4', fontWeight: 'bold' }}>代表性研究进展</Text>
+                </Box>
+                <Box style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                    {c.p.map((t, j) => (
+                        <Box key={j} style={{ height: 56, background: '#F4F8FD', borderRadius: 6, borderLeft: '3px solid #1F54A4', justifyContent: 'center', paddingLeft: 14, paddingRight: 12 }}>
+                            <Text style={{ fontSize: 15, color: '#16273D', lineHeight: 1.5 }}>{t}</Text>
+                        </Box>
+                    ))}
+                </Box>
+
+                <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, height: 20 }}>
+                    <Box style={{ width: 8, height: 8, borderRadius: 2, border: '1px dashed #9CB9DE' }} />
+                    <Text style={{ fontSize: 15, color: '#6B7A8D', fontWeight: 'bold' }}>现有不足</Text>
+                </Box>
+                <Box style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                    {c.g.map((t, j) => (
+                        <Box key={j} style={{ height: 56, border: '1px dashed #C9DAF0', borderRadius: 6, justifyContent: 'center', paddingLeft: 14, paddingRight: 12 }}>
+                            <Text style={{ fontSize: 14, color: '#6B7A8D', lineHeight: 1.5 }}>{t}</Text>
+                        </Box>
+                    ))}
+                </Box>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ height: 80, marginTop: 16, background: '#F4F8FD', borderRadius: 8, flexDirection: 'column', justifyContent: 'center', paddingLeft: 22, paddingRight: 22 }}>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Text style={{ fontSize: 15, color: '#1F54A4', fontWeight: 'bold' }}>研究趋势</Text>
+            {['单模态识别', '多模态融合', '知识约束与临床验证'].map((t, i) => (
+                <Box key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                    <Box style={{ paddingLeft: 16, paddingRight: 16, paddingTop: 6, paddingBottom: 6, background: i === 2 ? '#123A73' : '#E4EDF9', borderRadius: 4 }}>
+                        <Text style={{ fontSize: 16, color: i === 2 ? '#FFFFFF' : '#123A73', fontWeight: i === 2 ? 'bold' : 'normal' }}>{t}</Text>
+                    </Box>
+                    {i < 2 ? <FAIcon name='arrow-right' style={{ fill: '#9CB9DE', width: 16, height: 16 }} /> : null}
+                </Box>
+            ))}
+        </Box>
+        <Text style={{ fontSize: 14, color: '#6B7A8D', marginTop: 8 }}>从单模态识别走向多模态融合，从数据驱动预测走向知识约束与临床验证。</Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>来源：本课题组文献综述；虚线框为尚未解决的验证问题</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>04</Text>
+    </Box>
+</Slide>

@@ -1,0 +1,479 @@
+{
+"t1": [
+[
+"name1",
+"name2",
+"rvalue"
+],
+[
+"CAG4",
+"Fatty Acyls & Carboxylic acids",
+-0.225354284
+],
+[
+"CAG4",
+"Benzene and substituted derivatives",
+-0.193936154
+],
+[
+"CAG4",
+"Prenol lipids",
+-0.15486301
+],
+[
+"CAG4",
+"Glycerolipids",
+-0.199348615
+],
+[
+"CAG4",
+"Amino acids",
+-0.175021133
+],
+[
+"CAG4",
+"Potassium chloride",
+0.178084133
+],
+[
+"CAG4",
+"Steroids and steroid derivatives",
+0.19494058
+],
+[
+"CAG4",
+"PEs",
+0.227631644
+],
+[
+"CAG4",
+"PEs and PCs",
+0.188874248
+],
+[
+"CAG4",
+"Ceramides and GPs",
+0.202396698
+],
+[
+"CAG14",
+"Prenol lipids",
+-0.181198213
+],
+[
+"CAG15",
+"Benzene and substituted derivatives",
+-0.158487892
+],
+[
+"CAG15",
+"Glycerolipids",
+-0.168885187
+],
+[
+"CAG15",
+"Taurine and hypotaurine metabolism",
+-0.189625081
+],
+[
+"CAG15",
+"Additives flavors and ingredients",
+0.191218736
+],
+[
+"CAG15",
+"Sphingolipids",
+0.156431803
+],
+[
+"CAG15",
+"PEs",
+0.212309184
+],
+[
+"CAG16",
+"Fatty Acyls & Carboxylic acids",
+-0.169205907
+],
+[
+"CAG16",
+"Benzene and substituted derivatives",
+-0.19385411
+],
+[
+"CAG16",
+"Prenol lipids",
+"-0.156844513"
+],
+[
+"CAG16",
+"Glycerolipids",
+"-0.181587191"
+],
+[
+"CAG16",
+"Taurine and hypotaurine metabolism",
+-0.181567301
+],
+[
+"CAG16",
+"Additives flavors and ingredients",
+0.178777783
+],
+[
+"CAG5",
+"Potassium chloride",
+-0.210893139
+],
+[
+"CAG5",
+"Additives flavors and ingredients",
+-0.188854257
+],
+[
+"CAG9",
+"PEs and PCs",
+-0.159711103
+],
+[
+"CAG13",
+"Fatty Acyls & Carboxylic acids",
+0.161878015
+],
+[
+"CAG13",
+"Glycerolipids",
+0.193774193
+],
+[
+"CAG13",
+"Additives flavors and ingredients",
+-0.167939209
+],
+[
+"CAG19",
+"Fatty acyl carnitines",
+-0.162092272
+],
+[
+"CAG19",
+"Additives flavors and ingredients",
+-0.186010967
+],
+[
+"CAG23",
+"Benzene and substituted derivatives",
+0.161566461
+],
+[
+"CAG23",
+"Fatty acyl carnitines",
+-0.179462763
+],
+[
+"CAG23",
+"Potassium chloride",
+-0.183841116
+],
+[
+"CAG23",
+"Additives flavors and ingredients",
+-0.19600901
+],
+[
+"Fatty Acyls & Carboxylic acids",
+"Gensini",
+0.240966604
+],
+[
+"Benzene and substituted derivatives",
+"Gensini",
+0.395359765
+],
+[
+"Prenol lipids",
+"Gensini",
+0.241818372
+],
+[
+"Glycerolipids",
+"Gensini",
+0.270046071
+],
+[
+"Amino acids",
+"Gensini",
+0.327156788
+],
+[
+"Potassium chloride",
+"Gensini",
+-0.266146767
+],
+[
+"Steroids and steroid derivatives",
+"Gensini",
+-0.328502405
+],
+[
+"PEs",
+"Gensini",
+-0.29066915
+],
+[
+"PEs and PCs",
+"Gensini",
+-0.246601511
+],
+[
+"Ceramides and GPs",
+"Gensini",
+-0.357503405
+],
+[
+"Taurine and hypotaurine metabolism",
+"Gensini",
+-0.272532433
+],
+[
+"Additives flavors and ingredients",
+"Gensini",
+-0.256686878
+],
+[
+"Sphingolipids",
+"Gensini",
+-0.295737553
+],
+[
+"Fatty acyl carnitines",
+"Gensini",
+-0.24704166
+],
+[
+"Benzene and substituted derivatives",
+"No. of SV",
+0.276835251
+],
+[
+"Prenol lipids",
+"No. of SV",
+0.305762094
+],
+[
+"Amino acids",
+"No. of SV",
+0.322959619
+],
+[
+"Potassium chloride",
+"No. of SV",
+-0.27112142
+],
+[
+"Steroids and steroid derivatives",
+"No. of SV",
+-0.33774851
+],
+[
+"PEs",
+"No. of SV",
+-0.301498522
+],
+[
+"PEs and PCs",
+"No. of SV",
+-0.218700737
+],
+[
+"Ceramides and GPs",
+"No. of SV",
+-0.357087856
+],
+[
+"Taurine and hypotaurine metabolism",
+"No. of SV",
+-0.210323314
+],
+[
+"Additives flavors and ingredients",
+"No. of SV",
+-0.280918751
+],
+[
+"Sphingolipids",
+"No. of SV",
+-0.249905006
+],
+[
+"Fatty acyl carnitines",
+"No. of SV",
+-0.234313881
+],
+[
+"Fatty Acyls & Carboxylic acids",
+"cTnI",
+0.177297197
+],
+[
+"Benzene and substituted derivatives",
+"cTnI",
+0.19094003
+],
+[
+"Glycerolipids",
+"cTnI",
+0.172139795
+],
+[
+"Amino acids",
+"cTnI",
+0.168257222
+],
+[
+"Steroids and steroid derivatives",
+"cTnI",
+-0.180943804
+],
+[
+"PEs",
+"cTnI",
+-0.144824158
+],
+[
+"PEs and PCs",
+"cTnI",
+-0.120239495
+],
+[
+"Ceramides and GPs",
+"cTnI",
+-0.217091255
+],
+[
+"Additives flavors and ingredients",
+"cTnI",
+-0.173128059
+],
+[
+"Sphingolipids",
+"cTnI",
+-0.126500852
+],
+[
+"Fatty acyl carnitines",
+"cTnI",
+-0.184314175
+]
+],
+"t2": [
+[
+"name",
+"group"
+],
+[
+"CAG4",
+"Control-enriched CAG"
+],
+[
+"CAG14",
+"Control-enriched CAG"
+],
+[
+"CAG15",
+"Control-enriched CAG"
+],
+[
+"CAG16",
+"Control-enriched CAG"
+],
+[
+"CAG5",
+"CAD-enriched CAG"
+],
+[
+"CAG9",
+"CAD-enriched CAG"
+],
+[
+"CAG13",
+"CAD-enriched CAG"
+],
+[
+"CAG19",
+"CAD-enriched CAG"
+],
+[
+"CAG23",
+"CAD-enriched CAG"
+],
+[
+"Fatty Acyls & Carboxylic acids",
+"P"
+],
+[
+"Benzene and substituted derivatives",
+"L"
+],
+[
+"Prenol lipids",
+"L"
+],
+[
+"Glycerolipids",
+"L"
+],
+[
+"Amino acids",
+"L"
+],
+[
+"Potassium chloride",
+"P"
+],
+[
+"Steroids and steroid derivatives",
+"P"
+],
+[
+"PEs",
+"P"
+],
+[
+"PEs and PCs",
+"P"
+],
+[
+"Ceramides and GPs",
+"P"
+],
+[
+"Taurine and hypotaurine metabolism",
+"P"
+],
+[
+"Additives flavors and ingredients",
+"P"
+],
+[
+"Sphingolipids",
+"P"
+],
+[
+"Fatty acyl carnitines",
+"L"
+],
+[
+"Gensini",
+"CAD Phenotype"
+],
+[
+"No. of SV",
+"CAD Phenotype"
+],
+[
+"cTnI",
+"CAD Phenotype"
+]
+]
+}

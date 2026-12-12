@@ -1,0 +1,31 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 72, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>汇报内容</Text>
+        <Text style={{ fontSize: 13, color: '#9CB9DE', letterSpacing: 2, fontFamily: 'Arial' }}>CONTENTS</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'column', marginTop: 34, gap: 8 }}>
+        {[
+            { n: '01', t: '研究背景与发展现状', d: '临床需求 · 研究进展 · 关键问题', on: false },
+            { n: '02', t: '整体研究布局与技术基础', d: '三个任务 · 三类采集平台', on: false },
+            { n: '03', t: 'kunai 技术路线', d: '五层架构 · 任务映射 · 样板课题', on: true },
+            { n: '04', t: '总结与展望', d: '知识约束 · 多智能体 · 动态推演', on: false },
+        ].map((it, i) => (
+            <Box key={i} style={{ height: 104, flexDirection: 'row', alignItems: 'center', background: it.on ? '#F4F8FD' : 'transparent', borderRadius: 8, paddingLeft: 24, paddingRight: 24, borderLeft: it.on ? '4px solid #1F54A4' : '4px solid transparent' }}>
+                <Text style={{ width: 92, fontSize: 34, color: it.on ? '#1F54A4' : '#C9DAF0', fontWeight: 'bold', fontFamily: 'Arial' }}>{it.n}</Text>
+                <Text style={{ width: 420, fontSize: 30, color: it.on ? '#123A73' : '#16273D', fontWeight: 'bold' }}>{it.t}</Text>
+                <Text style={{ flex: 1, fontSize: 18, color: '#6B7A8D' }}>{it.d}</Text>
+                {it.on ? (
+                    <Box style={{ paddingLeft: 12, paddingRight: 12, paddingTop: 5, paddingBottom: 5, background: '#1F54A4', borderRadius: 3 }}>
+                        <Text style={{ fontSize: 13, color: '#FFFFFF' }}>本次重点</Text>
+                    </Box>
+                ) : null}
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>中医药广东省实验室 · 中医临床优势病种智能化诊疗</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>02</Text>
+    </Box>
+</Slide>

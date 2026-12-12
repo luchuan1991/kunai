@@ -1,0 +1,30 @@
+# labkit 运行配置
+# 所有字段均可被 CLI 参数或 Node.params 覆盖
+
+run:
+  workdir: work            # 每次运行的产物根目录
+  db: config/labkit.db     # 状态数据库
+  max_workers: 4           # 图上同时执行的节点数
+  stale_seconds: 90        # 心跳超过该秒数视为僵尸, 可在续跑时接管
+  retry:
+    max_attempts: 2        # 含首次执行
+    backoff: 2.0           # 第 n 次重试等待 backoff**n 秒
+    max_backoff: 60
+
+env:
+  # LaTeX 编译偏好: 中文文档优先 xelatex
+  latex_engine: xelatex
+  latex_runs: 2
+  # 中文绘图字体, 留空则用 matplotlib 默认
+  plt_font: null
+
+gpu:
+  # 远程 GPU 节点 (实测 2026-12-07: 需 VPN 白名单后方可直连)
+  host: ai4
+  port: 22
+  user: kunz
+  workdir: ~/labkit
+  conda_env: null          # 例如 "torch2"; null 表示用系统 python
+  connect_timeout: 10
+  # 无人值守时不要配堡垒机, 它只支持交互式密码登录
+  bastion: null

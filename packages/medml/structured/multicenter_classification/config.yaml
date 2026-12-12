@@ -1,0 +1,52 @@
+# ============================================================
+# 2_machine_learning 全局配置
+# 修改此文件中的路径和参数，所有脚本读取本文件即可
+# ============================================================
+
+# ----- 数据根路径 -----
+data:
+  zkey_ds_root: /mnt/data/zkey/ZkeyDS       # ZkeyDS 演示数据集根目录
+  ct_dir: /mnt/data/zkey/ZkeyDS/CT           # CT 影像目录
+  label_file: /mnt/data/zkey/ZkeyDS/CT/label.csv
+  label_multicenter: /mnt/data/zkey/ZkeyDS/CT/label_multicenter.csv
+  label_multiclass: /mnt/data/zkey/ZkeyDS/CT/label_multiclass.csv
+  label_reg: /mnt/data/zkey/ZkeyDS/CT/label_reg.csv
+  survival_file: /mnt/data/zkey/ZkeyDS/survival.csv
+  rad_features: /mnt/data/zkey/ZkeyDS/CT/rad_features.csv
+  clinical_file: /mnt/data/zkey/ZkeyDS/CT/clinical.csv
+
+# ----- 输出目录 -----
+output:
+  img_dir: img/
+  results_dir: results/
+  features_dir: features/
+  models_dir: models/
+  reports_dir: reports/
+
+# ----- 影像组学参数 -----
+radiomics:
+  icc_threshold: 0.75          # ICC筛选阈值
+  corr_threshold: 0.90         # 特征相关性去冗余阈值
+  lasso_cv_folds: 10           # Lasso交叉验证折数
+  param_file: custom_settings/exampleCT.yaml   # PyRadiomics参数文件（null=默认）
+
+# ----- 建模参数 -----
+modeling:
+  test_size: 0.3               # 测试集比例
+  cv_folds: 5                  # 交叉验证折数
+  random_state: 42
+  class_weight: balanced       # 类别权重（null/balanced）
+  scoring: roc_auc             # 评估指标
+
+# ----- 生存分析参数 -----
+survival:
+  duration_col: duration       # 生存时间列名
+  event_col: result            # 事件列名（1=发生，0=删失）
+  n_bootstrap: 1000            # Bootstrap次数
+  time_points: [12, 36, 60]    # 1年/3年/5年时间点（月）
+
+# ----- 特征工程参数 -----
+feature_engineering:
+  n_top_features: 20           # 保留特征数量上限
+  lasso_alpha_min_ratio: 0.01
+  univariate_pvalue: 0.05      # 单因素筛选p值阈值

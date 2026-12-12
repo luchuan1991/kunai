@@ -1,0 +1,63 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                       YAML 配置（sol34 ZkeyNet+ 多模态融合）              #
+#                                                                         #
+# ----------------------------------------------------------------------- #
+
+# ---------- 数据路径 ----------
+# 文本数据路径（ID + 若干中文文本列）
+text_file: E:/kunai/data/structured/complaint.csv
+# 临床数据路径（ID + 临床特征列，不含 label/group）
+clinic_file: E:/kunai/data/imaging/CT/clinical.csv
+# 原始单中心 label 文件（ID + label）。data 模式据此生成 split。
+raw_label_file: E:/kunai/data/clinical/label.csv
+# 影像组学特征缓存（Habitat 分支复用，237×107）
+rad_feature_file: E:/kunai/data/imaging/CT/rad_features.csv
+# 2D 深度学习切片目录（DL2D 分支）
+dl_image_dir: E:/kunai/data/imaging/CT/crop2d
+# 2D 深度学习骨干（预训练特征提取，CPU）
+dl_model_name: resnet50
+
+# ---------- 任务设置 ----------
+task_column: label
+dataset_column: group
+label_file: split_info/label-RND-0.csv
+
+# ---------- 文本特征 ----------
+analysis_columns:
+tfidf_max_features: 500
+text_pca_dim: 64
+# ---------- DL2D 特征压缩维度（与 Habitat 对齐） ----------
+dl_pca_dim: 107
+
+# ---------- 传统 ML 算法 ----------
+ml_models:
+  - LR
+  - SVM
+  - RandomForest
+  - ExtraTrees
+  - XGBoost
+  - LightGBM
+  - MLP
+  - KNN
+  - GradientBoosting
+  - NaiveBayes
+  - AdaBoost
+
+# ---------- 签名与对比 ----------
+# 四个签名：Text(文本) / Habitat(生境) / DL2D(2D深度学习) / ZkeyNet(融合)
+compare_algos: [Text_ExtraTrees, Habitat_RandomForest, DL2D_LR, Clinic_GradientBoosting]
+compare_models: [Text, Habitat, DL2D, ZkeyNet]
+summary_models: [Clinic, Text, Habitat, DL2D, ZkeyNet, Combined]
+# 每个签名的算法（ZkeyNet 用 Transformer 融合，其余用 sklearn 算法）
+sel_model:
+  Text: ExtraTrees
+  Habitat: RandomForest
+  DL2D: LR
+  ZkeyNet: Transformer
+
+subsets: [train, test]
+DISABLE_VIDEO: True
+font.sans-serif: Microsoft YaHei
+font.size: 12
+PAPER_TMP: ZkeyNetPlus

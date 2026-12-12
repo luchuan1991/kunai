@@ -1,0 +1,19 @@
+Label,AUC,Acc,95% CI,Sensitivity,Specificity,PPV,NPV,Cohort,Model
+Zkey,1.0,,1.000 - 1.000,,,,,train,SVM
+AI,1.0,,1.000 - 1.000,,,,,train,SVM
+NB,1.0,,1.000 - 1.000,,,,,train,SVM
+Class,1.0,,1.000 - 1.000,,,,,train,SVM
+Micro-AUC,1.0,,nan - nan,,,,,train,SVM
+Macro-AUC,1.0,,nan - nan,,,,,train,SVM
+Zkey,0.6371100164203612,,0.482 - 0.792,,,,,val,SVM
+AI,0.623015873015873,,0.447 - 0.799,,,,,val,SVM
+NB,0.5714285714285714,,0.345 - 0.797,,,,,val,SVM
+Class,0.2857142857142857,,0.063 - 0.509,,,,,val,SVM
+Micro-AUC,0.6359999999999999,,nan - nan,,,,,val,SVM
+Macro-AUC,0.5293171866447729,,nan - nan,,,,,val,SVM
+Zkey,0.5373015873015873,,0.396 - 0.679,,,,,test,SVM
+AI,0.539423076923077,,0.394 - 0.685,,,,,test,SVM
+NB,0.5320417287630402,,0.347 - 0.718,,,,,test,SVM
+Class,0.5126676602086438,,0.302 - 0.723,,,,,test,SVM
+Micro-AUC,0.5944573045267488,,nan - nan,,,,,test,SVM
+Macro-AUC,0.530358513299087,,nan - nan,,,,,test,SVM

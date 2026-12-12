@@ -1,0 +1,33 @@
+{
+  "id": "zkeynet",
+  "name": "ZkeyNet / ZkeyNet Ultra (Proprietary)",
+  "task": "binary",
+  "recipe": "proprietary",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol28",
+    "sol34",
+    "sol40"
+  ],
+  "parameters": {
+    "inputs": "multi",
+    "outputs": "multi"
+  },
+  "desc": "ZkeyNet family: multi-input multi-output end-to-end networks. Blocked — structure and weights are not open-source.",
+  "coverage": "blocked",
+  "gaps": [
+    "sol28: 专有网络结构（无源码/权重）",
+    "sol34: 专有网络结构（无源码/权重）",
+    "sol40: 专有网络结构（无源码/权重）"
+  ],
+  "original_steps": 45,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"zkeynet\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution zkeynet --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

@@ -1,0 +1,43 @@
+sequenceDiagram
+    participant U as 用户/前端
+    participant PA as ProjectsAPI
+    participant PS as ProjectStore
+    participant AS as AnalysisService
+    participant W as Worker(子进程)
+    participant FS as var/projects/<id>/project.json
+    participant SE as SkillExecutorService
+
+    Note over U,FS: ① 建课题
+    U->>PA: POST /api/projects {name, goal, cohort, members}
+    PA->>PS: create(data)
+    PS->>FS: 写 project.json (status=preparation)
+    PS-->>PA: project
+    PA-->>U: 201 project
+
+    Note over U,FS: ② 挂阶段
+    U->>PA: POST /api/projects/{id}/stages {name, order, mounts}
+    PA->>PS: add_stage(pid, data)
+    PS->>FS: 追加 stage (status=pending)
+    PS-->>PA: project
+    PA-->>U: project
+
+    Note over U,FS: ③ 跑 analysis 挂载 → 更新进度
+    U->>PA: POST /api/projects/{id}/stages/{sid}/run {mount_index}
+    PA->>PS: run_analysis_mount(pid, sid, idx)
+    PS->>AS: run_analysis(file_id, task_id, params, actor="project")
+    AS->>W: 子进程 app.analysis_worker(spec.json)
+    W-->>AS: manifest.json (artifacts + status)
+    AS-->>PS: manifest (run_id)
+    PS->>FS: 写回 stage.status=done + mount.run_id + outputs
+    PS-->>PA: manifest
+    PA-->>U: 结果 + 阶段已推进
+
+    Note over U,FS: ④ skill 挂载（人工步骤，后端不执行）
+    U->>SE: POST /api/skill/execute {skill_path, goal, ...}
+    SE-->>U: {command, deep_link} → 用户在 WorkBuddy 执行
+
+    Note over U,FS: ⑤ 进度汇总
+    U->>PA: GET /api/projects/{id}/progress
+    PA->>PS: progress(pid)
+    PS-->>PA: {done/total, stages[], runs[]}
+    PA-->>U: 看板进度条

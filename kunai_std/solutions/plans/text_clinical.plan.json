@@ -1,0 +1,26 @@
+{
+  "id": "text_clinical",
+  "name": "Clinical Text + Tabular",
+  "task": "binary",
+  "recipe": "text",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol33"
+  ],
+  "parameters": {
+    "vectorizer": "char n-gram TF-IDF"
+  },
+  "desc": "Free-text clinical notes turned into TF-IDF features and combined with structured variables.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 8,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"text_clinical\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution text_clinical --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

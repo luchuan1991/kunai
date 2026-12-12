@@ -1,0 +1,1514 @@
+{
+ "_meta": {
+  "name": "血液透析知识图谱种子库",
+  "version": "1.0.0",
+  "triple_schema": "[head, relation, tail, source_id, evidence_level]；head/tail 写实体 id（也接受中文名/别名，导入时解析）",
+  "citation_policy": "每条三元组必须有 source_id。没有出处的临床结论不得入库——这是本库与『大模型凭记忆回答』的唯一区别。",
+  "verify_policy": "sources.verified=false 表示『出处到指南/共识级，条目号与页码待按原文核对』。界面与 API 会显式标注，避免把待核出处当成已核证据带进投稿稿。",
+  "coverage_note": "种子库只覆盖通路失功主线（类型-病变-部位-危险因素-监测-干预-结局-机制）。研究文献层（Study）刻意留空，由用户导入后补齐；未核实的研究不入库。",
+  "changelog": [
+   {
+    "at": "2026-11-29",
+    "action": "drop",
+    "removed_triples": [
+     "uremic_toxin|LEADS_TO|inflammation",
+     "nlr|PREDICTS|all_cause_death",
+     "albumin|ASSOCIATED_WITH|access_failure"
+    ],
+    "removed_entities": [
+     "albumin",
+     "all_cause_death",
+     "nlr",
+     "uremic_toxin"
+    ],
+    "why": "三条边按 hd_resourcing.json 的处置删除：尿毒症毒素→炎症被人体数据打回（PMID 25051062）；NLR→全因死亡终点不在通路范围；白蛋白与低白蛋白血症重复。孤立实体一并移除，否则违反「无孤立节点」不变式。备份见 content/kg/_archive/hd_seed_2026-11-29_before-drop.json"
+   },
+   {
+    "at": "2026-11-29",
+    "action": "resourced",
+    "added_sources": [
+     "S6",
+     "S7",
+     "S8",
+     "S9",
+     "S10",
+     "S11",
+     "S12",
+     "S13"
+    ],
+    "repointed": [
+     "shear_stress|OCCURS_AT|anastomosis -> S6",
+     "nih|CAUSED_BY|shear_stress -> S7",
+     "nih|CAUSED_BY|inflammation -> S8",
+     "inflammation|LEADS_TO|nih -> S8",
+     "il6|ASSOCIATED_WITH|nih -> S9",
+     "access_failure|HAS_RISK_FACTOR|inflammation -> S10",
+     "access_failure|HAS_RISK_FACTOR|hypoalbuminemia -> S10",
+     "plr|PREDICTS|access_failure -> S11",
+     "ca_p|ASSOCIATED_WITH|calcification -> S12",
+     "ddimer|ASSOCIATED_WITH|thrombosis_event -> S13"
+    ],
+    "why": "10 条边原先挂在指南下，但指南不报告队列指标、也不做机制实验。按 hd_resourcing.json 的候选文献补 S6–S13 并改指向；新来源 verified=false，书目与条目均待核。",
+    "backup": "content/kg/_archive/hd_seed_2026-11-29_before-ingest.json"
+   }
+  ]
+ },
+ "sources": [
+  {
+   "id": "S1",
+   "type": "guideline",
+   "evidence_level": "guideline",
+   "title": "KDOQI Clinical Practice Guideline for Vascular Access: 2019 Update",
+   "org": "National Kidney Foundation",
+   "year": 2020,
+   "locator": "2020;75(4 Suppl 2):S1-S164",
+   "verified": true,
+   "note": "条目号（Guideline x.x）与页码需按原文核对后再引用",
+   "authors": "Lok CE, Huber TS, Lee T, et al. (KDOQI Vascular Access Guideline Work Group)",
+   "doi": "10.1053/j.ajkd.2019.12.001",
+   "pmid": "32778223",
+   "verified_at": "2026-11-29",
+   "verified_via": "PubMed 记录 + AJKD 期刊目录 + 两处独立中文引文，三源一致",
+   "verified_note": "书目信息（刊名/年/卷期/页/DOI/PMID）已核对；**具体条目内容尚未逐条核对**",
+   "content_checked": false
+  },
+  {
+   "id": "S2",
+   "type": "guideline",
+   "evidence_level": "guideline",
+   "title": "中国血液透析用血管通路专家共识（第2版）",
+   "org": "中国医院协会血液净化中心分会血管通路工作组",
+   "year": 2019,
+   "locator": "2019;18(6):365-381",
+   "verified": true,
+   "note": "章节号需按原文核对",
+   "authors": "金其庄, 王玉柱, 叶朝阳, 等（中国医院协会血液净化中心分会血管通路工作组）",
+   "doi": "10.3969/j.issn.1671-4091.2019.06.001",
+   "verified_at": "2026-11-29",
+   "verified_via": "《中国血液净化》官网条目页 + 三处独立引文，一致",
+   "verified_note": "书目信息已核对；章节条目内容尚未逐条核对",
+   "content_checked": false
+  },
+  {
+   "id": "S3",
+   "type": "guideline",
+   "evidence_level": "guideline",
+   "title": "KDOQI Clinical Practice Guideline for Hemodialysis Adequacy: 2015 Update",
+   "org": "National Kidney Foundation",
+   "year": 2015,
+   "locator": "Am J Kidney Dis. 2015;66(5):884-930",
+   "verified": false,
+   "note": "卷期页码为公开可查信息",
+   "verified_note": "KDOQI 2015 透析充分性指南：卷期页与 DOI/PMID 尚未核对，投稿前必须补",
+   "content_checked": false
+  },
+  {
+   "id": "S4",
+   "type": "guideline",
+   "evidence_level": "guideline",
+   "title": "中国血液透析充分性临床实践指南",
+   "org": "中国医师协会肾脏病医师分会",
+   "year": 2015,
+   "locator": "中华医学杂志. 2015",
+   "verified": false,
+   "note": "卷期页码待核",
+   "verified_note": "《中国血液透析充分性临床实践指南》2015：期刊与卷期页待核对（中文库需人工查）",
+   "content_checked": false
+  },
+  {
+   "id": "S5",
+   "type": "expert",
+   "evidence_level": "expert",
+   "title": "通路监测阈值：文献常用口径（本库归纳）",
+   "org": "本库维护",
+   "year": 2026,
+   "locator": "—",
+   "verified": false,
+   "note": "Qa/静脉压阈值属共识性实践口径，投稿时必须改引原始研究或指南条目，不得引用本库",
+   "countable": false,
+   "content_checked": false,
+   "verified_note": "本库内部归纳，不是文献。不得引用；Qa/静脉压阈值须改引原始研究或指南条目"
+  },
+  {
+   "id": "S6",
+   "pmid": "8894129",
+   "type": "cohort",
+   "evidence_level": "cohort",
+   "title": "Prosthetic arteriovenous fistulas and venous anastomotic stenosis: influence of a high flow velocity on the development of intimal hyperplasia",
+   "authors": "Hofstra L, Bergmans DC, Leunissen KM, Hoeks AP, Kitslaar PJ, Tordoir JH",
+   "org": "",
+   "year": 1996,
+   "locator": "",
+   "doi": "10.1159/000170285",
+   "verified": false,
+   "content_checked": false,
+   "note": "24 例前瞻随访：吻合口附近流速越高越易发生狭窄/内膜增生（支持「病变定位在吻合口」）",
+   "verified_note": "书目信息来自 PubMed 记录页的一次检索；卷期页未记，投稿前须复核",
+   "verified_via": "PubMed 记录页（一次检索，未多源核对）"
+  },
+  {
+   "id": "S7",
+   "pmid": "30942634",
+   "type": "mechanism",
+   "evidence_level": "mechanism",
+   "title": "Restoration of wall shear stress in the cephalic vein during extreme hemodynamics",
+   "authors": "Boghosian ME, Hammes MS, Cassel KW, Akherat SMJ, Coe F",
+   "org": "",
+   "year": 2018,
+   "locator": "42(8):617-627",
+   "doi": "10.1080/03091902.2019.1591534",
+   "verified": false,
+   "content_checked": false,
+   "note": "临床+CFD：低/负剪切力位置与内膜增生、后续狭窄位置对应",
+   "verified_note": "书目信息来自 PubMed 记录页的一次检索；条目内容未读",
+   "verified_via": "PubMed 记录页（一次检索，未多源核对）"
+  },
+  {
+   "id": "S8",
+   "pmid": "22020525",
+   "type": "mechanism",
+   "evidence_level": "mechanism",
+   "title": "Inflammation, oxidation and venous neointimal hyperplasia precede vascular injury from AVF creation in CKD patients",
+   "authors": "",
+   "org": "",
+   "year": 2012,
+   "locator": "13(2):168-174",
+   "doi": "10.5301/jva.5000024",
+   "verified": false,
+   "content_checked": false,
+   "note": "造瘘前静脉标本人病理：炎症与氧化先于造瘘即存在、与内膜增生同期（两条机制边共用，入库须合并计权）",
+   "verified_note": "书目信息来自 PMC 全文页与 PubMed 记录；作者名单未记，条目内容未读",
+   "verified_via": "PubMed/PMC 记录页（一次检索，未多源核对）"
+  },
+  {
+   "id": "S9",
+   "pmid": "21781173",
+   "type": "mechanism",
+   "evidence_level": "mechanism",
+   "title": "Increased plasma chymase concentration and mast cell chymase expression in venous neointimal lesions of patients with CKD and ESRD",
+   "authors": "",
+   "org": "",
+   "year": 2011,
+   "locator": "",
+   "doi": "10.1111/j.1525-139X.2011.00921.x",
+   "verified": false,
+   "content_checked": false,
+   "note": "人体静脉标本：IL-6 与 TGF-β1 在内膜增生病变中共定位",
+   "verified_note": "书目信息来自 PubMed 记录页的一次检索；卷期页未记，条目内容未读",
+   "verified_via": "PubMed 记录页（一次检索，未多源核对）"
+  },
+  {
+   "id": "S10",
+   "pmid": "28449305",
+   "type": "cohort",
+   "evidence_level": "cohort",
+   "title": "C-reactive protein variability is associated with vascular access outcome in hemodialysis patients",
+   "authors": "Kuo WH, Lee YT, Ng HY, Wang CY, Wu CH, Lee CT",
+   "org": "",
+   "year": 2018,
+   "locator": "32(1)",
+   "doi": "",
+   "verified": false,
+   "content_checked": false,
+   "note": "318 例/7 年：hs-CRP 波动组失功率更高；文内另报「血清白蛋白是失功的显著相关因素」（次要分析）",
+   "verified_note": "书目信息来自 PubMed 记录页的一次检索；DOI 未记，条目内容未读",
+   "verified_via": "PubMed 记录页（一次检索，未多源核对）"
+  },
+  {
+   "id": "S11",
+   "pmid": "36140317",
+   "type": "cohort",
+   "evidence_level": "cohort",
+   "title": "High Neutrophil-to-Lymphocyte and Platelet-to-Lymphocyte Ratios Are Associated with a Higher Risk of Hemodialysis Vascular Access Failure",
+   "authors": "Pasqui E, de Donato G, Lazzeri E, Molino C, Galzerano G, Giubbolini M, Palasciano G",
+   "org": "",
+   "year": 2022,
+   "locator": "10(9):2218",
+   "doi": "10.3390/biomedicines10092218",
+   "verified": false,
+   "content_checked": false,
+   "note": "178 例首次自体 AVF：PLR>208.8 组 12 个月通畅率 50.7%（单中心回顾性）",
+   "verified_note": "书目信息来自 PubMed/PMC 记录页的一次检索；条目内容未读",
+   "verified_via": "PubMed 记录页（一次检索，未多源核对）"
+  },
+  {
+   "id": "S12",
+   "pmid": "40301056",
+   "type": "cohort",
+   "evidence_level": "cohort",
+   "title": "Clinical Correlation of the Severity of Vascular Calcification with Calcium and Phosphorus Metabolism and Microinflammation in Malnourished Uremic Patients",
+   "authors": "Zhang L, Li C, Gao Y, Zhang Z, Li L, Hu J, Tian L",
+   "org": "",
+   "year": 2025,
+   "locator": "71(2):148-154",
+   "doi": "10.3177/jnsv.71.148",
+   "verified": false,
+   "content_checked": false,
+   "note": "78 例透析患者：Ca×P 是血管钙化的独立危险因素，与钙化严重程度正相关（单中心、样本小）",
+   "verified_note": "书目信息来自第三方文献索引（CNGBdb）转引的 PubMed 条目；未在 PubMed 记录页复核",
+   "verified_via": "第三方索引转引（一次检索，未多源核对）"
+  },
+  {
+   "id": "S13",
+   "pmid": "18228158",
+   "type": "cohort",
+   "evidence_level": "cohort",
+   "title": "The influence of atherosclerosis and plasma D-dimer concentration in patients with a functioning arteriovenous fistula for maintenance hemodialysis",
+   "authors": "Stolic RV, Trajkovic GZ, Peric VM, Jovanovic AN, Markovic SR, Sovtic SR, Subaric-Gorgieva GD",
+   "org": "",
+   "year": 2008,
+   "locator": "40(2):503-508",
+   "doi": "10.1007/s11255-007-9321-8",
+   "verified": false,
+   "content_checked": false,
+   "note": "81 例前瞻：D-二聚体是内瘘血栓的显著标志物（样本小、单中心）。反证据见 PMID 31705787（290 例，失功终点无关联）",
+   "verified_note": "书目信息来自 PubMed 记录页的一次检索；条目内容未读",
+   "verified_via": "PubMed 记录页（一次检索，未多源核对）"
+  }
+ ],
+ "entities": [
+  {
+   "id": "avf",
+   "type": "AccessType",
+   "name": "自体动静脉内瘘",
+   "en": "Arteriovenous fistula",
+   "aliases": [
+    "AVF",
+    "自体瘘",
+    "内瘘"
+   ],
+   "definition": "自体动脉与浅表静脉直接吻合形成的通路，通畅率最高、感染风险最低，为首选形式。",
+   "attrs": {}
+  },
+  {
+   "id": "avg",
+   "type": "AccessType",
+   "name": "移植物动静脉内瘘",
+   "en": "Arteriovenous graft",
+   "aliases": [
+    "AVG",
+    "人工血管",
+    "移植血管内瘘"
+   ],
+   "definition": "以人工血管连接动脉与静脉形成的通路，成熟快但狭窄与感染风险高于 AVF。",
+   "attrs": {}
+  },
+  {
+   "id": "cvc",
+   "type": "AccessType",
+   "name": "中心静脉导管",
+   "en": "Central venous catheter",
+   "aliases": [
+    "CVC",
+    "导管",
+    "临时导管",
+    "长期导管"
+   ],
+   "definition": "经中心静脉置入的导管通路，用于紧急透析或通路耗竭者，感染与中心静脉狭窄风险最高。",
+   "attrs": {}
+  },
+  {
+   "id": "stenosis",
+   "type": "Lesion",
+   "name": "内瘘狭窄",
+   "en": "Access stenosis",
+   "aliases": [
+    "通路狭窄",
+    "血管狭窄",
+    "吻合口狭窄"
+   ],
+   "definition": "通路管腔局限性变窄，多位于吻合口或流出道静脉，是血栓形成与失功的主要前驱病变。",
+   "attrs": {}
+  },
+  {
+   "id": "thrombosis",
+   "type": "Lesion",
+   "name": "内瘘血栓形成",
+   "en": "Access thrombosis",
+   "aliases": [
+    "血栓",
+    "通路血栓"
+   ],
+   "definition": "通路内血栓阻塞血流，常继发于狭窄，是通路失功最常见的直接事件。",
+   "attrs": {}
+  },
+  {
+   "id": "occlusion",
+   "type": "Lesion",
+   "name": "内瘘闭塞",
+   "en": "Access occlusion",
+   "aliases": [
+    "闭塞",
+    "完全闭塞"
+   ],
+   "definition": "通路完全失去血流，多由血栓进展而来。",
+   "attrs": {}
+  },
+  {
+   "id": "infection",
+   "type": "Lesion",
+   "name": "通路感染",
+   "en": "Access infection",
+   "aliases": [
+    "内瘘感染",
+    "导管相关感染",
+    "CRBSI"
+   ],
+   "definition": "通路相关的局部或血流感染，导管通路风险显著高于内瘘。",
+   "attrs": {}
+  },
+  {
+   "id": "aneurysm",
+   "type": "Lesion",
+   "name": "假性动脉瘤",
+   "en": "Pseudoaneurysm",
+   "aliases": [
+    "动脉瘤样扩张",
+    "瘤样扩张"
+   ],
+   "definition": "反复定点穿刺导致的血管壁局部薄弱与瘤样扩张，破裂与穿刺困难风险升高。",
+   "attrs": {}
+  },
+  {
+   "id": "steal",
+   "type": "Lesion",
+   "name": "透析通路相关窃血综合征",
+   "en": "Access-related steal syndrome",
+   "aliases": [
+    "窃血",
+    "窃血综合征"
+   ],
+   "definition": "通路分流导致远端肢体缺血，表现为透析中或透析后手部发凉、疼痛、乏力。",
+   "attrs": {}
+  },
+  {
+   "id": "cvs",
+   "type": "Lesion",
+   "name": "中心静脉狭窄",
+   "en": "Central vein stenosis",
+   "aliases": [
+    "中心静脉病变"
+   ],
+   "definition": "中心静脉（锁骨下/头臂/上腔）狭窄或闭塞，与既往中心静脉置管史密切相关。",
+   "attrs": {}
+  },
+  {
+   "id": "anastomosis",
+   "type": "AnatomySite",
+   "name": "吻合口",
+   "en": "Anastomosis",
+   "aliases": [
+    "动静脉吻合口"
+   ],
+   "definition": "动脉与静脉（或移植物）吻合处，血流剪切力变化最剧烈，是内膜增生好发部位。",
+   "attrs": {}
+  },
+  {
+   "id": "outflow_vein",
+   "type": "AnatomySite",
+   "name": "流出道静脉",
+   "en": "Outflow vein",
+   "aliases": [
+    "流出道",
+    "静脉流出道"
+   ],
+   "definition": "吻合口下游的引流静脉段，狭窄最常发生于此。",
+   "attrs": {}
+  },
+  {
+   "id": "puncture_segment",
+   "type": "AnatomySite",
+   "name": "穿刺段",
+   "en": "Cannulation segment",
+   "aliases": [
+    "穿刺部位",
+    "穿刺区"
+   ],
+   "definition": "常规穿刺区域，反复同点穿刺与假性动脉瘤、狭窄相关。",
+   "attrs": {}
+  },
+  {
+   "id": "central_vein",
+   "type": "AnatomySite",
+   "name": "中心静脉",
+   "en": "Central vein",
+   "aliases": [
+    "锁骨下静脉",
+    "头臂静脉",
+    "上腔静脉"
+   ],
+   "definition": "胸内大静脉，导管置入与狭窄的发生部位。",
+   "attrs": {}
+  },
+  {
+   "id": "cephalic_vein",
+   "type": "AnatomySite",
+   "name": "头静脉",
+   "en": "Cephalic vein",
+   "aliases": [
+    "前臂头静脉"
+   ],
+   "definition": "腕部 AVF 最常用的流出静脉。",
+   "attrs": {}
+  },
+  {
+   "id": "radial_artery",
+   "type": "AnatomySite",
+   "name": "桡动脉",
+   "en": "Radial artery",
+   "aliases": [
+    "前臂桡动脉"
+   ],
+   "definition": "腕部 AVF 最常用的供血动脉。",
+   "attrs": {}
+  },
+  {
+   "id": "dm",
+   "type": "RiskFactor",
+   "name": "糖尿病",
+   "en": "Diabetes mellitus",
+   "aliases": [
+    "DM",
+    "糖尿病肾病"
+   ],
+   "definition": "与血管内皮功能受损、动脉钙化相关，是 AVF 成熟失败与远期失功的重要危险因素。",
+   "attrs": {}
+  },
+  {
+   "id": "hypotension",
+   "type": "RiskFactor",
+   "name": "透析中低血压",
+   "en": "Intradialytic hypotension",
+   "aliases": [
+    "IDH",
+    "低血压"
+   ],
+   "definition": "透析中反复血压下降导致通路血流减少，与急性血栓事件相关。",
+   "attrs": {}
+  },
+  {
+   "id": "age",
+   "type": "RiskFactor",
+   "name": "高龄",
+   "en": "Advanced age",
+   "aliases": [
+    "年龄",
+    "老年"
+   ],
+   "definition": "血管弹性下降与合并症增多，影响 AVF 成熟与通畅。",
+   "attrs": {}
+  },
+  {
+   "id": "hyperphosphatemia",
+   "type": "RiskFactor",
+   "name": "高磷血症",
+   "en": "Hyperphosphatemia",
+   "aliases": [
+    "血磷升高",
+    "高磷"
+   ],
+   "definition": "促进血管钙化与内膜增生，与通路失功相关。",
+   "attrs": {}
+  },
+  {
+   "id": "calcification",
+   "type": "RiskFactor",
+   "name": "血管钙化",
+   "en": "Vascular calcification",
+   "aliases": [
+    "钙化",
+    "动脉钙化"
+   ],
+   "definition": "血管壁钙盐沉积导致顺应性下降，影响吻合口血流与成熟。",
+   "attrs": {}
+  },
+  {
+   "id": "repeated_puncture",
+   "type": "RiskFactor",
+   "name": "反复区域穿刺",
+   "en": "Repeated area puncture",
+   "aliases": [
+    "定点穿刺",
+    "区域穿刺"
+   ],
+   "definition": "长期在同一区域穿刺导致血管壁损伤、假性动脉瘤与狭窄。",
+   "attrs": {}
+  },
+  {
+   "id": "cvc_history",
+   "type": "RiskFactor",
+   "name": "既往中心静脉置管史",
+   "en": "Prior central venous catheterization",
+   "aliases": [
+    "置管史",
+    "曾留置导管"
+   ],
+   "definition": "中心静脉内膜损伤后纤维化，是中心静脉狭窄最强的危险因素。",
+   "attrs": {}
+  },
+  {
+   "id": "inflammation",
+   "type": "RiskFactor",
+   "name": "微炎症状态",
+   "en": "Microinflammation",
+   "aliases": [
+    "炎症",
+    "慢性炎症"
+   ],
+   "definition": "尿毒症相关的持续性低度炎症，参与内膜增生与血管重塑。",
+   "attrs": {}
+  },
+  {
+   "id": "hypoalbuminemia",
+   "type": "RiskFactor",
+   "name": "低白蛋白血症",
+   "en": "Hypoalbuminemia",
+   "aliases": [
+    "低白蛋白",
+    "营养不良"
+   ],
+   "definition": "营养炎症状态的综合标志，与通路失功和死亡风险相关。",
+   "attrs": {}
+  },
+  {
+   "id": "qa",
+   "type": "Biomarker",
+   "name": "通路血流量",
+   "en": "Access blood flow",
+   "aliases": [
+    "Qa",
+    "血流量",
+    "通路流量"
+   ],
+   "definition": "通路单位时间血流量，是狭窄与失功最常用的无创监测指标。",
+   "attrs": {
+    "unit": "mL/min",
+    "cutoff": "低于 500 或较基线下降 >25% 提示需进一步评估（共识性口径，非指南硬指标）"
+   }
+  },
+  {
+   "id": "vp",
+   "type": "Biomarker",
+   "name": "静态静脉压",
+   "en": "Static venous pressure",
+   "aliases": [
+    "静脉压",
+    "静态压"
+   ],
+   "definition": "反映流出道阻力的压力指标，升高提示流出道狭窄。",
+   "attrs": {
+    "unit": "mmHg"
+   }
+  },
+  {
+   "id": "ktv",
+   "type": "Biomarker",
+   "name": "Kt/V",
+   "en": "Kt/V",
+   "aliases": [
+    "spKt/V",
+    "尿素清除指数"
+   ],
+   "definition": "透析剂量核心指标，反映小分子毒素清除充分性。",
+   "attrs": {
+    "unit": "无量纲",
+    "cutoff": "每周 3 次透析者目标 spKt/V ≥ 1.2"
+   }
+  },
+  {
+   "id": "urr",
+   "type": "Biomarker",
+   "name": "尿素下降率",
+   "en": "Urea reduction ratio",
+   "aliases": [
+    "URR"
+   ],
+   "definition": "单次透析前后尿素氮下降比例，与 Kt/V 互为佐证。",
+   "attrs": {
+    "unit": "%",
+    "cutoff": "目标 ≥ 65%"
+   }
+  },
+  {
+   "id": "ddimer",
+   "type": "Biomarker",
+   "name": "D-二聚体",
+   "en": "D-dimer",
+   "aliases": [
+    "D二聚体",
+    "DD"
+   ],
+   "definition": "纤维蛋白降解产物，升高提示凝血激活，与血栓事件相关。",
+   "attrs": {
+    "unit": "mg/L FEU"
+   }
+  },
+  {
+   "id": "plr",
+   "type": "Biomarker",
+   "name": "血小板/淋巴细胞比值",
+   "en": "Platelet-to-lymphocyte ratio",
+   "aliases": [
+    "PLR"
+   ],
+   "definition": "复合炎症指标，在多项队列中与通路失功相关，但证据以单中心回顾性为主。",
+   "attrs": {
+    "unit": "无量纲"
+   }
+  },
+  {
+   "id": "il6",
+   "type": "Biomarker",
+   "name": "白细胞介素-6",
+   "en": "Interleukin-6",
+   "aliases": [
+    "IL-6",
+    "IL6"
+   ],
+   "definition": "促炎细胞因子，参与内膜增生与血管重塑。",
+   "attrs": {
+    "unit": "pg/mL"
+   }
+  },
+  {
+   "id": "ca_p",
+   "type": "Biomarker",
+   "name": "钙磷乘积",
+   "en": "Calcium-phosphate product",
+   "aliases": [
+    "Ca×P",
+    "钙磷乘积"
+   ],
+   "definition": "反映钙磷代谢紊乱程度，与血管钙化相关。",
+   "attrs": {
+    "unit": "mg²/dL²"
+   }
+  },
+  {
+   "id": "pta",
+   "type": "Intervention",
+   "name": "经皮腔内血管成形术",
+   "en": "Percutaneous transluminal angioplasty",
+   "aliases": [
+    "PTA",
+    "球囊扩张",
+    "介入扩张"
+   ],
+   "definition": "经皮球囊扩张狭窄段，是通路狭窄的一线治疗方式。",
+   "attrs": {}
+  },
+  {
+   "id": "dcb",
+   "type": "Intervention",
+   "name": "药物涂层球囊",
+   "en": "Drug-coated balloon",
+   "aliases": [
+    "DCB",
+    "紫杉醇球囊"
+   ],
+   "definition": "表面载药的球囊，用于降低 PTA 后再狭窄率，适应人群与成本效益仍存争议。",
+   "attrs": {}
+  },
+  {
+   "id": "stent",
+   "type": "Intervention",
+   "name": "覆膜支架",
+   "en": "Stent graft",
+   "aliases": [
+    "支架",
+    "覆膜支架置入"
+   ],
+   "definition": "用于反复再狭窄或球囊扩张失败（弹性回缩、破裂）的补救手段。",
+   "attrs": {}
+  },
+  {
+   "id": "surgery",
+   "type": "Intervention",
+   "name": "手术重建",
+   "en": "Surgical revision",
+   "aliases": [
+    "手术",
+    "转位术",
+    "间置移植"
+   ],
+   "definition": "包括近端重建、转位、间置移植等，用于介入无法解决的通路失效。",
+   "attrs": {}
+  },
+  {
+   "id": "antiplatelet",
+   "type": "Intervention",
+   "name": "抗血小板治疗",
+   "en": "Antiplatelet therapy",
+   "aliases": [
+    "抗血小板",
+    "阿司匹林",
+    "氯吡格雷"
+   ],
+   "definition": "用于降低血栓事件，但常规用于预防 AVF 成熟失败缺乏支持，且增加出血风险。",
+   "attrs": {}
+  },
+  {
+   "id": "anticoag",
+   "type": "Intervention",
+   "name": "抗凝治疗",
+   "en": "Anticoagulation",
+   "aliases": [
+    "抗凝",
+    "华法林",
+    "低分子肝素"
+   ],
+   "definition": "用于高凝状态或反复血栓者，需权衡出血风险，不作为常规预防。",
+   "attrs": {}
+  },
+  {
+   "id": "far_infrared",
+   "type": "Intervention",
+   "name": "远红外线照射",
+   "en": "Far-infrared therapy",
+   "aliases": [
+    "远红外",
+    "FIR"
+   ],
+   "definition": "辅助改善通路血流与穿刺疼痛，证据以小型试验为主。",
+   "attrs": {}
+  },
+  {
+   "id": "rope_ladder",
+   "type": "Intervention",
+   "name": "绳梯式穿刺",
+   "en": "Rope-ladder cannulation",
+   "aliases": [
+    "绳梯穿刺",
+    "阶梯穿刺"
+   ],
+   "definition": "每次沿血管长轴变换穿刺点，避免同一区域反复损伤。",
+   "attrs": {}
+  },
+  {
+   "id": "buttonhole",
+   "type": "Intervention",
+   "name": "扣眼式穿刺",
+   "en": "Buttonhole cannulation",
+   "aliases": [
+    "扣眼穿刺"
+   ],
+   "definition": "固定隧道重复穿刺，疼痛轻但感染风险需重点防控。",
+   "attrs": {}
+  },
+  {
+   "id": "catheter_lock",
+   "type": "Intervention",
+   "name": "导管封管",
+   "en": "Catheter locking",
+   "aliases": [
+    "封管液",
+    "枸橼酸封管",
+    "抗生素锁"
+   ],
+   "definition": "导管腔内的封管方案，用于降低导管相关血流感染与血栓。",
+   "attrs": {}
+  },
+  {
+   "id": "primary_patency",
+   "type": "Outcome",
+   "name": "初级通畅率",
+   "en": "Primary patency",
+   "aliases": [
+    "一期通畅率",
+    "primary patency rate"
+   ],
+   "definition": "自通路建立（或上一次干预）起至首次干预或失功的时间比例，定义差异直接影响可比性。",
+   "attrs": {}
+  },
+  {
+   "id": "secondary_patency",
+   "type": "Outcome",
+   "name": "次级通畅率",
+   "en": "Secondary patency",
+   "aliases": [
+    "二期通畅率"
+   ],
+   "definition": "在允许干预维持通畅的前提下，通路存活的时间比例。",
+   "attrs": {}
+  },
+  {
+   "id": "access_failure",
+   "type": "Outcome",
+   "name": "通路失功",
+   "en": "Access failure",
+   "aliases": [
+    "失功",
+    "通路废弃"
+   ],
+   "definition": "通路无法满足透析血流需求或无法再干预，需更换通路。",
+   "attrs": {}
+  },
+  {
+   "id": "thrombosis_event",
+   "type": "Outcome",
+   "name": "血栓事件",
+   "en": "Thrombotic event",
+   "aliases": [
+    "血栓发生",
+    "血栓并发症"
+   ],
+   "definition": "随访期内发生的通路血栓，是失功的主要驱动事件。",
+   "attrs": {}
+  },
+  {
+   "id": "access_hospitalization",
+   "type": "Outcome",
+   "name": "通路相关住院",
+   "en": "Access-related hospitalization",
+   "aliases": [
+    "住院",
+    "通路住院"
+   ],
+   "definition": "因通路并发症或干预导致的住院，是卫生经济学评价的核心终点。",
+   "attrs": {}
+  },
+  {
+   "id": "nih",
+   "type": "Mechanism",
+   "name": "内膜增生",
+   "en": "Neointimal hyperplasia",
+   "aliases": [
+    "新生内膜增生",
+    "内膜肥厚"
+   ],
+   "definition": "血管损伤后平滑肌细胞迁移增殖形成新生内膜，是通路静脉段狭窄的主要机制。",
+   "attrs": {}
+  },
+  {
+   "id": "shear_stress",
+   "type": "Mechanism",
+   "name": "血流剪切力异常",
+   "en": "Abnormal shear stress",
+   "aliases": [
+    "剪切力",
+    "低剪切力"
+   ],
+   "definition": "吻合后血流动力学改变导致内皮功能紊乱，触发重塑与内膜增生。",
+   "attrs": {}
+  },
+  {
+   "id": "mhd",
+   "type": "Population",
+   "name": "维持性血液透析患者",
+   "en": "Maintenance hemodialysis patients",
+   "aliases": [
+    "MHD",
+    "血透患者",
+    "透析患者"
+   ],
+   "definition": "规律透析 ≥3 个月的终末期肾病患者，是通路研究的目标人群。",
+   "attrs": {}
+  },
+  {
+   "id": "dmckd",
+   "type": "Population",
+   "name": "糖尿病肾病透析患者",
+   "en": "Diabetic kidney disease on dialysis",
+   "aliases": [
+    "糖尿病透析人群",
+    "DKD 透析"
+   ],
+   "definition": "合并糖尿病的透析亚群，血管条件差、失功风险高，需单独报告。",
+   "attrs": {}
+  },
+  {
+   "id": "elderly_hd",
+   "type": "Population",
+   "name": "老年透析患者",
+   "en": "Elderly dialysis patients",
+   "aliases": [
+    "高龄透析人群"
+   ],
+   "definition": "≥65 岁透析人群，合并症多、预期寿命受限，通路策略需个体化。",
+   "attrs": {}
+  },
+  {
+   "id": "kdoqi2019",
+   "type": "Guideline",
+   "name": "KDOQI 2019 血管通路指南",
+   "en": "KDOQI 2019 Vascular Access Guideline",
+   "aliases": [
+    "KDOQI 2019",
+    "KDOQI血管通路指南"
+   ],
+   "definition": "美国国家肾脏基金会血管通路指南，提出以患者为中心的『内瘘优先、导管最少』策略（ESKD Life-Plan）。",
+   "attrs": {}
+  },
+  {
+   "id": "cn_consensus2019",
+   "type": "Guideline",
+   "name": "中国血管通路专家共识（第2版）",
+   "en": "Chinese expert consensus on vascular access (2nd ed.)",
+   "aliases": [
+    "中国共识",
+    "血管通路共识"
+   ],
+   "definition": "中国血管通路建立、监测与并发症处理的专家共识，是国内研究最常引用的规范来源。",
+   "attrs": {}
+  },
+  {
+   "id": "kdoqi2015_adeq",
+   "type": "Guideline",
+   "name": "KDOQI 2015 透析充分性指南",
+   "en": "KDOQI 2015 Hemodialysis Adequacy Guideline",
+   "aliases": [
+    "KDOQI 2015",
+    "透析充分性指南"
+   ],
+   "definition": "规定 spKt/V 与 URR 目标值及采样方法。",
+   "attrs": {}
+  },
+  {
+   "id": "doc_kdoqi2019",
+   "type": "Document",
+   "name": "KDOQI 2019 血管通路指南（原文）",
+   "en": "KDOQI 2019 full text",
+   "aliases": [],
+   "definition": "S1 对应原文，入库时可挂接 PDF 与页码。",
+   "attrs": {}
+  },
+  {
+   "id": "doc_cn2019",
+   "type": "Document",
+   "name": "中国血管通路专家共识第2版（原文）",
+   "en": "Chinese consensus full text",
+   "aliases": [],
+   "definition": "S2 对应原文。",
+   "attrs": {}
+  },
+  {
+   "id": "doc_kdoqi2015",
+   "type": "Document",
+   "name": "KDOQI 2015 透析充分性指南（原文）",
+   "en": "KDOQI 2015 adequacy full text",
+   "aliases": [],
+   "definition": "S3 对应原文。",
+   "attrs": {}
+  }
+ ],
+ "triples": [
+  [
+   "stenosis",
+   "OCCURS_AT",
+   "anastomosis",
+   "S1",
+   "guideline"
+  ],
+  [
+   "stenosis",
+   "OCCURS_AT",
+   "outflow_vein",
+   "S1",
+   "guideline"
+  ],
+  [
+   "stenosis",
+   "CAUSED_BY",
+   "nih",
+   "S1",
+   "guideline"
+  ],
+  [
+   "stenosis",
+   "LEADS_TO",
+   "thrombosis",
+   "S1",
+   "guideline"
+  ],
+  [
+   "thrombosis",
+   "LEADS_TO",
+   "occlusion",
+   "S2",
+   "guideline"
+  ],
+  [
+   "thrombosis",
+   "LEADS_TO",
+   "access_failure",
+   "S1",
+   "guideline"
+  ],
+  [
+   "occlusion",
+   "LEADS_TO",
+   "access_failure",
+   "S2",
+   "guideline"
+  ],
+  [
+   "stenosis",
+   "MEASURED_BY",
+   "qa",
+   "S5",
+   "expert"
+  ],
+  [
+   "stenosis",
+   "MEASURED_BY",
+   "vp",
+   "S5",
+   "expert"
+  ],
+  [
+   "stenosis",
+   "TREATED_BY",
+   "pta",
+   "S1",
+   "guideline"
+  ],
+  [
+   "stenosis",
+   "TREATED_BY",
+   "dcb",
+   "S1",
+   "guideline"
+  ],
+  [
+   "stenosis",
+   "TREATED_BY",
+   "stent",
+   "S1",
+   "guideline"
+  ],
+  [
+   "stenosis",
+   "TREATED_BY",
+   "surgery",
+   "S2",
+   "guideline"
+  ],
+  [
+   "thrombosis",
+   "TREATED_BY",
+   "pta",
+   "S2",
+   "guideline"
+  ],
+  [
+   "thrombosis",
+   "TREATED_BY",
+   "surgery",
+   "S2",
+   "guideline"
+  ],
+  [
+   "nih",
+   "CAUSED_BY",
+   "shear_stress",
+   "S7",
+   "mechanism"
+  ],
+  [
+   "nih",
+   "CAUSED_BY",
+   "inflammation",
+   "S8",
+   "mechanism"
+  ],
+  [
+   "inflammation",
+   "LEADS_TO",
+   "nih",
+   "S8",
+   "mechanism"
+  ],
+  [
+   "shear_stress",
+   "OCCURS_AT",
+   "anastomosis",
+   "S6",
+   "cohort"
+  ],
+  [
+   "access_failure",
+   "HAS_RISK_FACTOR",
+   "dm",
+   "S1",
+   "guideline"
+  ],
+  [
+   "access_failure",
+   "HAS_RISK_FACTOR",
+   "age",
+   "S1",
+   "guideline"
+  ],
+  [
+   "thrombosis",
+   "HAS_RISK_FACTOR",
+   "hypotension",
+   "S2",
+   "guideline"
+  ],
+  [
+   "calcification",
+   "HAS_RISK_FACTOR",
+   "hyperphosphatemia",
+   "S1",
+   "guideline"
+  ],
+  [
+   "access_failure",
+   "HAS_RISK_FACTOR",
+   "calcification",
+   "S1",
+   "guideline"
+  ],
+  [
+   "aneurysm",
+   "HAS_RISK_FACTOR",
+   "repeated_puncture",
+   "S2",
+   "guideline"
+  ],
+  [
+   "cvs",
+   "HAS_RISK_FACTOR",
+   "cvc_history",
+   "S1",
+   "guideline"
+  ],
+  [
+   "access_failure",
+   "HAS_RISK_FACTOR",
+   "inflammation",
+   "S10",
+   "cohort"
+  ],
+  [
+   "access_failure",
+   "HAS_RISK_FACTOR",
+   "hypoalbuminemia",
+   "S10",
+   "cohort"
+  ],
+  [
+   "dm",
+   "AFFECTS",
+   "dmckd",
+   "S1",
+   "guideline"
+  ],
+  [
+   "age",
+   "AFFECTS",
+   "elderly_hd",
+   "S1",
+   "guideline"
+  ],
+  [
+   "plr",
+   "PREDICTS",
+   "access_failure",
+   "S11",
+   "cohort"
+  ],
+  [
+   "ddimer",
+   "ASSOCIATED_WITH",
+   "thrombosis_event",
+   "S13",
+   "cohort"
+  ],
+  [
+   "il6",
+   "ASSOCIATED_WITH",
+   "nih",
+   "S9",
+   "mechanism"
+  ],
+  [
+   "ca_p",
+   "ASSOCIATED_WITH",
+   "calcification",
+   "S12",
+   "cohort"
+  ],
+  [
+   "qa",
+   "PREDICTS",
+   "stenosis",
+   "S5",
+   "expert"
+  ],
+  [
+   "vp",
+   "PREDICTS",
+   "stenosis",
+   "S5",
+   "expert"
+  ],
+  [
+   "ktv",
+   "AFFECTS",
+   "mhd",
+   "S3",
+   "guideline"
+  ],
+  [
+   "urr",
+   "AFFECTS",
+   "mhd",
+   "S3",
+   "guideline"
+  ],
+  [
+   "kdoqi2019",
+   "RECOMMENDS",
+   "avf",
+   "S1",
+   "guideline"
+  ],
+  [
+   "kdoqi2019",
+   "RECOMMENDS",
+   "rope_ladder",
+   "S1",
+   "guideline"
+  ],
+  [
+   "kdoqi2019",
+   "RECOMMENDS",
+   "catheter_lock",
+   "S1",
+   "guideline"
+  ],
+  [
+   "kdoqi2019",
+   "APPLIES_TO",
+   "mhd",
+   "S1",
+   "guideline"
+  ],
+  [
+   "cn_consensus2019",
+   "RECOMMENDS",
+   "avf",
+   "S2",
+   "guideline"
+  ],
+  [
+   "cn_consensus2019",
+   "RECOMMENDS",
+   "pta",
+   "S2",
+   "guideline"
+  ],
+  [
+   "cn_consensus2019",
+   "RECOMMENDS",
+   "buttonhole",
+   "S2",
+   "guideline"
+  ],
+  [
+   "cn_consensus2019",
+   "APPLIES_TO",
+   "mhd",
+   "S2",
+   "guideline"
+  ],
+  [
+   "kdoqi2015_adeq",
+   "RECOMMENDS",
+   "ktv",
+   "S3",
+   "guideline"
+  ],
+  [
+   "kdoqi2015_adeq",
+   "RECOMMENDS",
+   "urr",
+   "S3",
+   "guideline"
+  ],
+  [
+   "kdoqi2015_adeq",
+   "APPLIES_TO",
+   "mhd",
+   "S3",
+   "guideline"
+  ],
+  [
+   "antiplatelet",
+   "CONTRAINDICATED_IN",
+   "mhd",
+   "S1",
+   "guideline"
+  ],
+  [
+   "anticoag",
+   "CONTRAINDICATED_IN",
+   "mhd",
+   "S2",
+   "guideline"
+  ],
+  [
+   "far_infrared",
+   "APPLIES_TO",
+   "mhd",
+   "S2",
+   "expert"
+  ],
+  [
+   "infection",
+   "LEADS_TO",
+   "access_failure",
+   "S1",
+   "guideline"
+  ],
+  [
+   "infection",
+   "TREATED_BY",
+   "catheter_lock",
+   "S1",
+   "guideline"
+  ],
+  [
+   "cvc",
+   "PRONE_TO",
+   "infection",
+   "S1",
+   "guideline"
+  ],
+  [
+   "cvc",
+   "PRONE_TO",
+   "cvs",
+   "S1",
+   "guideline"
+  ],
+  [
+   "avg",
+   "PRONE_TO",
+   "stenosis",
+   "S1",
+   "guideline"
+  ],
+  [
+   "avg",
+   "PRONE_TO",
+   "infection",
+   "S1",
+   "guideline"
+  ],
+  [
+   "avf",
+   "PRONE_TO",
+   "stenosis",
+   "S1",
+   "guideline"
+  ],
+  [
+   "steal",
+   "TREATED_BY",
+   "surgery",
+   "S2",
+   "guideline"
+  ],
+  [
+   "aneurysm",
+   "TREATED_BY",
+   "surgery",
+   "S2",
+   "guideline"
+  ],
+  [
+   "access_failure",
+   "AFFECTS",
+   "mhd",
+   "S1",
+   "guideline"
+  ],
+  [
+   "access_hospitalization",
+   "ASSOCIATED_WITH",
+   "access_failure",
+   "S1",
+   "cohort"
+  ],
+  [
+   "kdoqi2019",
+   "REPORTED_IN",
+   "doc_kdoqi2019",
+   "S1",
+   "guideline"
+  ],
+  [
+   "cn_consensus2019",
+   "REPORTED_IN",
+   "doc_cn2019",
+   "S2",
+   "guideline"
+  ],
+  [
+   "kdoqi2015_adeq",
+   "REPORTED_IN",
+   "doc_kdoqi2015",
+   "S3",
+   "guideline"
+  ],
+  [
+   "avf",
+   "OCCURS_AT",
+   "radial_artery",
+   "S2",
+   "guideline"
+  ],
+  [
+   "avf",
+   "OCCURS_AT",
+   "cephalic_vein",
+   "S2",
+   "guideline"
+  ],
+  [
+   "dm",
+   "AFFECTS",
+   "avf",
+   "S1",
+   "guideline"
+  ],
+  [
+   "age",
+   "AFFECTS",
+   "avf",
+   "S1",
+   "guideline"
+  ],
+  [
+   "aneurysm",
+   "OCCURS_AT",
+   "puncture_segment",
+   "S2",
+   "guideline"
+  ],
+  [
+   "cvs",
+   "OCCURS_AT",
+   "central_vein",
+   "S1",
+   "guideline"
+  ],
+  [
+   "pta",
+   "AFFECTS",
+   "primary_patency",
+   "S1",
+   "guideline"
+  ],
+  [
+   "surgery",
+   "AFFECTS",
+   "secondary_patency",
+   "S2",
+   "guideline"
+  ]
+ ]
+}

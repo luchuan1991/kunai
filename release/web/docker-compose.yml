@@ -1,0 +1,47 @@
+# ============================================================================
+# kunai · web 端编排
+#
+#   KUNAI_VERSION=$(python release/common/version.py) \
+#     docker compose -f release/web/docker-compose.yml up -d --build
+#
+# 数据落在命名卷 kunai-data，容器重建不丢；原始数据建议另挂只读卷。
+# ============================================================================
+services:
+  kunai:
+    build:
+      context: ../..
+      dockerfile: release/web/Dockerfile
+      args:
+        # 不写死版本：由 KUNAI_VERSION 环境变量传入（见文件头那条命令）
+        KUNAI_VERSION: "${KUNAI_VERSION:-0.0.0-dev}"
+    image: "kunai-web:${KUNAI_VERSION:-dev}"
+    container_name: kunai-web
+    restart: unless-stopped
+    ports:
+      # 只绑本机，由外层 nginx 反代；要直连局域网改 8000:8000
+      - "127.0.0.1:8000:8000"
+    environment:
+      KUNAI_DATA_DIR: /data
+      # 临床部署必须保持 false：只做展示与导出，不在服务端点按钮跑分析
+      KUNAI_ALLOW_SCRIPT_EXECUTION: "false"
+      # 原始数据只读挂载点（存在才启用）
+      KUNAI_EXTERNAL_DATA: /data-external
+    volumes:
+      - kunai-data:/data
+      # 原始临床数据：只读，绝不写回
+      # - /srv/kunai/raw:/data-external:ro
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          # 表格类分析上限；影像/深度学习请改到带 GPU 的机器
+          memory: 8G
+
+volumes:
+  kunai-data:

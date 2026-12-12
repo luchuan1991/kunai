@@ -1,0 +1,93 @@
+# ----------------------------------------------------------------------- #
+#  sol36: 3D 自动勾画 + 3D 深度学习迁移 + 组学特征 + 融合 + 临床          #
+#  （去 onekey 化：调用开源 packages/medml，无需加密组件）                 #
+# ----------------------------------------------------------------------- #
+
+### ------------------------ 自动勾画任务配置 ------------------------ ###
+# 数据存放目录（需含 images/ 与 masks/ 两个子目录，*.nii.gz 一一对应）
+seg_data_root: E:/kunai/data/imaging/CT
+# 3D 分割模型：UNet / VNet / SegResNet / UNETR
+seg_model_name: UNet
+# 分割训练 epoch（冒烟跑通用小值，正式建议 60+）
+seg_epochs: 3
+# 类别数 = mask 最大标签值 + 1
+seg_num_classes: 2
+# 3D ROI 预估尺寸 (H, W, D)
+seg_roi_size: [48, 48, 16]
+# 分割模型保存目录
+seg_save_dir: seg_models
+# 冒烟跑通：限制参与训练的样本数（正式置空或删除）
+seg_max2use:
+
+### ------------------------ 3D 深度学习任务配置 ------------------------ ###
+# 使用 Step0 生成的数据划分，在 split_info 文件夹
+train_file: split_info\train-RND-0.txt
+val_file: split_info\val-RND-0.txt
+# label 文件位置（多中心，含 group 信息）
+label_file: split_info\label-RND-0.csv
+task_column: label
+dataset_column: group
+# 3D 体数据目录（每样本一个 *.nii.gz，与 train/val 列表第一列拼接）
+data_pattern: E:/kunai/data/imaging/CT/images
+# 3D 分类模型（迁移学习）
+model_names: [resnet101, DenseNet121, ShuffleNet, SimpleViT]
+# 用作 DL 签名的模型
+sel_dl_model_name: DenseNet121
+# 模型存放目录
+model_root: dl_models
+# CNN 100+，ViT 600+；冒烟跑通用小值
+epoch: 3
+# 3D 体数据 ROI 尺寸 (H, W, D) 与 batch_size / 类别数
+roi_size: [64, 64, 48]
+batch_size: 4
+n_classes: 2
+# 3D 深度特征 PCA 压缩维度
+pca_components: 32
+# 数据划分用的多中心 label（含 ID/label/group 列）
+multi_center_label: E:/kunai/data/imaging/CT/label_multicenter.csv
+
+### ------------------------ 传统组学任务配置 ------------------------ ###
+# 影像数据存放位置（需含 images/ 和 masks/ 文件夹）
+radio_dir: E:/kunai/data/imaging/CT
+# 特征提取配置文件（等效 param_file），空则用默认
+extractor_settings:
+# mRMR 筛选特征数（空则不用 mRMR）
+mrmr_sel_feature_num:
+# 机器学习算法
+ml_models:
+  - LR
+  - SVM
+  - KNN
+  - RandomForest
+  - ExtraTrees
+  - XGBoost
+  - LightGBM
+  - MLP
+
+### ------------------------ 传统组学+深度学习任务配置 ------------------------ ###
+# 拼接后的特征文件（空则自动合并 dl_features + rad_features）
+combined_feature_file:
+dl_feature_file: features\densenet121_compress_features.csv
+rad_feature_file: features/Rad_rad_features.csv
+
+### ------------------------ 临床任务配置 ------------------------ ###
+clinic_file: E:/kunai/data/imaging/CT/clinical.csv
+# 临床特征筛选 pvalue
+p_value: 0.05
+
+### ------------------------ 汇总任务配置 ------------------------ ###
+# ROC、校准、DCA、Delong 汇总对比的模型
+summary_models: [Clinic, Rad, DTL, DLR]
+# 用于与临床特征融合得到 Nomogram 的模型
+fusion_models: [DLR]
+# 每个 Signature 选用的算法/模型
+sel_model:
+  Clinic: LR
+  Rad: LR
+  DTL: resnet101
+  DLR: LR
+
+subsets: [train, test]
+font.size: 12
+DISABLE_VIDEO: True
+PAPER_TMP: AutoRadiomics3DL

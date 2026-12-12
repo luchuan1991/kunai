@@ -1,0 +1,598 @@
+/* 技能市场（#/market）：左侧分类、中间技能卡、右上「添加技能」。
+ *
+ * 与实验室页的分工：
+ *   实验室 = 平台自带的科研工具箱（软件、数据库、模型、内置技能），只读；
+ *   技能市场 = 可安装的第三方技能，可上传、可从 GitHub 拉、可让智能体代做。
+ * 两者混在一页会让用户分不清"这个东西要不要装"。
+ */
+(function () {
+  if (!window.Pages) window.Pages = {};
+
+  const S = {
+    rows: [], cats: [], catsCn: [], cat: '', q: '', tab: 'all', isAdmin: false,
+    stats: null, loading: false,
+  };
+
+  /* 卡片简介截断：优先在标点处断开，不要在词中间切。
+   * 生硬 slice(0,90) 会把「…趋势线、热图、森林图」截成「…森林」——
+   * fig4sci 那条 555 字描述就断在"森林图"的"森林"上，看起来像出错。
+   * 退回顺序：句号 → 分号 → 逗号 → 空格 → 硬截。阈值 0.55，断点太靠前不如多留一点。
+   */
+  function brief(text, n) {
+    // 先切掉「触发词：…」段落。它是给智能体做匹配用的关键词表，
+    // 放在卡片简介里占掉大半行、对用户没有信息量。
+    // 只影响展示，数据库里的原文不动，详情页仍能看到。
+    const t = String(text || '')
+      .replace(/\s+/g, ' ')
+      .replace(/[。；;]?\s*触发词[：:].*$/, '')
+      .replace(/\s*不适用[：:].*$/, '')
+      .trim();
+    if (!t) return '暂无描述';
+    if (t.length <= n) return t;
+    const head = t.slice(0, n);
+    const marks = ['。', '；', '. ', '; ', '，', ', ', ' '];
+    for (const mark of marks) {
+      const i = head.lastIndexOf(mark);
+      if (i >= n * 0.55) return head.slice(0, i + (mark.endsWith(' ') ? 1 : 0)) + '…';
+    }
+    return head + '…';
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function toast(m, bad) {
+    if (window.toast) return window.toast(m, bad);
+    alert(m);
+  }
+
+  async function api(url, opt) {
+    const r = await fetch(url, Object.assign({ credentials: 'same-origin' }, opt || {}));
+    if (!r.ok) {
+      let msg = '请求失败（' + r.status + '）';
+      try {
+        const d = await r.json();
+        msg = (d.detail && (d.detail.message || d.detail)) || msg;
+      } catch (e) { /* 非 JSON */ }
+      throw new Error(msg);
+    }
+    return r.json();
+  }
+
+  /* ---------------- 渲染 ---------------- */
+  function paint(view) {
+    window.__mkView = view;      // 详情页里的安装/卸载要靠它刷新列表
+    const rows = filterRows();
+    const cards = rows.length ? rows.map(card).join('')
+      : '<div class="mk-empty">' + (S.q ? '没有匹配「' + esc(S.q) + '」的技能'
+        : '这个分类下还没有技能') + '</div>';
+
+    view.innerHTML = '<div class="mk">'
+      + '<div class="mk-head">'
+      + '  <div><h2>技能市场</h2>'
+      + '    <p class="sub">官方与社区技能。安装后对全队所有主机的任务生效，'
+      + '     未审核的技能不会出现在这里。</p></div>'
+      + (S.isAdmin ? '  <button class="btn" id="mk-sync" title="把实验室里全部技能同步到市场">'
+        + '⟳ 同步全部</button>' : '')
+      + '  <button class="btn primary" id="mk-add">+ 添加技能</button>'
+      + '</div>'
+      + '<div class="mk-tabs" id="mk-tabs">'
+      + tabBtn('all', '全部技能', S.stats ? S.stats.market_total : 0)
+      + tabBtn('installed', '已安装', rows.filter((r) => r.installed).length)
+      + (S.isAdmin ? tabBtn('pending', '待审核', S.stats && S.stats.by_status
+        ? (S.stats.by_status.uploaded || 0) : 0) : '')
+      + '</div>'
+      + '<div class="mk-body">'
+      + '  <aside class="mk-side">'
+      // 分类用**中文**，按科研流程排序（后端 skill_categories.ORDER 决定顺序）。
+      // 原来直接渲染上游的英文 category（research / writing / literature…），
+      // 用户得先把英文翻译成"我该在哪一步用"，而且 research 那 24 个里
+      // 混杂了选题、统计、检索三种用途，本身就不该是一个分类。
+      + '    <div class="mk-side-t">按用途分类</div>'
+      + '    <button class="mk-cat' + (S.cat === '' ? ' on' : '') + '" data-cat="">'
+      + '      全部技能 <i>' + rows.length + '</i></button>'
+      + (S.catsCn || []).map((c) => '<button class="mk-cat'
+        + (S.cat === c.name ? ' on' : '') + '" data-cat="' + esc(c.name) + '"'
+        + ' title="' + esc(c.desc || '') + '">'
+        + '      ' + esc(c.name) + ' <i>' + c.n + '</i></button>').join('')
+      + '  </aside>'
+      + '  <div class="mk-main">'
+      + '    <div class="mk-search"><input id="mk-q" placeholder="搜索技能名称或描述"'
+      + '      value="' + esc(S.q) + '"></div>'
+      + '    <div class="mk-grid">' + cards + '</div>'
+      + '  </div>'
+      + '</div></div>';
+
+    view.querySelector('#mk-add').onclick = openAdd;
+    // 管理员：一键把磁盘上的全部技能同步进市场。
+    // 实验室扫磁盘、市场读表，两者口径不同会让数量对不上；
+    // 这个按钮是那条链路的显式补入口，不用再去跑脚本。
+    const sb = view.querySelector('#mk-sync');
+    if (sb) {
+      sb.onclick = async () => {
+        sb.disabled = true;
+        sb.textContent = '同步中…';
+        try {
+          const d = await api('/api/market/admin/sync-disk', { method: 'POST' });
+          toast(`已同步：新增 ${d.added}，更新 ${d.updated}，共 ${d.scanned} 个`);
+          S.loading = false;
+          location.reload();
+        } catch (e) {
+          toast('同步失败：' + e.message, true);
+          sb.disabled = false;
+          sb.textContent = '⟳ 同步全部';
+        }
+      };
+    }
+    const q = view.querySelector('#mk-q');
+    let t = null;
+    q.oninput = () => {
+      clearTimeout(t);
+      t = setTimeout(() => { S.q = q.value.trim(); paint(view); }, 220);
+    };
+    view.querySelectorAll('.mk-cat').forEach((b) => {
+      b.onclick = () => { S.cat = b.dataset.cat; paint(view); };
+    });
+    view.querySelectorAll('.mk-tab').forEach((b) => {
+      b.onclick = () => { S.tab = b.dataset.tab; paint(view); };
+    });
+    view.querySelectorAll('[data-install]').forEach((b) => {
+      b.onclick = () => install(b.dataset.install, view);
+    });
+    view.querySelectorAll('[data-uninstall]').forEach((b) => {
+      b.onclick = () => uninstall(b.dataset.uninstall, view);
+    });
+    view.querySelectorAll('[data-review]').forEach((b) => {
+      b.onclick = () => reviewOne(b.dataset.review, b.dataset.act, view);
+    });
+    view.querySelectorAll('[data-detail]').forEach((b) => {
+      b.onclick = () => showDetail(b.dataset.detail);
+    });
+  }
+
+  function tabBtn(k, label, n) {
+    return '<button class="mk-tab' + (S.tab === k ? ' on' : '') + '" data-tab="' + k + '">'
+      + label + ' <i>' + (n || 0) + '</i></button>';
+  }
+
+  function filterRows() {
+    let rows = S.rows || [];
+    if (S.tab === 'installed') rows = rows.filter((r) => r.installed);
+    if (S.tab === 'pending') rows = rows.filter((r) => r.status === 'uploaded');
+    // 分类筛选走中文名：S.cat 存的是中文分类，与侧栏一致
+    if (S.cat) rows = rows.filter((r) => r.cat_cn === S.cat);
+    // 搜索必须在**本地**过滤，不能只靠服务端重新拉。
+    // 之前漏了这一步：输入框有值、界面却还是全部 99 张，
+    // 用户会以为搜索坏了（冒烟测出一条 99→99 才发现）。
+    if (S.q) {
+      const k = S.q.toLowerCase();
+      rows = rows.filter((r) => (r.name + ' ' + (r.title || '') + ' '
+        + (r.description || '') + ' ' + (r.cat_cn || '') + ' '
+        + (r.category || '')).toLowerCase().includes(k));
+    }
+    return rows;
+  }
+
+  function card(r) {
+    const installed = r.installed;
+    const pending = r.status === 'uploaded' || r.status === 'rejected';
+    const src = { upload: '上传', github: 'GitHub', builtin: '内置', agent: '智能体' }[r.source]
+      || r.source || '';
+    let actions = '';
+    if (pending && S.isAdmin) {
+      actions = '<button class="btn sm primary" data-review="' + esc(r.name)
+        + '" data-act="approved">通过</button>'
+        + '<button class="btn sm ghost" data-review="' + esc(r.name)
+        + '" data-act="rejected">驳回</button>';
+    } else if (installed) {
+      actions = '<button class="btn sm ghost" data-uninstall="' + esc(r.name) + '">已安装</button>';
+    } else if (r.status === 'approved') {
+      actions = '<button class="btn sm primary" data-install="' + esc(r.name) + '">安装</button>';
+    } else {
+      actions = '<span class="chip wait">待审核</span>';
+    }
+    return '<div class="mk-card' + (installed ? ' on' : '') + '">'
+      + '<div class="mk-c-h"><b class="mk-c-t" data-detail="' + esc(r.name) + '"'
+      + ' title="查看详情">' + esc(r.title || r.name) + '</b>'
+      + '<span class="mk-src">' + esc(src) + '</span></div>'
+      + '<p class="mk-c-d">' + esc(brief(r.description, 90)) + '</p>'
+      + '<div class="mk-c-f"><span class="mk-cat-tag">' + esc(r.cat_cn || '其他') + '</span>'
+      + '<span class="mk-c-v">v' + esc(r.version || '1.0.0') + '</span>'
+      + (r.installs ? '<span class="mk-c-n">' + r.installs + ' 人安装</span>' : '')
+      + '<span class="mk-c-act">' + actions + '</span></div>'
+      + '</div>';
+  }
+
+  /* ---------------- 数据 ---------------- */
+  async function load(view) {
+    S.loading = true;
+    // 管理员要看到待审项，需要显式传 status=all
+    const st = S.isAdmin ? 'all' : 'approved';
+    try {
+      const d = await api('/api/market/skills?status=' + st);
+      S.rows = d.rows || [];
+      S.stats = d.stats || {};
+      S.isAdmin = !!d.is_admin;
+      S.cats = (d.categories || []).filter(([c]) => c);
+      // 中文分类：后端已按科研流程排好序，前端只管渲染
+      S.catsCn = d.categories_cn || [];
+      paint(view);
+    } catch (e) {
+      view.innerHTML = '<div class="mk-empty">加载失败：' + esc(e.message) + '</div>';
+    } finally {
+      S.loading = false;
+    }
+  }
+
+  async function install(name, view) {
+    try {
+      await api('/api/market/install/' + encodeURIComponent(name), { method: 'POST' });
+      toast('已安装 ' + name);
+      await load(view);
+    } catch (e) { toast(e.message, true); }
+  }
+
+  async function uninstall(name, view) {
+    if (!confirm('卸载「' + name + '」？技能文件会保留在库里，随时可以再装。')) return;
+    try {
+      await api('/api/market/uninstall/' + encodeURIComponent(name), { method: 'POST' });
+      toast('已卸载');
+      await load(view);
+    } catch (e) { toast(e.message, true); }
+  }
+
+  async function reviewOne(name, act, view) {
+    let note = '';
+    if (act === 'rejected') {
+      note = prompt('驳回理由（会发给提交人）');
+      if (note === null) return;
+    }
+    try {
+      await api('/api/market/admin/' + encodeURIComponent(name) + '/review', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision: act, note: note || '' }),
+      });
+      toast(act === 'approved' ? '已通过并上架' : '已驳回');
+      await load(view);
+    } catch (e) { toast(e.message, true); }
+  }
+
+  /* ---------------- 详情 ---------------- */
+  async function showDetail(name) {
+    try {
+      const d = await api('/api/market/detail/' + encodeURIComponent(name));
+      const s = d.skill;
+      const md = (s.readme || '').replace(/^---[\s\S]*?---/, '').trim();
+      let examples = [];
+      try { examples = JSON.parse(s.examples || '[]'); } catch (e) { examples = []; }
+
+      // 元数据表：作者 / 协议 / 版本 / 唤起命令。
+      // 少了这几项，用户看完详情也不知道"这东西是谁的、能不能公开用、怎么调"。
+      // license 的 "Unknown" 是 OpenScience 那批技能写在 frontmatter 里的原值，
+      // 直接显示一个英文 Unknown 比"未声明"更让人困惑，这里统一成中文口径。
+      const licRaw = String(s.license || '').trim();
+      const lic = (!licRaw || /^unknown$/i.test(licRaw)) ? '未声明' : licRaw;
+      const rows = [
+        ['作者', esc(s.author || '未填')],
+        ['协议', esc(lic)],
+        ['版本', esc(s.version || '1.0.0')],
+        ['唤起', '<code>' + esc(s.invoke || ('/' + s.name)) + '</code>'],
+      ];
+
+      // SKILL.md 正文为空时，退一步用描述里的第一段当简介。
+      // 否则整块显示「（无内容）」，用户会以为这个技能是坏的。
+      const body = md || '';
+      const fallbackMd = body
+        ? body.slice(0, 4000)
+        : ('# ' + (s.title || s.name) + '\n\n' + (s.description || '暂无正文说明。')
+           + '\n\n> 该技能包只提供了 frontmatter 元数据，没有正文 Markdown。');
+
+      // 包结构：左栏文件树（简介 / agents / references / scripts / LICENSE / SKILL.md…），
+      // 右栏默认显示该技能的完整说明（元数据 + 示例任务 + SKILL.md），
+      // 点左栏某个文件就把右栏换成那个文件的源码。这是用户要的展示形态：
+      // 先看"这是什么、怎么用"，再往下钻到实现。
+      const pkg = s.package || {};
+      const files = (pkg.files || []).slice();
+      const kb = (n) => (n >= 1024 ? (n / 1024).toFixed(n >= 10240 ? 0 : 1) + ' KB' : n + ' B');
+      const fIcon = (f) => {
+        const p = f.path || '';
+        if (/^agents\//.test(p)) return '🤖';
+        if (/^assets\//.test(p)) return '📁';
+        if (/^references\//.test(p)) return '📚';
+        if (/^scripts\//.test(p)) return '🧩';
+        if (/^templates\//.test(p)) return '📐';
+        if (/license/i.test(p)) return '🔑';
+        if (/\.md$/i.test(p) && p.includes('/')) return '📄';
+        if (/\.py$/i.test(p)) return '🐍';
+        if (/\.js$|\.mjs$|\.ts$/i.test(p)) return '📜';
+        if (/SKILL\.md$/i.test(p)) return '📌';
+        if (/\.ya?ml$|\.json$/i.test(p)) return '⚙️';
+        return '📄';
+      };
+      const topFiles = files.filter((f) => !f.path.includes('/'));
+      const dirs = {};
+      files.filter((f) => f.path.includes('/')).forEach((f) => {
+        const d0 = f.path.split('/')[0];
+        (dirs[d0] = dirs[d0] || []).push(f);
+      });
+      const totalKb = kb(pkg.bytes || 0);
+
+      const tree = '<div class="pkg-tree">'
+        + '<button class="pkg-ti on" data-i="-1">ⓘ 简介</button>'
+        + Object.keys(dirs).sort().map((k) => '<div class="pkg-tg">'
+          + '<div class="pkg-tgh">' + fIcon({ path: k + '/x' }) + ' ' + esc(k)
+          + ' <em>' + dirs[k].length + '</em></div>'
+          + dirs[k].map((f) => '<button class="pkg-tf" data-i="'
+            + files.indexOf(f) + '" title="' + esc(f.path) + '">'
+            + fIcon(f) + ' <span>' + esc(f.path.slice(k.length + 1)) + '</span></button>').join('')
+          + '</div>').join('')
+        + topFiles.map((f) => '<button class="pkg-tf lv0" data-i="'
+          + files.indexOf(f) + '">' + fIcon(f) + ' <span>' + esc(f.path)
+          + '</span><em>' + kb(f.size) + '</em></button>').join('')
+        + '<div class="pkg-tf-note">' + (pkg.total || files.length) + ' 个文件 · '
+        + totalKb + '</div></div>';
+
+      const introPane = '<div class="pkg-pane" data-pane="intro">'
+        + '<p class="pkg-p">' + esc(fallbackMd.length > 900
+          ? fallbackMd.slice(0, 900) + '…' : fallbackMd) + '</p>'
+        + '<table class="mk-d-meta">'
+        + rows.map(([k, v]) => '<tr><th>' + k + '</th><td>' + v + '</td></tr>').join('')
+        + '</table>'
+        + (examples.length
+            ? '<div class="mk-d-sec"><b>示例任务</b><div class="mk-d-ex">'
+              + examples.map((t) => '<button class="mk-d-exi" data-ex="' + esc(t) + '">'
+                + esc(t) + '</button>').join('')
+              + '</div></div>'
+            : '')
+        + '</div>';
+
+      const box = document.createElement('div');
+      box.className = 'mk-modal';
+      box.innerHTML = '<div class="mk-modal-c detail pkg">'
+        + '<button class="mk-modal-x">×</button>'
+        + '<h3>' + esc(s.title || s.name)
+        + (s.source === 'builtin' || s.source === 'openscience' || s.source === 'kunai'
+          ? ' <span class="chip ok">官方</span>' : '') + '</h3>'
+        + (s.description ? '<p class="mk-d-desc">' + esc(s.description) + '</p>' : '')
+        + '<div class="pkg-wrap">' + tree
+        + '<div class="pkg-body">' + introPane
+        + '<pre class="pkg-code" hidden></pre></div></div>'
+        + '<div class="mk-d-act">'
+        + (s.installed
+            ? '<button class="btn ghost" data-un>已安装</button>'
+            : s.status === 'approved'
+              ? '<button class="btn primary" data-in>安装</button>'
+              : '<span class="chip wait">待审核</span>')
+        + '</div>'
+        + '</div>';
+
+      box.querySelector('.mk-modal-x').onclick = () => box.remove();
+      box.onclick = (e) => { if (e.target === box) box.remove(); };
+
+      // 左栏点击：简介 ↔ 文件源码切换。选中态只保留一个。
+      const panes = box.querySelector('.pkg-body');
+      box.querySelectorAll('.pkg-ti, .pkg-tf').forEach((b) => {
+        b.onclick = () => {
+          box.querySelectorAll('.pkg-ti, .pkg-tf').forEach((x) => x.classList.remove('on'));
+          b.classList.add('on');
+          const i = parseInt(b.dataset.i, 10);
+          const pre = panes.querySelector('.pkg-code');
+          const intro = panes.querySelector('[data-pane="intro"]');
+          if (i < 0 || !files[i]) {
+            intro.hidden = false; pre.hidden = true; pre.textContent = '';
+            return;
+          }
+          intro.hidden = true;
+          pre.hidden = false;
+          pre.textContent = files[i].text
+            || '（二进制或过大文件，不预览 · ' + kb(files[i].size) + '）';
+          pre.scrollTop = 0;
+        };
+      });
+
+      // 示例任务点击 → 复制到剪贴板。
+      // 只复制、不自动发起任务：用户可能只想参考措辞，直接跳转会打断他。
+      box.querySelectorAll('[data-ex]').forEach((b) => {
+        b.onclick = async () => {
+          const txt = b.dataset.ex;
+          try {
+            await navigator.clipboard.writeText(txt);
+            toast('已复制示例任务');
+          } catch (e) { toast('复制失败，请手动选中', true); }
+        };
+      });
+      const inBtn = box.querySelector('[data-in]');
+      if (inBtn) inBtn.onclick = async () => {
+        try {
+          await api('/api/market/install/' + encodeURIComponent(s.name), { method: 'POST' });
+          box.remove(); toast('已安装'); await load(window.__mkView);
+        } catch (e) { toast(e.message, true); }
+      };
+      const unBtn = box.querySelector('[data-un]');
+      if (unBtn) unBtn.onclick = async () => {
+        try {
+          await api('/api/market/uninstall/' + encodeURIComponent(s.name), { method: 'POST' });
+          box.remove(); toast('已卸载'); await load(window.__mkView);
+        } catch (e) { toast(e.message, true); }
+      };
+
+      document.body.appendChild(box);
+    } catch (e) { toast(e.message, true); }
+  }
+
+  /* ---------------- 添加技能弹窗（三条路径） ---------------- */
+  function openAdd() {
+    const box = document.createElement('div');
+    box.className = 'mk-modal';
+    box.innerHTML = '<div class="mk-modal-c add">'
+      + '<button class="mk-modal-x">×</button>'
+      + '<h3>添加技能</h3>'
+      + '<p class="sub">从技能市场、GitHub 或本地技能包添加，也可以让智能体在任务里为你制作。</p>'
+      + '<div class="add-body">'
+      + '  <div class="add-left">'
+      + '    <div class="add-srch"><input id="ad-q" placeholder="搜索市场里的技能"></div>'
+      + '    <div class="add-hint" id="ad-hint">输入至少 2 个字符开始搜索</div>'
+      + '<div class="add-list" id="ad-list"></div>'
+      + '  </div>'
+      + '  <div class="add-right">'
+      + '    <div class="add-sec"><div class="add-sec-h">'
+      + '      <b>从 GitHub 引入</b></div>'
+      + '      <div class="row"><input id="ad-gh" placeholder="https://github.com/user/skill">'
+      + '      <button class="btn sm" id="ad-gh-go">拉取</button></div>'
+      + '      <div class="add-tip">填仓库地址（可带 /tree/main/子目录），拉取其技能清单</div>'
+      + '      <div id="ad-gh-list" class="add-list"></div></div>'
+      + '    <div class="add-sec"><div class="add-sec-h">'
+      + '      <b>上传技能包</b><button class="btn sm ghost" id="ad-up">选择文件</button></div>'
+      + '      <div class="add-tip">选 .zip，需含 SKILL.md。解压前会检查路径穿越与文件类型</div>'
+      + '      <input type="file" id="ad-file" accept=".zip" hidden>'
+      + '      <div id="ad-up-list" class="add-list"></div></div>'
+      + '    <div class="add-sec"><div class="add-sec-h">'
+      + '      <b>让智能体制作</b><button class="btn sm ghost" id="ad-agent">去创建</button></div>'
+      + '      <div class="add-tip">说清楚想要的能力，智能体会在任务里为你制作一个技能并装好</div></div>'
+      + '  </div>'
+      + '</div></div>';
+    document.body.appendChild(box);
+    box.querySelector('.mk-modal-x').onclick = () => box.remove();
+    box.onclick = (e) => { if (e.target === box) box.remove(); };
+
+    // —— 市场搜索 ——
+    const q = box.querySelector('#ad-q');
+    const list = box.querySelector('#ad-list');
+    const hint = box.querySelector('#ad-hint');
+    let t = null;
+    q.oninput = () => {
+      clearTimeout(t);
+      t = setTimeout(async () => {
+        const key = q.value.trim();
+        if (key.length < 2) {
+          hint.textContent = '输入至少 2 个字符开始搜索';
+          list.innerHTML = '';
+          return;
+        }
+        hint.textContent = '搜索中…';
+        try {
+          const d = await api('/api/market/skills?q=' + encodeURIComponent(key)
+            + '&status=' + (S.isAdmin ? 'all' : 'approved'));
+          const rows = (d.rows || []).slice(0, 20);
+          hint.textContent = rows.length ? '找到 ' + rows.length + ' 个' : '没有匹配的技能';
+          list.innerHTML = rows.map((r) => '<div class="add-item">'
+            + '<div><b>' + esc(r.title || r.name) + '</b>'
+            + '<span>' + esc((r.description || '').slice(0, 50)) + '</span></div>'
+            + (r.installed ? '<span class="chip ok">已安装</span>'
+              : r.status === 'approved'
+                ? '<button class="btn sm primary" data-i="' + esc(r.name) + '">安装</button>'
+                : '<span class="chip wait">待审核</span>')
+            + '</div>').join('');
+          list.querySelectorAll('[data-i]').forEach((b) => {
+            b.onclick = async () => {
+              try {
+                await api('/api/market/install/' + encodeURIComponent(b.dataset.i),
+                  { method: 'POST' });
+                b.outerHTML = '<span class="chip ok">已安装</span>';
+                toast('已安装');
+              } catch (e) { toast(e.message, true); }
+            };
+          });
+        } catch (e) { hint.textContent = '搜索失败：' + e.message; }
+      }, 260);
+    };
+
+    // —— GitHub ——
+    const ghList = box.querySelector('#ad-gh-list');
+    box.querySelector('#ad-gh-go').onclick = async () => {
+      const url = box.querySelector('#ad-gh').value.trim();
+      if (!url) { toast('请填仓库地址', true); return; }
+      ghList.innerHTML = '<div class="add-tip">拉取中…</div>';
+      try {
+        const d = await api('/api/market/github/preview', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: url }),
+        });
+        if (!d.skills || !d.skills.length) {
+          ghList.innerHTML = '<div class="add-tip">' + esc(d.note || '没找到技能') + '</div>';
+          return;
+        }
+        ghList.innerHTML = d.skills.map((s) => '<div class="add-item">'
+          + '<div><b>' + esc(s.name) + '</b><span>' + esc(s.dir) + '</span></div>'
+          + '<button class="btn sm primary" data-g="' + esc(s.dir) + '">引入</button></div>')
+          .join('');
+        ghList.querySelectorAll('[data-g]').forEach((b) => {
+          b.onclick = async () => {
+            b.disabled = true;
+            b.textContent = '引入中…';
+            try {
+              const r = await api('/api/market/github/install', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: url, names: [b.dataset.g] }),
+              });
+              const ok = (r.ingested || []).length;
+              const skip = (r.skipped || []);
+              b.outerHTML = '<span class="chip ' + (ok ? 'ok' : 'warn') + '">'
+                + (ok ? '已入库待审' : esc(skip[0] ? skip[0].why : '未入库')) + '</span>';
+            } catch (e) {
+              b.disabled = false;
+              b.textContent = '引入';
+              toast(e.message, true);
+            }
+          };
+        });
+      } catch (e) { ghList.innerHTML = '<div class="add-tip">' + esc(e.message) + '</div>'; }
+    };
+
+    // —— 上传 ——
+    const upList = box.querySelector('#ad-up-list');
+    box.querySelector('#ad-up').onclick = () => box.querySelector('#ad-file').click();
+    box.querySelector('#ad-file').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      upList.innerHTML = '<div class="add-tip">上传中…</div>';
+      const fd = new FormData();
+      fd.append('file', f);
+      try {
+        const r = await fetch('/api/market/upload', {
+          method: 'POST', credentials: 'same-origin', body: fd,
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error((d.detail && (d.detail.message || d.detail)) || '上传失败');
+        upList.innerHTML = '<div class="add-item"><div><b>'
+          + esc(d.skill.title || d.skill.name) + '</b><span>'
+          + esc(d.note || '已入库，等待审核') + '</span></div>'
+          + '<span class="chip wait">待审核</span></div>';
+      } catch (err) {
+        upList.innerHTML = '<div class="add-tip">' + esc(err.message) + '</div>';
+      }
+    };
+
+    // —— 让智能体代做 ——
+    box.querySelector('#ad-agent').onclick = () => {
+      box.remove();
+      // 跳到工作台的对话模式，把"做一个技能"的提示词带进去。
+      // 不自建一套表单：Agent 需要的是自然语言描述，表单反而限制表达。
+      location.hash = '#/studio';
+      setTimeout(() => {
+        const t2 = document.getElementById('st-prompt');
+        if (t2) {
+          t2.value = '帮我做一个技能：把（这里写清能力、输入、输出）做成可复用的实现，'
+            + '写成 SKILL.md 并放到 skills/ 下，然后在技能市场里能看到。';
+          t2.focus();
+        }
+        const chatBtn = document.querySelector('.st-mode-b[data-m="chat"]');
+        if (chatBtn) chatBtn.click();
+      }, 900);
+    };
+  }
+
+  /* ---------------- 页面入口 ---------------- */
+  Pages.market = function (view) {
+    S.q = '';
+    view.innerHTML = '<div class="mk-empty">加载中…</div>';
+    load(view);
+  };
+  Pages.market._reload = load;
+
+  /* 详情弹窗对外暴露：实验室页（#/lab）也用它。
+   * 两处各写一遍的话，改一次样式要改两处，很快就会分叉。 */
+  Pages.pkgDetail = showDetail;
+})();

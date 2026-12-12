@@ -1,0 +1,96 @@
+classDiagram
+    class EnvChecker {
+        +run_env_check() dict
+        -_check_python() EnvCheckItem
+        -_check_deps() EnvCheckItem
+        -_check_gpu() EnvCheckItem
+        -_check_port() EnvCheckItem
+        -_check_dirs() EnvCheckItem
+        -_check_runtime_compat() EnvCheckItem
+    }
+    class EnvCheckItem {
+        +name str
+        +status str
+        +detail str
+        +suggestion str
+    }
+    class EnvReport {
+        +ok bool
+        +items list[EnvCheckItem]
+        +summary dict
+    }
+
+    class ProfilingService {
+        +build_chart_data(df, columns, rows) dict
+        -_missing_heatmap(df) dict
+        -_histograms(df, numeric_cols) list
+        -_category_balance(df, categorical_cols) list
+    }
+
+    class ProvenanceBuilder {
+        +data_fingerprint(path, df) str
+        +build_provenance(spec, manifest, df_meta) dict
+        +build_flow_graph(provenance) dict
+    }
+    class ProvenanceSnapshot {
+        +schema str
+        +run_id str
+        +task_id str
+        +input dict
+        +method dict
+        +runtime dict
+        +artifacts list
+        +status str
+    }
+
+    class ReportAssembler {
+        +assemble(manifest, out_dir, task_meta, provenance, theme) ReportModel
+        -_sections_from_artifacts(artifacts) list
+        -_conclusion(task_id, metrics) str
+    }
+    class ReportModel {
+        +title str
+        +meta dict
+        +sections list[ReportSection]
+        +theme dict
+    }
+    class ReportSection {
+        +kind str
+        +heading str
+        +paragraphs list
+        +tables list[ReportTable]
+        +figures list[ReportFigure]
+    }
+    class ReportTable {
+        +name str
+        +columns list
+        +rows list[list]
+    }
+    class ReportFigure {
+        +name str
+        +path str
+        +caption str
+    }
+    class HtmlRenderer {
+        +render(model) str
+    }
+    class DocxRenderer {
+        +render(model, path) str
+    }
+    class ReportService {
+        +generate_report(run_id) dict
+    }
+
+    EnvChecker --> EnvCheckItem
+    EnvChecker --> EnvReport
+    ProvenanceBuilder --> ProvenanceSnapshot
+    ReportAssembler --> ReportModel
+    ReportModel --> ReportSection
+    ReportSection --> ReportTable
+    ReportSection --> ReportFigure
+    HtmlRenderer --> ReportModel
+    DocxRenderer --> ReportModel
+    ReportService --> ReportAssembler
+    ReportService --> HtmlRenderer
+    ReportService --> DocxRenderer
+    ReportService --> ProvenanceSnapshot

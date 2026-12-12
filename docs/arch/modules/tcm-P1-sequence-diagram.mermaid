@@ -1,0 +1,25 @@
+sequenceDiagram
+    autonumber
+    participant OP as 运维/首次运行
+    participant DL as HerbDatabase(data_loader)
+    participant Cache as ~/.kunai/tcm/
+    participant AD as Adapter(run_tcm_property)
+    participant ST as HerbStats
+    participant WK as analysis_worker
+    participant FE as 前端 ECharts
+
+    OP->>DL: download_herb()
+    DL->>Cache: 写 raw/herb_info.tsv
+    OP->>DL: import_herb()
+    DL->>DL: 拆 Properties->四气/五味, Meridians->十二经
+    DL->>Cache: 写 herb.pkl + herb_normalized.tsv + license_log.tsv
+    Note over Cache: 7263 味枚举化，git 忽略
+
+    FE->>WK: POST /api/workbench/run (task_id=tcm_property, 方剂-中药表)
+    WK->>AD: run_tcm_property(df, params, out_dir)
+    AD->>DL: load_herb() 读缓存
+    AD->>ST: property_distribution(df, herb_col, herb_df)
+    ST-->>AD: {four_qi, five_flavor, meridian}
+    AD-->>WK: [radar.png, pie.png, bar.png, xlsx]
+    WK-->>FE: manifest (产物清单)
+    FE->>FE: <img> 渲染雷达/饼/柱图

@@ -1,0 +1,105 @@
+{
+  "_meta": {
+    "purpose": "缺口补齐路径的文献依据。每条都带 PMID/DOI，可被 tools/verify_refs.py 复验。",
+    "policy": "只收真实检索到的记录（PubMed E-utilities esummary）。宁可某个缺口没有引用，也不编一条。",
+    "selection": "以 2022–2026 为主；优先高影响力期刊与系统评价/Meta（证据层级高于单中心队列）。",
+    "retrieved_at": "2026-11-29",
+    "retrieved_via": "NCBI E-utilities（esearch + esummary）",
+    "how_to_verify": "python tools/verify_refs.py --strict"
+  },
+  "refs": {
+    "32778223": {
+      "pmid": "32778223",
+      "doi": "10.1053/j.ajkd.2019.12.001",
+      "title": "KDOQI Clinical Practice Guideline for Vascular Access: 2019 Update",
+      "journal": "Am J Kidney Dis",
+      "year": 2020,
+      "authors": "Lok CE, Huber TS, Lee T, et al.",
+      "tier": "guideline",
+      "openalex_if": null,
+      "why": "血管通路领域的最高层级依据；用于「推荐什么」而非「证据有多强」"
+    },
+    "38626948": {
+      "pmid": "38626948",
+      "doi": "10.1136/bmj-2023-078378",
+      "title": "TRIPOD+AI statement: updated guidance for reporting clinical prediction models that use regression or machine learning methods",
+      "journal": "BMJ",
+      "year": 2024,
+      "authors": "Collins GS, Moons KGM, Dhiman P, et al.",
+      "tier": "guideline",
+      "openalex_if": null,
+      "why": "预测模型的报告规范；外部验证、样本量、缺失处理等条目的出处。引用前须核对具体条目号",
+      "note": "该条记录来自 PMID 38626949 的 Comment on 字段交叉引用，建议再用 verify_refs 复核"
+    },
+    "38626949": {
+      "pmid": "38626949",
+      "doi": "10.1136/bmj.q824",
+      "title": "TRIPOD+AI: an updated reporting guideline for clinical prediction models",
+      "journal": "BMJ",
+      "year": 2024,
+      "authors": "Cohen JF, Bossuyt PMM",
+      "tier": "editorial",
+      "why": "TRIPOD+AI 的要点摘要，适合在 Methods 里一句话交代报告规范"
+    },
+    "39304914": {
+      "pmid": "39304914",
+      "doi": "10.1002/wjs.12335",
+      "title": "Risk prediction models for autogenous arteriovenous fistula failure in maintenance hemodialysis patients: A systematic review and meta-analysis",
+      "journal": "World J Surg",
+      "year": 2024,
+      "authors": "Han M, Zhao Q, Zhao J, et al.",
+      "tier": "systematic_review",
+      "why": "系统评价了现有 AVF 失功预测模型：写 Introduction 的「现有模型做到了哪」时最省事的引用"
+    },
+    "40388479": {
+      "pmid": "40388479",
+      "doi": "10.1371/journal.pone.0324004",
+      "title": "Systematic review of risk prediction models for arteriovenous fistula dysfunction in maintenance hemodialysis patients",
+      "journal": "PLoS One",
+      "year": 2025,
+      "authors": "Yao S, Ma G, Dong Y, et al.",
+      "tier": "systematic_review",
+      "why": "更新的系统评价，可用于说明该领域模型仍以单中心为主、缺外部验证"
+    },
+    "41996194": {
+      "pmid": "41996194",
+      "doi": "10.1681/ASN.0000001123",
+      "title": "Computational Frontiers in Arteriovenous Fistula Maturation: A Review of Fluid Dynamics and Machine Learning Models",
+      "journal": "J Am Soc Nephrol",
+      "year": 2026,
+      "authors": "Nowacki A, Ramirez-Mireles L, Barcena AJR, et al.",
+      "tier": "review_high_impact",
+      "why": "JASN 综述：把血流动力学与机器学习并置，适合 Discussion 的机制/方法学落点"
+    },
+    "40304019": {
+      "pmid": "40304019",
+      "doi": "10.23876/j.krcp.23.224",
+      "title": "Prediction model for 6-month mortality in incident older hemodialysis patients in South Korea",
+      "journal": "Kidney Res Clin Pract",
+      "year": 2025,
+      "authors": "Park WY, Bae E, Lee HS, et al.",
+      "tier": "cohort",
+      "why": "单中心/单国队列建模的实例：说明样本量与事件数怎么写、外部验证怎么做"
+    },
+    "37399600": {
+      "pmid": "37399600",
+      "doi": "10.1016/j.ebiom.2023.104695",
+      "title": "Sources of gut microbiota variation in a large longitudinal Finnish infant cohort",
+      "journal": "EBioMedicine",
+      "year": 2023,
+      "authors": "Jokela R, Ponsero AJ, Dikareva E, et al.",
+      "tier": "cohort_omics",
+      "why": "大样本纵向队列拆解菌群变异来源：说明混杂/个体因素能压倒分组效应，是「先控混杂再谈证候」的依据"
+    },
+    "39071165": {
+      "pmid": "39071165",
+      "doi": "10.3389/fcimb.2024.1405699",
+      "title": "The salivary microbiome as a diagnostic biomarker of periodontitis: a 16S multi-batch study before and after the removal of batch effects",
+      "journal": "Front Cell Infect Microbiol",
+      "year": 2024,
+      "authors": "Regueira-Iglesias A, Suárez-Rodríguez B, Blanco-Pintos T, et al.",
+      "tier": "methods_omics",
+      "why": "16S 多批次研究、去批次前后对比：批次效应不处理的后果，可直接引作 Methods 的校正依据"
+    }
+  }
+}

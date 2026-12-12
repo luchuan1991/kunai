@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kunai"
+version = "0.2.0"
+description = "医学 AI 研究平台：临床统计 · 机器学习 · 深度学习 · 大模型 · 知识图谱 · 论文方案"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = [
+    "medical-ai", "radiomics", "deep-learning", "tcm",
+    "clinical-statistics", "multimodal",
+]
+
+[project.optional-dependencies]
+dicom = ["pydicom>=2.4"]
+
+#: 平台本体的运行时依赖（fastapi/pandas/... ）在 webapp/pyproject.toml，
+#: 装法：``pip install -e "webapp[stat,ml,imaging]"``，见根 README。
+[dependency-groups]
+dev = [
+    "ruff>=0.5",
+    "black>=24.0",
+    "pytest>=8.0",
+    "pre-commit>=3.0",
+    "httpx>=0.24",
+]
+
+[tool.hatch.build.targets.wheel]
+#: 只有 kunai_std 是可由 pip 安装的包；packages/* 各自带 pyproject 独立安装，
+#: 顶层 kunai_paths.py / kunai_runtime.py 随仓库使用，不打进 wheel。
+packages = ["kunai_std"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = [
+    ".venv", ".venv_pnp", "_archive", "_data", "deliverables",
+    "webapp/.venv", "webapp/static", "pretrain",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = [
+    "E402",  # module-import-not-at-top-of-file：科研脚本 sys.path 设置
+    "E501",  # line-too-long
+    "E741",  # ambiguous-variable-name (l/O/I)
+    "B008",  # function-call-in-default：FastAPI `Depends(...)` 依赖注入的标准写法
+]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.pytest.ini_options]
+#: 顶层没有 tests/ 目录：平台测试在 webapp/tests，算法包测试在各包内。
+testpaths = ["webapp/tests", "packages"]
+pythonpath = ["."]
+norecursedirs = [".venv", ".venv_pnp", "_archive", "node_modules", "pretrain", "data"]

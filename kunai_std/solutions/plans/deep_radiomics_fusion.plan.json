@@ -1,0 +1,48 @@
+{
+  "id": "deep_radiomics_fusion",
+  "name": "Deep + Radiomics Fusion",
+  "task": "binary",
+  "recipe": "deep_binary",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol8",
+    "sol11",
+    "sol12",
+    "sol15",
+    "sol25",
+    "sol36",
+    "sol37",
+    "sol38"
+  ],
+  "parameters": {
+    "depth": [
+      "2d",
+      "2.5d",
+      "3d"
+    ],
+    "segmentation_frontend": "optional",
+    "web_calculator": "ZkeyWeb variant"
+  },
+  "desc": "Deep features (2D / 2.5D multi-channel / 3D) fused with radiomics and clinical variables; includes interpretability and ZkeyWeb calculator variants.",
+  "coverage": "partial",
+  "gaps": [
+    "sol8: 深度分支需 torch（本机未装）",
+    "sol11: 深度分支需 torch（本机未装）",
+    "sol12: 深度分支需 torch（本机未装）",
+    "sol15: 深度分支需 torch（本机未装）",
+    "sol25: 深度分支需 torch（本机未装）",
+    "sol36: 自动勾画需 torch 与训练数据",
+    "sol37: 深度分支需 torch（本机未装）",
+    "sol38: 深度分支需 torch（本机未装）"
+  ],
+  "original_steps": 93,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"deep_radiomics_fusion\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution deep_radiomics_fusion --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

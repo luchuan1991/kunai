@@ -1,0 +1,36 @@
+{
+  "id": "deep_radiomics_survival",
+  "name": "Radiomics + Deep Learning (Survival)",
+  "task": "survival",
+  "recipe": "radiomics_survival",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol26",
+    "sol27",
+    "sol39"
+  ],
+  "parameters": {
+    "depth": [
+      "2d",
+      "2.5d",
+      "3d"
+    ]
+  },
+  "desc": "Deep features combined with radiomics for survival endpoints; the deep branch supplies the signature, Cox supplies the risk score.",
+  "coverage": "partial",
+  "gaps": [
+    "sol26: 深度分支需 torch（本机未装）",
+    "sol27: 深度分支需 torch（本机未装）",
+    "sol39: 深度分支需 torch（本机未装）"
+  ],
+  "original_steps": 34,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"deep_radiomics_survival\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution deep_radiomics_survival --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

@@ -1,0 +1,656 @@
+/* 运行器：数据选择 → 参数表单 → 运行 → 日志 → 结果。caps 与 gaps 共用。
+ * 设计原则：所有状态都挂在这个对象上，切换页面时显式 stop()，避免后台轮询泄漏。
+ */
+'use strict';
+
+function Runner(opts) {
+  this.kind = opts.kind || 'cap';        // cap | gap
+  this.target = opts.target;             // entry 或 gap id
+  this.name = opts.name || '';
+  this.desc = opts.desc || '';
+  this.params = opts.params || [];       // [{name,label,type,role,default,required,help,advanced,choices}]
+  this.needsData = !!opts.needsData;
+  // 两表合并类命令需要第二份数据；前端必须有独立的上传位，否则命令永远缺参数
+  this.needsData2 = !!opts.needsData2;
+  this.data2 = { ref: null, name: '', columns: [], rows: 0 };
+  this.onDone = opts.onDone || null;
+  this.example = opts.example || null;   // {data, data2, params}：内置示例，点开即用
+  this.data = { ref: opts.dataRef || null, columns: [], rows: 0, name: '' };
+  this.initParams = opts.initParams || null;
+  this.job = null;
+  this.lines = 0;
+  this._poll = null;
+  this._timer = null;
+  this._t0 = 0;
+}
+
+Runner.prototype.applyParams = function (vals) {
+  Object.keys(vals || {}).forEach((k) => {
+    const el = document.getElementById('f-' + k);
+    if (!el) return;
+    if (el.type === 'checkbox') el.checked = !!vals[k];
+    else if (el.classList.contains('columns-picker')) {
+      $$('input', el).forEach((x) => { x.checked = (vals[k] || []).includes(x.value); });
+    } else el.value = vals[k];
+  });
+};
+
+Runner.prototype.apiBase = function () {
+  return this.kind === 'gap' ? '/api/gaps' : '/api/caps';
+};
+
+Runner.prototype.mount = function (el) {
+  this.el = el;
+  el.innerHTML = this.html();
+  this.bind();
+  if (this.needsData) {
+    const demo = this.example && this.example.data;
+    // 先按示例把数据与参数填好，不等下拉列表：列表要扫 data/ 下几百张表，
+    // 早先串行等它，页面前两分钟一直显示"未选择数据"
+    if (demo) {
+      this.setData({ ref: demo, name: String(demo).split('/').pop() })
+        .then(() => this.applyExample());
+    }
+    this.loadDemoFiles().then(() => {
+      const sel = $('#r-demo', this.el);
+      if (demo && sel) {
+        if (!Array.from(sel.options).some((o) => o.value === demo)) {
+          const opt = document.createElement('option');
+          opt.value = demo; opt.textContent = String(demo).split('/').pop() + '（内置示例）';
+          sel.insertBefore(opt, sel.options[1] || null);
+        }
+        sel.value = demo;
+      }
+      if (!this.data.ref && this.data.columns.length === 0 && this.demoSingle) {
+        this.setData({ ref: this.demoSingle, name: String(this.demoSingle).split('/').pop() })
+          .then(() => this.applyExample());
+      }
+    });
+  } else {
+    this.applyExample();
+  }
+  // 第二份数据（合并 / 外部验证）：示例里给了就一起填好，否则还得手工再选一次
+  if (this.needsData2 && this.example && this.example.data2) {
+    this.data2 = { ref: this.example.data2, name: String(this.example.data2).split('/').pop(),
+                   columns: [], rows: 0 };
+    const sel2 = $('#r-demo2', this.el);
+    if (sel2) sel2.value = this.example.data2;
+    const meta = $('#r-dataset2', this.el);
+    if (meta) meta.textContent = '示例：' + this.data2.name;
+  }
+  if (this.initParams) this.applyParams(this.initParams);
+};
+
+/** 回填内置示例的参数；没有示例就保持表单默认值。 */
+Runner.prototype.applyExample = function () {
+  if (!this.example || !this.example.params) return;
+  this.applyParams(this.example.params);
+  const hint = $('#r-hint', this.el);
+  if (hint && !hint.textContent) {
+    hint.textContent = '已载入示例数据与参数，可直接运行';
+  }
+};
+
+Runner.prototype.html = function () {
+  const basic = [], advanced = [];
+  this.params.forEach((p) => (p.advanced ? advanced : basic).push(p));
+  return ''
+    + '<div class="card">'
+    + '  <div class="row spread" style="margin-bottom:10px">'
+    + '    <div><b>' + esc(this.name) + '</b>'
+    + (this.desc ? '<div class="sub">' + esc(this.desc) + '</div>' : '')
+    + '    </div>'
+    + '    <span class="chip" id="r-status">未运行</span>'
+    + '  </div>'
+    + ((this.needsData || this.needsData2) ? this.dataHtml() : '')
+    + '  <div class="form-section"><div class="form-grid" id="r-basic">'
+    + basic.map((p) => renderField(this.norm(p), this.data.columns)).join('') + '</div></div>'
+    + (advanced.length
+      ? '<details class="form-section"><summary class="sub" style="cursor:pointer">进阶参数（'
+        + advanced.length + ' 项：模型结构 / 优化器 / 输出）</summary>'
+        + '<div class="form-grid" style="margin-top:12px" id="r-adv">'
+        + advanced.map((p) => renderField(this.norm(p), this.data.columns)).join('')
+        + '</div></details>'
+      : '')
+    + '  <div class="row" style="margin-top:16px">'
+    + '    <button class="btn primary" id="r-run">开始运行</button>'
+    + (this.gridCapable() ? '<button class="btn" id="r-grid">网格搜索</button>' : '')
+    + '    <button class="btn" id="r-reset">恢复默认</button>'
+    + '    <span class="sub" id="r-hint"></span>'
+    + '  </div>'
+    + '</div>'
+    + '<div class="card" id="r-console-card" hidden>'
+    + '  <div class="console-wrap">'
+    + '    <div class="console-bar"><span id="r-log-status">运行中</span><span class="grow"></span>'
+    + '      <label class="sub" style="display:flex;gap:6px;align-items:center;color:#9aa6b8">'
+    + '        <input type="checkbox" id="r-autoscroll" checked> 自动滚动</label>'
+    + '      <button class="btn sm ghost" id="r-stop" style="color:#9aa6b8">停止</button>'
+    + '    </div>'
+    + '    <pre class="console" id="r-console"></pre>'
+    + '  </div>'
+    + '</div>'
+    + '<div id="r-result"></div>';
+};
+
+Runner.prototype.dataHtml = function () {
+  return ''
+    + '<div class="form-section"><h3 style="margin-top:0">数据</h3>'
+    + '<div class="data-bar">'
+    + '  <div class="field"><label>示例数据 / 服务器路径</label>'
+    + '    <select id="r-demo"><option value="">（上传或选择示例）</option></select></div>'
+    + '  <div class="field" style="max-width:260px"><label>上传 CSV / Excel</label>'
+    + '    <input type="file" id="r-file" accept=".csv,.xlsx,.xls"></div>'
+    + '</div>'
+    + '<div class="dataset-meta" id="r-dataset">未选择数据</div></div>'
+    + (this.needsData2 ? '<div class="form-section"><h3 style="margin-top:0">第二份数据（可选）</h3>'
+      + '<div class="data-bar">'
+      + '  <div class="field"><label>示例数据 / 服务器路径</label>'
+      + '    <select id="r-demo2"><option value="">（上传或选择第二份表）</option></select></div>'
+      + '  <div class="field" style="max-width:260px"><label>上传 CSV / Excel</label>'
+      + '    <input type="file" id="r-file2" accept=".csv,.xlsx,.xls"></div>'
+      + '</div>'
+      + '<div class="dataset-meta" id="r-dataset2">未选择第二份数据</div>'
+      + '<div class="hint" style="margin-top:6px">合并类命令必须提供第二份表；'
+      + '模型验证类命令留空则按比例自动拆分当前数据</div></div>' : '');
+};
+
+Runner.prototype.norm = function (p) {
+  // gap_catalog 用 key/advanced，cap_catalog 用 name/required；统一到 name 语义
+  return {
+    name: p.name || p.key,
+    label: p.label || p.name || p.key,
+    type: p.type || 'text',
+    role: p.role || 'value',
+    default: p.default,
+    required: !!p.required,
+    help: p.help || '',
+    placeholder: p.placeholder || '',
+    advanced: !!p.advanced,
+    choices: p.choices,
+    choice_labels: p.choice_labels || null,   // 英文 key 的中文说明（数据操作/标准化方法）
+    step: p.step,
+    _src: p,
+  };
+};
+
+Runner.prototype.gridCapable = function () {
+  return this.kind === 'cap' && /train_classifier$/.test(this.target);
+};
+
+// 一个入口挂多种动作的页面（数据操作：概览/频数/联表/分箱/重编码…），
+// 参数框按当前动作只留相关的几个。13 个框全摆出来，医生不知道哪几个该填，
+// 更容易把 bins 填进频数表里然后对着报错猜。
+Runner.prototype.bindActionFilter = function () {
+  const boxed = this.params.filter((p) => Array.isArray(p.show_for));
+  if (!boxed.length) return;
+  // 驱动参数：数据操作用 action，样本量用 kind —— 不写死名字，
+  // 而是找"选项覆盖 show_for 取值最多"的那个下拉，改一个入口就不用再改前端
+  const sels = this.params.filter((p) => (p.type || '') === 'select');
+  const need = new Set([].concat(...boxed.map((p) => p.show_for)));
+  let driver = sels.find((p) => p.name === 'action');
+  if (!driver) {
+    let best = 0;
+    sels.forEach((p) => {
+      const hit = (p.choices || []).filter((c) => need.has(c)).length;
+      if (hit > best) { best = hit; driver = p; }
+    });
+  }
+  if (!driver) return;
+  const action = document.getElementById('f-' + driver.name);
+  if (!action) return;
+  const apply = () => {
+    const cur = action.value;
+    boxed.forEach((p) => {
+      const el = document.getElementById('f-' + p.name);
+      if (!el) return;
+      const field = el.closest('.field') || el;
+      const show = !cur || p.show_for.includes(cur);
+      field.style.display = show ? '' : 'none';
+      if (show) return;
+      // 隐藏的框如果还留着上次填的值，会被一起提交给后端（例如切到"频数表"
+      // 仍带着上一轮的 bins），有的函数看到多余参数会直接抛错
+      if (el.type === 'checkbox') el.checked = false;
+      else if (el.classList.contains('columns-picker')) {
+        $$('input:checked', el).forEach((x) => { x.checked = false; });
+      } else el.value = '';
+    });
+  };
+  action.addEventListener('change', apply);
+  apply();
+};
+
+Runner.prototype.bind = function () {
+  const self = this;
+  $('#r-run', this.el).addEventListener('click', () => self.run());
+  this.bindActionFilter();
+  const g = $('#r-grid', this.el);
+  if (g) g.addEventListener('click', () => self.runGrid());
+  $('#r-reset', this.el).addEventListener('click', () => self.mount(self.el));
+  const stop = $('#r-stop', this.el);
+  if (stop) stop.addEventListener('click', () => self.stop());
+  if (this.needsData2) this.bindData2();
+  if (this.needsData) {
+    const demo = $('#r-demo', this.el);
+    demo.addEventListener('change', () => {
+      if (!demo.value) return;
+      self.setData({ ref: demo.value, name: demo.value.split('/').pop() });
+    });
+    const file = $('#r-file', this.el);
+    file.addEventListener('change', async () => {
+      if (!file.files.length) return;
+      const fd = new FormData();
+      fd.append('file', file.files[0]);
+      $('#r-dataset').textContent = '上传中…';
+      try {
+        const res = await fetch('/api/caps/upload', { method: 'POST', body: fd });
+        const d = await res.json();
+        if (!res.ok || d.ok === false) throw new Error(d.error || res.status);
+        self.data = { ref: d.file_id, columns: d.columns, rows: d.rows, name: d.filename };
+        self.refreshDataUi();
+        toast('已载入 ' + d.rows + ' 行 × ' + d.cols + ' 列');
+      } catch (e) {
+        $('#r-dataset').textContent = '上传失败：' + e.message;
+      }
+    });
+  }
+};
+
+Runner.prototype.bindData2 = function () {
+  const self = this;
+  const demo = $('#r-demo2', this.el);
+  if (demo) {
+    demo.addEventListener('change', () => {
+      if (!demo.value) return;
+      self.data2 = { ref: demo.value, name: demo.value.split('/').pop(), columns: [], rows: 0 };
+      $('#r-dataset2').textContent = '已选：' + self.data2.name;
+    });
+  }
+  const file = $('#r-file2', this.el);
+  if (file) {
+    file.addEventListener('change', async () => {
+      if (!file.files.length) return;
+      const fd = new FormData();
+      fd.append('file', file.files[0]);
+      $('#r-dataset2').textContent = '上传中…';
+      try {
+        const res = await fetch('/api/caps/upload', { method: 'POST', body: fd });
+        const d = await res.json();
+        if (!res.ok || d.ok === false) throw new Error(d.error || res.status);
+        self.data2 = { ref: d.file_id, name: d.filename, columns: d.columns, rows: d.rows };
+        $('#r-dataset2').textContent = '已载入：' + d.filename + ' · ' + d.rows + ' 行';
+        toast('第二份数据已载入 ' + d.rows + ' 行');
+      } catch (e) {
+        $('#r-dataset2').textContent = '上传失败：' + e.message;
+      }
+    });
+  }
+};
+
+Runner.prototype.loadDemoFiles = async function () {
+  try {
+    const d = await api('/api/caps/demo-files');
+    const sel = $('#r-demo', this.el);
+    if (!sel) return;
+    // 按来源分组：内置示例 / 已整理的外部数据 / 外部原始表，避免同名表混在一起
+    const groups = {};
+    (d.files || []).forEach((f) => { (groups[f.source || '数据'] = groups[f.source || '数据'] || []).push(f); });
+    const opts = '<option value="">（上传或选择数据表）</option>'
+      + Object.keys(groups).map((g) => '<optgroup label="' + esc(g) + '">'
+        + groups[g].map((f) => '<option value="' + esc(f.ref) + '">' + esc(f.name)
+          + '（' + f.rows + ' 行）</option>').join('') + '</optgroup>').join('');
+    sel.innerHTML = opts;
+    const sel2 = $('#r-demo2', this.el);
+    if (sel2) sel2.innerHTML = opts.replace('（上传或选择数据表）', '（上传或选择第二份表）');
+    // 只有一份数据时自动选上；实际 setData 交给 mount（它要保证"示例优先"的次序）
+    if ((d.files || []).length === 1) {
+      this.demoSingle = d.files[0].ref;
+      sel.value = d.files[0].ref;
+    }
+  } catch (e) { /* 示例数据不是必需 */ }
+};
+
+Runner.prototype.setData = async function (d) {
+  this.data = { ref: d.ref, columns: [], rows: 0, name: d.name || '' };
+  $('#r-dataset').textContent = '读取列名…';
+  try {
+    const r = await api('/api/harness/profile?data=' + encodeURIComponent(d.ref));
+    this.data.columns = r.columns;
+    this.data.rows = r.n;
+    this.refreshDataUi();
+    this.pruneInvalidColumns();
+  } catch (e) {
+    // 能力页不依赖 harness：列名读不到就让用户手填
+    this.data.columns = [];
+    $('#r-dataset').textContent = d.ref + '（无法读取列名，可手动输入）';
+  }
+};
+
+/** 换数据后把"新表里没有的列"清掉。
+ *  不清的话，从 A 表切到 B 表仍带着 A 的列名，提交后报「列不存在」，
+ *  用户以为是方法坏了，其实是上一张表的残留。 */
+Runner.prototype.pruneInvalidColumns = function () {
+  const cols = new Set(this.data.columns || []);
+  if (!cols.size) return;
+  let dropped = 0;
+  this.params.forEach((p) => {
+    const n = this.norm(p);
+    if (n.type !== 'column' && n.type !== 'columns') return;
+    const el = document.getElementById('f-' + n.name);
+    if (!el) return;
+    if (n.type === 'column') {
+      if (el.value && !cols.has(el.value)) { el.value = ''; dropped += 1; }
+    } else {
+      $$('input:checked', el).forEach((x) => {
+        if (!cols.has(x.value)) { x.checked = false; dropped += 1; }
+      });
+    }
+  });
+  if (dropped) toast('已清除 ' + dropped + ' 个不在当前数据里的列选择', true);
+};
+
+Runner.prototype.refreshDataUi = function () {
+  const d = this.data;
+  $('#r-dataset').innerHTML = d.ref
+    ? '已选：<b>' + esc(d.name || d.ref) + '</b>' + (d.rows ? ' · ' + d.rows + ' 行' : '')
+      + (d.columns.length ? ' · 列：' + d.columns.slice(0, 10).map(esc).join(', ')
+        + (d.columns.length > 10 ? ' …' : '') : '')
+    : '未选择数据';
+  // 重建带列名选项的字段（保留已填值）
+  const keep = this.collect();
+  this.params.forEach((p) => {
+    const n = this.norm(p);
+    if (n.type !== 'column' && n.type !== 'columns') return;
+    const holder = document.getElementById('f-' + n.name);
+    if (!holder) return;
+    // getElementById 拿到的是控件本身（select / columns-picker div），
+    // 直接 replaceWith 会把它换成「又一层 .field」，而外层的旧 .field 连同旧 label 还在，
+    // 界面上就变成「treat、treat」两行标签。要替换的是控件所在的整个 .field。
+    const box = holder.closest('.field') || holder;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = renderField(n, d.columns);
+    box.replaceWith(tmp.firstElementChild);
+  });
+  Object.keys(keep).forEach((k) => {
+    const el = document.getElementById('f-' + k);
+    if (!el) return;
+    if (el.type === 'checkbox') el.checked = !!keep[k];
+    else if (Array.isArray(keep[k])) {
+      $$('input', el).forEach((x) => { x.checked = keep[k].includes(x.value); });
+    } else el.value = keep[k];
+  });
+};
+
+Runner.prototype.collect = function () {
+  const out = collectFields(this.params.map((p) => this.norm(p)), this.el);
+  // 分组列不能同时当分析变量：勾进去就是把字符串列当连续变量检验，必报错或算出无意义的 H。
+  // 这里静默剔除并提示一次，比让用户对着报错猜原因好。
+  const g = out.group || out.by;
+  const listKeys = ['vars', 'features', 'columns', 'outcomes', 'baseline', 'followup',
+                    'covariates', 'confounders', 'candidates'];
+  if (g) {
+    listKeys.forEach((k) => {
+      if (Array.isArray(out[k]) && out[k].includes(g)) {
+        out[k] = out[k].filter((x) => x !== g);
+        toast('已自动排除分组变量「' + g + '」，它不能同时作为分析变量', true);
+      }
+    });
+  }
+  // 随访时间与事件指示是结局的组成部分，不能同时当自变量：
+  // event 勾进模型等于用结局预测结局（完全分离，HR 会炸到无穷）
+  ['time', 'event', 'treat'].forEach((k) => {
+    const v = out[k];
+    if (!v || typeof v !== 'string') return;
+    [...listKeys, 'categorical'].forEach((lk) => {
+      if (Array.isArray(out[lk]) && out[lk].includes(v)) {
+        out[lk] = out[lk].filter((x) => x !== v);
+        toast('已排除「' + v + '」：它是分组或结局的一部分，不能重复当自变量', true);
+      }
+    });
+  });
+  // 基线与随访不能是同一列：同一列相减恒为 0，差值检验必然 P=1，看着"没问题"
+  if (Array.isArray(out.baseline) && Array.isArray(out.followup)) {
+    const overlap = out.baseline.filter((x) => out.followup.includes(x));
+    if (overlap.length) {
+      out.baseline = out.baseline.filter((x) => !overlap.includes(x));
+      toast('基线与随访列不能相同，已从基线移除「' + overlap.join('、') + '」', true);
+    }
+  }
+  return out;
+};
+
+Runner.prototype.payload = function (extra) {
+  const params = Object.assign(this.collect(), extra || {});
+  if (this.kind === 'gap') return { gap: this.target, params };
+  const body = { entry: this.target, params };
+  if (this.data.ref) body.data = this.data.ref;
+  if (this.data2 && this.data2.ref) body.data2 = this.data2.ref;
+  return body;
+};
+
+Runner.prototype.run = async function (entryOverride) {
+  const btn = $('#r-run', this.el);
+  if (btn) btn.disabled = true;
+  $('#r-hint').textContent = '';
+  const body = this.payload();
+  if (entryOverride) body.entry = entryOverride;
+  try {
+    const d = await api(this.apiBase() + '/run', { method: 'POST', body: JSON.stringify(body) });
+    this.job = d.job;
+    this.lines = 0;
+    this.showConsole();
+    this.setStatus('running', '运行中');
+    this.startTimer();
+    this.poll();
+  } catch (e) {
+    $('#r-hint').textContent = '启动失败：' + e.message;
+    this.setStatus('failed', '启动失败');
+    toast(e.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+Runner.prototype.runGrid = async function () {
+  const base = this.collect();
+  if (!base.outcome || !base.features || !base.features.length) {
+    toast('先选结局变量与自变量，再网格搜索', true);
+    return;
+  }
+  const grid = { model: ['logit_np', 'logistic', 'random_forest'], C: [0.1, 1.0],
+                 n_estimators: [200] };
+  const params = {
+    outcome: base.outcome, features: base.features,
+    cv: base.cv || 5, test_size: base.test_size || 0.3,
+    seed: base.seed || 42, param_grid: JSON.stringify(grid),
+  };
+  this.target = 'kunai_std.ml.grid:grid_search';
+  this.name = '网格搜索（自动选型）';
+  await this.run();
+};
+
+Runner.prototype.showConsole = function () {
+  const card = $('#r-console-card', this.el);
+  if (!card) return;
+  card.hidden = false;
+  if (this.lines === 0) $('#r-console', this.el).innerHTML = '';
+};
+
+Runner.prototype.setStatus = function (st, text) {
+  const el = $('#r-status', this.el);
+  if (el) { el.className = 'chip ' + (st === 'succeeded' ? 'ok' : st === 'failed' ? 'err'
+    : st === 'running' ? 'run' : ''); el.textContent = text; }
+  const ls = $('#r-log-status', this.el);
+  if (ls) ls.textContent = text;
+};
+
+Runner.prototype.startTimer = function () {
+  this._t0 = Date.now();
+  clearInterval(this._timer);
+  this._timer = setInterval(() => {
+    const el = $('#r-hint', this.el);
+    if (el) el.textContent = '已运行 ' + fmtDur((Date.now() - this._t0) / 1000);
+  }, 500);
+};
+
+Runner.prototype.stop = async function () {
+  if (!this.job) return;
+  try {
+    await api(this.apiBase() + '/jobs/' + encodeURIComponent(this.job.id) + '/stop',
+      { method: 'POST', body: '{}' });
+  } catch (e) { toast('停止失败：' + e.message, true); }
+};
+
+Runner.prototype.poll = async function () {
+  if (!this.job) return;
+  const self = this;
+  try {
+    const d = await api(this.apiBase() + '/jobs/' + encodeURIComponent(this.job.id));
+    const job = d.job;
+    this.job = job;
+    this.appendLines(job.lines || [], job.line_offset || 0);
+    if (job.status === 'running' || job.status === 'finishing') {
+      this._poll = setTimeout(() => self.poll(), 700);
+      return;
+    }
+    clearInterval(this._timer);
+    clearTimeout(this._poll);
+    const ok = job.status === 'succeeded';
+    this.setStatus(job.status, ok ? '已完成' : job.status === 'stopped' ? '已停止' : '失败');
+    if (job.error) this.pushLine('err', job.error);
+    if (job.result) this.renderResult(job.result, job);
+    if (ok && this.onDone) this.onDone(job);
+    const hint = $('#r-hint', this.el);
+    if (hint && job.elapsed) hint.textContent = '用时 ' + fmtDur(job.elapsed);
+    if (!ok) toast(job.error || '运行失败', true);
+  } catch (e) {
+    this._poll = setTimeout(() => self.poll(), 1500);
+  }
+};
+
+Runner.prototype.appendLines = function (lines, offset) {
+  if (!lines.length) return;
+  const box = $('#r-console', this.el);
+  if (!box) return;
+  const fresh = lines.slice(Math.max(0, this.lines - offset));
+  fresh.forEach((l) => {
+    const ln = document.createElement('span');
+    ln.className = 'ln ' + (l.kind || 'log');
+    ln.innerHTML = '<span class="tm">' + esc(l.t || '') + '</span>' + esc(l.text || '');
+    box.appendChild(ln);
+  });
+  this.lines = offset + lines.length;
+  if (($('#r-autoscroll', this.el) || {}).checked) box.scrollTop = box.scrollHeight;
+};
+
+Runner.prototype.pushLine = function (kind, text) {
+  const box = $('#r-console', this.el);
+  if (!box) return;
+  const ln = document.createElement('span');
+  ln.className = 'ln ' + kind;
+  ln.textContent = text;
+  box.appendChild(ln);
+  box.scrollTop = box.scrollHeight;
+};
+
+Runner.prototype.fileUrl = function (rel) {
+  return this.apiBase() + '/jobs/' + encodeURIComponent(this.job.id)
+    + '/file?rel=' + encodeURIComponent(rel);
+};
+
+Runner.prototype.renderResult = function (m, job) {
+  const box = $('#r-result', this.el);
+  if (!box) return;
+  const metrics = m.metrics || {};
+  // files 是一串绝对路径，放进指标卡会把版面撑破，单独渲染成下载区
+  const outFiles = Array.isArray(metrics.files) ? metrics.files : [];
+  const keys = Object.keys(metrics).filter((k) => k !== 'files');
+  const tables = m.tables || {};
+  const figs = m.figures || [];
+  const warns = (m.warnings || []).slice(0, 6);
+
+  let html = '<div class="card"><div class="row spread"><h2 style="margin:0">结果</h2>'
+    + '<span class="sub">run_id ' + esc(m.run_id || (job && job.id) || '') + ' · '
+    + fmtDur(m.elapsed || 0) + '</span></div>';
+  // 指标值可能是嵌套对象（样本量的"主要结果"、MR 的估计块），直接 esc 会显示 [object Object]
+  const fmtMetric = (v) => {
+    if (v === null || v === undefined) return '—';
+    if (typeof v === 'number') return fmtNum(v);
+    if (typeof v !== 'object') return String(v);
+    const parts = Object.entries(v)
+      .filter(([, x]) => x === null || typeof x !== 'object' || Array.isArray(x))
+      .map(([k2, x2]) => k2 + ' ' + (typeof x2 === 'number' ? fmtNum(x2)
+        : Array.isArray(x2) ? x2.join('/') : String(x2)));
+    return parts.length ? parts.join('；') : '';
+  };
+  html += '<div class="metrics" style="margin-top:12px">'
+    + (keys.length ? keys.map((k) => '<div class="metric"><div class="k">' + esc(k)
+      + '</div><div class="v">' + esc(fmtMetric(metrics[k]))
+      + '</div></div>').join('') : '<div class="empty" style="grid-column:1/-1">无指标</div>')
+    + '</div>';
+  if (warns.length) {
+    html += '<div class="note warn" style="margin-top:12px"><b>提示</b><ul class="list-plain">'
+      + warns.map((w) => '<li>' + esc(w) + '</li>').join('') + '</ul></div>';
+  }
+  html += '</div>';
+
+  if (figs.length) {
+    html += '<div class="card"><h2>图表</h2><div class="figs">'
+      + figs.map((f) => {
+        const url = this.fileUrl(f.rel);
+        return '<div class="fig"><img src="' + url + '" data-zoom="' + url + '" data-name="'
+          + esc(f.name) + '" alt="' + esc(f.name) + '"><div class="cap"><span class="ellip">'
+          + esc(f.name) + '</span><span class="row" style="gap:6px">'
+          + '<button class="btn sm" data-zoom="' + url + '" data-name="' + esc(f.name) + '">查看</button>'
+          + '<a class="btn sm" href="' + url + '&download=1" download="' + esc(f.name) + '">下载</a>'
+          + '</span></div></div>';
+      }).join('') + '</div></div>';
+  }
+
+  const tkeys = Object.keys(tables);
+  if (tkeys.length) {
+    html += '<div class="card"><h2>数据表</h2>'
+      + tkeys.map((name) => {
+        const t = tables[name];
+        const cols = t.columns || [];
+        const rows = t.preview || [];
+        return '<div style="margin-bottom:16px"><div class="row spread" style="margin-bottom:6px">'
+          + '<b>' + esc(name) + '</b><span class="sub">' + t.rows + ' 行 × ' + t.cols + ' 列 '
+          + '<a href="' + this.fileUrl(t.csv) + '&download=1" download>下载 CSV</a></span></div>'
+          + '<div class="tbl"><table><thead><tr>' + cols.map((c) => '<th>' + esc(c) + '</th>').join('')
+          + '</tr></thead><tbody>' + rows.map((r) => '<tr>' + cols.map((c) =>
+            '<td>' + esc(typeof r[c] === 'number' ? fmtNum(r[c]) : r[c]) + '</td>').join('') + '</tr>').join('')
+          + '</tbody></table></div></div>';
+      }).join('') + '</div>';
+  }
+
+  const docFiles = outFiles.filter((f) => /\.(docx|html|xlsx|xls|pdf)$/i.test(f));
+  if (docFiles.length) {
+    const runDir = String(m.run_dir || '').replace(/\\/g, '/');
+    html += '<div class="card"><h2>生成文件</h2><div class="row" style="gap:8px;flex-wrap:wrap">'
+      + docFiles.map((abs) => {
+        const full = String(abs).replace(/\\/g, '/');
+        const rel = runDir && full.startsWith(runDir) ? full.slice(runDir.length + 1) : full;
+        const name = rel.split('/').pop();
+        const url = this.fileUrl(rel) + '&download=1';
+        const ext = (name.split('.').pop() || '').toLowerCase();
+        const label = ext === 'docx' ? '下载 Word（三线表）' : ('下载 ' + name);
+        return '<a class="btn sm primary" href="' + url + '" download="' + esc(name) + '">'
+          + esc(label) + '</a>';
+      }).join('') + '</div>'
+      + '<div class="hint" style="margin-top:8px">Word 里只有三条横线（顶线/表头线/底线 1.5-0.75 pt），'
+      + '可直接粘贴进投稿稿件。</div></div>';
+  }
+
+  if (m.run_dir) {
+    html += '<div class="card tight"><div class="kv"><div class="k">产物目录</div><div class="mono">'
+      + esc(m.run_dir) + '</div></div><div class="row" style="margin-top:10px">'
+      + '<a class="btn sm" href="' + this.apiBase() + '/jobs/' + encodeURIComponent(this.job.id)
+      + '/zip">打包下载</a></div></div>';
+  }
+  box.innerHTML = html;
+};
+
+Runner.prototype.destroy = function () {
+  clearTimeout(this._poll);
+  clearInterval(this._timer);
+};

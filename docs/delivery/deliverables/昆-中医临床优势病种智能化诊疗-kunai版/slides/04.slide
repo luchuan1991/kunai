@@ -1,0 +1,62 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>三条脉络已经成形，卡点都落在验证环节</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>01 研究背景与发展现状</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 30, gap: 34 }}>
+        {[
+            {
+                n: '01', t: '证候标准化', icon: 'sitemap',
+                pts: ['量表 + 潜类分析提取证候要素', 'BERT 识别病历文本证候'],
+                gap: '跨中心一致性仍待评价',
+            },
+            {
+                n: '02', t: '四诊客观化', icon: 'camera',
+                pts: ['舌象分割与细粒度表型', '舌面象 + 文本融合识别'],
+                gap: '采集条件影响可重复性',
+            },
+            {
+                n: '03', t: '知识增强预测', icon: 'project-diagram',
+                pts: ['可解释模型量化要素关联', '知识图谱 + RAG 辅助解释'],
+                gap: '归因不等于病机因果',
+            },
+        ].map((c, i) => (
+            <Box key={i} style={{ flex: 1, flexDirection: 'column' }}>
+                <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 34 }}>
+                    <FAIcon name={c.icon} style={{ fill: '#1F54A4', width: 24, height: 24 }} />
+                    <Text style={{ fontSize: 22, color: '#123A73', fontWeight: 'bold' }}>{c.t}</Text>
+                    <Box style={{ flex: 1 }} />
+                    <Text style={{ fontSize: 15, color: '#C9DAF0', fontFamily: 'Arial', fontWeight: 'bold' }}>{c.n}</Text>
+                </Box>
+                <Box style={{ flexDirection: 'column', gap: 12, marginTop: 18 }}>
+                    {c.pts.map((p, j) => (
+                        <Box key={j} style={{ height: 72, background: '#F4F8FD', borderRadius: 6, justifyContent: 'center', paddingLeft: 16, paddingRight: 14 }}>
+                            <Text style={{ fontSize: 18, color: '#16273D', lineHeight: 1.45 }}>{p}</Text>
+                        </Box>
+                    ))}
+                    <Box style={{ height: 72, border: '1px dashed #C9DAF0', borderRadius: 6, justifyContent: 'center', paddingLeft: 16, paddingRight: 14 }}>
+                        <Text style={{ fontSize: 17, color: '#6B7A8D', lineHeight: 1.45 }}>{c.gap}</Text>
+                    </Box>
+                </Box>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 44 }}>
+        <Text style={{ fontSize: 16, color: '#6B7A8D' }}>趋势</Text>
+        {['单模态识别', '多模态融合', '知识约束与临床验证'].map((t, i) => (
+            <Box key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                <Box style={{ paddingLeft: 18, paddingRight: 18, paddingTop: 9, paddingBottom: 9, background: i === 2 ? '#123A73' : '#E4EDF9', borderRadius: 4 }}>
+                    <Text style={{ fontSize: 17, color: i === 2 ? '#FFFFFF' : '#123A73', fontWeight: i === 2 ? 'bold' : 'normal' }}>{t}</Text>
+                </Box>
+                {i < 2 ? <FAIcon name='arrow-right' style={{ fill: '#9CB9DE', width: 18, height: 18 }} /> : null}
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>来源：本课题组文献综述；虚线框为尚未解决的验证问题</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>04</Text>
+    </Box>
+</Slide>

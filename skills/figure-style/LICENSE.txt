@@ -1,0 +1,7 @@
+No LICENSE file in the upstream repository (JimLiu/science-skills@fb309c3).
+The skill's own SKILL.md frontmatter declares:
+
+  license: Apache-2.0
+
+The repository README states that its base prompt and bundled skills are
+sourced from the Claude Science product.

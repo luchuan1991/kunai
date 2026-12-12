@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开发者文档 · kunai 医学 AI 平台</title>
+<!--
+  API 参考页：把 Swagger UI 嵌进来，外层自己画一个带「返回门户」的顶栏。
+  为什么不直接用 FastAPI 的 /docs：
+  那个页面是框架自动生成的，没有任何进入/返回的导航，
+  用户从门户点进来就找不到回去的路了。
+-->
+<style>
+  :root { --line:#e8ebf1; --text:#16181d; --muted:#6b7280; --brand:#2f6bff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color: var(--text); background: #fff; display: flex; flex-direction: column; }
+  .bar { display: flex; align-items: center; gap: 12px; height: 56px;
+    padding: 0 20px; border-bottom: 1px solid var(--line); flex: 0 0 56px;
+    background: #fbfcfe; }
+  .bar a.brand { display: flex; align-items: baseline; gap: 8px; color: var(--text);
+    text-decoration: none; font-weight: 800; font-size: 16px; }
+  .bar a.brand small { font-size: 11.5px; font-weight: 400; color: var(--muted); }
+  .bar .sp { flex: 1; }
+  .back { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
+    border: 1px solid #d7dde8; border-radius: 8px; background: #fff; color: #454b57;
+    font-size: 12.8px; font-weight: 550; text-decoration: none; transition: .15s; }
+  .back:hover { background: #f7f9fd; border-color: #b9c5d8; color: var(--brand); }
+  .back svg { width: 12px; height: 12px; }
+  .bar .tag { font-size: 12px; color: var(--muted); }
+  iframe { flex: 1 1 auto; width: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <a class="brand" href="/portal.html">kunai<small>医学 AI 平台</small></a>
+  <span class="tag">开发者文档 · API 参考</span>
+  <span class="sp"></span>
+  <a class="back" href="/portal.html">
+    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path d="M7.5 2.5L4 6l3.5 3.5" stroke="currentColor" stroke-width="1.6"
+        stroke-linecap="round" stroke-linejoin="round"/></svg>
+    返回门户</a>
+</div>
+<iframe src="/docs" title="API 参考"></iframe>
+</body>
+</html>

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "meddrug"
+version = "0.1.0"
+description = "药物 AI 模块：分子指纹、QSAR、网络药理学、药物重定位、中西药配伍互斥（对应资产库 31/35/36/37/71 章）"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = ["drug-ai", "qsar", "rdkit", "network-pharmacology", "herb-compatibility", "tcm"]
+
+dependencies = [
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+# 完整功能（分子指纹 / QSAR / 网络药理）所需重依赖，按需安装
+full = [
+    "rdkit",
+    "scikit-learn",
+    "scipy",
+    "networkx",
+]
+dev = ["pytest", "ruff", "black"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.hatch.build.targets.wheel]
+exclude = ["**/data", "**/outputs", "**/__pycache__", "**/*.pyc", "**/.ruff_cache"]

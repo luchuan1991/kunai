@@ -1,0 +1,18 @@
+{
+    "clinical_statistics": {
+        "three_line_table": {
+            "input_data_path": "E:/kunai/data/structured/",
+            "output_directory": "./output/",
+            "default_group_column": "group",
+            "analysis_settings": {
+                "continuous_variables": ["age", "BMI", "duration"],
+                "categorical_variables": ["gender", "result", "smoke", "drink"],
+                "statistical_tests": {
+                    "continuous_normal": "t-test/anova",
+                    "continuous_non_normal": "mann-whitneyu/kruskal-wallis",
+                    "categorical": "chi-square"
+                }
+            }
+        }
+    }
+}

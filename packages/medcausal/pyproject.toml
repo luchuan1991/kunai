@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "medcausal"
+version = "0.2.0"
+description = "因果推断模块：纵向 MSM+IPTW、倾向得分、DML、AIPW、因果中介、E-value、孟德尔随机化、交错 DiD、CATE"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = [
+    "causal-inference",
+    "propensity-score",
+    "marginal-structural-model",
+    "iptw",
+    "aipw",
+    "mediation",
+    "mendelian-randomization",
+    "e-value",
+    "difference-in-differences",
+    "cate",
+]
+
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.9",
+    "pandas>=2.0",
+    "statsmodels>=0.13",
+    "scikit-learn>=1.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "black"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.hatch.build.targets.wheel]
+exclude = ["**/data", "**/outputs", "**/__pycache__", "**/*.pyc", "**/.ruff_cache"]

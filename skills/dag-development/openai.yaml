@@ -1,0 +1,4 @@
+interface:
+  display_name: 因果图（DAG）
+  short_description: 把研究问题或核心文献转成因果图，做识别分析找出调整集，再用 Mermaid、R 或 Python 出图
+  example_prompts: ["我想研究父母教育程度对子女收入的影响，帮我画因果图并找出该控制哪些变量", "把这篇论文的理论框架整理成 DAG，看看作者的控制变量里有没有对撞变量", "这张 DAG 用 ggdag 出一张能放进论文的图"]

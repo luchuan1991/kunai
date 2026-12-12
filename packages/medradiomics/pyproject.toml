@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "medradiomics"
+version = "0.1.0"
+description = "影像组学全流程包：PyRadiomics 特征提取、生境/病理/报告/数字孪生、建模验证、期刊风格可视化（从黄老师影像组学系统收纳）"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = ["radiomics", "pyradiomics", "habitat", "pathology", "deep-learning", "visualization"]
+
+dependencies = [
+    "numpy>=1.21",
+    "scipy",
+    "pandas",
+    "scikit-learn",
+    "pyyaml",
+    "lxml",
+    "python-docx",
+]
+
+[project.optional-dependencies]
+pyradiomics = ["pyradiomics==3.1.0", "SimpleITK", "pykwalify", "pywavelets", "trimesh", "six"]
+deep = ["torch", "monai", "timm", "transformers"]
+report = ["python-docx", "openpyxl", "xlrd"]
+ui = ["streamlit", "plotly"]
+
+[tool.hatch.build.targets.wheel]
+exclude = ["**/__pycache__", "**/*.pyc"]

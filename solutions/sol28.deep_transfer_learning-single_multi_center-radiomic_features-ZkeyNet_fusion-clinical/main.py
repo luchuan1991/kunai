@@ -1,0 +1,64 @@
+"""
+main.py —— sol28: 深度迁移学习 + 组学特征 + ZkeyNet 融合 + 临床（多中心）。
+
+Usage:
+    python main.py --mode data     # Step0 数据划分
+    python main.py --mode train    # Step1 DL训练 + Step3 特征提取 + Step4 组学 + Step5 融合 + Step5b ZkeyNet
+    python main.py --mode infer    # Step2 Grad-CAM 可视化
+    python main.py --mode eval     # Step6-8 临床基线 + 临床模型 + Nomogram
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+
+# 统一输出编码，避免 Windows GBK 控制台与子进程 UTF-8 输出冲突
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+def run_script(script_path):
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    result = subprocess.run(
+        [sys.executable, script_path],
+        capture_output=True, encoding="utf-8", errors="replace",
+        env=env,
+    )
+    if result.stdout:
+        sys.stdout.write(result.stdout)
+    if result.stderr:
+        sys.stderr.write(result.stderr)
+    if result.returncode != 0:
+        sys.exit(result.returncode)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description='sol28: DL + radiomics + ZkeyNet fusion + clinical')
+    parser.add_argument('--mode', type=str, required=True,
+                        choices=['data', 'train', 'infer', 'eval'],
+                        help='Pipeline mode: data/train/infer/eval')
+    args = parser.parse_args()
+
+    if args.mode == 'data':
+        print("=== Step0: 生成数据划分 (dataset.py) ===")
+        run_script("dataset.py")
+    elif args.mode == 'train':
+        print("=== Step1/3/4/5/5b: DL训练 + 特征提取 + 组学 + 融合 + ZkeyNet (train.py) ===")
+        run_script("train.py")
+    elif args.mode == 'infer':
+        print("=== Step2: Grad-CAM 可视化 (inference.py) ===")
+        run_script("inference.py")
+    elif args.mode == 'eval':
+        print("=== Step6-8: 临床基线 + 临床模型 + Nomogram (eval.py) ===")
+        run_script("eval.py")
+
+
+if __name__ == '__main__':
+    main()

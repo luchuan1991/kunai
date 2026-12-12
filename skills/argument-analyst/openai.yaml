@@ -1,0 +1,3 @@
+interface:
+  display_name: 论证分析
+  short_description: 把一段话里的论证重构成标准式，补出隐含前提并标明出处，判有效性，再找出谬误

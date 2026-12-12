@@ -1,0 +1,29 @@
+{
+  "id": "deep_radiomics_multiclass",
+  "name": "Deep + Radiomics (Multiclass)",
+  "task": "multiclass",
+  "recipe": "radiomics_multiclass",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol35"
+  ],
+  "parameters": {
+    "depth": "2d",
+    "strategy": "one-vs-rest"
+  },
+  "desc": "Multi-class outcome with deep + radiomics features, reported per class.",
+  "coverage": "partial",
+  "gaps": [
+    "sol35: 深度分支需 torch（本机未装）"
+  ],
+  "original_steps": 14,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"deep_radiomics_multiclass\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution deep_radiomics_multiclass --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

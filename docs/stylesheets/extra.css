@@ -1,0 +1,66 @@
+/* ==========================================================================
+   kunai 文档站自定义样式
+   - 落地页 hero 区
+   - 卡片网格微调
+   ========================================================================== */
+
+:root {
+  --kunai-hero-gradient: linear-gradient(135deg, #3949ab 0%, #00acc1 100%);
+}
+
+/* 落地页顶部 hero 条 */
+.kunai-hero {
+  border-radius: 0.5rem;
+  padding: 1.6rem 1.8rem;
+  margin-bottom: 1.6rem;
+  color: #fff;
+  background: var(--kunai-hero-gradient);
+  box-shadow: 0 4px 18px rgba(57, 73, 171, 0.25);
+}
+.kunai-hero h1 {
+  color: #fff;
+  margin: 0 0 0.4rem 0;
+  font-weight: 700;
+}
+.kunai-hero p {
+  color: rgba(255, 255, 255, 0.92);
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+/* 卡片网格内的小标题加粗 */
+.md-typeset .grid.cards > ul > li > p:first-child strong {
+  font-size: 1.02rem;
+}
+
+/* 数字徽章（关键指标） */
+.kunai-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin: 1rem 0 1.4rem 0;
+}
+.kunai-stats .stat {
+  flex: 1 1 140px;
+  text-align: center;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+  padding: 0.8rem 0.6rem;
+  background: var(--md-default-bg-color);
+}
+.kunai-stats .stat .num {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--md-primary-fg-color);
+  line-height: 1.1;
+}
+.kunai-stats .stat .label {
+  font-size: 0.82rem;
+  color: var(--md-default-fg-color--light);
+}
+
+/* 暗色主题下 hero 渐变微调 */
+[data-md-color-scheme="slate"] .kunai-hero {
+  background: linear-gradient(135deg, #283593 0%, #00838f 100%);
+}

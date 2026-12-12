@@ -1,0 +1,86 @@
+/* 论文推荐与推送页样式 */
+
+.fd-wrap { max-width: 960px; margin: 0 auto; }
+.fd-head { display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 16px; margin-bottom: 14px; }
+.fd-head h2 { margin: 0 0 4px; font-size: 20px; }
+.fd-head .sub { margin: 0; max-width: 620px; }
+
+/* 研究方向 */
+.fd-kw { border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  padding: 12px 14px; display: grid; gap: 9px; margin-bottom: 16px; }
+.fd-kw-h { display: flex; align-items: baseline; gap: 10px; }
+.fd-kw-h b { font-size: 13.5px; }
+.fd-kw-h span { font-size: 11.6px; color: var(--muted-2); }
+.fd-kw-row { display: grid; grid-template-columns: repeat(5, 1fr) auto; gap: 7px; }
+.fd-kw-i { padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 8px;
+  font: inherit; font-size: 12.6px; }
+.fd-kw-i:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+/* 页签 */
+.fd-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line);
+  padding-bottom: 9px; margin-bottom: 14px; }
+.fd-tab { border: 1px solid var(--line-2); background: #fff; color: var(--muted);
+  border-radius: 7px; padding: 5px 12px; font-size: 12.6px; cursor: pointer; }
+.fd-tab.on { background: var(--accent-soft); border-color: #cfe0ff; color: var(--accent);
+  font-weight: 650; }
+
+/* 推送条目 */
+.fd-list { display: grid; gap: 9px; }
+.fd-item { border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  padding: 12px 14px; display: grid; gap: 5px; cursor: pointer; }
+.fd-item:hover { border-color: #c3d2ee; }
+.fd-item.unread { border-left: 3px solid var(--accent); }
+.fd-item-h { display: flex; align-items: flex-start; gap: 8px; }
+.fd-item-h b { font-size: 13.4px; line-height: 1.5; font-weight: 600; }
+.fd-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+  flex: 0 0 7px; margin-top: 6px; margin-left: auto; }
+.fd-item-m { font-size: 11.6px; color: var(--muted-2); }
+.fd-item-a { display: flex; gap: 7px; margin-top: 3px; }
+.fd-actions { margin-top: 12px; }
+
+/* 复现记录 */
+.fd-job { border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  padding: 12px 14px; display: grid; gap: 5px; }
+.fd-job-h { display: flex; align-items: center; gap: 8px; }
+.fd-job-h b { font-size: 12.8px; font-weight: 550; word-break: break-all; }
+.fd-job-c { font-size: 12.2px; color: #37414f; }
+.fd-job-e { font-size: 12.2px; color: #8f2b2b; background: var(--err-soft);
+  border-radius: 6px; padding: 6px 9px; }
+.fd-job-a { display: flex; gap: 7px; margin-top: 3px; }
+.fd-job-s { font-size: 12px; color: var(--muted); padding: 2px 0; }
+.fd-step { display: flex; justify-content: space-between; gap: 10px; font-size: 12.4px;
+  padding: 5px 9px; border-radius: 6px; background: #fbfcfe; margin-bottom: 4px; }
+.fd-step span { color: var(--muted-2); font-size: 11.5px; }
+.fd-step.ok b { color: var(--ok); }
+.fd-step.err b { color: var(--err); }
+.fd-art { display: inline-block; font-size: 12px; margin: 0 8px 6px 0; }
+
+/* 详情与设置 */
+.fd-abs { font-size: 13px; line-height: 1.7; color: #37414f; max-height: 320px;
+  overflow: auto; background: #fbfcfe; border-radius: 8px; padding: 11px 13px;
+  margin-top: 8px; white-space: pre-wrap; }
+.fd-kv { display: flex; gap: 10px; font-size: 12.6px; padding: 3px 0; }
+.fd-kv span { color: var(--muted); min-width: 66px; }
+.fd-form { display: grid; gap: 10px; margin-top: 10px; font-size: 12.6px; }
+.fd-form label { display: flex; align-items: center; gap: 8px; }
+.fd-form input[type=number] { padding: 5px 8px; border: 1px solid var(--line-2);
+  border-radius: 7px; font: inherit; }
+.fd-chk { font-weight: 600; }
+.fd-ch { display: flex; gap: 14px; }
+.fd-ch label { display: flex; align-items: center; gap: 5px; }
+
+@media (max-width: 760px) {
+  .fd-kw-row { grid-template-columns: 1fr 1fr; }
+  .fd-kw-row .btn { grid-column: span 2; }
+  .fd-head { flex-direction: column; }
+}
+
+/* 对话页的推送条 */
+.chat-push { display: flex; align-items: center; gap: 8px; margin: 8px 0 0;
+  background: var(--accent-soft); border: 1px solid #cfe0ff; border-radius: 9px;
+  padding: 8px 11px; font-size: 12.4px; color: #1d3f8f; }
+.chat-push .cp-t { flex: 1; line-height: 1.5; }
+.chat-push .cp-a { font-size: 12.4px; white-space: nowrap; }
+.chat-push .cp-x { border: none; background: none; color: #1d3f8f; cursor: pointer;
+  font-size: 15px; line-height: 1; }

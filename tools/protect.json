@@ -1,0 +1,49 @@
+{
+  "_comment": "PyArmor 8.5.8 配置。enabled=false：源码保持明码，开发与 pytest 不受影响。正式发布时把要保护的包填进 targets 并把 enabled 改为 true，或用 tools/protect.py 一键切换。",
+  "_why_not_encrypt_whole_repo": "全仓加密会破坏导入链、pytest、热更新与调试，且混淆后源码难以维护。正确做法是只对 T1/T2 算法包出加密产物，源码保留，发布用产物 —— 见 packages/medprotect/build.py 的四层分级。",
+
+  "enabled": false,
+  "pyarmor_version": "8.5.8",
+
+  "targets": [
+    "packages/medstat",
+    "packages/medml",
+    "packages/meddl",
+    "packages/medradiomics"
+  ],
+
+  "targets_note": {
+    "T1 通用": ["packages/medstat", "packages/medtools", "packages/medreport"],
+    "T2 核心": ["packages/medml", "packages/meddl", "packages/medradiomics"],
+    "T3 护城河": "权重 / 阈值 / 方法参数空间不上本地，只留服务端。不要试图加密它们 —— 在本地就一定能被 dump。",
+    "encrypt_last": "webapp/app 只在最终安装包构建时加密，日常开发保持明码，否则改一行要重编译一次。"
+  },
+
+  "exclude": [
+    "kunai_paths.py",
+    "kunai_runtime.py",
+    "webapp/run.py",
+    "webapp/app/__main__.py",
+    "frontend/desktop"
+  ],
+
+  "exclude_reason": {
+    "kunai_paths.py": "路径事实源，被 12 个包依赖；加密后无法反推仓库根",
+    "kunai_runtime.py": "sys.path 注入，启动期即需执行",
+    "webapp/run.py": "启动入口，需可被外部 subprocess 直接调",
+    "frontend/desktop": "前端只做界面与请求转发，本身不含算法；加密无收益（应走 minify）"
+  },
+
+  "output_dir": "dist/protected",
+  "bind_device": null,
+  "license_period_days": 365,
+  "platform": "auto",
+
+  "_four_platforms": {
+    "note": "PyArmor 产物按平台生成，不能交叉编译。四端各自构建：",
+    "win": "python -m medprotect.build pyarmor packages/medml --out dist/protected/win",
+    "mac": "python -m medprotect.build pyarmor packages/medml --out dist/protected/mac",
+    "linux": "python -m medprotect.build pyarmor packages/medml --out dist/protected/linux",
+    "web": "不需要加密：代码本就在服务端，不落地到客户端"
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: 分子对接
+  short_description: 用 AutoDock Vina 与 Meeko 做对接与虚拟筛选：定盒、受体与配体准备、批量运行，并给出贴壁与配体效率提示
+  example_prompts: ["用 1IEP 里的伊马替尼定盒，把 ligands.sdf 里的 20 个分子都对接触一遍，按打分和配体效率排序", "重对接的共晶配体和晶体姿态差了 3 Å，应该先查哪里", "这个大环分子有 14 个可旋转键，Vina 还适用吗"]

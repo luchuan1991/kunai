@@ -1,0 +1,49 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+# 你自己的影像数据【目录】
+radio_dir: E:/kunai/data/imaging/CT
+# 需要带有group信息，如果是单中心 | 多中心需要生成内部验证集，需要用Step0。
+label_file: split_info\label-RND-0.csv
+# 用于表明cohort的列名
+dataset_column: group
+# 生死、复发状态的列名，不要有空值
+event_col: event
+# 生存时间列名
+duration_col: duration
+
+# 特征提取的配置文件位置，一般是一样的~
+extractor_settings: 
+# 是否使用分形维度特征，ROI略大一些，超声没用~
+with_fd: False
+
+extractor_settings: 
+clinic_file: E:/kunai/data/imaging/CT/clinical.csv
+# 要评估的所有group分组，记得一定要有train
+
+# Cohort集合
+subsets: [train, test]
+summary_models: [Clinical, Radiomics]
+
+# Time Dependent设置
+time_settings:
+  5Year: 60
+
+# 可选项 
+# 1. HR: 根据Cox模型预测的患者HR进行cutoff，HR>1高风险，HR<1低风险
+# 2. HRQuantile: 根据HR分位数进行cutoff。
+# 3. SurvivalQuantile: 根据组内的生存时间，进行cutoff。
+# 4. SelfDefined: 通过Xtile自定义的。
+cutoff_type: HR
+# 只有当cutoff_type = SelfDefined时生效
+xtile_cutoff:
+  train: 
+  test: 
+
+# 基础设置
+font.size: 12
+DISABLE_VIDEO: True
+PAPER_TMP: RadiomicsSur

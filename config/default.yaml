@@ -1,0 +1,50 @@
+# kunai 平台配置（示例）
+#
+# 复制为 config/local.yaml 后按需修改；local.yaml 已在 .gitignore 里。
+# 大多数情况下不用改这里——环境变量优先级更高，部署脚本会写入。
+# 配置读取顺序：环境变量 > config/local.yaml > config/default.yaml > 代码默认值
+
+server:
+  host: 127.0.0.1        # 只绑回环；要局域网访问改 0.0.0.0（需自行加鉴权）
+  port: 8000             # 被占用时启动脚本会自动往后找
+
+paths:
+  # 所有路径默认相对仓库根，不要写绝对路径
+  data: data             # 原始数据（影像、临床表）
+  var: webapp/var        # 运行产物：上传、缓存、任务输出
+  pretrain: pretrain     # 预训练权重（MANIFEST.json 为准）
+  outputs: data/_outputs # 分析产物，与原始数据分开
+
+storage:
+  # 存储治理：过期运行数据自动移入回收站，控制体积
+  cleanup:
+    enabled: true
+    interval_hours: 24
+    trash_keep_days: 15
+    # 硬边界不可配：db/ projects/ flows/ cleanup/ 永不清理
+    targets:
+      scratch: { enabled: true, keep_days: 3 }    # 调试与实验产物
+      jobs:    { enabled: true, keep_days: 7 }    # 任务中间产物
+      cache:   { enabled: true, keep_days: 7 }    # 缓存图
+      logs:    { enabled: true, keep_days: 14 }   # 日志
+      trash:   { enabled: true, keep_days: 15 }   # 回收站自身
+      uploads: { enabled: false, keep_days: 60 }  # 用户原始数据：默认不动
+    exclude: []
+
+llm:
+  # 对话与大模型能力。不配也能用平台其余功能
+  provider: deepseek        # deepseek / siliconflow / dashscope / zhipu / custom
+  model: ""
+  base_url: ""              # provider=custom 时必填，OpenAI 兼容
+  api_key: ""               # 建议放环境变量 KUNAI_LLM_KEY，不要写进文件
+
+compute:
+  # 算力路由：本地优先，需要显卡时上云
+  prefer_local: true
+  max_local_minutes: 30     # 本地跑超过这么久就上云，别占着机器
+  allow_phi_cloud: false    # 含患者信息的数据是否允许上云（须先脱敏 + 伦理审批）
+
+protect:
+  # 代码保护：见 licensing/protect.yaml
+  enabled: false
+  level: compile            # compile（Nuitka）| obfuscate（PyArmor）| none

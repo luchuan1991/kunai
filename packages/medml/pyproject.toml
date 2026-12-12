@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "medml"
+version = "0.1.0"
+description = "机器学习 / 影像组学模块：结构化数据建模、多中心分类回归生存、SHAP 可解释与批次校正"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = ["machine-learning", "radiomics", "shap", "sklearn", "medical-ai"]
+
+dependencies = [
+    "torch>=2.0.0",
+    "scikit-learn>=1.3.0",
+    "pandas>=2.0.0",
+    "numpy>=1.24.0",
+    "pyradiomics>=3.0.1",
+    "lifelines>=0.27.0",
+    "shap>=0.43.0",
+    "xgboost",
+    "lightgbm",
+    "pingouin",
+    "matplotlib",
+    "seaborn",
+]
+
+[project.optional-dependencies]
+# 私有核心算法库（闭源），见 CONTRIBUTING.md；缺失时不影响其余功能
+zkey = ["zkey_algo"]
+# 批次校正（ComBat）：neuroCombat 已弃用且构建不稳定，改为可选，按需 uv sync --extra combat
+combat = ["neuroCombat"]
+dev = ["pytest", "ruff", "black", "jupyter"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.hatch.build.targets.wheel]
+packages = ["medml"]

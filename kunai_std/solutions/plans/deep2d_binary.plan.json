@@ -1,0 +1,31 @@
+{
+  "id": "deep2d_binary",
+  "name": "Deep Learning 2D (Binary)",
+  "task": "binary",
+  "recipe": "deep_binary",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol5",
+    "sol29"
+  ],
+  "parameters": {
+    "backbone": "resnet18",
+    "cv": "optional 5-fold"
+  },
+  "desc": "Transfer-learning classifier on 2D slices (or crops) only, with cross-validation for stability.",
+  "coverage": "partial",
+  "gaps": [
+    "sol5: 深度分支需 torch（本机未装）",
+    "sol29: 深度分支需 torch（本机未装）"
+  ],
+  "original_steps": 18,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"deep2d_binary\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution deep2d_binary --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

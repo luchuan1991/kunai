@@ -1,0 +1,361 @@
+{
+  "_meta": {
+    "note": "对应 hd_kg.source_level_mismatch() 报出的每条「出处与证据等级不符」的整改建议。本文件**不改图谱**，只说明该往哪走；决定由作者确认后，再改 hd_seed.json（换来源）或 hd_user.json（补来源）。",
+    "created": "2026-11-29",
+    "by": "domain-review（待作者确认）",
+    "decisions": {
+      "adopt_primary": "补原始研究做来源：结论对，出处换了。检索式给出后，把命中的文献按 S6、S7… 入库，再把这条边的 source 改过去",
+      "degrade": "降级：暂降为「专家归纳」（来源 S5）或标注为「指南提及」，不当成指南的强推荐使用",
+      "drop": "删除或改关系：这条结论本身不在本库范围内，或与另一条重复"
+    },
+    "candidate_note": "candidates 只表示「可能支撑这条边」，不表示已核。PMID/卷期来自 PubMed 记录页（bib=pubmed-page）、第三方文献索引（bib=third-party-index）或他文参考文献表（bib=reference-list）；**全文未读、条目内容未核**（content=unchecked）。采用前必须走 verify → edge-verify 两步，别把候选当证据。反证据与正证据一样保留——只留支持自己的那篇，就是在做选择性引用。",
+    "why_this_file": "15 条边挂在指南下，但指南不报告队列指标、也不做机制实验。直接拿去核对必然对不上——先定处置，再谈核对。",
+    "applied_policy": "applied 表示该处置已在种子库执行。执行过的条目不再出现在待办里，但保留记录：删除要有据可查，否则半年后没人知道这条为什么不见了。",
+    "resolved_policy": "resolved 表示已按候选文献补来源并改指向（边仍在图上，只是出处换了）；之后再走 verify → edge-verify。applied 则是把边删掉，两者不能混。"
+  },
+  "items": [
+    {
+      "key": "shear_stress|OCCURS_AT|anastomosis",
+      "decision": "adopt_primary",
+      "why": "剪切力异常集中于吻合口，是基础研究与 CFD 的结论；指南只在病理生理概述里提到，不构成该结论的出处",
+      "query": "(wall shear stress OR oscillatory shear) AND (juxta-anastomotic OR anastomosis) AND (arteriovenous fistula)",
+      "candidates": [
+        {
+          "pmid": "8894129",
+          "title": "Prosthetic arteriovenous fistulas and venous anastomotic stenosis: influence of a high flow velocity on the development of intimal hyperplasia",
+          "journal": "Blood Purif",
+          "year": 1996,
+          "locator": "",
+          "doi": "10.1159/000170285",
+          "fits": "24 例前瞻随访：吻合口附近流速越高越易发生狭窄/内膜增生，支持「病变定位在吻合口」",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S6"
+      }
+    },
+    {
+      "key": "nih|CAUSED_BY|shear_stress",
+      "decision": "adopt_primary",
+      "why": "低/振荡剪切力→内膜增生的因果链来自动物模型与离体实验，指南不承担这个层级的证据",
+      "query": "(neointimal hyperplasia) AND (shear stress) AND (arteriovenous fistula OR vein graft)",
+      "candidates": [
+        {
+          "pmid": "30942634",
+          "title": "Restoration of wall shear stress in the cephalic vein during extreme hemodynamics",
+          "journal": "J Med Eng Technol",
+          "year": 2018,
+          "locator": "42(8):617-627",
+          "doi": "10.1080/03091902.2019.1591534",
+          "fits": "临床+CFD：低/负剪切力位置与内膜增生、后续狭窄位置对应",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        },
+        {
+          "pmid": "39077669",
+          "title": "Computationally Enhanced, Haemodynamic Case Study of Neointimal Hyperplasia Development in a Dialysis Access Fistula",
+          "journal": "Rev Cardiovasc Med",
+          "year": 2024,
+          "locator": "25(1):35",
+          "doi": "10.31083/j.rcm2501035",
+          "fits": "单例 CFD 时间序列：振荡剪切力→限流性内膜增生（证据层级低，只能作机制示意）",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S7"
+      }
+    },
+    {
+      "key": "nih|CAUSED_BY|inflammation",
+      "decision": "adopt_primary",
+      "why": "炎症驱动内膜增生属机制结论，需机制研究或病理队列",
+      "query": "(neointimal hyperplasia) AND (inflammation OR macrophage) AND (hemodialysis access OR arteriovenous fistula)",
+      "candidates": [
+        {
+          "pmid": "22020525",
+          "title": "Inflammation, oxidation and venous neointimal hyperplasia precede vascular injury from AVF creation in CKD patients",
+          "journal": "J Vasc Access",
+          "year": 2012,
+          "locator": "13(2):168-174",
+          "doi": "10.5301/jva.5000024",
+          "fits": "造瘘前静脉标本人病理：炎症与氧化先于造瘘即存在，与内膜增生同期——支持「炎症→NIH」而非仅相关",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        },
+        {
+          "pmid": "16105066",
+          "title": "Thrombosed arteriovenous fistula for hemodialysis access is characterized by a marked inflammatory activity",
+          "journal": "Kidney Int",
+          "year": 2005,
+          "locator": "",
+          "doi": "10.1111/j.1523-1755.2005.00529.x",
+          "fits": "血栓组 vs 非血栓组病理对照：巨噬/淋巴细胞浸润与 IL-6、TNF-α 表达更高（更贴「炎症→血栓」）",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S8"
+      }
+    },
+    {
+      "key": "inflammation|LEADS_TO|nih",
+      "decision": "adopt_primary",
+      "why": "与上一条同源，可共用一篇原始研究；两条都指向同一个机制，入库时注意别重复计权",
+      "query": "(inflammation) AND (neointimal hyperplasia) AND (vascular access)",
+      "candidates": [
+        {
+          "pmid": "22020525",
+          "title": "Inflammation, oxidation and venous neointimal hyperplasia precede vascular injury from AVF creation in CKD patients",
+          "journal": "J Vasc Access",
+          "year": 2012,
+          "locator": "13(2):168-174",
+          "doi": "10.5301/jva.5000024",
+          "fits": "与 nih|CAUSED_BY|inflammation 共用同一篇——入库时合并计权，别当两条独立证据",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S8"
+      }
+    },
+    {
+      "key": "uremic_toxin|LEADS_TO|inflammation",
+      "decision": "drop",
+      "why": "检索把人打回来了：129 例横断面研究（PMID 25051062）结论是「尿毒症毒素与 hsCRP、IL-1β、IL-6、TNF-α 均无关联」。体外与机制假说支持「可能参与」，但人体数据不支持「导致」这种因果措辞。若要保留，只能改写成「机制上可能参与」并把关系降为 expert",
+      "query": "",
+      "candidates": [],
+      "applied": "2026-11-29",
+      "applied_note": "已从 hd_seed.json 删除该三元组及随之孤立的实体；备份 content/kg/_archive/hd_seed_2026-11-29_before-drop.json",
+      "head_name": "尿毒症毒素蓄积",
+      "tail_name": "微炎症状态"
+    },
+    {
+      "key": "il6|ASSOCIATED_WITH|nih",
+      "decision": "adopt_primary",
+      "why": "IL-6 与内膜增生的关联需具体研究支撑（多为机制或小样本人体研究）",
+      "query": "(interleukin-6 OR IL-6) AND (neointimal hyperplasia OR intimal hyperplasia) AND (vascular access)",
+      "candidates": [
+        {
+          "pmid": "21781173",
+          "title": "Increased plasma chymase concentration and mast cell chymase expression in venous neointimal lesions of patients with CKD and ESRD",
+          "journal": "Semin Dial",
+          "year": 2011,
+          "locator": "",
+          "doi": "10.1111/j.1525-139X.2011.00921.x",
+          "fits": "人体静脉标本：IL-6 与 TGF-β1 在内膜增生病变中共定位",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        },
+        {
+          "pmid": "17472849",
+          "title": "Local activation of interleukin 6 signaling is associated with arteriovenous fistula stenosis in hemodialysis patients",
+          "journal": "Am J Kidney Dis",
+          "year": 2007,
+          "locator": "49:664-673",
+          "doi": "",
+          "fits": "标题即结论：局部 IL-6 信号与内瘘狭窄相关（这条是从他文参考文献表抄来的，**未见 PubMed 记录页**）",
+          "bib": "reference-list",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S9"
+      }
+    },
+    {
+      "key": "access_failure|HAS_RISK_FACTOR|inflammation",
+      "decision": "adopt_primary",
+      "why": "炎症作为失功危险因素属队列证据，指南不报告这类关联强度",
+      "query": "(inflammation OR CRP) AND (vascular access failure OR fistula failure) AND (hemodialysis) AND (cohort OR risk factor)",
+      "candidates": [
+        {
+          "pmid": "28449305",
+          "title": "C-reactive protein variability is associated with vascular access outcome in hemodialysis patients",
+          "journal": "J Clin Lab Anal",
+          "year": 2018,
+          "locator": "32(1)",
+          "doi": "",
+          "fits": "318 例、7 年随访：hs-CRP 波动组通路失功率高于持续高值组（0.41 vs 0.36/年），另报告「血清白蛋白是失功的显著相关因素」",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        },
+        {
+          "pmid": "37433824",
+          "title": "Association between preoperative C-reactive protein to albumin ratio and late arteriovenous fistula dysfunction in hemodialysis patients: a cohort study",
+          "journal": "Sci Rep",
+          "year": 2023,
+          "locator": "",
+          "doi": "10.1038/s41598-023-38202-w",
+          "fits": "726 例、中位 36 个月：CAR 最高三分位 HR 1.77（竞争风险模型一致）。注意这是 CRP/白蛋白比值，不能单独当作「炎症」的证据",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S10"
+      }
+    },
+    {
+      "key": "access_failure|HAS_RISK_FACTOR|hypoalbuminemia",
+      "decision": "adopt_primary",
+      "why": "低白蛋白与失功的关联是队列结论；注意与 albumin|ASSOCIATED_WITH|access_failure 是同一条证据的两种写法，入库时合并",
+      "query": "(serum albumin OR hypoalbuminemia) AND (vascular access failure OR arteriovenous fistula failure)",
+      "candidates": [
+        {
+          "pmid": "28449305",
+          "title": "C-reactive protein variability is associated with vascular access outcome in hemodialysis patients",
+          "journal": "J Clin Lab Anal",
+          "year": 2018,
+          "locator": "32(1)",
+          "doi": "",
+          "fits": "同一篇里明确写出「血清白蛋白是通路失功的显著相关因素」（次要分析，非主终点；单独引用时要说清这点）",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S10"
+      }
+    },
+    {
+      "key": "albumin|ASSOCIATED_WITH|access_failure",
+      "decision": "drop",
+      "why": "与 access_failure|HAS_RISK_FACTOR|hypoalbuminemia 重复：同一批证据、同一方向，只是实体写法不同（白蛋白 vs 低白蛋白血症）。两条都留会让「白蛋白」在证据权重里被算两遍",
+      "query": "",
+      "candidates": [],
+      "applied": "2026-11-29",
+      "applied_note": "已从 hd_seed.json 删除该三元组及随之孤立的实体；备份 content/kg/_archive/hd_seed_2026-11-29_before-drop.json",
+      "head_name": "血清白蛋白",
+      "tail_name": "通路失功"
+    },
+    {
+      "key": "plr|PREDICTS|access_failure",
+      "decision": "adopt_primary",
+      "why": "PLR 预测通路失功是单中心队列结论（多在近十年的观察性研究里），指南不会收录这类新指标",
+      "query": "(platelet-to-lymphocyte ratio OR platelet lymphocyte ratio) AND (arteriovenous fistula OR vascular access) AND (failure OR patency)",
+      "candidates": [
+        {
+          "pmid": "36140317",
+          "title": "High Neutrophil-to-Lymphocyte and Platelet-to-Lymphocyte Ratios Are Associated with a Higher Risk of Hemodialysis Vascular Access Failure",
+          "journal": "Biomedicines",
+          "year": 2022,
+          "locator": "10(9):2218",
+          "doi": "10.3390/biomedicines10092218",
+          "fits": "178 例首次自体 AVF：PLR > 208.8 组 12 个月通畅率 50.7%（单中心回顾性）",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S11"
+      }
+    },
+    {
+      "key": "nlr|PREDICTS|all_cause_death",
+      "decision": "drop",
+      "why": "终点是全因死亡而不是通路结局，属于从透析人群研究里带出来的外溢结论。留在通路知识库里会让人误以为它在讲通路",
+      "query": "",
+      "candidates": [],
+      "applied": "2026-11-29",
+      "applied_note": "已从 hd_seed.json 删除该三元组及随之孤立的实体；备份 content/kg/_archive/hd_seed_2026-11-29_before-drop.json",
+      "head_name": "中性粒细胞/淋巴细胞比值",
+      "tail_name": "全因死亡"
+    },
+    {
+      "key": "ca_p|ASSOCIATED_WITH|calcification",
+      "decision": "adopt_primary",
+      "why": "钙磷乘积与血管钙化的关联是队列/影像研究结论；指南给的是控制目标，不是这条关联的出处",
+      "query": "(calcium-phosphate product OR Ca x P) AND (vascular calcification) AND (hemodialysis)",
+      "candidates": [
+        {
+          "pmid": "40301056",
+          "title": "Clinical Correlation of the Severity of Vascular Calcification with Calcium and Phosphorus Metabolism and Microinflammation in Malnourished Uremic Patients",
+          "journal": "J Nutr Sci Vitaminol (Tokyo)",
+          "year": 2025,
+          "locator": "71(2):148-154",
+          "doi": "10.3177/jnsv.71.148",
+          "fits": "78 例透析患者：Ca×P 是血管钙化的独立危险因素，且与钙化严重程度正相关（样本小，单中心）",
+          "bib": "third-party-index",
+          "content": "unchecked"
+        },
+        {
+          "pmid": "16805890",
+          "title": "Calcium phosphate metabolism and bone mineral density with nocturnal hemodialysis",
+          "journal": "Hemodial Int",
+          "year": 2006,
+          "locator": "",
+          "doi": "10.1111/j.1542-4758.2006.00109.x",
+          "fits": "摘要即写「升高的 Ca×P 是透析患者血管钙化与心血管死亡的独立危险因素」——但该文主体是夜间透析的 11 例观察，这句属背景陈述，作为出处偏弱",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S12"
+      }
+    },
+    {
+      "key": "ddimer|ASSOCIATED_WITH|thrombosis_event",
+      "decision": "adopt_primary",
+      "why": "D-二聚体与血栓事件的关联需具体队列；国内共识不承担这个数据",
+      "query": "(D-dimer) AND (vascular access thrombosis OR arteriovenous graft thrombosis) AND (hemodialysis)",
+      "candidates": [
+        {
+          "pmid": "18228158",
+          "title": "The influence of atherosclerosis and plasma D-dimer concentration in patients with a functioning arteriovenous fistula for maintenance hemodialysis",
+          "journal": "Int Urol Nephrol",
+          "year": 2008,
+          "locator": "40(2):503-508",
+          "doi": "10.1007/s11255-007-9321-8",
+          "fits": "81 例前瞻：结论明写「D-二聚体是内瘘血栓的显著标志物」，支持这条边；但样本小、单中心",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        },
+        {
+          "pmid": "31705787",
+          "title": "Plasma D-Dimer Level and the Failure of Forearm Autologous Arteriovenous Fistula in Patients With End-Stage Renal Disease",
+          "journal": "Ther Apher Dial",
+          "year": 2020,
+          "locator": "24(4):400-407",
+          "doi": "10.1111/1744-9987.13454",
+          "fits": "反证据：290 例、中位 34 个月，校正后 D-二聚体与内瘘失功**无**关联。它测的是「失功」不是「血栓事件」，所以不直接推翻这条边，但说明别把 D-二聚体当预测指标用——入库时两条都要留",
+          "bib": "pubmed-page",
+          "content": "unchecked"
+        }
+      ],
+      "resolved": {
+        "at": "2026-11-29",
+        "source": "S13"
+      }
+    },
+    {
+      "key": "access_hospitalization|ASSOCIATED_WITH|access_failure",
+      "decision": "adopt_primary",
+      "why": "失功与通路相关住院的关系是卫生经济学/队列结论（如 USRDS 类数据），指南只提「负担重」不给量化关联",
+      "query": "(vascular access failure) AND (hospitalization OR cost) AND (hemodialysis OR end-stage kidney disease)",
+      "candidates": []
+    },
+    {
+      "key": "far_infrared|APPLIES_TO|mhd",
+      "decision": "degrade",
+      "why": "远红外线照射在国内共识里可能只是「可考虑」的辅助手段，未见明确推荐条目号；在拿到该条目原文前，先降为专家归纳，别当指南推荐用。若确认共识有条目，改回 guideline 并附条目号",
+      "query": "(far infrared OR infrared therapy) AND (arteriovenous fistula) AND (randomized OR maturation)",
+      "candidates": []
+    }
+  ]
+}

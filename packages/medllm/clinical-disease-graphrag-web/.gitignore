@@ -1,0 +1,46 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ===== 环境变量与密钥（真实配置不入库，模板见 .env.example）=====
+.env
+web-flask/.env
+web-vue/.env
+
+# ===== 数据库（运行时自动生成）=====
+*.db
+*.sqlite
+*.sqlite3
+
+# ===== 临时文件 =====
+web-flask/temp/
+web-flask/file_store/
+*.tmp
+
+# ===== Node / 前端 =====
+node_modules/
+dist/
+.vite/
+.npm-cache/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ===== 构建产物 =====
+*.tsbuildinfo
+
+# ===== 日志 =====
+*.log
+
+# ===== 编辑器 / 系统 =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

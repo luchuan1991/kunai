@@ -1,0 +1,22 @@
+{
+  "model_name": "resnet101",
+  "num_classes": 2,
+  "in_channels": 1,
+  "roi_size": [
+    64,
+    64,
+    48
+  ],
+  "vit_settings": {
+    "image_size": 64,
+    "frames": 48,
+    "image_patch_size": 16,
+    "frame_patch_size": 2,
+    "dim": 1024,
+    "depth": 6,
+    "heads": 8,
+    "mlp_dim": 2048,
+    "dropout": 0.1,
+    "emb_dropout": 0.1
+  }
+}

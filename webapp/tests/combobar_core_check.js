@@ -1,0 +1,23 @@
+const fs=require('fs'), path=require('path');
+const ROOT=path.resolve(__dirname,'..'); const win={};
+new Function('window', fs.readFileSync(path.join(ROOT,'static/tools/combobar/combobar_core.js'),'utf8'))(win);
+const C=win.CBP; let pass=0;
+function ok(c,m){ if(!c){console.error('FAIL '+m); process.exitCode=1; return;} pass++; }
+const demo=JSON.parse(fs.readFileSync(path.join(ROOT,'static/tools/combobar/demo_data.json'),'utf8'));
+const d=C.parse(demo.rows);
+ok(d.items.length===10,'10 个类别');
+ok(d.total===5390,'合计 5390，实际 '+d.total);
+ok(d.items[0].name==='A5'&&d.items[0].value===2000,'降序首位 A5 2000');
+ok(Math.abs(d.items[0].share-2000/5390)<1e-12,'占比 = 值/合计');
+const svg=C.render(d,C.DEFAULT_STYLE);
+ok(svg.indexOf('<svg')===0,'出完整 svg');
+ok((svg.match(/<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" fill="#[0-9A-F]{6}"><title>/g)||[]).length===10,'10 根柱');
+ok((svg.match(/<path d="M[\d.]+ [\d.]+L/g)||[]).length===10,'饼 10 个扇');
+ok(svg.indexOf('A5 (n=2000, 37.1%)')>0,'引线标签带 n 与百分比');
+ok(svg.indexOf('>count<')>0||svg.indexOf('>count<')>=0,'Y 轴标题 count');
+const nopie=C.render(d,Object.assign({},C.DEFAULT_STYLE,{pieShow:false}));
+ok(nopie.indexOf('<path d="M')<0,'关饼后没有扇形');
+ok(C.parse([]).empty===true,'空表 empty');
+ok(C.toCsv(d).split('\n').length===11,'CSV 表头+10 行');
+ok(C.parse([['n','v'],['a',3],['',4],['b','x']]).items.length===1,'脏行跳过');
+console.log('combobar core check: '+pass+' 项通过');

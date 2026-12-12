@@ -1,0 +1,16 @@
+# sol89 环境暴露-轨迹大数据-关联分析 配置
+data:
+  n_subjects: 300
+  n_stations: 12
+  lag_days: 7
+
+exposure:
+  indoor_factor: 0.6     # 室内/室外暴露衰减系数
+  idw_power: 2.0         # IDW 空间插值幂次
+
+trajectory:
+  stay_dist_m: 200.0     # 停留点空间半径（米）
+  stay_time_min: 10.0    # 停留点最小时长（分钟）
+
+analysis:
+  lag_decay: 0.7         # 分布滞后衰减（近期权重高）

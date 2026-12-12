@@ -1,0 +1,75 @@
+classDiagram
+    class Project {
+        +schema str
+        +id str
+        +name str
+        +goal str
+        +cohort dict
+        +members list
+        +status str
+        +stages list
+        +outputs list
+        +created_at str
+        +updated_at str
+    }
+    class Stage {
+        +id str
+        +name str
+        +order int
+        +status str
+        +mounts list
+        +outputs list
+        +note str
+    }
+    class Mount {
+        +kind str
+        +task_id str
+        +file_id str
+        +params dict
+        +run_id str
+        +skill_path str
+    }
+    class ProjectStore {
+        +PROJECT_STATUS_FLOW dict
+        +STAGE_STATUS_FLOW dict
+        +create(data) dict
+        +list() list
+        +get(pid) dict
+        +update(pid, patch) dict
+        +delete(pid) None
+        +add_stage(pid, data) dict
+        +update_stage(pid, sid, patch) dict
+        +run_analysis_mount(pid, sid, mount_index) dict
+        +progress(pid) dict
+        -_read(pid) dict
+        -_write(project) None
+        -_transition_project(p, new_status) None
+    }
+    class TutorialService {
+        +list() list
+        +get(task_id) dict
+        +manifest() dict
+        -_load_md(task_id) str
+        -_md_to_html(md) str
+    }
+    class SampleManifest {
+        +schema str
+        +files list
+        +tasks dict
+    }
+    class AnalysisService {
+        +run_analysis(file_id, task_id, params, actor) dict
+    }
+    class SkillExecutorService {
+        +resolve() None
+        +build_command(goal, material, files) str
+        +build_deep_link(command, goal, material, files) str
+    }
+
+    Project "1" *-- "n" Stage : contains
+    Stage "1" *-- "n" Mount : contains
+    ProjectStore ..> Project : read/write JSON
+    ProjectStore ..> AnalysisService : analysis mount 复用 run_analysis
+    ProjectStore ..> SkillExecutorService : skill mount 复用 生成指令
+    TutorialService ..> SampleManifest : 读取推荐参数
+    TutorialService ..> AnalysisService : 读取 registry task meta

@@ -1,0 +1,25 @@
+setting:
+  label: 1
+  binWidth: 0.25
+  interpolator: sitkBSpline
+  normalize: false
+  removeOutliers: null
+  correctMask: true
+  force2D: false
+  geometryTolerance: 0.0001
+
+imageType:
+  Original: {}
+  LoG:
+    sigma: [1.0, 2.0, 3.0]
+  Wavelet: {}
+
+featureClass:
+  firstorder: []
+  shape: []
+  shape2D: []
+  glcm: []
+  glrlm: []
+  glszm: []
+  gldm: []
+  ngtdm: []

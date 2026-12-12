@@ -1,0 +1,154 @@
+# ============================================================================
+# kunai 文档站点配置  (Material for MkDocs)
+# 站点结构由本文件统一控制；新增页面请同步更新 nav。
+# 本地预览：uv run mkdocs serve    构建：uv run mkdocs build
+# ============================================================================
+
+site_name: kunai · 医学 AI 全栈框架
+site_description: >-
+  面向医学科研的一站式平台：临床统计 · 机器学习 · 深度学习 · 大模型 ·
+  知识图谱 · 因果推断 · 不确定性量化 · 组学 · 药物 AI · 光谱 · 论文端到端方案。
+site_author: kunai Team
+site_url: ""
+repo_name: kunai
+repo_url: ""
+copyright: Copyright © kunai · 临床问题驱动的医学 AI 科研框架
+
+# ---------------------------------------------------------------------------
+# 主题：Material
+# - 提供 明/暗 双主题切换（默认跟随系统）
+# - 主色 indigo，强调色 cyan，贴合"医学 + 工程"的专业气质
+# ---------------------------------------------------------------------------
+theme:
+  name: material
+  language: zh
+  palette:
+    # 浅色（默认）
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/weather-night
+        name: 切换到暗色
+    # 暗色
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/weather-sunny
+        name: 切换到亮色
+  features:
+    - navigation.sections        # 侧边栏分节
+    - navigation.top             # 返回顶部按钮
+    - navigation.tracking        # URL 随滚动高亮当前章节
+    - navigation.indexes         # 支持 section 索引页（methodology/ 用作模板区索引）
+    - toc.follow                 # 右侧目录跟随滚动
+    - search.suggest             # 搜索联想
+    - search.highlight           # 搜索结果高亮
+    - content.code.copy          # 代码块一键复制
+    - content.code.annotate     # 代码行注释
+    - content.tooltips           # 链接 tooltip
+  icon:
+    logo: material/heart-pulse
+    repo: fontawesome/brands/github
+
+# ---------------------------------------------------------------------------
+# 导航：站点骨架。每个 md 文件必须真实存在，否则构建报错。
+# ---------------------------------------------------------------------------
+nav:
+  - 首页: index.md
+
+  - 上手:
+      - user/index.md
+      - 安装与首次运行: user/quickstart.md
+      - 课程体系: user/courses.md
+
+  - 架构:
+      - arch/index.md
+      - 核心模块总览: arch/modules.md
+      - 科研工作台（数据到论文）: arch/科研工作台-数据到论文.md
+      - 中医药统一支撑能力: arch/中医药统一支撑能力.md
+      - 血液透析知识增强: arch/血液透析知识增强.md
+      - 科研 Skill 体系: arch/skills.md
+      - 临床平台基线: arch/CLINICAL_PLATFORM.md
+      - 数据接入与模块衔接: arch/数据接入与模块衔接规范.md
+      - 影像组学组件安排: arch/影像组学平台组件与方案安排.md
+      - 前后端分离与代码保护: arch/前后端分离与代码保护方案.md
+      - 重构说明: arch/重构说明.md
+      - 旧仓迁移对照: arch/MIGRATION_FROM_KUNAI.md
+      - 平台 PRD: arch/refactor/01-PRD-临床AI平台.md
+
+  - 方法学:
+      - methods/index.md
+      - 通用技术资产库（101 章）: methods/医学AI通用技术资产库.md
+      - 论文类型与功能清单: methods/论文类型与功能清单.md
+      - 研究方案总览: methods/solutions.md
+      - 临床研究全流程工作台（13 阶段）: methods/临床研究全流程工作台.md
+      - 循证写作防幻觉指南: methods/循证写作防幻觉技术指南.md
+      - 证候无金标测量: methods/证候无金标测量.md
+      - 工具的方法学表述: methods/paper_kunai_tool_framework.md
+      - 期刊可视化与结果图规范: methods/期刊可视化与结果图规范.md
+      - 配图方案与提示词: methods/figure工作台_配图方案与ChatGPT提示词.md
+      - 图标库生成规范: methods/图标库_Codex生成规范.md
+
+  - 方法学模板:
+      - methods/methodology/index.md
+      - 科研选题八维审视框架: methods/methodology/科研选题八维审视框架.md
+      - 专利交底书模板: methods/methodology/专利交底书模板.md
+      - 审稿回复四段式: methods/methodology/审稿回复四段式.md
+      - 医工合作协议模板: methods/methodology/医工合作协议模板.md
+      - 临床研究报告规范清单: methods/methodology/临床研究报告规范清单.md
+
+  - 验收:
+      - acceptance/index.md
+      - 验收总览: acceptance/科研平台验收总览_20261127.md
+      - 工具全量验收: acceptance/科研工具全量验收_20261127.md
+      - 真实数据复核: acceptance/科研工具真实数据复核_20261127.md
+      - R 引擎验收: acceptance/R引擎启用验收_20261127.md
+
+  - 运维:
+      - ops/index.md
+      - 维护说明: ops/维护说明.md
+      - 远程 GPU 部署: ops/deploy_remote_gpu.md
+      - 昇腾 NPU 复现: ops/NPU_Linux复现手册.md
+      - 算力与云端代理: ops/算力转售与云端代理规划.md
+
+  - 交付:
+      - delivery/index.md
+      - 实施方案: delivery/deliverables/kunai-可复现分发实施方案-v1.md
+      - 实施报告: delivery/deliverables/kunai-实施报告-v1.md
+
+# ---------------------------------------------------------------------------
+# Markdown 扩展：代码高亮、任务列表、提示框、表格等
+# ---------------------------------------------------------------------------
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences        # 嵌套代码块 / 图表围栏
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.details           # 可折叠块（???）
+  - pymdownx.tabbed:
+      alternate_style: true    # 标签页（===）
+  - toc:
+      permalink: true
+      toc_depth: 3
+  - attr_list                  # 行内属性（用于卡片/徽章）
+  - md_in_html
+  - footnotes
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+# ---------------------------------------------------------------------------
+# 额外资源（可选）：注入自定义 CSS 微调落地页卡片样式
+# ---------------------------------------------------------------------------
+extra_css:
+  - stylesheets/extra.css
+
+plugins:
+  - search:
+      lang: zh

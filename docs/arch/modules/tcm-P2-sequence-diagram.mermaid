@@ -1,0 +1,53 @@
+sequenceDiagram
+    autonumber
+    participant FE as 前端
+    participant API as /api/syndrome/differentiate
+    participant SD as SyndromeDifferentiator
+    participant KB as KnowledgeBuilder
+    participant KG as KnowledgeGraph
+    participant HD as HerbDatabase
+    participant MC as check_incompatibility(meddrug)
+
+    FE->>API: POST {symptoms, tongue, pulse}
+    API->>SD: differentiate(symptoms, tongue, pulse)
+    SD->>KB: build_tcm_knowledge_graph()（进程级缓存）
+    KB->>HD: load_herb() 读 HERB 药性缓存
+    KB->>KG: 规则表 + 示例医案 + 药性 灌三元组
+    KB-->>SD: (kg, entity_types)
+    loop 每个候选证型 S
+        SD->>KG: query_neighbors(S, "证-症/证-舌象/证-脉象")
+        KG-->>SD: S 关联症状/舌/脉
+        SD->>SD: 计算 weighted coverage 得分
+    end
+    SD->>SD: 排序 + 阈值裁剪（top_k/min_score）
+    loop 每个候选证型（前 top_k）
+        SD->>KG: query_neighbors(S, "证-方") -> 方剂
+        SD->>KG: query_neighbors(方, "方-药") -> 中药
+        SD->>KG: query_neighbors(药, "药-性味/归经/功效") -> 药性下钻
+        SD->>MC: check_incompatibility(药名) + check_dose
+    end
+    SD-->>API: [SyndromeCandidate{score, matched, evidence_triples, formulas, review}]
+    API-->>FE: {candidates}
+    FE->>FE: 渲染候选证型 + 可下钻证据链 + 配伍/剂量告警
+
+    Note over FE,MC: ===== 知识图谱问答 =====
+
+    participant QA as TCMQA
+    participant NER as TCMNER
+    participant GR as GraphRAG
+    participant RAG as SimpleRAG
+
+    FE->>API: POST /api/qa/ask {question}
+    API->>QA: ask(question, top_k)
+    QA->>NER: extract(question) 抽取 证型/方剂/中药
+    NER-->>QA: [(实体, 类型)]
+    QA->>QA: parse_intent：关键词 + 实体类型 -> (intent, focus)
+    QA->>KB: build_tcm_knowledge_graph()（缓存）
+    KB-->>QA: (kg, entity_types)
+    QA->>GR: multi_hop(focus, [关系]) / reason(focus, end)
+    GR-->>QA: 图谱路径 + 证据三元组
+    QA->>RAG: search(question, top_k)
+    RAG-->>QA: [(文档片段, 相似度)]
+    QA->>QA: 组装 answer + evidence{graph_paths, triples, documents}
+    QA-->>API: {intent, focus, answer, evidence}
+    API-->>FE: 渲染答案 + 图谱证据路径 + 文档来源

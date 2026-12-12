@@ -1,0 +1,133 @@
+/* 机制图：内嵌 BioGDP 在线生物医学绘图。
+ *
+ * 为什么内嵌而不是自研
+ * ------------------
+ * 机制图/示意图本质是「素材库 + 画布 + 图层」，自研等于重做一个 Figma，
+ * 而我们真正缺的是"能上手画"的入口和投稿前的检查清单。BioGDP 已经解决
+ * 了 10,000+ 生物医学素材与 400+ 模板（首页自述，77 个分类），平台只做入口收敛
+ * 与规范提醒 —— 与「文献助手」内嵌 SPIS 是同一取舍。
+ *
+ * 边界必须写清楚（页面里也写了）
+ * ----------------------------
+ * 1. iframe 是外部站点：画布、账号、草稿都存在对方服务器，本平台不保存、不代理；
+ * 2. 素材有授权：BioGDP 首页提到 "Licensed export supported"，说明商用/投稿导出
+ *    走的是授权路径；具体条款以站内为准，平台不代用户判断；
+ * 3. 医学数据：不要把含患者姓名、住院号、可识别面部/病理号的原始图片拖进第三方画布。
+ */
+'use strict';
+
+const STUDIO_URL = 'https://biogdp.com/zh';
+const STUDIO_NAME = 'BioGDP';
+
+Pages.studio = function (view) {
+  setTitle('机制图绘制', '<a href="#/">概览</a> / 机制图绘制');
+  view.onclick = null;
+
+  view.innerHTML = ''
+    + '<div class="card tight">'
+    + '  <div class="row spread" style="gap:14px;align-items:flex-start">'
+    + '    <div style="min-width:0">'
+    + '      <div class="sub">' + STUDIO_NAME + '（Generic Diagramming Platform for Biomedical Graphics）：'
+    + '生物医学图形库 + 模板拼装，适合画通路机制图、实验流程、Graphical Abstract。</div>'
+    + '      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">'
+    + '        <span class="chip">素材 10,000+</span>'
+    + '        <span class="chip">模板 400+</span>'
+    + '        <span class="chip">77 个生物医学分类</span>'
+    + '        <span class="chip">300 dpi 导出</span>'
+    + '        <span class="chip warn">需注册账号</span>'
+    + '      </div>'
+    + '    </div>'
+    + '    <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">'
+    + '      <a class="btn sm" href="' + STUDIO_URL + '" target="_blank" rel="noopener noreferrer">新窗口打开</a>'
+    + '      <button class="btn sm ghost" id="st-reload">刷新</button>'
+    + '      <button class="btn sm ghost" id="st-full">全屏</button>'
+    + '    </div>'
+    + '  </div>'
+    + '  <div class="note warn" style="margin-top:10px"><b>首次使用要注册</b>'
+    + '  <div class="sub" style="margin-top:4px">编辑器本体免费，但高清导出与授权导出要走额度：'
+    + '注册赠送 300 credits，之后按站内规则获取。账号、草稿、额度都记在对方站点，'
+    + '本平台不代管 —— 换浏览器或清 Cookie 后需重新登录。</div></div>'
+    + '  <div class="hint" id="st-status" style="margin-top:8px">正在载入 ' + STUDIO_NAME
+    + '…（首屏较重，通常 3–8 秒；未登录时会先出现登录/注册页）</div>'
+    + '</div>'
+    + '<div class="lit-frame" id="st-wrap" style="height:calc(100vh - 300px)">'
+    + '  <div class="st-cover" id="st-cover">'
+    + '    <div class="spin"></div>'
+    + '    <div class="sub">正在载入 ' + STUDIO_NAME + '…</div>'
+    + '    <div class="hint" id="st-cover-hint">首屏较重，通常 3–8 秒</div>'
+    + '    <a class="btn sm" href="' + STUDIO_URL + '" target="_blank" rel="noopener noreferrer">等不及？新窗口打开</a>'
+    + '  </div>'
+    + '  <iframe id="st-iframe" title="' + STUDIO_NAME + ' 机制图绘制" src="' + STUDIO_URL + '"'
+    + '   referrerpolicy="no-referrer-when-downgrade" allow="clipboard-read; clipboard-write"></iframe>'
+    + '</div>'
+    + '<div class="grid3" style="margin-top:12px">'
+    + '  <div class="card"><h2 style="margin:0 0 8px">三步上手</h2>'
+    + '    <div class="sub" style="line-height:1.9">'
+    + '    <b>1. 注册拿额度</b>：Sign up 后送 300 credits，用于高清与授权导出；'
+    + '先注册再画，避免画完导不出。<br>'
+    + '    <b>2. 先找模板</b>：按图型（通路 / 流程 / 结构示意）从 400+ 模板起步，'
+    + '比空白画布快十倍；再把里面的分子、细胞换成自己的对象。<br>'
+    + '    <b>3. 统一字体再导出</b>：全图同一字号体系（标题 &gt; 分组 &gt; 分子），'
+    + '颜色不超过 3 个主色 + 1 个强调色，最后按 300 dpi 导出。</div></div>'
+    + '  <div class="card"><h2 style="margin:0 0 8px">投稿前的四条硬检查</h2>'
+    + '    <div class="sub" style="line-height:1.9">'
+    + '    <b>字号</b>：终稿尺寸下最小 6–7 pt，图内标签与图注同级。<br>'
+    + '    <b>线宽</b>：缩到终稿后不小于 0.25 pt，箭头与框线保持一致。<br>'
+    + '    <b>分辨率</b>：位图导出 300 DPI 是多数期刊下限；要求矢量的期刊需确认导出格式。<br>'
+    + '    <b>配色</b>：别让红绿同时承载对立含义（色盲读者），用蓝-橙替代。</div></div>'
+    + '  <div class="card"><h2 style="margin:0 0 8px">边界与合规</h2>'
+    + '    <div class="sub" style="line-height:1.9">'
+    + '    <b>数据</b>：画布在第三方站点，不要把含姓名、住院号、可识别面部/病理号的原始图片拖进去。<br>'
+    + '    <b>素材授权</b>：站内提供授权导出路径，商用或大批量使用前请自行确认条款，'
+    + '平台不代用户承担版权责任。<br>'
+    + '    <b>引用</b>：若期刊要求声明绘图工具，按 ' + STUDIO_NAME + ' 站内给出的引用格式注明。</div></div>'
+    + '</div>'
+    + '<div class="card tight"><div class="row spread">'
+    + '  <div class="sub">要画的是<b>数据图</b>而不是示意图？箱线、火山、森林、KM、富集都在站内，'
+    + '能直接吃你的表格并导 300 dpi 图，参数与图注一起留档。</div>'
+    + '  <a class="btn sm" href="#/figures">去科研作图 →</a></div></div>';
+
+  const frame = $('#st-iframe');
+  const status = $('#st-status');
+  const cover = $('#st-cover');
+  let loaded = false;
+  const timer = setTimeout(() => {
+    if (loaded) return;
+    status.className = 'hint warn';
+    status.innerHTML = '12 秒内没有载入完成。若下方一直是空白，通常是浏览器拦截了第三方 Cookie'
+      + '（登录态传不进 iframe），或网络到对方站点较慢。点右上「新窗口打开」即可，功能完全一样。';
+    if (cover) {
+      $('.spin', cover).style.display = 'none';
+      const h = $('#st-cover-hint');
+      if (h) {
+        h.className = 'note warn';
+        h.innerHTML = '载入超时。可能是第三方 Cookie 被拦截或网络较慢 —— '
+          + '新窗口打开可正常使用，登录态也更稳。';
+      }
+    }
+  }, 12000);
+
+  frame.onload = () => {
+    loaded = true;
+    clearTimeout(timer);
+    if (cover) cover.style.display = 'none';
+    status.className = 'hint';
+    status.innerHTML = '已载入 ' + STUDIO_NAME + '。画布与草稿保存在对方站点；'
+      + '请勿在此上传含患者身份信息的图片。登录失败时改用右上「新窗口打开」。';
+  };
+
+  $('#st-reload').onclick = () => {
+    loaded = false;
+    frame.src = STUDIO_URL + (STUDIO_URL.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+    status.className = 'hint';
+    status.textContent = '正在重新载入…';
+  };
+  $('#st-full').onclick = () => {
+    const el = $('#st-wrap');
+    if (!document.fullscreenElement) {
+      (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el);
+    } else {
+      document.exitFullscreen();
+    }
+  };
+};

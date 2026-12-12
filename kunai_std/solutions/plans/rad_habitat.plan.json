@@ -1,0 +1,29 @@
+{
+  "id": "rad_habitat",
+  "name": "Habitat / Sub-region Analysis",
+  "task": "binary",
+  "recipe": "habitat",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol9",
+    "sol17",
+    "sol21"
+  ],
+  "parameters": {
+    "k_habitats": 3,
+    "region": "intratumoral / peritumoral"
+  },
+  "desc": "Intensity-based habitat partitioning inside the ROI, plus the unsupervised intratumoral heterogeneity score.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 32,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"rad_habitat\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution rad_habitat --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

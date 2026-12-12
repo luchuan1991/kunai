@@ -1,0 +1,29 @@
+{
+  "id": "mechanism_plus",
+  "name": "Mechanism Plus (Omics / Pathway)",
+  "task": "mechanism",
+  "recipe": "mechanism",
+  "centers": [],
+  "merged_from": [
+    "sol42"
+  ],
+  "parameters": {
+    "libraries": [
+      "KEGG",
+      "GO",
+      "Hallmark"
+    ]
+  },
+  "desc": "Mechanistic add-on: differential expression, enrichment and signature construction on top of the imaging model.",
+  "coverage": "full",
+  "gaps": [
+    "图 10 张（原 36 张）；七板块齐全，单板块图更少"
+  ],
+  "original_steps": 3,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"mechanism_plus\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution mechanism_plus --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

@@ -1,0 +1,53 @@
+sequenceDiagram
+    autonumber
+    participant U as 前端 index.html (workbench)
+    participant R as api/analysis.py
+    participant E as AnalysisEngine
+    participant S as Storage
+    participant W as worker.py (子进程)
+    participant A as MedstatAdapters
+    participant M as packages/medstat
+
+    %% 上传与预览
+    U->>R: POST /api/analysis/upload (multipart)
+    R->>E: upload(file)
+    E->>E: 校验大小 ≤ MAX_UPLOAD_MB / 扩展名
+    E->>S: save_upload(file)
+    S-->>E: dataset_id
+    E->>S: read_dataframe + infer_columns
+    S-->>E: columns_meta / preview_rows
+    E-->>R: UploadResponse
+    R-->>U: {dataset_id, columns_meta, preview_rows}
+
+    %% 模块目录
+    U->>R: GET /api/analysis/modules
+    R->>E: list_modules()
+    E-->>U: 8 模块白名单 + 参数 schema
+
+    %% 运行分析
+    U->>R: POST /api/analysis/run {dataset_id, module, params}
+    R->>E: run(dataset_id, module, params)
+    E->>E: _check_enabled() → 关闭则 403
+    E->>E: 生成 task_id + out_dir(var/analysis/<task_id>/)
+    E->>S: dataset_path(dataset_id)
+    S-->>E: 数据文件绝对路径
+    E->>W: subprocess [SCRIPT_PYTHON worker.py] (stdin=payload, env=PYTHONPATH注入 + MPLBACKEND=Agg)
+    W->>W: AdapterRegistry.validate(module, params)
+    W->>A: getattr(adapters, registry[module].adapter)(df, params, out_dir)
+    A->>M: import + 调用 fit_and_plot / fit_all / run_psm ...
+    M-->>A: DataFrame / matplotlib Figure
+    A->>A: df.to_excel / fig.savefig 写入 out_dir
+    A-->>W: artifacts[{name,type,path}]
+    W-->>E: stdout JSON {status:ok, result:{artifacts, stdout, stderr}}
+    E->>S: list_artifacts + 回读表格生成 preview
+    S-->>E: preview
+    E-->>R: AnalysisManifest
+    R-->>U: {task_id, status, artifacts[], elapsed_sec}
+
+    %% 下载
+    U->>R: GET /api/analysis/artifacts/{task_id}/{name}
+    R->>S: resolve_artifact(task_id, name)
+    R-->>U: FileResponse (单文件 / ?download=1 附件)
+    U->>R: GET /api/analysis/tasks/{task_id}/zip
+    R->>S: zip_artifacts(task_id)
+    R-->>U: FileResponse (zip)

@@ -1,0 +1,50 @@
+[Unit]
+Description=kunai 临床AI研究平台
+Documentation=file:///opt/kunai/docs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kunai
+Group=kunai
+WorkingDirectory=/opt/kunai
+
+# 环境变量单点来源，权限 600，只有 kunai 用户可读
+EnvironmentFile=/opt/kunai/.env.prod
+
+# 用虚拟环境里的解释器，不依赖系统 python。
+#
+# 注意：--host / --port 必须写死在这里，不能用 ${KUNAI_HOST} 这种写法。
+# 原因：平台代码里 config.py 的 HOST/PORT 只从 webapp/config.yaml 读，
+# 不认环境变量；而 systemd 的 ${VAR} 只展开它自己 Environment= 里定义的变量，
+# EnvironmentFile 里的值展开为空字符串，会导致 "--host" 缺少参数而起不来。
+ExecStart=/opt/kunai/.venv/bin/python webapp/run.py --host 127.0.0.1 --port 8000
+
+# 启动即崩溃时快速失败，而不是无限重启把日志刷爆
+Restart=on-failure
+RestartSec=5
+StartLimitBurst=5
+StartLimitIntervalSec=300
+
+# 优雅退出：给正在跑的任务 30 秒收尾
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# 资源与安全加固
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+# 只有数据目录可写（按你的实际路径调整）
+ReadWritePaths=/data/kunai
+ReadWritePaths=/opt/kunai/webapp/var
+
+# 日志走 journald，用 journalctl -u kunai 查
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=kunai
+
+[Install]
+WantedBy=multi-user.target

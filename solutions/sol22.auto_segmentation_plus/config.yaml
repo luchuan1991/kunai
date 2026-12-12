@@ -1,0 +1,43 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+
+### ------------------------ 自动勾画任务配置 ------------------------ ###
+# 数据存放的位置，如果是2D自动分割任务。
+#   1. COCO数据格式，需要有seg_labels.txt, 标签集合。train、val两个不同的目录。
+#   2. Image-Mask数据格式或者3D自动分割。需要有images文件夹以及masks文件夹。
+data_root: E:/kunai/data/imaging/CT
+# 分割类型：3d（NIfTI image/mask）/ 2d_imagemask / 2d_coco
+seg_type: 3d
+# 3D ROI 预估大小 (H, W, D)
+roi_size: [48, 48, 16]
+# 冒烟跑通用：限制参与训练的样本数（正式训练置空或删除）
+max2use: 24
+# 2D 自动勾画模型
+# | **模型系列** | **模型名称**                                                 |
+# | ------------ | ------------------------------------------------------------ |
+# | FCN          | fcn_resnet50, fcn_resnet101                                  |
+# | Deeplab      | deeplabv3_resnet50, deeplabv3_resnet101, deeplabv3_mobilenet_v3_large |
+# | lraspp       | lraspp_mobilenet_v3_large                                    |
+# | Unet         | UNet                                                         |
+# 3D 自动勾画模型
+# | **模型系列** | **模型名称**                                                 |
+# | ------------ | ------------------------------------------------------------ |
+# | Transformer      | UNETR                                                   |
+# | Unet系列     | VNet, UNet           |
+# | 其他 | SegResNet |
+model_name: VNet
+
+# 训练轮数，一般情况，60~90
+epochs: 5
+# 一共有多少个类别。算上背景！
+num_classes: 2
+# 模型保存的位置
+save_dir: models
+subsets: [train, val]
+label_file: E:/kunai/data/imaging/CT/label.csv
+DISABLE_VIDEO: True
+PAPER_TMP: AutoSeg

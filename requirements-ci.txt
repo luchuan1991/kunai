@@ -1,0 +1,34 @@
+# ============================================================
+# kunai CI 依赖（精简版，供 GitHub Actions / 本地 CI 使用）
+# 相比 requirements-cpu.txt，剔除可选/重依赖（rdkit、SimpleITK、
+# pydicom、ipython 等），只保留跑通 tests/ + webapp/tests/ 所需的核心依赖，
+# 保证 CI 安装快、稳定、跨平台。
+# ============================================================
+
+# ---- 数值与科学计算 ----
+numpy==2.5.2
+scipy==1.18.0
+pandas==2.3.3
+
+# ---- 机器学习 ----
+scikit-learn==1.9.0
+joblib==1.5.3
+xgboost==3.4.0
+lightgbm==4.7.0
+statsmodels==0.14.6
+
+# ---- 生存分析 ----
+lifelines==0.30.3
+
+# ---- 可视化 ----
+matplotlib==3.9.4
+seaborn==0.13.2
+
+# ---- 医学影像（NIfTI 处理）----
+nibabel==5.4.2
+pillow==12.3.0
+
+# ---- 表格输出 / 配置 / 图分析 ----
+openpyxl==3.1.5
+PyYAML==6.0.3
+networkx==3.6.1

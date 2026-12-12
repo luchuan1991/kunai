@@ -1,0 +1,33 @@
+sequenceDiagram
+    participant U as 用户/浏览器
+    participant FE as static/index.html
+    participant WB as /api/workbench
+    participant AD as /api/advisor
+    participant EN as app.advisor
+    participant PF as app.api.platform
+    participant SOL as solutions/
+
+    U->>FE: 选择文件上传
+    FE->>WB: POST /api/workbench/upload
+    WB->>WB: inspect_file → columns/rows
+    WB-->>FE: file_id + columns + preview_rows
+
+    FE->>AD: POST /api/advisor/recommend {file_id, overrides?}
+    AD->>WB: inspect_file(file_id) → columns/rows
+    AD->>EN: recommend(columns, rows, overrides)
+    EN->>EN: build_profile → profile
+    EN->>EN: score_types(profile) → (scores, reasons)
+    EN->>EN: build_steps / build_gaps / global_gaps
+    EN->>SOL: load_sol_catalog() 懒加载扫描 slug+README
+    EN->>PF: COURSE_META / PACKAGE_META
+    EN-->>AD: {profile, recommendations, references, gaps}
+    AD-->>FE: 推荐报告 JSON
+
+    FE->>FE: 渲染推荐卡片 + 缺口 + 画像校正下拉
+    U->>FE: 点击可执行步骤 / 改画像下拉触发重算
+    FE->>FE: wbStepClick → WB.task + WB.params=param_hint
+    FE->>FE: wbGo(3) 配置向导预填
+
+    U->>FE: 点击运行
+    FE->>WB: POST /api/workbench/run {file_id, task_id, params}
+    WB-->>FE: RunResult

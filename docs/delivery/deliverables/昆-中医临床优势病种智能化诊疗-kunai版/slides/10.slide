@@ -1,0 +1,27 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', position: 'relative', fontFamily: 'Microsoft YaHei' }}>
+    <svg width={620} height={620} viewBox='0 0 620 620' style={{ position: 'absolute', right: -80, top: 50 }}>
+        <circle cx={310} cy={310} r='290' fill='none' stroke='#EDF3FB' strokeWidth='1' />
+        <circle cx={310} cy={310} r='210' fill='none' stroke='#E4EDF9' strokeWidth='1' />
+        <circle cx={310} cy={310} r='130' fill='none' stroke='#D8E5F6' strokeWidth='1' />
+        <circle cx={310} cy={20} r='7' fill='#18A848' />
+    </svg>
+
+    <Box style={{ flex: 1, flexDirection: 'column', justifyContent: 'center', position: 'relative', zIndex: 2 }}>
+        <Text style={{ fontSize: 54, color: '#16273D', fontWeight: 'bold', letterSpacing: 2 }}>敬请批评指正</Text>
+        <Box style={{ width: 120, height: 3, background: '#1F54A4', marginTop: 24, marginBottom: 24 }} />
+        <Text style={{ fontSize: 21, color: '#5C6B80', lineHeight: 1.7 }}>中医药广东省实验室 · 中医临床优势病种智能化诊疗</Text>
+        <Text style={{ fontSize: 21, color: '#5C6B80', lineHeight: 1.7, marginTop: 6 }}>kunai 技术路线与平台支撑</Text>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 40 }}>
+            <Image src='assets/lab_logo.png' style={{ width: 62, height: 62 }} />
+            <Box style={{ flexDirection: 'column', gap: 6 }}>
+                <Text style={{ fontSize: 17, color: '#1F54A4', fontWeight: 'bold' }}>中医药广东省实验室</Text>
+                <Text style={{ fontSize: 13, color: '#8A96A6', letterSpacing: 1 }}>CHINESE MEDICINE GUANGDONG LABORATORY</Text>
+            </Box>
+        </Box>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>2026 年 11 月</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>10</Text>
+    </Box>
+</Slide>

@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use kunai_std in your research, please cite it as below."
+title: "kunai_std: kunai medical AI standard library"
+version: 0.1.0
+date-released: 2026-11-22
+authors:
+  - name: "kunai 团队"
+abstract: >-
+  kunai_std is a medical AI standard library providing reproducible clinical
+  statistics, machine learning, deep learning, large language model, knowledge
+  graph and radiomics pipelines. Every analysis writes a run directory with
+  parameters, random seed and result tables to support reproducible research.
+keywords:
+  - clinical statistics
+  - medical AI
+  - radiomics
+  - survival analysis
+  - reproducible research
+license: Apache-2.0

@@ -1,0 +1,26 @@
+{
+  "id": "rad_delta",
+  "name": "Radiomics Delta (Pre vs Post)",
+  "task": "binary",
+  "recipe": "radiomics_binary",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol13"
+  ],
+  "parameters": {
+    "delta": "post - pre or ratio"
+  },
+  "desc": "Longitudinal feature change between two time points used as the predictor.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 9,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"rad_delta\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution rad_delta --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

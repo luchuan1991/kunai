@@ -1,0 +1,49 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>三类采集与一个数据底座，决定模型上限</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>02 整体研究布局与技术基础</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 34, gap: 28 }}>
+        {[
+            { n: '01', icon: 'camera', t: '封闭式望诊仪', d: ['固定光源与遮光结构', '舌面图像规范采集'], v: '统一图像条件' },
+            { n: '02', icon: 'tablet-alt', t: '平板四诊系统', d: ['门诊场景望闻问切', '采集结果结构化留存'], v: '拓展采集场景' },
+            { n: '03', icon: 'database', t: 'MedSyn 专病库', d: ['按病种与课题组织', '权限、统计与追溯'], v: '数据治理底座' },
+        ].map((c, i) => (
+            <Box key={i} style={{ flex: 1, height: 320, border: '1px solid #E2EAF5', borderRadius: 8, padding: '22px 22px', flexDirection: 'column' }}>
+                <Box style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Box style={{ width: 52, height: 52, borderRadius: 10, background: '#E4EDF9', justifyContent: 'center', alignItems: 'center' }}>
+                        <FAIcon name={c.icon} style={{ fill: '#1F54A4', width: 26, height: 26 }} />
+                    </Box>
+                    <Text style={{ fontSize: 15, color: '#C9DAF0', fontFamily: 'Arial', fontWeight: 'bold' }}>{c.n}</Text>
+                </Box>
+                <Text style={{ fontSize: 22, color: '#123A73', fontWeight: 'bold', marginTop: 22 }}>{c.t}</Text>
+                <Box style={{ flexDirection: 'column', gap: 10, marginTop: 16 }}>
+                    {c.d.map((t, j) => (
+                        <Text key={j} style={{ fontSize: 17, color: '#5C6B80', lineHeight: 1.5 }}>{t}</Text>
+                    ))}
+                </Box>
+                <Box style={{ flex: 1 }} />
+                <Box style={{ borderTop: '1px solid #EDF1F7', paddingTop: 14 }}>
+                    <Text style={{ fontSize: 15, color: '#6B7A8D' }}>{c.v}</Text>
+                </Box>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 30 }}>
+        {['规范采集条件', '覆盖多场景', '专病数据治理', '可信模型'].map((t, i) => (
+            <Box key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Box style={{ height: 58, paddingLeft: 22, paddingRight: 22, background: i === 3 ? '#123A73' : '#F4F8FD', borderRadius: 6, justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 18, color: i === 3 ? '#FFFFFF' : '#123A73', fontWeight: i === 3 ? 'bold' : 'normal' }}>{t}</Text>
+                </Box>
+                {i < 3 ? <FAIcon name='arrow-right' style={{ fill: '#9CB9DE', width: 18, height: 18 }} /> : null}
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>互补关系：采集条件一致、场景可拓展、数据可追溯，三者共同支撑多模态研究</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>06</Text>
+    </Box>
+</Slide>

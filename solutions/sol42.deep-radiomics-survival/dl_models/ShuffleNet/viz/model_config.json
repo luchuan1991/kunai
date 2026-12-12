@@ -1,0 +1,26 @@
+{
+  "model_name": "ShuffleNet",
+  "num_classes": 1,
+  "in_channels": 1,
+  "roi_size": [
+    48,
+    48,
+    48
+  ],
+  "vit_settings": {
+    "image_size": 48,
+    "frames": 48,
+    "image_patch_size": 16,
+    "frame_patch_size": 2,
+    "dim": 1024,
+    "depth": 6,
+    "heads": 8,
+    "mlp_dim": 2048,
+    "dropout": 0.1,
+    "emb_dropout": 0.1
+  },
+  "model_config": {
+    "groups": 1,
+    "blocks_args": "efficientnet-b4"
+  }
+}

@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+data/
+*.csv
+*.xlsx
+*.png
+*.jpg
+.DS_Store
+
+# 分析工作台运行态（上传 + 产物，14 天惰性清理）
+var/
+
+# 示例数据需纳入版本控制（供「从示例数据开始」与冒烟测试使用）
+!static/sample/demo_clinical.csv
+!static/sample/demo_formula_herb.csv

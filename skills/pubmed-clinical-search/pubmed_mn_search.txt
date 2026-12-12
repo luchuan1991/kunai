@@ -1,0 +1,124 @@
+C:\Users\24030\.workbuddy\skills\pubmed-clinical-search\scripts\pubmed_search.py:171: DeprecationWarning: Testing an element's truth value will always return True in future versions.  Use specific 'len(elem)' or 'elem is not None' test instead.
+  pmid = mc.findtext("PMID", "") if mc else ""
+
+🔍 PubMed 检索中...
+   检索式：(membranous nephropathy machine learning risk prediction)
+   共找到 13 条结果，展示前 13 条
+
+──────────────────────────────────────────────────────────────────────
+[1] PMID: 41900938
+    标题：Prognostic Stratification in Primary Glomerulonephritis: Integrating Histology, Biomarkers, and Risk Prediction Models.
+    作者：Covic Andreea Simona, Covic Adrian, Caruntu Irina Draga et al.
+    期刊：Life (Basel, Switzerland) 2026;16(3):
+    DOI：10.1159/000529773
+    类型：Journal Article, Review
+    摘要：Primary glomerulonephritis encompasses a diverse group of kidney diseases with variable clinical trajectories and outcomes. Accurate prognostic stratification is critical for guiding individualized ma...
+
+──────────────────────────────────────────────────────────────────────
+[2] PMID: 41635560
+    标题：Extracellular Vesicle-Based Urinary Proteomic Signatures Predict Remission and Relapse in Primary Membranous Nephropathy.
+    作者：Zeng Lingyun, Sun Yuxiang, Liang Tiantian et al.
+    期刊：Kidney diseases (Basel, Switzerland) 2026;12(1):97-112
+    DOI：10.1159/000549770
+    类型：Journal Article
+    摘要：INTRODUCTION: Primary membranous nephropathy (PMN) is one of the leading causes of nephrotic syndrome in adults, but reliable prognostic assessment tools remain limited. Although traditional clinical ...
+
+──────────────────────────────────────────────────────────────────────
+[3] PMID: 41282605
+    标题：Development of a venous thromboembolism risk prediction model for patients with primary membranous nephropathy based on machine learning.
+    作者：Li Lian, Wu Liuyun, Wang Yin et al.
+    期刊：Frontiers in pharmacology 2025;16():1683708
+    DOI：10.1080/0886022X.2022.2057861
+    类型：Journal Article
+    摘要：OBJECTIVE: This study utilizes real-world data from primary membranous nephropathy (PMN) patients to preliminarily develop a venous thromboembolism (VTE) risk prediction model with machine learning. T...
+
+──────────────────────────────────────────────────────────────────────
+[4] PMID: 41015801
+    标题：Dampness syndrome aggravates T helper 17/regulatory T imbalance to promote renal injury in rats with experimental membranous nephropathy.
+    作者：Wenjun Shan, Haowen G U, Haiyu Guan et al.
+    期刊：Journal of traditional Chinese medicine = Chung i tsa chih ying wen pan 2025;45(5):1028-1039
+    DOI：10.19852/j.cnki.jtcm.2025.05.009
+    类型：Journal Article
+    摘要：OBJECTIVE: To examine the T helper 17 (Th17)/regulatory T (Treg) immune balance in passive Heymann nephritis (PHN) rats with dampness syndrome (DS). METHODS: Rats were divided into four groups: normal...
+
+──────────────────────────────────────────────────────────────────────
+[5] PMID: 40180405
+    标题：Artificial intelligence-based personalised rituximab treatment protocol in membranous nephropathy (iRITUX): protocol for a multicentre randomised control trial.
+    作者：Teisseyre Maxime, Destere Alexandre, Cremoni Marion et al.
+    期刊：BMJ open 2025;15(4):e093920
+    DOI：10.1681/ASN.2020071091
+    类型：Clinical Trial Protocol, Journal Article
+    摘要：INTRODUCTION: Membranous nephropathy is an autoimmune kidney disease and the most common cause of nephrotic syndrome in non-diabetic Caucasian adults. Rituximab is now recommended as first-line therap...
+
+──────────────────────────────────────────────────────────────────────
+[6] PMID: 40011527
+    标题：Role of PLA2R domain antibodies and epitope spreading in risk stratification and prediction of proteinuria remission in primary membranous nephropathy.
+    作者：Zhang Xiran, Yang Feiya, Fan Yun et al.
+    期刊：Scientific reports 2025;15(1):6868
+    DOI：10.2215/CJN.11791018
+    类型：Journal Article
+    摘要：The clinical significance of phospholipase A2 receptor (PLA2R) antigen domain-specific antibodies has not been determined. We investigated the role of serum PLA2R domain antibodies and epitope spreadi...
+
+──────────────────────────────────────────────────────────────────────
+[7] PMID: 38898472
+    标题：A dynamic online nomogram for predicting renal outcomes of idiopathic membranous nephropathy.
+    作者：Wang Feng, Xu Jiayi, Wang Fumei et al.
+    期刊：BMC medical informatics and decision making 2024;24(1):173
+    DOI：10.1186/s12882-018-1011-5
+    类型：Journal Article
+    摘要：BACKGROUND: Because spontaneous remission is common in IMN, and there are adverse effects of immunosuppressive therapy, it is important to assess the risk of progressive loss of renal function before ...
+
+──────────────────────────────────────────────────────────────────────
+[8] PMID: 38524629
+    标题：Prediction of immunotherapy response in idiopathic membranous nephropathy using deep learning-pathological and clinical factors.
+    作者：Wei Xuejiao, Long Mengtuan, Fan Zhongyu et al.
+    期刊：Frontiers in endocrinology 2024;15():1328579
+    DOI：10.12659/msm.909815
+    类型：Journal Article
+    摘要：BACKGROUND: Owing to individual heterogeneity, patients with idiopathic membranous nephropathy (IMN) exhibit varying sensitivities to immunotherapy. This study aimed to establish and validate a model ...
+
+──────────────────────────────────────────────────────────────────────
+[9] PMID: 38312797
+    标题：Optimization of Rituximab Therapy in Adult Patients With PLA2R1-Associated Membranous Nephropathy With Artificial Intelligence.
+    作者：Destere Alexandre, Teisseyre Maxime, Merino Diane et al.
+    期刊：Kidney international reports 2024;9(1):134-144
+    DOI：10.3389/fphar.2021.725665
+    类型：Journal Article
+    摘要：INTRODUCTION: Rituximab is a first-line treatment for membranous nephropathy. Nephrotic syndrome limits rituximab exposure due to urinary drug loss. Rituximab underdosing (serum level <2 μg/ml at mont...
+
+──────────────────────────────────────────────────────────────────────
+[10] PMID: 37724550
+    标题：Prognostic prediction of idiopathic membranous nephropathy using interpretable machine learning.
+    作者：Liu Yanqin, Lu Yuanyue, Li Wangxing et al.
+    期刊：Renal failure 2023;45(2):2251597
+    DOI：10.1007/s00467-012-2190-0
+    类型：Journal Article
+    摘要：BACKGROUND: Established prognostic models of idiopathic membranous nephropathy (IMN) were limited to traditional modeling methods and did not comprehensively consider clinical and pathological patient...
+
+──────────────────────────────────────────────────────────────────────
+[11] PMID: 37553305
+    标题：Using Machine Learning to Identify Risk Factors and Establishing a Clinical Prediction Model to Predict Atherosclerosis Complications in Idiopathic Membranous Nephropathy.
+    作者：Chen Yipeng, He Ying, Xing Guangqun
+    期刊：Discovery medicine 2023;35(177):517-524
+    DOI：10.24976/Discov.Med.202335177.52
+    类型：Journal Article, Research Support, Non-U.S. Gov't
+    摘要：BACKGROUND: Clinically, it has been observed that patients with idiopathic membranous nephropathy (IMN) have a higher probability of coronary heart disease. We aim to investigate the risk factors asso...
+
+──────────────────────────────────────────────────────────────────────
+[12] PMID: 37150691
+    标题：[Establishment of a prognostic model for non-nephrotic membranous nephropathy based on unbalanced data].
+    作者：Liu Y Q, Lu Y Y, Li W X et al.
+    期刊：Zhonghua yi xue za zhi 2023;103(18):1386-1392
+    DOI：10.3760/cma.j.cn112137-20221115-02399
+    类型：English Abstract, Journal Article
+    摘要：Objective: To explore the construction of a machine learning model based on unbalanced data to predict the progression of non-nephrotic membranous nephropathy. Methods: The clinical and pathological d...
+
+──────────────────────────────────────────────────────────────────────
+[13] PMID: 31636087
+    标题：Proteomics and Metabolomics in Kidney Disease, including Insights into Etiology, Treatment, and Prevention.
+    作者：Dubin Ruth F, Rhee Eugene P
+    期刊：Clinical journal of the American Society of Nephrology : CJASN 2020;15(3):404-411
+    DOI：10.2215/CJN.07420619
+    类型：Journal Article, Research Support, N.I.H., Extramural, Review
+    摘要：In this review of the application of proteomics and metabolomics to kidney disease research, we review key concepts, highlight illustrative examples, and outline future directions. The proteome and me...
+

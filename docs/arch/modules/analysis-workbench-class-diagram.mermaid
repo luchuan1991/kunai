@@ -1,0 +1,99 @@
+classDiagram
+    class TaskDefinition {
+        +str id
+        +str label
+        +str track
+        +str compute
+        +str entrypoint
+        +str adapter
+        +list param_schema
+        +list outputs
+        +str desc
+    }
+    class ColumnParam {
+        +str key
+        +str label
+        +str kind
+        +bool required
+        +dict options
+        +str dtypes
+        +any default
+    }
+    class UploadResponse {
+        +str file_id
+        +str filename
+        +int rows
+        +int columns
+        +list columns
+        +list preview_rows
+        +str message
+    }
+    class ColumnInfo {
+        +str name
+        +str dtype
+        +int missing
+        +float missing_pct
+        +str sample
+    }
+    class RunRequest {
+        +str file_id
+        +str task_id
+        +dict params
+        +str actor
+    }
+    class Artifact {
+        +str name
+        +str kind
+        +str path
+        +int size
+    }
+    class RunResult {
+        +str task_id
+        +str status
+        +float elapsed
+        +list artifacts
+        +list stdout
+        +list stderr
+        +str message
+    }
+    class AnalysisService {
+        +save_upload(file) UploadResponse
+        +run_analysis(req) RunResult
+        +get_result(task_id) RunResult
+        +list_tasks() list
+    }
+    class ArtifactManager {
+        +build_manifest(out_dir) list
+        +resolve_artifact(task_id, name) Path
+        +zip_artifacts(task_id) Path
+        +cleanup_expired() int
+    }
+    class AnalysisWorker {
+        +main(spec_path) int
+        +_load_df(input_path) DataFrame
+        +_resolve_entrypoint(task_id) tuple
+        +_write_manifest(out_dir, artifacts) None
+    }
+    class Adapter {
+        <<interface>>
+        +run(df, params, out_dir) list~Artifact~
+    }
+    class WorkbenchAPI {
+        +POST /api/workbench/upload
+        +GET /api/workbench/tasks
+        +POST /api/workbench/run
+        +GET /api/workbench/result/task_id
+        +GET /api/workbench/artifact/task_id/name
+        +GET /api/workbench/zip/task_id
+        +GET /api/workbench/sample
+    }
+
+    WorkbenchAPI --> AnalysisService : 调用
+    WorkbenchAPI --> ArtifactManager : 调用
+    AnalysisService --> AnalysisWorker : subprocess
+    AnalysisService --> ArtifactManager : 调用
+    AnalysisWorker --> Adapter : 按 task_id 分发
+    AnalysisWorker --> TaskDefinition : 反查入口
+    TaskDefinition *-- ColumnParam : 参数 schema
+    RunResult *-- Artifact : 产物清单
+    UploadResponse *-- ColumnInfo : 列信息

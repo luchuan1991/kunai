@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fig4sci"
+version = "1.4.0"
+description = "SCI 级出版配图工具：出版样式 API + 森林图/热图/多面板 + 基金技术路线图 + 成图自检 + 30 个可跑示例"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "CC-BY-NC-4.0" }
+authors = [{ name = "Chen Liu (upstream figures4papers), kunai 集成改造" }]
+keywords = ["matplotlib", "publication-figures", "sci", "paper", "visualization"]
+
+# 版本区间与 kunai requirements-cpu.txt 对齐：matplotlib 锁 3.9.x，
+# 避免 3.10+ 重构 colorizer/norm 与 seaborn 0.13 冲突。
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "matplotlib>=3.9,<3.10",
+    "seaborn>=0.12",
+    "python-dateutil>=2.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+fig4sci = "fig4sci.cli:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# demos/ 是上游脚本原样复制，不参与本项目 lint
+extend-exclude = ["fig4sci/demos"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501", "E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.hatch.build.targets.wheel]
+packages = ["fig4sci"]
+
+[tool.hatch.build]
+include = ["fig4sci/**/*.py", "fig4sci/README.md"]

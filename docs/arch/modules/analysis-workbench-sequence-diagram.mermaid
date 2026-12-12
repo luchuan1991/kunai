@@ -1,0 +1,38 @@
+sequenceDiagram
+    participant U as 用户/浏览器
+    participant F as index.html 前端
+    participant A as WorkbenchAPI
+    participant S as AnalysisService
+    participant M as ArtifactManager
+    participant W as AnalysisWorker 子进程
+    participant P as medstat/medml packages
+
+    U->>F: 拖拽/选择 CSV/Excel (≤20MB)
+    F->>A: POST /api/workbench/upload (multipart)
+    A->>S: save_upload(file) + inspect_file()
+    S-->>A: UploadResponse (file_id + 列名/类型/缺失/前N行)
+    A-->>F: UploadResponse
+    F-->>U: 展示数据预览 (第1步)
+
+    U->>F: 选分析任务 + 选列/填参数 (第2步)
+    F->>A: POST /api/workbench/run {file_id, task_id, params}
+    A->>S: run_analysis(req)
+    S->>S: 校验 task_id ∈ 注册表 + ALLOW_SCRIPT_EXECUTION
+    S->>S: 生成 task_id + 目录 var/analysis/<task_id>/ + spec.json
+    S->>W: subprocess [SCRIPT_PYTHON, -m, app.analysis_worker, spec.json]
+    W->>W: 注入 PYTHONPATH (packages/medstat/*/src + medml/zkey_algo)
+    W->>W: 读 spec → 从注册表反查 entrypoint → 白名单 import
+    W->>W: 读上传文件为 DataFrame → 调 adapter(df, params, out_dir)
+    W->>P: 调用 medstat/medml 真实函数
+    P-->>W: DataFrame / Figure 结果
+    W->>M: 写产物到 var/analysis/<task_id>/ + manifest.json
+    W-->>S: exit code + stdout/stderr 摘要
+    S-->>A: RunResult (status + artifacts + 摘要)
+    A-->>F: RunResult (第3步)
+    F-->>U: 表格预览 + 图预览 (ECharts/Chart.js/img)
+
+    U->>F: 点击下载
+    F->>A: GET /api/workbench/artifact/{task_id}/{name} 或 /zip/{task_id}
+    A->>M: resolve_artifact() / zip_artifacts()
+    M-->>A: 文件流 / zip
+    A-->>F: 下载文件

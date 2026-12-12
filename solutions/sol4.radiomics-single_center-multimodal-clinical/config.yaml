@@ -1,0 +1,35 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+
+radio_dir: E:/kunai/data/imaging/multi_modal_omics
+
+multi_modal:
+- CT
+- DWI
+task_column: label
+
+stats_columns:
+- chemotherapy
+- gender
+- age
+- BMI
+- degree
+- Tstage
+- smoke
+- drink
+continuous_columns:
+- age
+- BMI
+clinic_sel_columns:
+- age
+- BMI
+- chemotherapy
+- gender
+- drink
+- smoke
+sel_model: LR
+font.size: 12

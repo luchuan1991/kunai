@@ -1,0 +1,36 @@
+sequenceDiagram
+    participant U as 用户/前端
+    participant API as WorkbenchAPI
+    participant SVC as AnalysisService
+    participant W as Worker(子进程)
+    participant P as ProvenanceBuilder
+    participant RS as ReportService
+    participant MR as medreport
+
+    U->>API: POST /api/workbench/run {file_id, task_id, params}
+    API->>SVC: run_analysis(...)
+    SVC->>W: 子进程 app.analysis_worker(spec.json)
+    W->>W: adapter(df, params, out_dir) → 产物
+    W->>SVC: manifest.json (artifacts + status)
+    SVC->>P: build_provenance(spec, manifest, df_meta)
+    P-->>SVC: 写 var/analysis/<run_id>/provenance.json
+    SVC-->>API: manifest (+ provenance 引用)
+    API-->>U: 结果
+
+    U->>API: GET /api/workbench/provenance/<run_id>/graph
+    API->>P: build_flow_graph(provenance)
+    P-->>API: {nodes, links}
+    API-->>U: ECharts 力导向渲染（复用 renderGraph）
+
+    U->>API: POST /api/workbench/report/<run_id>
+    API->>RS: generate_report(run_id)
+    RS->>RS: 读 manifest.json + 产物 + provenance + registry
+    RS->>MR: assemble(...) → ReportModel
+    MR->>MR: HtmlRenderer → report.html
+    MR->>MR: DocxRenderer → report.docx
+    RS->>RS: 更新 manifest.artifacts
+    RS-->>API: {html_url, docx_url}
+    API-->>U: 报告链接
+
+    U->>API: GET /api/workbench/artifact/<run_id>/report.docx
+    API-->>U: FileResponse 下载

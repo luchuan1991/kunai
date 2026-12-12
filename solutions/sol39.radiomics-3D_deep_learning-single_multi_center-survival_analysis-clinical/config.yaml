@@ -1,0 +1,105 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+#                       http://medai.icu/thread/677                       #
+#                                                                         #
+# ----------------------------------------------------------------------- #
+# 你自己的影像数据【四件套目录】
+radio_dir: demo_data
+# 临床文件路径
+clinic_file: demo_data/clinical.csv
+# 需要带有group信息，如果是单中心 | 多中心需要生成内部验证集， 需要Zkey帮你进行数据划分，使用Step0。
+label_file: split_info\label-RND-0.csv
+# 用于表明cohort的列名，一般不用动
+dataset_column: group
+# 事件是否发生，发生为1， 没有发生为0。 e.g生死、复发状态的列名，不要有空值
+event_col: OS
+# 生存时间列名
+duration_col: OStime
+# Cohort集合, 可以少，不要多，要评估的所有group分组，记得一定要有train。
+# 要做亚组分析，每个分组需要需要有
+subsets: [train, val, test]
+
+### ------------------------ 深度学习任务配置 ------------------------ ###
+# 使用Step0生成的数据划分的数据，在split_info文件夹
+train_file: split_info/train-RND-0.txt
+val_file: split_info/val-RND-0.txt
+# 自己数据存放的目录。一般是由OKT-crop_max_roi工具生成。 一定是3D的nii.gz的格式
+data_pattern: demo_data/crop3d
+# 你选择的模型名称
+# | **模型系列** | **模型名称**                                                 |
+# | ------------ | ------------------------------------------------------------ |
+# | ResNet       | resnet10, resnet18, resnet34, resnet50, resnet101, resnet152, resnet200 |
+# | DenseNet     | DenseNet121, DenseNet201, DenseNet169, DenseNet264           |
+# | ShuffleNet   | ShuffleNet |
+# | VisionTransformer     | ViT, SimpleViT, CCT         |
+# | ZkeyAI | UNetClassification |   
+# 选择任意个你喜欢的模型，注意大小写，小写（resnet系列可以pretrained=True【medicalnet预训练参数】），大写的没有预训练。
+model_name: ShuffleNet
+# 这个不用动，模型存放的位置
+model_root: dl_models
+# 迭代次数，数值越大，一般训练集越好，非训练集先变好在变差，一般30-50
+epoch: 3
+# 你打算用那个模型汇总，一般情况调好的，不知道那个好怎么办 -> 挨个试
+dl_sel_model: ShuffleNet
+# 空的时候，使用的是测试集最高的那个epoch（Viz目录），非空的时候，可以自己指定
+dl_sel_epoch: 
+
+### ------------------------ 传统组学任务配置 ------------------------ ###
+# 特征提取的配置文件位置，一般是一样的, 加配置文件一般1000+特征
+extractor_settings:
+# 是否使用分形维度特征，ROI略大一些，超声没用~
+with_fd: False
+# 是否使用拓扑特征
+with_top: False
+# 是否增加海森矩阵特征
+with_hessian: False
+# 单因素cox的p值，作为筛选，=1的时候，不做单因素
+pvalue: 0.05
+
+### ------------------------ 生存任务的设置 ------------------------ ###
+summary_models: [Clinical, Radiomics, DL, Combined]
+# Time Dependent设置，跟你的duration单位相关，下面的例子是以月为单位
+time_settings:
+  3Years: 36
+  5Years: 60
+
+### ---------------------------- 基础设置 -------------------------- ###
+# 禁止展示视频教程
+DISABLE_VIDEO: True
+PAPER_TMP: DLRadSur
+
+### ---------------------------- ZkeyStyle -------------------------- ###
+figure.dpi: 300
+# 画布大小，一般也不用动
+figure.figsize: [10, 8]
+# 字体大小，
+font.size: 16
+# 显示精度，保留记为小数。
+display.precision: 3
+# 线宽，直线相关的，ROC，Lasso，MSE
+display.linewidth: 4
+# 线的类型，实线，虚线，点虚线。
+display.linestyle: ['-', ':', --, -.]
+# 目前支持的色系：
+# Accent, Accent_r, Blues, Blues_r, BrBG, BrBG_r, BuGn, BuGn_r, BuPu, BuPu_r, 
+# CMRmap, CMRmap_r, Dark2, Dark2_r, GnBu, GnBu_r, Greens, Greens_r, Greys, 
+# Greys_r, OrRd, OrRd_r, Oranges, Oranges_r, PRGn, PRGn_r, Paired, Paired_r, 
+# Pastel1, Pastel1_r, Pastel2, Pastel2_r, PiYG, PiYG_r, PuBu, PuBuGn, PuBuGn_r, PuBu_r, 
+# PuOr, PuOr_r, PuRd, PuRd_r, Purples, Purples_r, RdBu, RdBu_r, RdGy, RdGy_r, RdPu, 
+# RdPu_r, RdYlBu, RdYlBu_r, RdYlGn, RdYlGn_r, Reds, Reds_r, Set1, Set1_r, Set2, Set2_r, 
+# Set3, Set3_r, Spectral, Spectral_r, Wistia, Wistia_r, YlGn, YlGnBu, YlGnBu_r, YlGn_r, 
+# YlOrBr, YlOrBr_r, YlOrRd, YlOrRd_r, afmhot, afmhot_r, autumn, autumn_r, binary, binary_r, 
+# bone, bone_r, brg, brg_r, bwr, bwr_r, cividis, cividis_r, cool, cool_r, coolwarm, coolwarm_r, 
+# copper, copper_r, crest, crest_r, cubehelix, cubehelix_r, flag, flag_r, flare, flare_r, 
+# gist_earth, gist_earth_r, gist_gray, gist_gray_r, gist_heat, gist_heat_r, gist_ncar, 
+# gist_ncar_r, gist_rainbow, gist_rainbow_r, gist_stern, gist_stern_r, gist_yarg, gist_yarg_r, 
+# gnuplot, gnuplot2, gnuplot2_r, gnuplot_r, gray, gray_r, hot, hot_r, hsv, hsv_r, icefire, icefire_r, 
+# inferno, inferno_r, jet_r, magma, magma_r, mako, mako_r, nipy_spectral, nipy_spectral_r, 
+# ocean, ocean_r, pink, pink_r, plasma, plasma_r, prism, prism_r, rainbow, rainbow_r, rocket, 
+# rocket_r, seismic, seismic_r, spring, spring_r, summer, summer_r, tab10, tab10_r, tab20, tab20_r, 
+# tab20b, tab20b_r, tab20c, tab20c_r, terrain, terrain_r, twilight, twilight_r, twilight_shifted, 
+# twilight_shifted_r, viridis, viridis_r, vlag, vlag_r, winter, winter_r
+# 你也可以自己定义16进制的色彩图
+# display.colors: ['#1021F8', '#CE3E3A', '#60D830', '#1FE99C', '#E46424']
+display.colors: Set1

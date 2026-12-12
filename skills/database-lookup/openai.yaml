@@ -1,0 +1,4 @@
+interface:
+  display_name: 公共数据检索
+  short_description: 可复现地查询 14 个免 key 的公共数据库：天文、地震、晶体结构、ChEBI 化学实体、SEC 文件与经济统计
+  example_prompts: ["2026 年 9 月全球发生了几次 6 级以上地震？最大的在哪", "查一下金红石 TiO2 在 COD 里的晶胞参数和 CIF", "苹果公司最近三个财年的营收，按 SEC XBRL 数据给出"]

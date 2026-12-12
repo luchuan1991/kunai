@@ -1,0 +1,25 @@
+{
+  "id": "rad_segmentation",
+  "name": "Automatic Segmentation",
+  "task": "binary",
+  "recipe": "segmentation",
+  "centers": [],
+  "merged_from": [
+    "sol22"
+  ],
+  "parameters": {
+    "model": "2D U-Net per slice"
+  },
+  "desc": "Auto-delineation front-end that feeds any radiomics pipeline.",
+  "coverage": "partial",
+  "gaps": [
+    "sol22: 自动勾画需 torch 与训练数据"
+  ],
+  "original_steps": 5,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"rad_segmentation\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution rad_segmentation --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

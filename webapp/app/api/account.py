@@ -1,0 +1,382 @@
+"""账号相关 API：登录 / 注册 / 会话 / 邀请 / 计划申请 / 工单 / 管理员审核。
+
+本地版把「多用户」做全，是为了让明天上云时**前端一行不改**：
+数据访问全部经 ``accounts.py``，云端只需把那一个模块的后端换成 Postgres + RLS。
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+
+from .. import accounts
+from ..auth_dep import admin_guard, current_user, public_user
+
+router = APIRouter(prefix="/api/account", tags=["account"])
+
+COOKIE = "kunai_session"
+
+
+def _set_cookie(resp: Response, token: str) -> None:
+    resp.set_cookie(COOKIE, token, max_age=accounts.SESSION_TTL, httponly=True,
+                    samesite="lax", path="/")
+
+
+# ---------------------------------------------------------------------------
+# 一次性登录链接
+# ---------------------------------------------------------------------------
+# 用途只有一个：**在不能让用户在页面里手动敲密码的场合，把浏览器带进登录态**。
+# 典型场景是本机运维——服务刚重启、用户只想要"打开就能进"，而不是再输一遍口令。
+#
+# 设计约束（都不满足就别加这个口子）：
+#   * 票据由命令行生成（``python launch_server.py --login``），不是接口签发，
+#     所以拿不到它的人无法凭空换出会话；
+#   * 单次有效，用过立刻从文件里删掉；
+#   * 默认 300 秒过期，过期即失效；
+#   * 票据本身不是会话 token，泄露一个票据只能登录一次。
+# 这不是通用 SSO，别拿它当"免密入口"长期挂在外网。
+_SSO_TTL = 300
+
+
+def _sso_path():
+    from ..config import VAR_DIR
+    return VAR_DIR / "sso_tickets.json"
+
+
+def _sso_load() -> dict:
+    import json
+    p = _sso_path()
+    if not p.exists():
+        return {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8")) or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _sso_save(d: dict) -> None:
+    import json
+    p = _sso_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d), encoding="utf-8")
+
+
+@router.get("/sso", include_in_schema=False)
+def sso_login(code: str, next: str = "/", resp: Response = None):
+    """用一次性票据登录。GET /api/account/sso?code=xxx&next=/portal.html"""
+    import time
+
+    d = _sso_load()
+    rec = d.pop(code, None)
+    expired = {k: v for k, v in d.items() if float(v.get("exp", 0)) > time.time()}
+    _sso_save(expired)          # 顺手清掉过期的，不留垃圾
+    if not rec or float(rec.get("exp", 0)) <= time.time():
+        raise HTTPException(status_code=400, detail="登录票据无效或已过期")
+    uid = int(rec.get("uid") or 0)
+    user = accounts.get_user(uid)
+    if not user:
+        raise HTTPException(status_code=400, detail="账号不存在")
+    if user.get("status") != "active":
+        raise HTTPException(status_code=403, detail="账号已停用")
+    # next 只允许站内相对路径，防止被当成开放重定向跳去外部
+    dest = next if next.startswith("/") and not next.startswith("//") else "/"
+    from fastapi.responses import RedirectResponse
+
+    out = RedirectResponse(dest, status_code=302)
+    _set_cookie(out, accounts.issue_session(uid, "sso"))
+    return out
+
+
+class RegisterReq(BaseModel):
+    # 手机号与邮箱二选一（也可都填，后续两个都能登录）
+    phone: str = ""
+    email: str = ""
+    password: str
+    nickname: str = ""
+    invite: str = ""
+
+
+class LoginReq(BaseModel):
+    phone: str = ""          # 手机号或邮箱，二者填一
+    email: str = ""
+    password: str
+    device: str = ""
+
+
+class PasswordReq(BaseModel):
+    old: str
+    new: str
+
+
+class InviteReq(BaseModel):
+    source_tag: str = ""
+
+
+class ApplyReq(BaseModel):
+    kind: str = Field(description="pilot=领航者计划, academic=学术计划")
+    form: dict = Field(default_factory=dict)
+
+
+class TicketReq(BaseModel):
+    title: str
+    body: str = ""
+
+
+class ReviewReq(BaseModel):
+    decision: str
+    comment: str = ""
+    grant: int = 0
+
+
+@router.get("/signup-policy")
+def signup_policy():
+    """门户渲染登录框前先问一次注册策略。
+
+    关键字段 ``allow_self_signup``：为 False 时**门户不渲染注册标签页与表单**。
+    前端硬编码"注册"按钮会让人填完才被告知不能注册，白填一次。
+
+    额外返回 ``plans``：管理员建号时要选 plus/pro/max，前端不必再请求一次。
+    这里只给 code/name/额度摘要，不含价格与内部字段——它是公开接口。
+    """
+    from .. import accounts, signup_guard
+
+    plans = [{k: p.get(k) for k in ("code", "name", "tagline", "compute_monthly",
+                                    "gpu_hours", "model_calls", "parallel")}
+             for p in accounts.PLANS]
+    return {"ok": True, **signup_guard.status(), "plans": plans,
+            "free_tier": {k: accounts.FREE_TIER.get(k)
+                          for k in ("code", "name", "compute_monthly", "gpu_hours")}}
+
+
+@router.post("/register")
+def register(req: RegisterReq, resp: Response, request: Request):
+    """自助注册。默认**已关闭**，只剩管理员在后台建号这条路。
+
+    三层防线（按顺序）：
+    0. ``ADMIN_ONLY_SIGNUP`` 开启时直接 403 —— 连邀请码都不认
+    1. 邀请码：``KUNAI_OPEN_SIGNUP`` 未开启时必须带有效邀请码
+    2. 同 IP 频次：一小时 3 个、一天 6 个（脚本刷号的主要拦截面）
+    3. 账号层校验：手机号/邮箱唯一、密码长度 —— 在 accounts 里
+
+    ``request`` 用于取客户端 IP 做频次限制；FastAPI 会自动注入，
+    直接调用时需自行传入一个 Request 实例。
+    """
+    from .. import signup_guard
+    from starlette.requests import Request as _Req  # noqa: F401
+
+    ok, why = signup_guard.signup_allowed(req.invite)
+    if not ok:
+        # 关闭自助注册属于"功能性关闭"，用 403；带上 detail 让人知道该找谁
+        raise HTTPException(status_code=403, detail=why)
+
+    ip = ""
+    if request is not None:
+        try:
+            ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() \
+                or (request.client.host if request.client else "")
+        except Exception:      # noqa: BLE001
+            ip = ""
+    # 有邀请码时不限频：邀请码本身就是配额（一个码一个号）
+    if not (req.invite or "").strip() and ip:
+        deny = signup_guard.check_signup_rate(ip)
+        if deny:
+            raise HTTPException(status_code=429, detail=deny)
+
+    try:
+        user = accounts.create_user(req.phone, req.nickname, req.password, req.invite,
+                                    email=req.email)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if ip:
+        signup_guard.note_signup(ip)
+    token = accounts.issue_session(user["id"], "register")
+    _set_cookie(resp, token)
+    return {"ok": True, "token": token, "user": user}
+
+
+@router.post("/login")
+def login(req: LoginReq, resp: Response):
+    # 一个输入框两种身份：含 @ 按邮箱查，否则按手机号查。
+    # 这样前端不必让用户先选"用手机还是邮箱登录"——那一步纯属多余。
+    ident = (req.email or req.phone or "").strip()
+    if "@" in ident:
+        user = accounts.find_by_identity("email", ident)
+    else:
+        user = accounts.find_by_phone(ident) or accounts.find_by_identity("phone", ident)
+    if not user:
+        raise HTTPException(status_code=400, detail="账号或密码不正确")
+    from .. import accounts as A
+
+    with A._conn() as conn:  # noqa: SLF001 —— 同模块内的窄接口，避免再开一个查询函数
+        row = conn.execute("SELECT password_hash, salt, status FROM users WHERE id=?",
+                           (user["id"],)).fetchone()
+    if not row or not A.verify_password(req.password, row["salt"], row["password_hash"]):
+        raise HTTPException(status_code=400, detail="手机号或密码不正确")
+    if row["status"] != "active":
+        raise HTTPException(status_code=403, detail="账号已停用，请联系管理员")
+    token = accounts.issue_session(user["id"], req.device or "web")
+    _set_cookie(resp, token)
+    return {"ok": True, "token": token, "user": accounts.get_user(user["id"])}
+
+
+@router.post("/logout")
+def logout(resp: Response, token: str = "", user: dict = Depends(current_user)):
+    accounts.revoke_session(token or None)
+    resp.delete_cookie(COOKIE, path="/")
+    return {"ok": True}
+
+
+@router.post("/logout-all")
+def logout_all(resp: Response, user: dict = Depends(current_user)):
+    if not user["id"]:
+        raise HTTPException(status_code=401, detail="请先登录")
+    n = accounts.revoke_all(user["id"])
+    resp.delete_cookie(COOKIE, path="/")
+    return {"ok": True, "revoked": n}
+
+
+@router.get("/me")
+def me(user: dict = Depends(public_user)):
+    """登录态查询：**未登录也必须 200**，否则门户拿不到方案卡（见 auth_dep.public_user）。"""
+    logged = bool(user.get("id"))
+    plan = accounts.plan_by_code(user.get("plan") or "free") or accounts.PLANS[0]
+    return {"ok": True, "logged_in": logged, "user": user, "plan": plan,
+            "plans": accounts.PLANS,
+            "ledger": accounts.ledger(user["id"], 20) if logged else [],
+            "invites": accounts.list_invites(user["id"]) if logged else [],
+            "applications": (accounts.list_applications() if user.get("is_admin")
+                             else []) if logged else []}
+
+
+@router.post("/password")
+def change_password(req: PasswordReq, user: dict = Depends(current_user)):
+    if not user["id"]:
+        raise HTTPException(status_code=401, detail="请先登录")
+    from .. import accounts as A
+
+    with A._conn() as conn:  # noqa: SLF001
+        row = conn.execute("SELECT password_hash, salt FROM users WHERE id=?",
+                           (user["id"],)).fetchone()
+    if not row or not A.verify_password(req.old, row["salt"], row["password_hash"]):
+        raise HTTPException(status_code=400, detail="原密码不正确")
+    if len(req.new or "") < 6:
+        raise HTTPException(status_code=400, detail="新密码至少 6 位")
+    salt, pw = A.hash_password(req.new)
+    with A._conn() as conn:  # noqa: SLF001
+        conn.execute("UPDATE users SET password_hash=?, salt=? WHERE id=?",
+                     (pw, salt, user["id"]))
+        conn.commit()
+    return {"ok": True}
+
+
+@router.post("/invite")
+def create_invite(req: InviteReq, user: dict = Depends(current_user)):
+    if not user["id"]:
+        raise HTTPException(status_code=401, detail="请先登录")
+    inv = accounts.create_invite(user["id"], req.source_tag)
+    inv["link"] = f"/portal.html?invite={inv['code']}"
+    return {"ok": True, "invite": inv}
+
+
+@router.post("/apply")
+def apply_plan(req: ApplyReq, user: dict = Depends(current_user)):
+    """学术计划 / 领航者计划申请——**已下线**。
+
+    门户不再展示该入口，这里同时关掉后端，避免有人直接打接口提交申请，
+    让后台堆着一批前台根本没法查看的单子。
+
+    需要恢复时把下面两行注释去掉即可（``accounts.submit_application`` 与
+    数据表都还在，老数据不受影响）。
+    """
+    raise HTTPException(status_code=410,
+                        detail="学术计划申请已关闭，如需账号请联系管理员开通。")
+    # if not user["id"]:
+    #     raise HTTPException(status_code=401, detail="请先登录")
+    # try:
+    #     return {"ok": True, "application": accounts.submit_application(
+    #         user["id"], req.kind, req.form)}
+    # except ValueError as exc:
+    #     raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/ticket")
+def new_ticket(req: TicketReq, user: dict = Depends(current_user)):
+    if not user["id"]:
+        raise HTTPException(status_code=401, detail="请先登录")
+    return {"ok": True, "ticket": accounts.create_ticket(user["id"], req.title, req.body)}
+
+
+@router.get("/tickets")
+def my_tickets(user: dict = Depends(current_user)):
+    if not user["id"]:
+        raise HTTPException(status_code=401, detail="请先登录")
+    return {"ok": True, "tickets": accounts.list_tickets(user["id"])}
+
+
+# ---------------------------------------------------------------------------
+# 管理员
+# ---------------------------------------------------------------------------
+admin = APIRouter(prefix="/api/admin", tags=["admin"])
+
+
+@admin.get("/users")
+def admin_users(user: dict = Depends(admin_guard)):
+    return {"ok": True, "users": accounts.list_users()}
+
+
+@admin.post("/users/{user_id}/role")
+def admin_set_role(user_id: int, role: str, user: dict = Depends(admin_guard)):
+    if role not in ("user", "admin", "disabled"):
+        raise HTTPException(status_code=400, detail="role 只能是 user / admin / disabled")
+    return {"ok": True, "user": accounts.set_role(user_id, role)}
+
+
+@admin.get("/applications")
+def admin_applications(status: str | None = None, user: dict = Depends(admin_guard)):
+    return {"ok": True, "applications": accounts.list_applications(status)}
+
+
+@admin.post("/applications/{app_id}/review")
+def admin_review(app_id: int, req: ReviewReq, user: dict = Depends(admin_guard)):
+    try:
+        return {"ok": True, "result": accounts.review_application(
+            app_id, req.decision, user["id"], req.comment, req.grant)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@admin.post("/users/{user_id}/compute")
+def admin_grant(user_id: int, amount: int, note: str = "管理员发放",
+                user: dict = Depends(admin_guard)):
+    bal = accounts.add_compute(user_id, amount, "grant", note, f"admin:{user['id']}")
+    return {"ok": True, "compute": bal}
+
+
+class ResetPwdReq(BaseModel):
+    password: str = ""
+    generate: bool = False       # 为真时由服务端生成强口令并回传明文一次
+
+
+@admin.post("/users/{user_id}/password")
+def admin_reset_password(user_id: int, req: ResetPwdReq,
+                         user: dict = Depends(admin_guard)):
+    """管理员重置用户密码。
+
+    为什么要 ``generate`` 这个开关：给别人开账号时，管理员往往不想自己想密码。
+    服务端生成 12 位随机串、**在本次响应里回传一次明文**，管理员复制给对方即可。
+    库里只存 PBKDF2 哈希，明文不落盘、也不写日志——下次想再看只能再重置。
+    """
+    if req.generate or not (req.password or "").strip():
+        # 去掉容易看错的 0/O/1/l/I，手工抄写不出错
+        alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
+        import secrets as _secrets
+        pwd = "".join(_secrets.choice(alphabet) for _ in range(12))
+    else:
+        pwd = req.password.strip()
+    try:
+        rec = accounts.reset_password(user_id, pwd)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "user": rec, "password": pwd,
+            "last_login": accounts.last_login_hint(user_id),
+            "note": "该账号的已有登录会话已全部失效，需用新密码重新登录。"}

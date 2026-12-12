@@ -1,0 +1,4 @@
+interface:
+  display_name: 本地文献库检索
+  short_description: 在本地 .bib 文献库（含 Zotero 导出）中按主题、作者、年份与期刊检索，生成 LaTeX 或 Typst 引用片段
+  example_prompts: ["在我的 references.bib 里找 2024 年以后关于 Mamba 时序预测的论文，生成 \\cite 片段", "列出这个 Zotero 导出里 annotation 写了 CodeAvailable 的条目", "把匹配到的 5 篇原样导出成一个新的 .bib 文件"]

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "medtcm"
+version = "0.1.0"
+description = "中医领域包：HERB 属性库落地、中药统计、关联规则/聚类、思维导图、医案批量整理"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = ["tcm", "herb", "apriori", "clustering", "mindmap", "medical-case", "deidentify"]
+
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "networkx>=3.2",
+]
+
+[project.optional-dependencies]
+full = [
+    "scipy>=1.18",
+    "mlxtend>=0.23.0",
+]
+dev = ["pytest", "ruff", "black"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.hatch.build.targets.wheel]
+exclude = ["**/data", "**/outputs", "**/__pycache__", "**/*.pyc", "**/.ruff_cache"]

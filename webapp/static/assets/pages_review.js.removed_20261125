@@ -1,0 +1,159 @@
+/* 综述助手：秘塔 AI 搜索入口 + PICO 检索式生成 + 综述流程清单。
+ *
+ * 为什么不是一个 iframe
+ * --------------------
+ * metaso.cn 明确拒绝被第三方嵌入：
+ *   X-Frame-Options: sameorigin
+ *   Content-Security-Policy: frame-ancestors 'self' + 若干白名单域名
+ * 浏览器会直接显示「拒绝连接」，不是一个可以靠前端绕过的限制。
+ * 与其放一个必然空白的框，不如把入口做对：新窗口打开 + 把"检索前该想清楚的事"
+ * 留在站内（检索式、PICO、筛选标准），这样跳过去就能直接搜。
+ *
+ * 边界：秘塔在第三方站点，登录态与检索记录不经过本站；它生成的内容（含参考文献）
+ * 必须逐条回原文核对 —— AI 检索工具会给出看似合理但不存在的引文。
+ */
+'use strict';
+
+const REVIEW_TOOLS = [
+  {
+    name: '秘塔 AI 搜索', url: 'https://metaso.cn/',
+    desc: '中文长问题友好，答案带来源链接；首页可切「学术」模式聚焦论文。',
+    tip: '适合：开题前的领域地图、术语与关键词扩展、找综述型文章。',
+  },
+  {
+    name: 'SPIS 学术资源在线', hash: '#/literature',
+    desc: '站内已内嵌：期刊指南、元数据检索、开放全文与文献互助。',
+    tip: '适合：拿到 DOI/标题后找全文、查期刊分区、投稿选刊。',
+  },
+  {
+    name: 'PubMed', url: 'https://pubmed.ncbi.nlm.nih.gov/',
+    desc: '生物医学原始文献库，检索式语法稳定，适合做可复现的系统检索。',
+    tip: '适合：把 PICO 检索式落成可写进 Methods 的检索策略。',
+  },
+];
+
+const REVIEW_STEPS = [
+  ['拆题（PICO）', '把临床问题拆成人群、干预、对照、结局四段。拆不出来，说明问题还没收敛。'],
+  ['定检索式', '用同义词 + 布尔逻辑，先在 PubMed 试，记录命中数；命中数千条说明太宽，几十条说明太窄。'],
+  ['筛文献', '先标题摘要、后全文；排除理由要逐条记（PRISMA 流程图要用）。'],
+  ['提证据', '每篇提一张小表：设计、样本量、人群、结局、效应量与 CI、偏倚风险。'],
+  ['写骨架', '按「背景—方法—结果—讨论」列出一级标题与每段要点，再填内容。'],
+  ['核引文', '每条参考文献回原文核对作者、年份、卷期页码、DOI/PMID；AI 生成的引文必须逐条验真。'],
+];
+
+Pages.review = function (view) {
+  setTitle('综述助手', '<a href="#/">概览</a> / 综述助手');
+  view.onclick = null;
+
+  view.innerHTML = ''
+    + '<div class="card tight"><div class="row spread" style="gap:14px;align-items:flex-start">'
+    + '  <div style="min-width:0">'
+    + '    <b>写综述的三个外部入口</b>'
+    + '    <div class="sub" style="margin-top:4px">秘塔负责"把领域讲清楚"，SPIS 负责"拿到全文"，'
+    + 'PubMed 负责"检索可复现"。三者不重叠，别指望一个工具全包。</div>'
+    + '  </div>'
+    + '  <a class="btn primary" href="https://metaso.cn/" target="_blank" rel="noopener noreferrer">'
+    + '打开秘塔 AI 搜索 ↗</a>'
+    + '</div>'
+    + '<div class="note" style="margin-top:10px">秘塔禁止第三方页面内嵌（'
+    + '<span class="mono">X-Frame-Options: sameorigin</span>），所以这里只做入口跳转，'
+    + '不做假 iframe —— 内嵌会得到一片空白。</div></div>'
+
+    + '<div class="grid3">'
+    + REVIEW_TOOLS.map((t) => '<div class="card"><h2 style="margin:0 0 6px">' + esc(t.name) + '</h2>'
+      + '<div class="sub">' + esc(t.desc) + '</div>'
+      + '<div class="hint" style="margin-top:8px">' + esc(t.tip) + '</div>'
+      + '<div style="margin-top:10px">'
+      + (t.url ? '<a class="btn sm" href="' + t.url + '" target="_blank" rel="noopener noreferrer">新窗口打开 ↗</a>'
+        : '<a class="btn sm" href="' + t.hash + '">站内打开 →</a>')
+      + '</div></div>').join('')
+    + '</div>'
+
+    + '<div class="card"><div class="row spread"><h2 style="margin:0">PICO 检索式生成</h2>'
+    + '<span class="chip">生成后可复制到秘塔 / PubMed</span></div>'
+    + '<div class="sub" style="margin-top:4px">填四段，自动拼成带同义词的检索式。'
+    + '中文检索式给秘塔用，英文给 PubMed 用。</div>'
+    + '<div class="grid2" style="margin-top:12px">'
+    + picoField('P', '人群 / 疾病', '如：维持性血液透析患者')
+    + picoField('I', '干预 / 暴露', '如：动静脉内瘘狭窄')
+    + picoField('C', '对照（可空）', '如：常规护理')
+    + picoField('O', '结局', '如：通路失功')
+    + '</div>'
+    + '<div class="row" style="gap:10px;margin-top:12px">'
+    + '<button class="btn primary" id="pico-build">生成检索式</button>'
+    + '<span class="hint">同义词请用中文逗号或 / 分隔，例如：血液透析, 血透</span></div>'
+    + '<div id="pico-out" style="margin-top:12px"></div></div>'
+
+    + '<div class="card"><h2>从检索到初稿：六步</h2>'
+    + '<div class="steps-list">'
+    + REVIEW_STEPS.map((s, i) => '<div class="step-row"><i>' + (i + 1) + '</i>'
+      + '<div><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div></div>').join('')
+    + '</div>'
+    + '<div class="note warn" style="margin-top:12px"><b>AI 生成引文必须验真</b>'
+    + '<div class="sub" style="margin-top:4px">秘塔给出的参考文献里有真实的，也有"看起来很像真的"的。'
+    + '每一条都要能在 PubMed / DOI 解析里查到，否则不能进稿件。'
+    + '这条没有例外 —— 撤稿与学术不端认定里，编造引文是最常见的一条。</div></div></div>'
+
+    + '<div class="card tight"><div class="row spread">'
+    + '  <div class="sub">综述里的<b>合并效应量</b>不用手算：Meta 分析、森林图、漏斗图、网状 Meta 都在站内，'
+    + '能从检索结果表直接出图。</div>'
+    + '  <div class="row"><a class="btn sm" href="#/figures">科研作图</a>'
+    + '  <a class="btn sm" href="#/stats">临床统计</a></div></div></div>';
+
+  $('#pico-build').onclick = buildPico;
+};
+
+function picoField(key, label, ph) {
+  return '<div class="wfield"><label>' + key + ' · ' + esc(label) + '</label>'
+    + '<input type="text" id="pico-' + key + '" placeholder="' + esc(ph) + '"></div>';
+}
+
+/* 同义词拆分：中英文逗号、斜杠、分号都当分隔符。
+ * 拼检索式时每个同义词单独加引号再用 OR 连接，最后各段用 AND —— 这是
+ * PubMed 里最保守也最可解释的写法，写进 Methods 不需要额外解释。 */
+function _terms(raw) {
+  return String(raw || '').split(/[,，/;；]/).map((s) => s.trim()).filter(Boolean);
+}
+
+function buildPico() {
+  const out = $('#pico-out');
+  const P = _terms($('#pico-P').value);
+  const I = _terms($('#pico-I').value);
+  const C = _terms($('#pico-C').value);
+  const O = _terms($('#pico-O').value);
+  if (!P.length && !I.length) {
+    out.innerHTML = '<div class="note err">至少填「人群」或「干预」一段。</div>';
+    return;
+  }
+  const zhSeg = (arr) => arr.length > 1 ? '(' + arr.join(' OR ') + ')' : arr[0];
+  const zh = [P.length ? zhSeg(P) : '', I.length ? zhSeg(I) : '', C.length ? zhSeg(C) : '',
+    O.length ? zhSeg(O) : ''].filter(Boolean).join(' ');
+
+  // 英文：先按中文词照搬，提示用户换成 MeSH 主题词
+  const enSeg = (arr) => arr.length > 1 ? '(' + arr.map((x) => '"' + x + '"').join(' OR ') + ')' : '"' + arr[0] + '"';
+  const en = [P.length ? enSeg(P) : '', I.length ? enSeg(I) : '', C.length ? enSeg(C) : '',
+    O.length ? enSeg(O) : ''].filter(Boolean).join(' AND ');
+
+  out.innerHTML = ''
+    + '<div class="wfield"><label>中文检索式（给秘塔 / 知网）</label>'
+    + '<textarea id="pico-zh" rows="2" style="width:100%">' + esc(zh) + '</textarea>'
+    + '<div class="hint">秘塔支持长句，但关键词式更容易控制命中范围</div></div>'
+    + '<div class="wfield"><label>英文检索式（给 PubMed）</label>'
+    + '<textarea id="pico-en" rows="2" style="width:100%">' + esc(en) + '</textarea>'
+    + '<div class="hint">这是按字面词拼的初版。正式检索请到 PubMed 的 MeSH 词表换成主题词'
+    + '（如 "Renal Dialysis"[Mesh]），并加上 [tiab] 限定</div></div>'
+    + '<div class="row" style="gap:8px">'
+    + '<button class="btn sm" id="pico-copy-zh">复制中文</button>'
+    + '<button class="btn sm" id="pico-copy-en">复制英文</button>'
+    + '<a class="btn sm ghost" href="https://pubmed.ncbi.nlm.nih.gov/" target="_blank" rel="noopener noreferrer">去 PubMed 试检索 ↗</a>'
+    + '</div>';
+
+  const copy = (id) => {
+    const txt = $('#' + id).value;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(txt).then(() => toast('已复制')).catch(() => toast('复制失败', true));
+    } else { toast('当前浏览器不支持剪贴板', true); }
+  };
+  $('#pico-copy-zh').onclick = () => copy('pico-zh');
+  $('#pico-copy-en').onclick = () => copy('pico-en');
+}

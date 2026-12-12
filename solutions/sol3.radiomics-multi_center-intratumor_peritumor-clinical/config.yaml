@@ -1,0 +1,30 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+# 你自己的影像数据【目录】
+radio_dir: E:/kunai/data/imaging/CT
+# 带有group分组的label文件位置
+label_file: E:/kunai/data/imaging/CT/label_multicenter.csv
+# 瘤内的Mask中的ID
+intra_mask_id: 1
+# 瘤周的Mask中的ID
+peri_mask_id: 2
+extractor_settings: custom_settings\exampleCT.yaml
+task_column: label
+dataset_column: group
+# 临床数据位置，不要有label和group信息
+clinic_file: E:/kunai/data/clinical/clinical.csv
+# 使用MRMR模型筛选特征, 不输入数据的时候，不使用mRMR，默认不使用
+mrmr_sel_feature_num: 
+# 汇总的模型
+compare_model: [Clinic, INTRA, PERI, ALL]
+# 汇总的模型
+summary_model: [Clinic, ALL]
+# 筛选的模型
+sel_model: LR
+font.size: 12
+# 是否显示视频
+DISABLE_VIDEO: True

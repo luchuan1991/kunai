@@ -1,0 +1,7117 @@
+{
+ "generated_from": {
+  "comp": "D:\\OnekeyPlatform\\onekey_comp",
+  "web": "D:\\OnekeyPlatform\\onekey_web"
+ },
+ "summary": {
+  "component_notebooks": 96,
+  "component_groups": 10,
+  "solutions": 41,
+  "solution_steps": 421,
+  "symbols": 108,
+  "web_endpoints": 29,
+  "web_encrypted_py": 98,
+  "web_plain_py": 1
+ },
+ "components": {
+  "comp0. MIET（医学图像处理）": {
+   "notebooks": [
+    {
+     "file": "Module0. OnekeySeg.ipynb",
+     "title": "",
+     "code_cells": 4,
+     "show": [
+      "OnekeySeg"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "mietb.segmentation.SegmentationTools:onekey_seg"
+     ]
+    },
+    {
+     "file": "Module1. 超分辨率采样.ipynb",
+     "title": "README",
+     "code_cells": 4,
+     "show": [
+      "OnekeyComp-超分重建"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.ct",
+      "mietb.super_resolution.eval_super_res_reconstruction:inference",
+      "mietb.super_resolution.eval_super_res_reconstruction:init",
+      "onekey_algo:OnekeyDS",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "Module2. CNN-Patch2Predict.ipynb",
+     "title": "Onekey CNN based Patch Recognition",
+     "code_cells": 3,
+     "show": [
+      "CNN-patch2predict"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "mietb.patch_preprocess:patch2predict"
+     ]
+    },
+    {
+     "file": "Module3. FullLungSegmentation.ipynb",
+     "title": "Onekey lung segmentation algorithm for 3D CT images",
+     "code_cells": 3,
+     "show": [
+      "Module3-全肺分割"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "mietb.segmentation.FullLungSegmentation:seg_full_lung"
+     ]
+    },
+    {
+     "file": "Module4. USSegNet.ipynb",
+     "title": "DeepLabv3-based Ultrasound ROI Segmentation",
+     "code_cells": 3,
+     "show": [
+      "超声自动勾画"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "mietb.segmentation.USSegNet:us_seg"
+     ]
+    },
+    {
+     "file": "Module5. 腹部区域SegNet.ipynb",
+     "title": "AbdominalCT ROI Segmentation",
+     "code_cells": 3,
+     "show": [
+      "腹部成分分割"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "mietb.segmentation.AbdominalCTSeg:abdominal_seg"
+     ]
+    },
+    {
+     "file": "Module6. 牙齿分割.ipynb",
+     "title": "Dental ROI Segmentation",
+     "code_cells": 3,
+     "show": [
+      "牙齿分割"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "mietb.segmentation.ins:dental_seg15"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [
+    "config.yaml"
+   ],
+   "bat": [
+    "点我运行.bat"
+   ]
+  },
+  "comp1-传统组学": {
+   "notebooks": [
+    {
+     "file": "Comp1-1传统组学特征抽取.ipynb",
+     "title": "Comp1-1传统组学特征提取",
+     "code_cells": 15,
+     "show": [
+      "传统组学任务|特征提取"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.ct",
+      "components.Radiology:ConventionalRadiomics",
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "Comp1.Lasso-Cox生存分析-多中心.ipynb",
+     "title": "Comp1-传统组学",
+     "code_cells": 21,
+     "show": [
+      "传统组学任务",
+      "传统组学任务|数据检验",
+      "传统组学任务|特征提取",
+      "传统组学任务|相关系数"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.ct",
+      "components.Radiology:ConventionalRadiomics",
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "components.survival:get_x_y_survival",
+      "components.survival:lasso_cox_cv",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "onekey_algo:get_param_in_cwd",
+      "utils.gs_params:construct_param_grid",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp1传统组学任务-ICC以及多中心.ipynb",
+     "title": "Comp1-传统组学",
+     "code_cells": 40,
+     "show": [
+      "传统组学任务",
+      "传统组学任务|数据检验",
+      "传统组学任务|特征提取",
+      "传统组学任务|相关系数",
+      "传统组学任务|特征筛选"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.ct",
+      "components.Radiology:ConventionalRadiomics",
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "components.comp1:analysis_features",
+      "components.comp1:draw_matrix",
+      "components.comp1:icc_filter_features",
+      "components.comp1:normalize_df",
+      "components.comp1:plot_DCA",
+      "components.comp1:plot_feature_importance",
+      "components.comp1:plot_learning_curve",
+      "components.comp1:select_feature",
+      "components.comp1:smote_resample",
+      "components.delong:calc_95_CI",
+      "components.metrics:analysis_pred_binary",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp1传统组学任务-回归.ipynb",
+     "title": "Comp1-传统组学",
+     "code_cells": 35,
+     "show": [
+      "传统组学任务",
+      "传统组学任务|数据检验",
+      "传统组学任务|特征提取",
+      "传统组学任务|相关系数",
+      "传统组学任务|特征筛选"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.ct",
+      "components.Radiology:ConventionalRadiomics",
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "components.delong:calc_95_CI",
+      "components.metrics:calc_sens_spec",
+      "components.stats:clinic_stats",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp1传统组学任务-多中心-多分类.ipynb",
+     "title": "Comp1-传统组学",
+     "code_cells": 38,
+     "show": [
+      "传统组学任务",
+      "传统组学任务|数据检验",
+      "传统组学任务|特征提取",
+      "传统组学任务|相关系数",
+      "传统组学任务|特征筛选"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.ct",
+      "components.Radiology:ConventionalRadiomics",
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "components.comp1:analysis_features",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "components.delong:calc_95_CI",
+      "components.metrics:calc_sens_spec",
+      "components.stats:clinic_stats",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp1传统组学任务-多分类.ipynb",
+     "title": "Comp1-传统组学",
+     "code_cells": 38,
+     "show": [
+      "传统组学任务",
+      "传统组学任务|数据检验",
+      "传统组学任务|特征提取",
+      "传统组学任务|相关系数",
+      "传统组学任务|特征筛选"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.ct",
+      "components.Radiology:ConventionalRadiomics",
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "components.comp1:analysis_features",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "components.delong:calc_95_CI",
+      "components.metrics:calc_sens_spec",
+      "components.stats:clinic_stats",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp1传统组学任务.ipynb",
+     "title": "Comp1-传统组学",
+     "code_cells": 41,
+     "show": [
+      "传统组学任务",
+      "传统组学任务|数据检验",
+      "传统组学任务|特征提取",
+      "传统组学任务|相关系数",
+      "传统组学任务|特征筛选"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.ct",
+      "components.Radiology:ConventionalRadiomics",
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "components.comp1:analysis_features",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:plot_DCA",
+      "components.comp1:plot_feature_importance",
+      "components.comp1:plot_learning_curve",
+      "components.comp1:select_feature",
+      "components.comp1:smote_resample",
+      "components.delong:calc_95_CI",
+      "components.metrics:analysis_pred_binary",
+      "components.stats:clinic_stats",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [
+    "config.yaml"
+   ],
+   "bat": [
+    "点我运行.bat"
+   ]
+  },
+  "comp10-OnekeyInnovation": {
+   "notebooks": [
+    {
+     "file": "---------------》 视频教程 《---------------.ipynb",
+     "title": "OnekeyNet完全体",
+     "code_cells": 4,
+     "show": [
+      "OnekeyNet-v1",
+      "OnekeyNet-Ultra",
+      "OnekeyNet-Ultra++",
+      "一个通道融合引发的脑洞"
+     ],
+     "symbols": [
+      "Manager:onekey_show"
+     ]
+    },
+    {
+     "file": "GNN v0.1.ipynb",
+     "title": "生境图生成与 GAT–GIN–GIN 二分类",
+     "code_cells": 17,
+     "show": [],
+     "symbols": []
+    },
+    {
+     "file": "OnekeyNet.ipynb",
+     "title": "支持的模型名称",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "structure_dnn.run_structure_OnekeyNet:main"
+     ]
+    },
+    {
+     "file": "OnekeyNetUltra-自定义encoder.ipynb",
+     "title": "支持的模型名称",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "end2end.run_OnekeyNet:main"
+     ]
+    },
+    {
+     "file": "OnekeyNetUltra.ipynb",
+     "title": "支持的模型名称",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "end2end.run_OnekeyNet:main"
+     ]
+    },
+    {
+     "file": "Stable Diffusion V0.1.ipynb",
+     "title": "Diffusion Models for Implicit Image Segmentation Ensembles<br>",
+     "code_cells": 16,
+     "show": [],
+     "symbols": [
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "评估OnekeyNetUltra.ipynb",
+     "title": "",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "components.comp1:draw_calibration",
+      "components.comp1:draw_roc_per_class",
+      "components.comp1:plot_DCA",
+      "components.metrics:analysis_pred_binary",
+      "components.metrics:calc_value_95ci",
+      "components:*",
+      "onekey_algo:get_param_in_cwd",
+      "utils:print_join_info"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [],
+   "bat": [
+    "点我运行.bat"
+   ]
+  },
+  "comp2-结构化数据": {
+   "notebooks": [
+    {
+     "file": "---------------》 视频教程 《---------------.ipynb",
+     "title": "Comp2-结构化数据建模",
+     "code_cells": 2,
+     "show": [
+      "Comp2-结构化数据建模",
+      "OnekeyNet-v1"
+     ],
+     "symbols": [
+      "Manager:onekey_show"
+     ]
+    },
+    {
+     "file": "Comp2-结构化数据-二分类.ipynb",
+     "title": "Comp2 结构化数据",
+     "code_cells": 30,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.ct",
+      "OnekeyDS.ct_features",
+      "components.comp1:analysis_features",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:plot_DCA",
+      "components.comp1:plot_feature_importance",
+      "components.comp1:plot_learning_curve",
+      "components.comp1:select_feature",
+      "components.comp1:smote_resample",
+      "components.delong:calc_95_CI",
+      "components.metrics:analysis_pred_binary",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp2-结构化数据-回归.ipynb",
+     "title": "Comp2 结构化数据",
+     "code_cells": 24,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.ct",
+      "OnekeyDS.ct_features",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "components.delong:calc_95_CI",
+      "components.metrics:calc_sens_spec",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp2-结构化数据-多中心-多分类.ipynb",
+     "title": "Comp2 结构化数据",
+     "code_cells": 26,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.ct",
+      "OnekeyDS.ct_features",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "components.delong:calc_95_CI",
+      "components.metrics:calc_sens_spec",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp2-结构化数据-多中心二分类.ipynb",
+     "title": "Comp2 结构化数据",
+     "code_cells": 29,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.ct",
+      "OnekeyDS.ct_features",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:plot_DCA",
+      "components.comp1:plot_feature_importance",
+      "components.comp1:plot_learning_curve",
+      "components.comp1:select_feature",
+      "components.comp1:smote_resample",
+      "components.delong:calc_95_CI",
+      "components.metrics:analysis_pred_binary",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp2-结构化数据-多分类.ipynb",
+     "title": "Comp2 结构化数据",
+     "code_cells": 26,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.ct",
+      "OnekeyDS.ct_features",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "components.delong:calc_95_CI",
+      "components.metrics:calc_sens_spec",
+      "components:*",
+      "onekey_algo:OnekeyDS",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "Comp2.1 量表分析.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "code_cells": 25,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.grade",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:plot_DCA",
+      "components.comp1:select_feature",
+      "components.delong:calc_95_CI",
+      "components.metrics:calc_sens_spec",
+      "components:*",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "Comp2.2 生存率分析.ipynb",
+     "title": "Comp2-2 临床类型数据",
+     "code_cells": 19,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.phy_bio",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:plot_DCA",
+      "components.comp1:select_feature",
+      "components.delong:calc_95_CI",
+      "components.metrics:analysis_pred_binary",
+      "components:*",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "OnekeyNet.ipynb",
+     "title": "支持的模型名称",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "structure_dnn.run_structure_OnekeyNet:main"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [],
+   "bat": [
+    "点我运行.bat"
+   ]
+  },
+  "comp3-融合": {
+   "notebooks": [
+    {
+     "file": "---------------》 视频教程 《---------------.ipynb",
+     "title": "特征前后融合",
+     "code_cells": 2,
+     "show": [
+      "Comp3-前后融合",
+      "Comp3-Transformer-MIL"
+     ],
+     "symbols": [
+      "Manager:onekey_show"
+     ]
+    },
+    {
+     "file": "Module1. Transformer融合.ipynb",
+     "title": "What",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "fusion.MultiTransformer.run_model:train_categorical_model"
+     ]
+    },
+    {
+     "file": "Module2. 特征前融合.ipynb",
+     "title": "指定特征文件",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "components.comp1:merge_results",
+      "components.comp1:normalize_df",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "Module3. Ensemble.ipynb",
+     "title": "指定特征文件",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "components.comp1:merge_results",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "Module4. 多实例学习特征聚合.ipynb",
+     "title": "Key2",
+     "code_cells": 4,
+     "show": [],
+     "symbols": [
+      "utils:key2"
+     ]
+    },
+    {
+     "file": "Comp3-1组学(模态)融合 - 前融合.ipynb",
+     "title": "Comp3-1组学(模态)融合 - 前融合",
+     "code_cells": 21,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.Metabonomics",
+      "OnekeyDS.ct",
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "components:*",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "Comp3-2组学(模态)融合 - Ensemble后融合.ipynb",
+     "title": "Comp3-3组学(模态)融合 - Ensemble后融合",
+     "code_cells": 20,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.grade",
+      "components.comp1:draw_matrix",
+      "components.comp1:normalize_df",
+      "components.comp1:select_feature",
+      "components.metrics:analysis_pred_binary",
+      "components:*",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "Comp3-3组学(模态)融合 - Stacking后融合.ipynb",
+     "title": "Comp3-2组学(模态)融合 - Stacking后融合",
+     "code_cells": 10,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.grade",
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "components.comp1:*",
+      "components:*",
+      "onekey_algo:OnekeyDS"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [],
+   "bat": [
+    "点我运行.bat"
+   ]
+  },
+  "comp4-What（分类识别）": {
+   "notebooks": [
+    {
+     "file": "How-回归2.5D MultiChannel.ipynb",
+     "title": "支持的模型名称",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "onekey_algo:get_param_in_cwd",
+      "regression.run_regression:main"
+     ]
+    },
+    {
+     "file": "How-回归2D.ipynb",
+     "title": "支持的模型名称",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "onekey_algo:get_param_in_cwd",
+      "regression.run_regression:main"
+     ]
+    },
+    {
+     "file": "How-回归任务评估.ipynb",
+     "title": "",
+     "code_cells": 3,
+     "show": [],
+     "symbols": []
+    },
+    {
+     "file": "How-生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "components.comp2:split_dataset4sol",
+      "onekey_algo:OnekeyDS",
+      "onekey_algo:get_param_in_cwd",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "key2.ipynb",
+     "title": "Key2",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "utils:key2"
+     ]
+    },
+    {
+     "file": "MultiChannel-3D.ipynb",
+     "title": "What",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "classification3d.run_classification3d:main",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "MultiChannel-3D特征提取.ipynb",
+     "title": "获取待提取特征的文件",
+     "code_cells": 7,
+     "show": [],
+     "symbols": [
+      "components.comp1:compress_df_feature",
+      "components.comp2:extract3d",
+      "components.comp2:init_from_onekey3d",
+      "components.comp2:print_feature_hook",
+      "components.comp2:reg_hook_on_module",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "MultiChannel-概览.ipynb",
+     "title": "支持的模型名称",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "classification.run_classification:main",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "MultiChannel-模型可视化.ipynb",
+     "title": "打印可视化界面",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "components.comp2:extract",
+      "components.comp2:init_from_model",
+      "components.comp2:init_from_onekey",
+      "components.comp2:show_cam_on_image",
+      "datasets.image_loader:default_loader",
+      "onekey_algo:get_param_in_cwd",
+      "utils.MultiProcess:MultiProcess"
+     ]
+    },
+    {
+     "file": "MultiChannel-特征提取.ipynb",
+     "title": "获取待提取特征的文件",
+     "code_cells": 6,
+     "show": [],
+     "symbols": [
+      "components.comp1:compress_df_feature",
+      "components.comp2:\\",
+      "components.comp2:extract",
+      "components.comp2:print_feature_hook",
+      "components.comp2:reg_hook_on_module",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "What-All-多分类效能.ipynb",
+     "title": "",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "components.comp1:draw_roc",
+      "components:*",
+      "components:metrics",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "What-All-效能评估.ipynb",
+     "title": "Metrics",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "components.comp1:draw_roc",
+      "components.comp1:normalize_df",
+      "components:metrics",
+      "onekey_algo:get_param_in_cwd",
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "What-概览.ipynb",
+     "title": "What",
+     "code_cells": 9,
+     "show": [
+      "What概览",
+      "labelme-what2d",
+      "What概览|数据转化",
+      "What概览|List",
+      "What概览|Folder"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "classification.run_classification:main",
+      "scripts.core:clf_covert2rec"
+     ]
+    },
+    {
+     "file": "What-模型可视化.ipynb",
+     "title": "What可视化",
+     "code_cells": 6,
+     "show": [
+      "What模型可视化"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components.comp2:extract",
+      "components.comp2:init_from_model",
+      "components.comp2:init_from_onekey",
+      "components.comp2:show_cam_on_image",
+      "datasets.image_loader:default_loader"
+     ]
+    },
+    {
+     "file": "What-特征提取.ipynb",
+     "title": "深度学习特征",
+     "code_cells": 14,
+     "show": [
+      "深度学习特征提取",
+      "OKT-crop_max_roi",
+      "OKT-convet2jpg",
+      "深度学习特征提取|获取数据",
+      "深度学习特征提取|确定模型和特征",
+      "深度学习特征提取|提取特征",
+      "深度学习特征提取|特征读取",
+      "深度学习特征提取|Onekey迁移学习"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components.comp1:compress_df_feature",
+      "components.comp2:\\",
+      "components.comp2:extract",
+      "components.comp2:print_feature_hook",
+      "components.comp2:reg_hook_on_module"
+     ]
+    },
+    {
+     "file": "What3D-概览.ipynb",
+     "title": "What3D",
+     "code_cells": 3,
+     "show": [
+      "What3D概览"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "classification3d.run_classification3d:main"
+     ]
+    },
+    {
+     "file": "What3D-模型可视化.ipynb",
+     "title": "What3D可视化",
+     "code_cells": 4,
+     "show": [],
+     "symbols": [
+      "components.comp2:extract",
+      "components.comp2:init_from_onekey3d",
+      "components.comp2:show_cam_on_image",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "What3D-特征提取.ipynb",
+     "title": "深度学习特征",
+     "code_cells": 8,
+     "show": [
+      "OKT-convert2nii",
+      "深度学习特征提取|特征读取"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components.comp1:compress_df_feature",
+      "components.comp2:extract3d",
+      "components.comp2:init_from_onekey3d",
+      "components.comp2:print_feature_hook",
+      "components.comp2:reg_hook_on_module",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "What批量inference.ipynb",
+     "title": "批量预测",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "classification.eval_classification:inference",
+      "classification.eval_classification:init"
+     ]
+    },
+    {
+     "file": "生成CV数据-List模式.ipynb",
+     "title": "拆分数据集",
+     "code_cells": 4,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.ct",
+      "components.comp2:split_dataset",
+      "onekey_algo:OnekeyDS"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [
+    "config.yaml"
+   ],
+   "bat": [
+    "点我运行.bat"
+   ]
+  },
+  "comp5-自动识别（Which，Where）": {
+   "notebooks": [
+    {
+     "file": "Where概览.ipynb",
+     "title": "Where",
+     "code_cells": 4,
+     "show": [],
+     "symbols": [
+      "detection.eval_detection:inference",
+      "detection.eval_detection:init",
+      "detection.run_detection:main",
+      "scripts.core:obj_convert2voc"
+     ]
+    },
+    {
+     "file": "Which3D-MedicalNet.ipynb",
+     "title": "What",
+     "code_cells": 6,
+     "show": [],
+     "symbols": [
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "components.Radiology:get_image_mask_from_dir",
+      "segmentation3D.transfer_learning.eval_3dsegmentation:main",
+      "segmentation3D.transfer_learning.run_3dsegmentation:main"
+     ]
+    },
+    {
+     "file": "Which3D-概览.ipynb",
+     "title": "Which3D",
+     "code_cells": 4,
+     "show": [
+      "Which3D概览"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.ct",
+      "onekey_algo:OnekeyDS",
+      "segmentation3D.modelzoo.eval_3dsegmentation:inference",
+      "segmentation3D.modelzoo.eval_3dsegmentation:init",
+      "segmentation3D.modelzoo.run_3dsegmentation:main"
+     ]
+    },
+    {
+     "file": "Which3D-源码模式.ipynb",
+     "title": "Which3D-源码",
+     "code_cells": 16,
+     "show": [],
+     "symbols": [
+      "components.Radiology:diagnose_3d_image_mask_settings",
+      "onekey_algo:OnekeyDS",
+      "segmentation3D.modelzoo.eval_3dsegmentation:inference",
+      "segmentation3D.modelzoo.eval_3dsegmentation:init"
+     ]
+    },
+    {
+     "file": "Which概览 - ImageMask模式.ipynb",
+     "title": "Which",
+     "code_cells": 7,
+     "show": [
+      "Which概览",
+      "Which概览|模型训练",
+      "Which概览|训练可视化",
+      "Which概览|批量预测"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "onekey_algo:get_param_in_cwd",
+      "segmentation.eval_segmentation:inference",
+      "segmentation.eval_segmentation:init",
+      "segmentation.run_segmentation:main"
+     ]
+    },
+    {
+     "file": "Which概览.ipynb",
+     "title": "Which",
+     "code_cells": 10,
+     "show": [
+      "Which概览",
+      "labelme-which2d",
+      "Which概览|数据转化",
+      "Which概览|模型训练",
+      "Which概览|训练可视化",
+      "Which概览|批量预测"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "scripts.core:seg_covert2voc",
+      "segmentation.eval_segmentation:inference",
+      "segmentation.eval_segmentation:init",
+      "segmentation.run_segmentation:main"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [
+    "config.yaml"
+   ],
+   "bat": [
+    "点我运行.bat"
+   ]
+  },
+  "comp6-可解释性": {
+   "notebooks": [
+    {
+     "file": "Transformer SHAP可解释性.ipynb",
+     "title": "",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "viz.transformer_shap:shap_viz"
+     ]
+    },
+    {
+     "file": "列线图-Nomogram.ipynb",
+     "title": "Nomogram",
+     "code_cells": 7,
+     "show": [
+      "列线图",
+      "列线图|nomogram",
+      "列线图|nomogram-risk"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components:nomogram",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "机器学习-SHAP value.ipynb",
+     "title": "模型全部样本的SHAP分布",
+     "code_cells": 5,
+     "show": [
+      "模型可解释性-SHAP"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "viz.shap_clf:get_explainer",
+      "viz.shap_clf:get_shap_value"
+     ]
+    },
+    {
+     "file": "机器学习-特征重要性及公式.ipynb",
+     "title": "提供高级模型的可解释性",
+     "code_cells": 4,
+     "show": [
+      "模型可解释性-SHAP"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components.comp1:plot_feature_importance",
+      "onekey_algo:get_param_in_cwd",
+      "onekey_algo:init_CN"
+     ]
+    },
+    {
+     "file": "深度学习-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "code_cells": 5,
+     "show": [
+      "模型可解释性-SHAP"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components.comp2:extract",
+      "components.comp2:init_from_model",
+      "components.comp2:init_from_onekey",
+      "components.comp2:show_cam_on_image",
+      "datasets.image_loader:default_loader",
+      "onekey_algo:get_param_in_cwd",
+      "utils.MultiProcess:MultiProcess"
+     ]
+    },
+    {
+     "file": "生境、病理特征-降维可视化.ipynb",
+     "title": "PCA降维，聚类可视化",
+     "code_cells": 9,
+     "show": [
+      "模型可解释性-SHAP",
+      "OKT-gen_feature_cluster",
+      "OKT-gen_probably_map"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components.comp1:analysis_features",
+      "components.comp1:draw_matrix",
+      "components.habitat:habitat_viz",
+      "components.habitat:habitat_viz2D"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [],
+   "bat": [
+    "点我运行.bat"
+   ]
+  },
+  "comp7-Survival": {
+   "notebooks": [
+    {
+     "file": "Sur-结构化数据-概览.ipynb",
+     "title": "支持的模型名称",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "structure_dnn.run_structure_survival:main"
+     ]
+    },
+    {
+     "file": "Sur2D-概览.ipynb",
+     "title": "What",
+     "code_cells": 3,
+     "show": [
+      "CNN+Cox"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "survival.run_survival:main"
+     ]
+    },
+    {
+     "file": "Sur2D-模型可视化.ipynb",
+     "title": "What可视化",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "components.comp2:extract",
+      "components.comp2:init_from_model",
+      "components.comp2:init_from_onekey",
+      "components.comp2:show_cam_on_image",
+      "components.comp2:target_layer_mapping",
+      "datasets.image_loader:default_loader",
+      "onekey_algo:get_param_in_cwd",
+      "utils.MultiProcess:MultiProcess"
+     ]
+    },
+    {
+     "file": "Sur2D-特征提取.ipynb",
+     "title": "深度学习特征",
+     "code_cells": 6,
+     "show": [],
+     "symbols": [
+      "components.comp1:compress_df_feature",
+      "components.comp2:\\",
+      "components.comp2:extract",
+      "components.comp2:print_feature_hook",
+      "components.comp2:reg_hook_on_module"
+     ]
+    },
+    {
+     "file": "Sur3D-概览.ipynb",
+     "title": "What",
+     "code_cells": 3,
+     "show": [
+      "3DCNN+Cox"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "survival3d.run_survival3d:main"
+     ]
+    },
+    {
+     "file": "Sur3D-特征提取.ipynb",
+     "title": "深度学习特征",
+     "code_cells": 6,
+     "show": [],
+     "symbols": [
+      "components.comp1:compress_df_feature",
+      "components.comp2:\\",
+      "components.comp2:extract3d",
+      "components.comp2:print_feature_hook",
+      "components.comp2:reg_hook_on_module"
+     ]
+    },
+    {
+     "file": "列线图-Nomogram.ipynb",
+     "title": "Nomogram",
+     "code_cells": 7,
+     "show": [
+      "列线图",
+      "列线图|nomogram",
+      "列线图|nomogram-risk"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "OnekeyDS.survival",
+      "components:nomogram",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "生存分析-KaplanMeier.ipynb",
+     "title": "生存分析",
+     "code_cells": 9,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.survival",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "生存分析-指标汇总.ipynb",
+     "title": "汇总训练集",
+     "code_cells": 21,
+     "show": [],
+     "symbols": [
+      "components.comp1:draw_calibration",
+      "components.comp1:plot_DCA",
+      "components.delong:delong_roc_test",
+      "components.metrics:analysis_pred_binary",
+      "components:*",
+      "components:nomogram",
+      "components:stats",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "生存回归-COX.ipynb",
+     "title": "Cox生存分析",
+     "code_cells": 5,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.survival",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "生存汇总-Cox-KM-Nomo.ipynb",
+     "title": "Cox生存分析",
+     "code_cells": 7,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.survival",
+      "components:nomogram",
+      "onekey_algo:OnekeyDS"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [],
+   "bat": [
+    "点我运行.bat"
+   ]
+  },
+  "comp8-Modules": {
+   "notebooks": [
+    {
+     "file": "Combat批次矫正.ipynb",
+     "title": "单独的模块自己筛选",
+     "code_cells": 3,
+     "show": [
+      "Combat"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "HumanBoost.ipynb",
+     "title": "对比AI辅助之后人工提升",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "components.comp1:human_boost"
+     ]
+    },
+    {
+     "file": "ICC特征筛选.ipynb",
+     "title": "ICC模块",
+     "code_cells": 5,
+     "show": [
+      "ICC"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components.comp1:icc_filter_features"
+     ]
+    },
+    {
+     "file": "Metrics.ipynb",
+     "title": "Metrics",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "components:metrics"
+     ]
+    },
+    {
+     "file": "OnekeyStyle预览.ipynb",
+     "title": "OnekeyStyle预览",
+     "code_cells": 7,
+     "show": [],
+     "symbols": [
+      "components.comp1:draw_calibration",
+      "components.comp1:draw_matrix",
+      "components.comp1:draw_roc",
+      "components.comp1:get_colors_from_config",
+      "components.comp1:plot_DCA",
+      "components.delong:delong_roc_test",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "交叉验证AUC.ipynb",
+     "title": "",
+     "code_cells": 2,
+     "show": [],
+     "symbols": [
+      "components.comp1:plot_cv_roc_from_files",
+      "onekey_algo:init_CN"
+     ]
+    },
+    {
+     "file": "人机对比.ipynb",
+     "title": "人机对比",
+     "code_cells": 14,
+     "show": [
+      "人机对比"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components.comp1:draw_matrix",
+      "components.delong:delong_roc_test",
+      "components.metrics:analysis_pred_binary",
+      "components:*",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "单_多因素回归.ipynb",
+     "title": "单因素多因素回归",
+     "code_cells": 4,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.survival",
+      "components.comp1:plot_HR",
+      "components.comp1:variable_analysis",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "多Instance深度学习文件生成.ipynb",
+     "title": "多Instance深度学习文件生成",
+     "code_cells": 4,
+     "show": [],
+     "symbols": [
+      "utils:print_join_info"
+     ]
+    },
+    {
+     "file": "多分类指标转化One vs Others.ipynb",
+     "title": "训练集-Nomogram",
+     "code_cells": 4,
+     "show": [],
+     "symbols": [
+      "components.comp1:draw_calibration",
+      "components.comp1:draw_matrix",
+      "components.comp1:get_binary_gt",
+      "components.comp1:get_binary_prediction",
+      "components.comp1:normalize_df",
+      "components.comp1:plot_DCA",
+      "components.delong:delong_roc_test",
+      "components.metrics:IDI",
+      "components.metrics:NRI",
+      "components.metrics:analysis_pred_binary",
+      "components:*",
+      "components:metrics",
+      "components:stats",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "指标汇总.ipynb",
+     "title": "",
+     "code_cells": 3,
+     "show": [
+      "Comp8指标汇总"
+     ],
+     "symbols": [
+      "Manager:onekey_show",
+      "components.comp1:draw_calibration",
+      "components.comp1:draw_matrix",
+      "components.comp1:plot_DCA",
+      "components.delong:delong_roc_test",
+      "components.metrics:IDI",
+      "components.metrics:NRI",
+      "components.metrics:analysis_pred_binary",
+      "components:*",
+      "components:stats",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "文本信息特征提取.ipynb",
+     "title": "PCA压缩特征",
+     "code_cells": 4,
+     "show": [],
+     "symbols": [
+      "components.comp1:compress_df_feature",
+      "onekey_algo:get_param_in_cwd",
+      "text.series_desc:cut_words",
+      "utils.key2:key2tfidf"
+     ]
+    },
+    {
+     "file": "生成伪多中心数据.ipynb",
+     "title": "此步骤针对单中心数据，可以随机生成训练集和测试集，模拟多中心的数据配置，如果自己数据是多中心，可以忽略此步骤",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "components.comp2:split_dataset4sol",
+      "onekey_algo:OnekeyDS",
+      "onekey_algo:get_param_in_cwd"
+     ]
+    },
+    {
+     "file": "统计分析.ipynb",
+     "title": "统计分析",
+     "code_cells": 5,
+     "show": [],
+     "symbols": [
+      "OnekeyDS.survival",
+      "components.stats:clinic_stats",
+      "components.stats:clinic_stats_pluralism",
+      "onekey_algo:OnekeyDS"
+     ]
+    },
+    {
+     "file": "计算无监督ITH Score.ipynb",
+     "title": "无监督聚类计算ITHScore",
+     "code_cells": 3,
+     "show": [],
+     "symbols": [
+      "components.habitat:cal_unsupervised_ITHscore"
+     ]
+    }
+   ],
+   "broken": [],
+   "configs": [
+    "config.yaml"
+   ],
+   "bat": [
+    "点我运行.bat"
+   ]
+  }
+ },
+ "solutions": [
+  {
+   "sol": "sol1. 传统组学-单中心-临床",
+   "task_tags": [
+    "radiomics"
+   ],
+   "step_count": 4,
+   "steps": [
+    {
+     "file": "Step1. Rad.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step2. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 11
+    },
+    {
+     "file": "Step3. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step4. 指标汇总.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 19
+    }
+   ],
+   "config_keys": [
+    "clinic_file",
+    "font.size",
+    "radio_dir",
+    "sel_model",
+    "task_column"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR_3mm.yaml",
+    "exampleMR_5mm.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol10. 传统组学-(单)多中心-多模态-配准-模态对比 -临床",
+   "task_tags": [
+    "fusion",
+    "radiomics",
+    "registration"
+   ],
+   "step_count": 9,
+   "steps": [
+    {
+     "file": "Step0.生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.x 修改成要实验的模态.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.1 修改成要实验的模态-CT.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.2 修改成要实验的模态-MR.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.3 修改成要实验的模态-Combined.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step2. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step3. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step4.1 指标汇总-模态对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step4.2 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_modals",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_model",
+    "intra_mask_id",
+    "label_file",
+    "ml_models",
+    "modals",
+    "mrmr_sel_feature_num",
+    "pvalue",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "use_smote",
+    "with_fd",
+    "with_hessian",
+    "with_toplogy"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "config19.yaml",
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol11. 深度（迁移）学习-单（多）中心-组学特征-融合-临床",
+   "task_tags": [
+    "deep",
+    "fusion",
+    "radiomics"
+   ],
+   "step_count": 12,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1. 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 3
+    },
+    {
+     "file": "Step1.2. 特征深度学习提取.ipynb",
+     "title": "深度学习特征",
+     "cells": 12
+    },
+    {
+     "file": "Step2.1. 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 3
+    },
+    {
+     "file": "Step3. 传统组学建模.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step4. 传统组学+深度学习建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step5.1. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5.2. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step6.1. 深度学习模型效能评估.ipynb",
+     "title": "Metrics",
+     "cells": 2
+    },
+    {
+     "file": "Step6.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.3 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.4 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "combined_feature_file",
+    "compare_algos",
+    "compare_models",
+    "data_pattern",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "dl_feature_file",
+    "epoch",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "ml_models",
+    "model_name",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "optimizer",
+    "p_value",
+    "rad_feature_file",
+    "radio_dir",
+    "sel_epoch",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train_file",
+    "use_smote",
+    "val_file",
+    "with_fd",
+    "with_hessian",
+    "with_toplogy"
+   ],
+   "config_ext_keys": [
+    "batch_size.input_type",
+    "batch_size.title",
+    "batch_size.tune_params",
+    "batch_size.value",
+    "batch_size.value_type",
+    "clinic_file.dir_file_check_type",
+    "clinic_file.title",
+    "clinic_file.value",
+    "clinic_file.value_type",
+    "combined_feature_file.input_type",
+    "combined_feature_file.title",
+    "combined_feature_file.value",
+    "combined_feature_file.value_type",
+    "config.data_run",
+    "config.data_summary",
+    "config.title",
+    "data_pattern.dir_file_check_type",
+    "data_pattern.title",
+    "data_pattern.value",
+    "data_pattern.value_type",
+    "dataset_column.input_type",
+    "dataset_column.title",
+    "dataset_column.value",
+    "dl_feature_file.input_type",
+    "dl_feature_file.title",
+    "dl_feature_file.value",
+    "dl_feature_file.value_type",
+    "epoch.input_type",
+    "epoch.title",
+    "epoch.value",
+    "epoch.value_type",
+    "extractor_settings.title",
+    "extractor_settings.value",
+    "extractor_settings.value_type",
+    "fusion_models.add_extra",
+    "fusion_models.input_type",
+    "fusion_models.items",
+    "fusion_models.title",
+    "fusion_models.usage",
+    "fusion_models.value",
+    "init_lr.input_type",
+    "init_lr.title",
+    "init_lr.tune_params",
+    "init_lr.value",
+    "init_lr.value_type",
+    "label_file.input_type",
+    "label_file.title",
+    "label_file.value",
+    "label_file.value_type",
+    "max_depth.input_type",
+    "max_depth.title",
+    "max_depth.tune_params",
+    "max_depth.value",
+    "max_depth.value_type",
+    "max_iter.input_type",
+    "max_iter.title",
+    "max_iter.tune_params",
+    "max_iter.value",
+    "max_iter.value_type",
+    "min_samples_split.input_type",
+    "min_samples_split.title",
+    "min_samples_split.tune_params",
+    "min_samples_split.value",
+    "min_samples_split.value_type",
+    "ml_models.input_type",
+    "ml_models.items",
+    "ml_models.title",
+    "ml_models.value",
+    "model_name.input_type",
+    "model_name.items",
+    "model_name.title",
+    "model_name.tune_params",
+    "model_name.value",
+    "model_root.title",
+    "model_root.value",
+    "model_root.value_type",
+    "mrmr_sel_feature_num.input_type",
+    "mrmr_sel_feature_num.title",
+    "mrmr_sel_feature_num.value",
+    "n_estimators.input_type",
+    "n_estimators.title",
+    "n_estimators.tune_params",
+    "n_estimators.value",
+    "n_estimators.value_type",
+    "optimizer.input_type",
+    "optimizer.items",
+    "optimizer.title",
+    "optimizer.tune_params",
+    "optimizer.value",
+    "p_value.input_type",
+    "p_value.title",
+    "p_value.value",
+    "p_value.value_type",
+    "rad_feature_file.input_type",
+    "rad_feature_file.title",
+    "rad_feature_file.value",
+    "rad_feature_file.value_type",
+    "radio_dir.dir_file_check_type",
+    "radio_dir.title",
+    "radio_dir.value",
+    "radio_dir.value_type",
+    "rand_index.input_type",
+    "rand_index.title",
+    "rand_index.tune_params",
+    "rand_index.value",
+    "rand_index.value_type",
+    "sel_epoch.add_extra",
+    "sel_epoch.input_type",
+    "sel_epoch.title",
+    "sel_epoch.usage",
+    "sel_epoch.value",
+    "sel_epoch.value_type",
+    "sel_model.add_extra",
+    "sel_model.from_pre_step_items",
+    "sel_model.input_type",
+    "sel_model.items",
+    "sel_model.title",
+    "sel_model.usage",
+    "sel_model.value",
+    "subsets.add_extra",
+    "subsets.input_type",
+    "subsets.items",
+    "subsets.title",
+    "subsets.value",
+    "summary_models.add_extra",
+    "summary_models.input_type",
+    "summary_models.items",
+    "summary_models.title",
+    "summary_models.usage",
+    "summary_models.value",
+    "task_column.input_type",
+    "task_column.title",
+    "task_column.value",
+    "train_file.input_type",
+    "train_file.title",
+    "train_file.value",
+    "train_file.value_type",
+    "val_file.input_type",
+    "val_file.title",
+    "val_file.value",
+    "val_file.value_type"
+   ],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol12. 3D深度（迁移）学习-单（多）中心-组学特征-融合-临床",
+   "task_tags": [
+    "deep",
+    "fusion",
+    "radiomics"
+   ],
+   "step_count": 9,
+   "steps": [
+    {
+     "file": "Step0.生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1. 3D深度学习模型.ipynb",
+     "title": "What3D",
+     "cells": 2
+    },
+    {
+     "file": "Step2. 3D模型可视化.ipynb",
+     "title": "What3D可视化",
+     "cells": 4
+    },
+    {
+     "file": "Step2. 3D特征提取.ipynb",
+     "title": "深度学习特征",
+     "cells": 6
+    },
+    {
+     "file": "Step4. 传统组学建模.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step5. 传统组学+深度学习建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step6. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step7. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step8 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "combined_feature_file",
+    "data_pattern",
+    "dataset_column",
+    "dl_feature_file",
+    "epoch",
+    "extractor_settings",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "ml_models",
+    "model_names",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "p_value",
+    "rad_feature_file",
+    "radio_dir",
+    "sel_dl_model_name",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train_file",
+    "val_file"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol13. 传统组学-(单)多中心-Delta-前后对比 -临床",
+   "task_tags": [
+    "radiomics"
+   ],
+   "step_count": 9,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 Pre.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.2 Post.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.3 Delta.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step2. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step3. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step4.1 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step4.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step4.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "delta_mode",
+    "extractor_settings",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "ml_models",
+    "mrmr_sel_feature_num",
+    "multi_modal",
+    "p_value",
+    "post_extractor_settings",
+    "pre_extractor_settings",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "use_smote",
+    "with_fd"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol14. 传统组学-(单)多中心-生存分析 -临床",
+   "task_tags": [
+    "radiomics",
+    "survival"
+   ],
+   "step_count": 7,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1. Radiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 19
+    },
+    {
+     "file": "Step2.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 9
+    },
+    {
+     "file": "Step2.2 Clinical模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 9
+    },
+    {
+     "file": "Step3.1 Combined模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 10
+    },
+    {
+     "file": "Step4.1 Cindex.ipynb",
+     "title": "Cox生存分析",
+     "cells": 3
+    },
+    {
+     "file": "Step4.2 时间依赖AUC.ipynb",
+     "title": "",
+     "cells": 3
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "cutoff_type",
+    "dataset_column",
+    "duration_col",
+    "event_col",
+    "extractor_settings",
+    "font.size",
+    "label_file",
+    "radio_dir",
+    "subsets",
+    "summary_models",
+    "time_settings",
+    "with_fd",
+    "xtile_cutoff"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol15. 深度（迁移）学习-单（多）中心-组学特征-融合-临床各种可解释性-Web计算器",
+   "task_tags": [
+    "deep",
+    "fusion",
+    "radiomics"
+   ],
+   "step_count": 15,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step0.5. OnekeyStyle预览.ipynb",
+     "title": "OnekeyStyle预览",
+     "cells": 7
+    },
+    {
+     "file": "Step1.1 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step1.2 深度学习模型效能评估.ipynb",
+     "title": "Metrics",
+     "cells": 4
+    },
+    {
+     "file": "Step1.3. 特征深度学习提取.ipynb",
+     "title": "深度学习特征",
+     "cells": 12
+    },
+    {
+     "file": "Step2. 传统组学建模.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step3.1 传统组学+深度学习建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 30
+    },
+    {
+     "file": "Step4.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step4.2. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step5.1 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step5.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step5.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    },
+    {
+     "file": "Step6.1. 机器学习-特征重要性.ipynb",
+     "title": "提供高级模型的可解释性",
+     "cells": 2
+    },
+    {
+     "file": "Step6.2 机器学习-SHAP.ipynb",
+     "title": "模型全部样本的SHAP分布",
+     "cells": 5
+    },
+    {
+     "file": "Step6.3. 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 3
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "combined_feature_file",
+    "compare_algos",
+    "compare_models",
+    "data_pattern",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "dl_feature_file",
+    "epoch",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "ml_models",
+    "model_names",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "p_value",
+    "rad_feature_file",
+    "radio_dir",
+    "sel_epoch",
+    "sel_model",
+    "sel_model_name",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train_file",
+    "use_smote",
+    "val_file",
+    "with_fd",
+    "with_hessian",
+    "with_toplogy"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": true
+  },
+  {
+   "sol": "sol16-多组学-深度（迁移）学习-单（多）中心-病理弱监督-瘤内瘤周",
+   "task_tags": [
+    "deep",
+    "pathology",
+    "radiomics"
+   ],
+   "step_count": 15,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1. Radiology-Rad-瘤内+瘤周.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.2 Radiology-Rad-瘤内.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step1.3 Radiology-Rad-瘤周.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.4 Radiology-指标对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step2.1 Pathology-根据分组生成Patch训练数据.ipynb",
+     "title": "读取DataPattern下的文件",
+     "cells": 4
+    },
+    {
+     "file": "Step2.2. Pathology-深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 3
+    },
+    {
+     "file": "Step2.3. Pathology-效能评估.ipynb",
+     "title": "Metrics",
+     "cells": 4
+    },
+    {
+     "file": "Step2.4. Pathology-Patch2WSI.ipynb",
+     "title": "Key2",
+     "cells": 5
+    },
+    {
+     "file": "Step2.5. Pathology-问题建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 28
+    },
+    {
+     "file": "Step2.6. Pathology-模型Grad-CAM可视化.ipynb",
+     "title": "What可视化",
+     "cells": 6
+    },
+    {
+     "file": "Step3.1 Clinical-临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step3.2. Clinical-临床模型构建.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 18
+    },
+    {
+     "file": "Step5.1 Fusion-算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step5.2 Fusion-指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_rad_models",
+    "data_pattern",
+    "dataset_column",
+    "epoch",
+    "extractor_settings",
+    "fusion_models",
+    "intra_mask_id",
+    "label_file",
+    "mask_dirname",
+    "ml_models",
+    "model_name",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "peri_mask_id",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR_3mm.yaml",
+    "exampleMR_5mm.yaml",
+    "examplePET.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol17. “大”生境（生境、瘤周）-多(单)中心-临床",
+   "task_tags": [
+    "habitat"
+   ],
+   "step_count": 12,
+   "steps": [
+    {
+     "file": "Step0.生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 Rad-瘤内.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.2.1 Rad-瘤周-1mm.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.2.2 Rad-瘤周-3mm.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.2.3Rad-瘤周-5mm.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.3.1 Habitat.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.3.2 生境特征可视化.ipynb",
+     "title": "",
+     "cells": 2
+    },
+    {
+     "file": "Step2.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 14
+    },
+    {
+     "file": "Step2.2. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step3.1 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.2 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_mode",
+    "fusion_models",
+    "habitats",
+    "intra_mask_id",
+    "label_file",
+    "ml_models",
+    "mrmr_sel_feature_num",
+    "p_value",
+    "peri_mask_id",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "use_smote",
+    "with_fd",
+    "with_hessian",
+    "with_toplogy"
+   ],
+   "config_ext_keys": [
+    "clinic_file.title",
+    "clinic_file.value",
+    "clinic_file.value_type",
+    "compare_algos.add_extra",
+    "compare_algos.input_type",
+    "compare_algos.items",
+    "compare_algos.title",
+    "compare_algos.usage",
+    "compare_algos.value",
+    "compare_models.add_extra",
+    "compare_models.input_type",
+    "compare_models.items",
+    "compare_models.title",
+    "compare_models.usage",
+    "compare_models.value",
+    "config.data_run",
+    "config.data_summary",
+    "config.title",
+    "dataset_column.input_type",
+    "dataset_column.title",
+    "dataset_column.value",
+    "extractor_settings.title",
+    "extractor_settings.value",
+    "extractor_settings.value_type",
+    "fusion_mode.input_type",
+    "fusion_mode.introduce",
+    "fusion_mode.items",
+    "fusion_mode.title",
+    "fusion_mode.tune_params",
+    "fusion_mode.value",
+    "fusion_models.add_extra",
+    "fusion_models.input_type",
+    "fusion_models.items",
+    "fusion_models.title",
+    "fusion_models.usage",
+    "fusion_models.value",
+    "habitats.input_type",
+    "habitats.items",
+    "habitats.title",
+    "habitats.value",
+    "habitats.value_type",
+    "intra_mask_id.input_type",
+    "intra_mask_id.title",
+    "intra_mask_id.value",
+    "intra_mask_id.value_type",
+    "label_file.input_type",
+    "label_file.title",
+    "label_file.tune_params",
+    "label_file.value",
+    "max_depth.input_type",
+    "max_depth.title",
+    "max_depth.tune_params",
+    "max_depth.value",
+    "max_depth.value_type",
+    "max_iter.input_type",
+    "max_iter.title",
+    "max_iter.tune_params",
+    "max_iter.value",
+    "max_iter.value_type",
+    "min_samples_split.input_type",
+    "min_samples_split.title",
+    "min_samples_split.tune_params",
+    "min_samples_split.value",
+    "min_samples_split.value_type",
+    "ml_models.input_type",
+    "ml_models.items",
+    "ml_models.title",
+    "ml_models.value",
+    "mrmr_sel_feature_num.input_type",
+    "mrmr_sel_feature_num.title",
+    "mrmr_sel_feature_num.value",
+    "mrmr_sel_feature_num.value_type",
+    "n_estimators.input_type",
+    "n_estimators.title",
+    "n_estimators.tune_params",
+    "n_estimators.value",
+    "n_estimators.value_type",
+    "p_value.input_type",
+    "p_value.title",
+    "p_value.tune_params",
+    "p_value.value",
+    "p_value.value_type",
+    "peri_mask_id.input_type",
+    "peri_mask_id.title",
+    "peri_mask_id.value",
+    "peri_mask_id.value_type",
+    "radio_dir.title",
+    "radio_dir.value_type",
+    "sel_model.add_extra",
+    "sel_model.from_pre_step_items",
+    "sel_model.input_type",
+    "sel_model.items",
+    "sel_model.title",
+    "sel_model.usage",
+    "sel_model.value",
+    "subsets.input_type",
+    "subsets.items",
+    "subsets.title",
+    "subsets.value",
+    "summary_models.add_extra",
+    "summary_models.input_type",
+    "summary_models.items",
+    "summary_models.title",
+    "summary_models.usage",
+    "summary_models.value",
+    "task_column.input_type",
+    "task_column.title",
+    "task_column.value",
+    "use_smote.input_type",
+    "use_smote.items",
+    "use_smote.title",
+    "use_smote.value",
+    "use_smote.value_type",
+    "with_fd.input_type",
+    "with_fd.items",
+    "with_fd.title",
+    "with_fd.value",
+    "with_fd.value_type",
+    "with_hessian.input_type",
+    "with_hessian.items",
+    "with_hessian.title",
+    "with_hessian.value",
+    "with_hessian.value_type",
+    "with_toplogy.input_type",
+    "with_toplogy.items",
+    "with_toplogy.title",
+    "with_toplogy.value",
+    "with_toplogy.value_type"
+   ],
+   "custom_settings": [
+    "config19.yaml",
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol18. 传统组学-单多中心-瘤内瘤周-临床-任意对比",
+   "task_tags": [
+    "radiomics"
+   ],
+   "step_count": 10,
+   "steps": [
+    {
+     "file": "Step0.生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1.1 Rad-瘤内+瘤周.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step1.2.1 Rad-瘤内.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step1.2.2 Rad-图像融合.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step1.3.1 Rad-瘤周.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step4. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step6.1 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "extractor_settings",
+    "font.size",
+    "intra_mask_id",
+    "label_file",
+    "mrmr_sel_feature_num",
+    "peri_mask_id",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR_3mm.yaml",
+    "exampleMR_5mm.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol19. 多组学-深度（迁移）学习-单（多）中心-病理监督(多分类)-多序列融合",
+   "task_tags": [
+    "deep",
+    "fusion",
+    "multiclass",
+    "pathology",
+    "radiomics"
+   ],
+   "step_count": 13,
+   "steps": [
+    {
+     "file": "Step0.生成数据-List模式.ipynb",
+     "title": "此步骤针对单中心数据，可以随机生成训练集和测试集，模拟多中心的数据配置，如果自己数据是多中心，可以忽略此步骤",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 Rad - CT.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 42
+    },
+    {
+     "file": "Step1.2 Rad - DWI.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 42
+    },
+    {
+     "file": "Step1.3 Rad - 多序列融合.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 42
+    },
+    {
+     "file": "Step1.4 Radiology-指标对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 16
+    },
+    {
+     "file": "Step2.1 Pathology-根据分组生成Patch训练数据.ipynb",
+     "title": "读取DataPattern下的文件, 读取所有标注信息",
+     "cells": 4
+    },
+    {
+     "file": "Step2.2. Pathology-深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 5
+    },
+    {
+     "file": "Step2.3 Pathology-多实例学习聚合-MultiClass.ipynb",
+     "title": "Key2",
+     "cells": 5
+    },
+    {
+     "file": "Step2.4. Pathology-问题建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step2.5 Pathology-模型Grad-CAM可视化.ipynb",
+     "title": "What可视化",
+     "cells": 6
+    },
+    {
+     "file": "Step3.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 14
+    },
+    {
+     "file": "Step3.2. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 18
+    },
+    {
+     "file": "Step4 指标汇总-Nomogram.ipynb",
+     "title": "文字细节",
+     "cells": 19
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "clinic_file",
+    "compare_model",
+    "data_pattern",
+    "dataset_column",
+    "epoch",
+    "extractor_settings",
+    "font.size",
+    "intra_mask_id",
+    "label_file",
+    "ml_models",
+    "model_name",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "multi_modal",
+    "radio_dir",
+    "sel_model",
+    "summary_model",
+    "task_column"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR_3mm.yaml",
+    "exampleMR_5mm.yaml",
+    "examplePET.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol2. 传统组学-多中心 -临床 -带模型调参",
+   "task_tags": [
+    "radiomics",
+    "tune"
+   ],
+   "step_count": 7,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 4
+    },
+    {
+     "file": "Step1. Radiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step2.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 14
+    },
+    {
+     "file": "Step2.2 Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step3.1 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.2 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_models",
+    "intra_mask_id",
+    "label_file",
+    "ml_models",
+    "mrmr_sel_feature_num",
+    "pvalue",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "use_smote",
+    "with_fd",
+    "with_hessian",
+    "with_toplogy"
+   ],
+   "config_ext_keys": [
+    "clinic_file.title",
+    "clinic_file.value",
+    "clinic_file.value_type",
+    "compare_algos.add_extra",
+    "compare_algos.input_type",
+    "compare_algos.items",
+    "compare_algos.title",
+    "compare_algos.usage",
+    "compare_algos.value",
+    "compare_models.add_extra",
+    "compare_models.input_type",
+    "compare_models.items",
+    "compare_models.title",
+    "compare_models.usage",
+    "compare_models.value",
+    "config.data_run",
+    "config.data_summary",
+    "config.title",
+    "dataset_column.input_type",
+    "dataset_column.title",
+    "dataset_column.value",
+    "extractor_settings.title",
+    "extractor_settings.value",
+    "extractor_settings.value_type",
+    "fusion_models.add_extra",
+    "fusion_models.input_type",
+    "fusion_models.items",
+    "fusion_models.title",
+    "fusion_models.usage",
+    "fusion_models.value",
+    "label_file.input_type",
+    "label_file.title",
+    "label_file.tune_params",
+    "label_file.value",
+    "max_depth.input_type",
+    "max_depth.title",
+    "max_depth.tune_params",
+    "max_depth.value",
+    "max_depth.value_type",
+    "max_iter.input_type",
+    "max_iter.title",
+    "max_iter.tune_params",
+    "max_iter.value",
+    "max_iter.value_type",
+    "min_samples_split.input_type",
+    "min_samples_split.title",
+    "min_samples_split.tune_params",
+    "min_samples_split.value",
+    "min_samples_split.value_type",
+    "ml_models.input_type",
+    "ml_models.items",
+    "ml_models.title",
+    "ml_models.value",
+    "mrmr_sel_feature_num.input_type",
+    "mrmr_sel_feature_num.title",
+    "mrmr_sel_feature_num.value",
+    "mrmr_sel_feature_num.value_type",
+    "n_estimators.input_type",
+    "n_estimators.title",
+    "n_estimators.tune_params",
+    "n_estimators.value",
+    "n_estimators.value_type",
+    "p_value.input_type",
+    "p_value.title",
+    "p_value.value",
+    "p_value.value_type",
+    "radio_dir.title",
+    "radio_dir.value_type",
+    "sel_model.add_extra",
+    "sel_model.from_pre_step_items",
+    "sel_model.input_type",
+    "sel_model.items",
+    "sel_model.title",
+    "sel_model.usage",
+    "sel_model.value",
+    "subsets.add_extra",
+    "subsets.input_type",
+    "subsets.items",
+    "subsets.title",
+    "subsets.value",
+    "summary_models.add_extra",
+    "summary_models.input_type",
+    "summary_models.items",
+    "summary_models.title",
+    "summary_models.usage",
+    "summary_models.value",
+    "task_column.input_type",
+    "task_column.title",
+    "task_column.value",
+    "use_smote.input_type",
+    "use_smote.items",
+    "use_smote.title",
+    "use_smote.value",
+    "use_smote.value_type",
+    "with_fd.input_type",
+    "with_fd.items",
+    "with_fd.title",
+    "with_fd.value",
+    "with_fd.value_type",
+    "with_hessian.input_type",
+    "with_hessian.items",
+    "with_hessian.title",
+    "with_hessian.value",
+    "with_hessian.value_type",
+    "with_toplogy.input_type",
+    "with_toplogy.items",
+    "with_toplogy.title",
+    "with_toplogy.value",
+    "with_toplogy.value_type"
+   ],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol20. 传统组学-(单)多中心-多分类-临床-拆分二分类对比-兼容多模态",
+   "task_tags": [
+    "fusion",
+    "multiclass",
+    "radiomics"
+   ],
+   "step_count": 9,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step0.5 OnekeyStyle预览.ipynb",
+     "title": "OnekeyStyle预览",
+     "cells": 7
+    },
+    {
+     "file": "Step1. Radiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 38
+    },
+    {
+     "file": "Step2.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 10
+    },
+    {
+     "file": "Step2.2 Clinical模型.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 16
+    },
+    {
+     "file": "Step3.1 Radiomics+Clinical.ipynb",
+     "title": "Onekey步骤",
+     "cells": 15
+    },
+    {
+     "file": "Step3.2 As Your Wish模型.ipynb",
+     "title": "Onekey步骤",
+     "cells": 17
+    },
+    {
+     "file": "Step4.1 指标汇总.ipynb",
+     "title": "拆分评估",
+     "cells": 3
+    },
+    {
+     "file": "Step4.2 指标转化One vs Others.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_models",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "label_file",
+    "label_mapping",
+    "mask_id",
+    "ml_models",
+    "modals",
+    "mrmr_sel_feature_num",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "task_column",
+    "use_smote"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol21. 生境分析-(多)单中心-不同区域对比-临床",
+   "task_tags": [
+    "habitat"
+   ],
+   "step_count": 11,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1. Rad-瘤内.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step2.1 Habitat-All.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step2.2 Habitat-H1.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step2.3 Habitat-Hx.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step3. 生境特征可视化.ipynb",
+     "title": "",
+     "cells": 2
+    },
+    {
+     "file": "Step4. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 18
+    },
+    {
+     "file": "Step6.1 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "extractor_settings",
+    "font.size",
+    "fusion_mode",
+    "fusion_models",
+    "habitat_dir",
+    "habitats",
+    "label_file",
+    "ml_models",
+    "mrmr_sel_feature_num",
+    "p_value",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "use_smote",
+    "with_fd"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "config19.yaml",
+    "exampleCT.yaml",
+    "exampleMR_3mm.yaml",
+    "exampleMR_5mm.yaml",
+    "examplePET.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol22. 自动勾画+",
+   "task_tags": [
+    "segmentation"
+   ],
+   "step_count": 5,
+   "steps": [
+    {
+     "file": "Step0.1 2D自动勾画-COCO(labelme标注).ipynb",
+     "title": "Which",
+     "cells": 8
+    },
+    {
+     "file": "Step0.2 2D自动勾画-ImageMask模式.ipynb",
+     "title": "Which",
+     "cells": 8
+    },
+    {
+     "file": "Step0.3 3D自动勾画.ipynb",
+     "title": "Which3D",
+     "cells": 4
+    },
+    {
+     "file": "Step0.4 2D指标评估.ipynb",
+     "title": "",
+     "cells": 3
+    },
+    {
+     "file": "Step0.5 3D自动分割模型评估.ipynb",
+     "title": "",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "data_root",
+    "epochs",
+    "label_file",
+    "model_name",
+    "num_classes",
+    "save_dir",
+    "subsets"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "Sol23. 无监督聚类 + 弱监督病理",
+   "task_tags": [
+    "pathology",
+    "unsupervised"
+   ],
+   "step_count": 2,
+   "steps": [
+    {
+     "file": "Step1. 提取病理Patch深度学习特征.ipynb",
+     "title": "深度学习特征",
+     "cells": 6
+    },
+    {
+     "file": "Step2. t-SNE降维可视化.ipynb",
+     "title": "PCA降维，聚类可视化",
+     "cells": 3
+    }
+   ],
+   "config_keys": [],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol25. 深度（迁移）学习-单（多）中心-多通道-万能图像融合 vs 2D深度学习-临床",
+   "task_tags": [
+    "deep",
+    "fusion"
+   ],
+   "step_count": 11,
+   "steps": [
+    {
+     "file": "Step0.生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 深度学习模型训练-通道融合2.5D.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step1.2. 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 2
+    },
+    {
+     "file": "Step1.3. 特征深度学习提取（非必运行）.ipynb",
+     "title": "深度学习特征",
+     "cells": 12
+    },
+    {
+     "file": "Step2.1. 深度学习模型训练-2D.ipynb",
+     "title": "What",
+     "cells": 1
+    },
+    {
+     "file": "Step2.2 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 2
+    },
+    {
+     "file": "Step2.3. 特征深度学习提取(非必须).ipynb",
+     "title": "深度学习特征",
+     "cells": 12
+    },
+    {
+     "file": "Step4. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 14
+    },
+    {
+     "file": "Step5. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 18
+    },
+    {
+     "file": "Step6.1 模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    },
+    {
+     "file": "Step6.2 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_models",
+    "data_pattern25d",
+    "data_pattern2d",
+    "epoch",
+    "font.size",
+    "fusion_models",
+    "in_channels",
+    "label25d_file",
+    "label2d_file",
+    "label_file",
+    "model_names",
+    "model_root",
+    "p_value",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train25d_file",
+    "train2d_file",
+    "val25d_file",
+    "val2d_file"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol26. 传统组学-2D深度学习-(单)多中心-生存分析 -临床",
+   "task_tags": [
+    "deep",
+    "radiomics",
+    "survival"
+   ],
+   "step_count": 10,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 4
+    },
+    {
+     "file": "Step1.1 Radiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 19
+    },
+    {
+     "file": "Step1.2 深度学习建模.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step1.3 深度学习模型可视化.ipynb",
+     "title": "What可视化",
+     "cells": 3
+    },
+    {
+     "file": "Step1.4 深度学习特征提取（非必须）.ipynb",
+     "title": "深度学习特征",
+     "cells": 6
+    },
+    {
+     "file": "Step2.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 9
+    },
+    {
+     "file": "Step2.2 Clinical模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 9
+    },
+    {
+     "file": "Step3.1 Combined模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 12
+    },
+    {
+     "file": "Step4.1 Cindex.ipynb",
+     "title": "Cox生存分析",
+     "cells": 3
+    },
+    {
+     "file": "Step4.2 时间依赖AUC.ipynb",
+     "title": "",
+     "cells": 3
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "data_pattern",
+    "dataset_column",
+    "dl_sel_epoch",
+    "dl_sel_model",
+    "duration_col",
+    "epoch",
+    "event_col",
+    "extractor_settings",
+    "font.size",
+    "label_file",
+    "model_names",
+    "model_root",
+    "pvalue",
+    "radio_dir",
+    "subsets",
+    "summary_models",
+    "time_settings",
+    "train_file",
+    "val_file",
+    "with_fd",
+    "with_hessian",
+    "with_top"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol27. 传统组学-2.5D vs 2D深度学习-(单)多中心-生存分析 -临床",
+   "task_tags": [
+    "deep",
+    "radiomics",
+    "survival"
+   ],
+   "step_count": 13,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 4
+    },
+    {
+     "file": "Step1.1 Radiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 19
+    },
+    {
+     "file": "Step1.2.1 深度学习建模-2D.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step1.2.2 深度学习建模-2.5D.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step1.3.1 深度学习模型可视化-2D.ipynb",
+     "title": "What可视化",
+     "cells": 3
+    },
+    {
+     "file": "Step1.3.2 深度学习模型可视化-2.5D.ipynb",
+     "title": "What可视化",
+     "cells": 3
+    },
+    {
+     "file": "Step1.4.1 深度学习特征提取-2D（非必须）.ipynb",
+     "title": "深度学习特征",
+     "cells": 6
+    },
+    {
+     "file": "Step1.4.2 深度学习特征提取2.5D（非必须）.ipynb",
+     "title": "深度学习特征",
+     "cells": 6
+    },
+    {
+     "file": "Step2.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 9
+    },
+    {
+     "file": "Step2.2 Clinical模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 9
+    },
+    {
+     "file": "Step3.1 Combined模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 14
+    },
+    {
+     "file": "Step4.1 Cindex.ipynb",
+     "title": "Cox生存分析",
+     "cells": 3
+    },
+    {
+     "file": "Step4.2 时间依赖AUC.ipynb",
+     "title": "",
+     "cells": 3
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "data25d_pattern",
+    "data_pattern",
+    "dataset_column",
+    "dl25d_sel_epoch",
+    "dl25d_sel_model",
+    "dl_sel_epoch",
+    "dl_sel_model",
+    "duration_col",
+    "epoch",
+    "event_col",
+    "extractor_settings",
+    "font.size",
+    "in_channels",
+    "label_file",
+    "model25d_root",
+    "model_names",
+    "model_root",
+    "pvalue",
+    "radio_dir",
+    "subsets",
+    "summary_models",
+    "time_settings",
+    "train25d_file",
+    "train_file",
+    "val25d_file",
+    "val_file",
+    "with_fd",
+    "with_hessian",
+    "with_top"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol28. 深度（迁移）学习-单（多）中心-组学特征-OnekeyNet融合-临床",
+   "task_tags": [
+    "deep",
+    "fusion",
+    "radiomics"
+   ],
+   "step_count": 10,
+   "steps": [
+    {
+     "file": "Step0.生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1. 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step2. 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 3
+    },
+    {
+     "file": "Step3. 特征深度学习提取.ipynb",
+     "title": "深度学习特征",
+     "cells": 12
+    },
+    {
+     "file": "Step4. 传统组学建模.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step5.1 传统组学+深度学习建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step5.2 OnekeyNet融合.ipynb",
+     "title": "支持的模型名称",
+     "cells": 2
+    },
+    {
+     "file": "Step6. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step7. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step8 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "combined_feature_file",
+    "data_pattern",
+    "dataset_column",
+    "dl_feature_file",
+    "epoch",
+    "extractor_settings",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "ml_models",
+    "model_name",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "p_value",
+    "rad_feature_file",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train_file",
+    "val_file"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol29. 2D深度(迁移)学习-二分类-创新不够、工作量来凑",
+   "task_tags": [
+    "deep"
+   ],
+   "step_count": 6,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 4
+    },
+    {
+     "file": "Step1.1 深度学习模型训练.ipynb",
+     "title": "支持的模型名称",
+     "cells": 2
+    },
+    {
+     "file": "Step1.2 Grad-CAM可视化.ipynb",
+     "title": "What可视化",
+     "cells": 6
+    },
+    {
+     "file": "Step1.3 深度学习特征提取-非必须.ipynb",
+     "title": "深度学习特征",
+     "cells": 11
+    },
+    {
+     "file": "Step2. 不同数据结果后融合（二分）- 非必须.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step3 指标汇总-模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol3. 传统组学-多中心-瘤内瘤周-临床",
+   "task_tags": [
+    "radiomics"
+   ],
+   "step_count": 7,
+   "steps": [
+    {
+     "file": "Step1. Rad-瘤内+瘤周.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step1.2 Rad-瘤内.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step1.3 Rad-瘤周.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step4. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 18
+    },
+    {
+     "file": "Step6.1 指标对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 16
+    },
+    {
+     "file": "Step6.2 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 19
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "clinic_file",
+    "compare_model",
+    "dataset_column",
+    "extractor_settings",
+    "font.size",
+    "intra_mask_id",
+    "label_file",
+    "mrmr_sel_feature_num",
+    "peri_mask_id",
+    "radio_dir",
+    "sel_model",
+    "summary_model",
+    "task_column"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR_3mm.yaml",
+    "exampleMR_5mm.yaml",
+    "examplePET.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol30. 病理-弱监督 vs 有监督-深度学习-迁移学习-单（多）中心",
+   "task_tags": [
+    "deep",
+    "pathology"
+   ],
+   "step_count": 16,
+   "steps": [
+    {
+     "file": "Step0 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 数据预处理-CNN-patch2predict.ipynb",
+     "title": "Onekey CNN based Patch Recognition",
+     "cells": 3
+    },
+    {
+     "file": "Step1.2. 数据预处理-生成Patch训练数据.ipynb",
+     "title": "读取DataPattern下的文件",
+     "cells": 5
+    },
+    {
+     "file": "Step2.1 深度学习模型训练 - 弱监督.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step2.2 效能评估  - 弱监督.ipynb",
+     "title": "Metrics",
+     "cells": 4
+    },
+    {
+     "file": "Step2.3 模型可视化-Grad-CAM - 弱监督.ipynb",
+     "title": "Grad-CAM",
+     "cells": 3
+    },
+    {
+     "file": "Step2.4. Patch2WSI - 弱监督.ipynb",
+     "title": "Key2",
+     "cells": 5
+    },
+    {
+     "file": "Step2.5. 病理多实例学习建模 - 弱监督.ipynb",
+     "title": "病理结构化数据建模",
+     "cells": 27
+    },
+    {
+     "file": "Step3.1 深度学习模型训练 - 有监督.ipynb",
+     "title": "What",
+     "cells": 1
+    },
+    {
+     "file": "Step3.2 效能评估 - 有监督.ipynb",
+     "title": "Metrics",
+     "cells": 4
+    },
+    {
+     "file": "Step3.3 模型可视化-Grad-CAM - 有监督.ipynb",
+     "title": "Grad-CAM",
+     "cells": 3
+    },
+    {
+     "file": "Step3.4. Patch2WSI - 有监督.ipynb",
+     "title": "Key2",
+     "cells": 5
+    },
+    {
+     "file": "Step3.5. 病理多实例学习建模 - 有监督.ipynb",
+     "title": "病理结构化数据建模",
+     "cells": 27
+    },
+    {
+     "file": "Step4. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5. Clinical模型.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 17
+    },
+    {
+     "file": "Step6 指标汇总.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "data_pattern",
+    "dataset_col",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "epoch",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "label_col",
+    "label_file",
+    "ml_models",
+    "model_name",
+    "model_root",
+    "p_value",
+    "sel_epoch",
+    "sel_model",
+    "sig_sel_model",
+    "subsets",
+    "summary_models",
+    "supervise_label",
+    "use_smote"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol31. 病理-弱监督-深度学习-Transformer融合-单（多）中心",
+   "task_tags": [
+    "deep",
+    "fusion",
+    "pathology"
+   ],
+   "step_count": 13,
+   "steps": [
+    {
+     "file": "Step0 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 数据预处理-CNN-patch2predict.ipynb",
+     "title": "Onekey CNN based Patch Recognition",
+     "cells": 3
+    },
+    {
+     "file": "Step1.2. 数据预处理-生成Patch训练数据.ipynb",
+     "title": "读取DataPattern下的文件",
+     "cells": 5
+    },
+    {
+     "file": "Step2.1 深度学习模型训练 - 弱监督.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step2.2 效能评估  - 弱监督.ipynb",
+     "title": "Metrics",
+     "cells": 4
+    },
+    {
+     "file": "Step2.3 模型可视化-Grad-CAM - 弱监督.ipynb",
+     "title": "Grad-CAM",
+     "cells": 3
+    },
+    {
+     "file": "Step3.1. Patch2WSI - 弱监督.ipynb",
+     "title": "Key2",
+     "cells": 4
+    },
+    {
+     "file": "Step3.2. 病理多实例学习建模.ipynb",
+     "title": "病理结构化数据建模",
+     "cells": 27
+    },
+    {
+     "file": "Step3.3 Patch特征提取 - 弱监督.ipynb",
+     "title": "获取待提取特征的文件",
+     "cells": 4
+    },
+    {
+     "file": "Step3.4 Transformer融合.ipynb",
+     "title": "拆分数据",
+     "cells": 7
+    },
+    {
+     "file": "Step4. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5. Clinical模型.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 17
+    },
+    {
+     "file": "Step6 指标汇总.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "bagsize",
+    "clinic_file",
+    "data_pattern",
+    "dataset_col",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "epoch",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "label_col",
+    "label_file",
+    "ml_models",
+    "model_name",
+    "model_root",
+    "p_value",
+    "sel_epoch",
+    "sel_model",
+    "sig_sel_model",
+    "subsets",
+    "summary_models",
+    "supervise_label",
+    "transformer_epoch",
+    "use_smote"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol32. 结构化数据-Transformer-时序-单（多）中心",
+   "task_tags": [
+    "tabular"
+   ],
+   "step_count": 6,
+   "steps": [
+    {
+     "file": "Step0 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1. 时序Transformer.ipynb",
+     "title": "拆分数据",
+     "cells": 6
+    },
+    {
+     "file": "Step2. Transformer SHAP可解释性.ipynb",
+     "title": "",
+     "cells": 2
+    },
+    {
+     "file": "Step3. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 14
+    },
+    {
+     "file": "Step4. Clinical模型.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 17
+    },
+    {
+     "file": "Step5. 指标汇总.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "bagsize",
+    "clinic_file",
+    "data_root",
+    "dataset_col",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "feature_file",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "label_col",
+    "label_file",
+    "ml_models",
+    "model_root",
+    "order_by_col",
+    "p_value",
+    "sel_epoch",
+    "sig_sel_model",
+    "subsets",
+    "summary_models",
+    "supervise_label",
+    "transformer_epoch",
+    "use_smote"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol33. 文本-临床-单（多）中心",
+   "task_tags": [
+    "nlp"
+   ],
+   "step_count": 8,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 文本信息特征提取.ipynb",
+     "title": "PCA压缩特征",
+     "cells": 4
+    },
+    {
+     "file": "Step1.2.1 文本模型构建.ipynb",
+     "title": "文本模型构建",
+     "cells": 32
+    },
+    {
+     "file": "Step2.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step2.2 Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step3.1 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.2 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "analysis_columns",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "dict_file",
+    "font.sans-serif",
+    "font.size",
+    "label_file",
+    "ml_models",
+    "mrmr_sel_feature_num",
+    "sel_model",
+    "stopwords_file",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "text_file",
+    "use_compress",
+    "use_smote"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol34. OnekeyNet+",
+   "task_tags": [],
+   "step_count": 34,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 4
+    },
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step0.生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1. Rad-瘤内.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1. 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step1.1 文本信息特征提取.ipynb",
+     "title": "PCA压缩特征",
+     "cells": 4
+    },
+    {
+     "file": "Step1.2.1 文本模型构建.ipynb",
+     "title": "文本模型构建",
+     "cells": 32
+    },
+    {
+     "file": "Step2. 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 2
+    },
+    {
+     "file": "Step2.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step2.1 Habitat-All.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step2.2 Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step2.2 Habitat-H1.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step2.3 Habitat-Hx.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step3. 生境特征可视化.ipynb",
+     "title": "",
+     "cells": 2
+    },
+    {
+     "file": "Step3. 特征深度学习提取.ipynb",
+     "title": "深度学习特征",
+     "cells": 12
+    },
+    {
+     "file": "Step3.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step3.1 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.2. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step3.2 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    },
+    {
+     "file": "Step4. OnekeyNet融合.ipynb",
+     "title": "支持的模型名称",
+     "cells": 2
+    },
+    {
+     "file": "Step4 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step4. 传统组学建模.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step5 Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step5. 传统组学+深度学习建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step5.1 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step5.2 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step5.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    },
+    {
+     "file": "Step6 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step6.1 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    },
+    {
+     "file": "Step7. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step8 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "analysis_columns",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "font.sans-serif",
+    "font.size",
+    "label_file",
+    "ml_models",
+    "mrmr_sel_feature_num",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "use_compress",
+    "use_smote"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol35. 2D深度（迁移）学习-传统组学-(单)多中心-多分类-临床-拆分二分类对比",
+   "task_tags": [
+    "deep",
+    "multiclass",
+    "radiomics"
+   ],
+   "step_count": 14,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step0.5 OnekeyStyle预览.ipynb",
+     "title": "OnekeyStyle预览",
+     "cells": 7
+    },
+    {
+     "file": "Step1. Radiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 38
+    },
+    {
+     "file": "Step2.1 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step2.2 深度学习-多分类指标分析.ipynb",
+     "title": "",
+     "cells": 3
+    },
+    {
+     "file": "Step2.3 特征深度学习提取.ipynb",
+     "title": "深度学习特征",
+     "cells": 12
+    },
+    {
+     "file": "Step2.4 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 3
+    },
+    {
+     "file": "Step3.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 10
+    },
+    {
+     "file": "Step3.2 Clinical模型.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 16
+    },
+    {
+     "file": "Step4.1 DLR（后融合）.ipynb",
+     "title": "Onekey步骤",
+     "cells": 15
+    },
+    {
+     "file": "Step4.2 Combined.ipynb",
+     "title": "Onekey步骤",
+     "cells": 14
+    },
+    {
+     "file": "Step4.3 As Your Wish模型（非必须）.ipynb",
+     "title": "Onekey步骤",
+     "cells": 17
+    },
+    {
+     "file": "Step5.1 指标汇总.ipynb",
+     "title": "拆分评估",
+     "cells": 3
+    },
+    {
+     "file": "Step5.2 指标转化One vs Others（非必须）.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_models",
+    "data_pattern",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "dl_models_names",
+    "epoch",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "label_file",
+    "label_mapping",
+    "mask_id",
+    "ml_models",
+    "model_name",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "radio_dir",
+    "sel_epoch",
+    "sel_model",
+    "subsets",
+    "task_column",
+    "train_file",
+    "use_smote",
+    "val_file"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol36. 自动勾画+3D深度（迁移）学习-单（多）中心-组学特征-融合-临床",
+   "task_tags": [
+    "deep",
+    "fusion",
+    "radiomics",
+    "segmentation"
+   ],
+   "step_count": 14,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step0.1 3D自动勾画.ipynb",
+     "title": "Which3D",
+     "cells": 4
+    },
+    {
+     "file": "Step0.2 3D自动分割模型评估.ipynb",
+     "title": "",
+     "cells": 4
+    },
+    {
+     "file": "Step1.1 3D深度学习模型.ipynb",
+     "title": "What3D",
+     "cells": 2
+    },
+    {
+     "file": "Step1.2 深度学习模型效能评估.ipynb",
+     "title": "Metrics",
+     "cells": 4
+    },
+    {
+     "file": "Step2.1 3D特征提取.ipynb",
+     "title": "深度学习特征",
+     "cells": 6
+    },
+    {
+     "file": "Step2.2 3D模型可视化（非必要）.ipynb",
+     "title": "What3D可视化",
+     "cells": 4
+    },
+    {
+     "file": "Step3. 传统组学建模.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step4. 传统组学+深度学习建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step5.1. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5.2. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 17
+    },
+    {
+     "file": "Step6.1 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.2 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "combined_feature_file",
+    "compare_algos",
+    "compare_models",
+    "data_pattern",
+    "dataset_column",
+    "dl_feature_file",
+    "epoch",
+    "extractor_settings",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "ml_models",
+    "model_names",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "num_classes",
+    "p_value",
+    "rad_feature_file",
+    "radio_dir",
+    "seg_epochs",
+    "seg_model_name",
+    "seg_model_root",
+    "sel_dl_model_name",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train_file",
+    "val_file"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol37. 2.5D 多通道深度（迁移）学习-单（多）中心-组学特征-融合-临床",
+   "task_tags": [
+    "deep",
+    "fusion",
+    "radiomics"
+   ],
+   "step_count": 12,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1. 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 4
+    },
+    {
+     "file": "Step1.2. 特征深度学习提取.ipynb",
+     "title": "深度学习特征",
+     "cells": 11
+    },
+    {
+     "file": "Step2.1 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 2
+    },
+    {
+     "file": "Step3. 传统组学建模.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step4. 传统组学+深度学习建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step5.1. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5.2. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step6.1. 深度学习模型效能评估.ipynb",
+     "title": "Metrics",
+     "cells": 2
+    },
+    {
+     "file": "Step6.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.3 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.4 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "combined_feature_file",
+    "compare_algos",
+    "compare_models",
+    "data_pattern",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "dl_feature_file",
+    "epoch",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_models",
+    "in_channels",
+    "label_file",
+    "ml_models",
+    "model_names",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "optimizer",
+    "p_value",
+    "rad_feature_file",
+    "radio_dir",
+    "sel_epoch",
+    "sel_model",
+    "sel_model_name",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train_file",
+    "use_smote",
+    "val_file",
+    "with_fd",
+    "with_hessian",
+    "with_toplogy"
+   ],
+   "config_ext_keys": [
+    "batch_size.input_type",
+    "batch_size.title",
+    "batch_size.tune_params",
+    "batch_size.value",
+    "batch_size.value_type",
+    "clinic_file.dir_file_check_type",
+    "clinic_file.title",
+    "clinic_file.value",
+    "clinic_file.value_type",
+    "combined_feature_file.input_type",
+    "combined_feature_file.title",
+    "combined_feature_file.value",
+    "combined_feature_file.value_type",
+    "config.data_run",
+    "config.data_summary",
+    "config.title",
+    "data_pattern.dir_file_check_type",
+    "data_pattern.title",
+    "data_pattern.value",
+    "data_pattern.value_type",
+    "dataset_column.input_type",
+    "dataset_column.title",
+    "dataset_column.value",
+    "dl_feature_file.input_type",
+    "dl_feature_file.title",
+    "dl_feature_file.value",
+    "dl_feature_file.value_type",
+    "epoch.input_type",
+    "epoch.title",
+    "epoch.value",
+    "epoch.value_type",
+    "extractor_settings.title",
+    "extractor_settings.value",
+    "extractor_settings.value_type",
+    "fusion_models.add_extra",
+    "fusion_models.input_type",
+    "fusion_models.items",
+    "fusion_models.title",
+    "fusion_models.usage",
+    "fusion_models.value",
+    "in_channels.input_type",
+    "in_channels.title",
+    "in_channels.value",
+    "in_channels.value_type",
+    "init_lr.input_type",
+    "init_lr.title",
+    "init_lr.tune_params",
+    "init_lr.value",
+    "init_lr.value_type",
+    "label_file.input_type",
+    "label_file.title",
+    "label_file.value",
+    "label_file.value_type",
+    "max_depth.input_type",
+    "max_depth.title",
+    "max_depth.tune_params",
+    "max_depth.value",
+    "max_depth.value_type",
+    "max_iter.input_type",
+    "max_iter.title",
+    "max_iter.tune_params",
+    "max_iter.value",
+    "max_iter.value_type",
+    "min_samples_split.input_type",
+    "min_samples_split.title",
+    "min_samples_split.tune_params",
+    "min_samples_split.value",
+    "min_samples_split.value_type",
+    "ml_models.input_type",
+    "ml_models.items",
+    "ml_models.title",
+    "ml_models.value",
+    "model_names.input_type",
+    "model_names.items",
+    "model_names.title",
+    "model_names.value",
+    "model_root.title",
+    "model_root.value",
+    "model_root.value_type",
+    "mrmr_sel_feature_num.input_type",
+    "mrmr_sel_feature_num.title",
+    "mrmr_sel_feature_num.value",
+    "n_estimators.input_type",
+    "n_estimators.title",
+    "n_estimators.tune_params",
+    "n_estimators.value",
+    "n_estimators.value_type",
+    "optimizer.input_type",
+    "optimizer.items",
+    "optimizer.title",
+    "optimizer.tune_params",
+    "optimizer.value",
+    "p_value.input_type",
+    "p_value.title",
+    "p_value.value",
+    "p_value.value_type",
+    "rad_feature_file.input_type",
+    "rad_feature_file.title",
+    "rad_feature_file.value",
+    "rad_feature_file.value_type",
+    "radio_dir.dir_file_check_type",
+    "radio_dir.title",
+    "radio_dir.value",
+    "radio_dir.value_type",
+    "rand_index.input_type",
+    "rand_index.title",
+    "rand_index.tune_params",
+    "rand_index.value",
+    "rand_index.value_type",
+    "sel_epoch.add_extra",
+    "sel_epoch.input_type",
+    "sel_epoch.title",
+    "sel_epoch.usage",
+    "sel_epoch.value",
+    "sel_epoch.value_type",
+    "sel_model.add_extra",
+    "sel_model.from_pre_step_items",
+    "sel_model.input_type",
+    "sel_model.items",
+    "sel_model.title",
+    "sel_model.usage",
+    "sel_model.value",
+    "sel_model_name.input_type",
+    "sel_model_name.items",
+    "sel_model_name.title",
+    "sel_model_name.value",
+    "subsets.input_type",
+    "subsets.items",
+    "subsets.title",
+    "subsets.value",
+    "summary_models.add_extra",
+    "summary_models.input_type",
+    "summary_models.items",
+    "summary_models.title",
+    "summary_models.usage",
+    "summary_models.value",
+    "task_column.input_type",
+    "task_column.title",
+    "task_column.value",
+    "train_file.input_type",
+    "train_file.title",
+    "train_file.value",
+    "train_file.value_type",
+    "val_file.input_type",
+    "val_file.title",
+    "val_file.value",
+    "val_file.value_type"
+   ],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol38. 3D深度（迁移）学习-单（多）中心-组学特征-融合-临床-☆OnekeyWeb☆",
+   "task_tags": [
+    "deep",
+    "fusion",
+    "radiomics"
+   ],
+   "step_count": 12,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1. 深度学习模型训练-3D.ipynb",
+     "title": "What3D",
+     "cells": 4
+    },
+    {
+     "file": "Step1.2. 特征深度学习提取-3D.ipynb",
+     "title": "深度学习特征",
+     "cells": 6
+    },
+    {
+     "file": "Step2.1. 模型可视化-Grad-CAM-3D.ipynb",
+     "title": "What3D可视化",
+     "cells": 4
+    },
+    {
+     "file": "Step3. 传统组学建模.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step4. 传统组学+深度学习建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step5.1. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5.2. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step6.1. 深度学习模型效能评估.ipynb",
+     "title": "Metrics",
+     "cells": 2
+    },
+    {
+     "file": "Step6.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.3 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.4 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "combined_feature_file",
+    "compare_algos",
+    "compare_models",
+    "data_pattern",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "dl_feature_file",
+    "epoch",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "ml_models",
+    "model_name",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "optimizer",
+    "p_value",
+    "rad_feature_file",
+    "radio_dir",
+    "sel_epoch",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train_file",
+    "use_smote",
+    "val_file",
+    "with_fd",
+    "with_hessian",
+    "with_toplogy"
+   ],
+   "config_ext_keys": [
+    "batch_size.input_type",
+    "batch_size.title",
+    "batch_size.tune_params",
+    "batch_size.value",
+    "batch_size.value_type",
+    "clinic_file.dir_file_check_type",
+    "clinic_file.title",
+    "clinic_file.value",
+    "clinic_file.value_type",
+    "combined_feature_file.input_type",
+    "combined_feature_file.title",
+    "combined_feature_file.value",
+    "combined_feature_file.value_type",
+    "config.data_run",
+    "config.data_summary",
+    "config.title",
+    "data_pattern.dir_file_check_type",
+    "data_pattern.title",
+    "data_pattern.value",
+    "data_pattern.value_type",
+    "dataset_column.input_type",
+    "dataset_column.title",
+    "dataset_column.value",
+    "dl_feature_file.input_type",
+    "dl_feature_file.title",
+    "dl_feature_file.value",
+    "dl_feature_file.value_type",
+    "epoch.input_type",
+    "epoch.title",
+    "epoch.value",
+    "epoch.value_type",
+    "extractor_settings.title",
+    "extractor_settings.value",
+    "extractor_settings.value_type",
+    "fusion_models.add_extra",
+    "fusion_models.input_type",
+    "fusion_models.items",
+    "fusion_models.title",
+    "fusion_models.usage",
+    "fusion_models.value",
+    "init_lr.input_type",
+    "init_lr.title",
+    "init_lr.tune_params",
+    "init_lr.value",
+    "init_lr.value_type",
+    "label_file.input_type",
+    "label_file.title",
+    "label_file.value",
+    "label_file.value_type",
+    "max_depth.input_type",
+    "max_depth.title",
+    "max_depth.tune_params",
+    "max_depth.value",
+    "max_depth.value_type",
+    "max_iter.input_type",
+    "max_iter.title",
+    "max_iter.tune_params",
+    "max_iter.value",
+    "max_iter.value_type",
+    "min_samples_split.input_type",
+    "min_samples_split.title",
+    "min_samples_split.tune_params",
+    "min_samples_split.value",
+    "min_samples_split.value_type",
+    "ml_models.input_type",
+    "ml_models.items",
+    "ml_models.title",
+    "ml_models.value",
+    "model_name.input_type",
+    "model_name.items",
+    "model_name.title",
+    "model_name.tune_params",
+    "model_name.value",
+    "model_root.title",
+    "model_root.value",
+    "model_root.value_type",
+    "mrmr_sel_feature_num.input_type",
+    "mrmr_sel_feature_num.title",
+    "mrmr_sel_feature_num.value",
+    "n_estimators.input_type",
+    "n_estimators.title",
+    "n_estimators.tune_params",
+    "n_estimators.value",
+    "n_estimators.value_type",
+    "optimizer.input_type",
+    "optimizer.items",
+    "optimizer.title",
+    "optimizer.tune_params",
+    "optimizer.value",
+    "p_value.input_type",
+    "p_value.title",
+    "p_value.value",
+    "p_value.value_type",
+    "rad_feature_file.input_type",
+    "rad_feature_file.title",
+    "rad_feature_file.value",
+    "rad_feature_file.value_type",
+    "radio_dir.dir_file_check_type",
+    "radio_dir.title",
+    "radio_dir.value",
+    "radio_dir.value_type",
+    "rand_index.input_type",
+    "rand_index.title",
+    "rand_index.tune_params",
+    "rand_index.value",
+    "rand_index.value_type",
+    "sel_epoch.add_extra",
+    "sel_epoch.input_type",
+    "sel_epoch.title",
+    "sel_epoch.usage",
+    "sel_epoch.value",
+    "sel_epoch.value_type",
+    "sel_model.add_extra",
+    "sel_model.from_pre_step_items",
+    "sel_model.input_type",
+    "sel_model.items",
+    "sel_model.title",
+    "sel_model.usage",
+    "sel_model.value",
+    "subsets.add_extra",
+    "subsets.input_type",
+    "subsets.items",
+    "subsets.title",
+    "subsets.value",
+    "summary_models.add_extra",
+    "summary_models.input_type",
+    "summary_models.items",
+    "summary_models.title",
+    "summary_models.usage",
+    "summary_models.value",
+    "task_column.input_type",
+    "task_column.title",
+    "task_column.value",
+    "train_file.input_type",
+    "train_file.title",
+    "train_file.value",
+    "train_file.value_type",
+    "val_file.input_type",
+    "val_file.title",
+    "val_file.value",
+    "val_file.value_type"
+   ],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": true
+  },
+  {
+   "sol": "sol39. 传统组学-3D深度学习-(单)多中心-生存分析 -临床",
+   "task_tags": [
+    "deep",
+    "radiomics",
+    "survival"
+   ],
+   "step_count": 11,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 5
+    },
+    {
+     "file": "Step1.1 Radiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 19
+    },
+    {
+     "file": "Step1.2 深度学习建模-3D.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step1.4 深度学习特征提取-3D.ipynb",
+     "title": "深度学习特征",
+     "cells": 6
+    },
+    {
+     "file": "Step1.5. 模型可视化-Grad-CAM-3D.ipynb",
+     "title": "What3D可视化",
+     "cells": 4
+    },
+    {
+     "file": "Step2.1 DLRadiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 19
+    },
+    {
+     "file": "Step3.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 9
+    },
+    {
+     "file": "Step3.2 Clinical模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 9
+    },
+    {
+     "file": "Step4.1 Combined模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 12
+    },
+    {
+     "file": "Step5.1 Cindex.ipynb",
+     "title": "Cox生存分析",
+     "cells": 3
+    },
+    {
+     "file": "Step6.2 时间依赖AUC.ipynb",
+     "title": "",
+     "cells": 3
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "data_pattern",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "dl_sel_epoch",
+    "dl_sel_model",
+    "duration_col",
+    "epoch",
+    "event_col",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "label_file",
+    "model_name",
+    "model_root",
+    "pvalue",
+    "radio_dir",
+    "subsets",
+    "summary_models",
+    "time_settings",
+    "train_file",
+    "val_file",
+    "with_fd",
+    "with_hessian",
+    "with_top"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol4. 传统组学-单(多)中心-多模态融合-临床",
+   "task_tags": [
+    "fusion",
+    "radiomics"
+   ],
+   "step_count": 8,
+   "steps": [
+    {
+     "file": "Step0 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 Radiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.2 Radiomics-其他自己指定的模态.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step2.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 14
+    },
+    {
+     "file": "Step2.2 Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step3.1 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.2 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step3.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "ml_models",
+    "modals",
+    "mrmr_sel_feature_num",
+    "p_value",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "use_smote",
+    "with_fd",
+    "with_hessian",
+    "with_toplogy"
+   ],
+   "config_ext_keys": [
+    "clinic_file.title",
+    "clinic_file.value",
+    "clinic_file.value_type",
+    "compare_algos.add_extra",
+    "compare_algos.input_type",
+    "compare_algos.items",
+    "compare_algos.title",
+    "compare_algos.usage",
+    "compare_algos.value",
+    "compare_models.add_extra",
+    "compare_models.input_type",
+    "compare_models.items",
+    "compare_models.title",
+    "compare_models.usage",
+    "compare_models.value",
+    "config.data_run",
+    "config.data_summary",
+    "config.title",
+    "dataset_column.input_type",
+    "dataset_column.title",
+    "dataset_column.value",
+    "extractor_settings.title",
+    "extractor_settings.value",
+    "extractor_settings.value_type",
+    "fusion_models.add_extra",
+    "fusion_models.input_type",
+    "fusion_models.items",
+    "fusion_models.title",
+    "fusion_models.usage",
+    "fusion_models.value",
+    "label_file.input_type",
+    "label_file.title",
+    "label_file.tune_params",
+    "label_file.value",
+    "max_depth.input_type",
+    "max_depth.title",
+    "max_depth.tune_params",
+    "max_depth.value",
+    "max_depth.value_type",
+    "max_iter.input_type",
+    "max_iter.title",
+    "max_iter.tune_params",
+    "max_iter.value",
+    "max_iter.value_type",
+    "min_samples_split.input_type",
+    "min_samples_split.title",
+    "min_samples_split.tune_params",
+    "min_samples_split.value",
+    "min_samples_split.value_type",
+    "ml_models.input_type",
+    "ml_models.items",
+    "ml_models.title",
+    "ml_models.value",
+    "modals.add_extra",
+    "modals.input_type",
+    "modals.items",
+    "modals.title",
+    "modals.value",
+    "mrmr_sel_feature_num.input_type",
+    "mrmr_sel_feature_num.title",
+    "mrmr_sel_feature_num.value",
+    "mrmr_sel_feature_num.value_type",
+    "n_estimators.input_type",
+    "n_estimators.title",
+    "n_estimators.tune_params",
+    "n_estimators.value",
+    "n_estimators.value_type",
+    "p_value.input_type",
+    "p_value.title",
+    "p_value.tune_params",
+    "p_value.value",
+    "p_value.value_type",
+    "radio_dir.title",
+    "radio_dir.value_type",
+    "sel_model.add_extra",
+    "sel_model.from_pre_step_items",
+    "sel_model.input_type",
+    "sel_model.items",
+    "sel_model.title",
+    "sel_model.usage",
+    "sel_model.value",
+    "subsets.add_extra",
+    "subsets.input_type",
+    "subsets.items",
+    "subsets.title",
+    "subsets.value",
+    "summary_models.add_extra",
+    "summary_models.input_type",
+    "summary_models.items",
+    "summary_models.title",
+    "summary_models.usage",
+    "summary_models.value",
+    "task_column.input_type",
+    "task_column.title",
+    "task_column.value",
+    "use_smote.input_type",
+    "use_smote.items",
+    "use_smote.title",
+    "use_smote.value",
+    "use_smote.value_type",
+    "with_fd.input_type",
+    "with_fd.items",
+    "with_fd.title",
+    "with_fd.value",
+    "with_fd.value_type",
+    "with_hessian.input_type",
+    "with_hessian.items",
+    "with_hessian.title",
+    "with_hessian.value",
+    "with_hessian.value_type",
+    "with_toplogy.input_type",
+    "with_toplogy.items",
+    "with_toplogy.title",
+    "with_toplogy.value",
+    "with_toplogy.value_type"
+   ],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "Sol40. OnekeyNetUltra，多输入，多输出",
+   "task_tags": [],
+   "step_count": 1,
+   "steps": [
+    {
+     "file": "OnekeyNetUltra.ipynb",
+     "title": "支持的模型名称",
+     "cells": 2
+    }
+   ],
+   "config_keys": [],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol41. 病理-弱监督-深度学习-MIL-生存问题-单（多）中心",
+   "task_tags": [
+    "deep",
+    "pathology",
+    "survival"
+   ],
+   "step_count": 14,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step0.1 删除白色区域（必要的时候才运行）.ipynb",
+     "title": "Onekey CNN based Patch Recognition",
+     "cells": 3
+    },
+    {
+     "file": "Step0.2 生成Patch Level数据.ipynb",
+     "title": "获取Patches",
+     "cells": 4
+    },
+    {
+     "file": "Step1.1 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step1.2 预测删失样本.ipynb",
+     "title": "",
+     "cells": 5
+    },
+    {
+     "file": "Step1.3 深度学习模型评估.ipynb",
+     "title": "Metrics",
+     "cells": 4
+    },
+    {
+     "file": "Step1.4 病理转化成结构化特征.ipynb",
+     "title": "Key2",
+     "cells": 4
+    },
+    {
+     "file": "Step1.5. 病理-模型可视化.ipynb",
+     "title": "What可视化",
+     "cells": 2
+    },
+    {
+     "file": "Step2.1. 病理特征建模.ipynb",
+     "title": "指定数据",
+     "cells": 18
+    },
+    {
+     "file": "Step3.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 10
+    },
+    {
+     "file": "Step3.2 Clinical模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 10
+    },
+    {
+     "file": "Step4.1 Combined模型.ipynb",
+     "title": "Cox生存分析",
+     "cells": 14
+    },
+    {
+     "file": "Step5.1 Cindex.ipynb",
+     "title": "Cox生存分析",
+     "cells": 3
+    },
+    {
+     "file": "Step5.2 时间依赖AUC.ipynb",
+     "title": "",
+     "cells": 2
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "clinic_file",
+    "data_root",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "duration_col",
+    "event_col",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "label_file",
+    "metric_spec",
+    "metric_spec_agg",
+    "metric_spec_ids",
+    "modals",
+    "path_dir",
+    "risk_time",
+    "sel_epoch",
+    "sel_model",
+    "subsets",
+    "summary_models"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "Sol42. 机制+",
+   "task_tags": [
+    "mechanism"
+   ],
+   "step_count": 3,
+   "steps": [
+    {
+     "file": "Step. Aux1. 分析与图表展示.ipynb",
+     "title": "基因表达探索分析 · Matplotlib / Seaborn 版",
+     "cells": 12
+    },
+    {
+     "file": "Step. Aux2. 机制相关性.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    },
+    {
+     "file": "Step Aux3. 机制类数据建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 30
+    }
+   ],
+   "config_keys": [],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol5. 深度（迁移）学习-crop对比-单（多）中心-with交叉验证",
+   "task_tags": [
+    "deep"
+   ],
+   "step_count": 12,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step1.2 深度学习模型效能评估.ipynb",
+     "title": "Metrics",
+     "cells": 4
+    },
+    {
+     "file": "Step1.3. 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 3
+    },
+    {
+     "file": "Step1.4. 特征深度学习提取.ipynb",
+     "title": "深度学习特征",
+     "cells": 12
+    },
+    {
+     "file": "Step2. 传统组学建模.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step3. 传统组学+深度学习建模.ipynb",
+     "title": "Comp2 结构化数据",
+     "cells": 29
+    },
+    {
+     "file": "Step4.1 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step4.2. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step5.1 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step5.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step5.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "combined_feature_file",
+    "compare_algos",
+    "compare_models",
+    "data_patterns",
+    "dataset_column",
+    "dl_feature_file",
+    "epoch",
+    "extractor_settings",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "ml_models",
+    "model_names",
+    "model_root",
+    "mrmr_sel_feature_num",
+    "p_value",
+    "rad_feature_file",
+    "radio_dir",
+    "sel_data_pattern",
+    "sel_epoch",
+    "sel_model",
+    "sel_model_name",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train_file",
+    "val_file"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol6. 病理-弱监督深度学习-迁移学习-单（多）中心",
+   "task_tags": [
+    "deep",
+    "pathology"
+   ],
+   "step_count": 11,
+   "steps": [
+    {
+     "file": "Step0 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 数据预处理-筛选病理Patch.ipynb",
+     "title": "Onekey CNN based Patch Recognition",
+     "cells": 3
+    },
+    {
+     "file": "Step1.2. 数据预处理-生成Patch训练数据.ipynb",
+     "title": "读取DataPattern下的文件",
+     "cells": 4
+    },
+    {
+     "file": "Step2.1 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step2.2 效能评估.ipynb",
+     "title": "Metrics",
+     "cells": 4
+    },
+    {
+     "file": "Step2.3 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 3
+    },
+    {
+     "file": "Step3. Patch2WSI.ipynb",
+     "title": "Key2",
+     "cells": 5
+    },
+    {
+     "file": "Step4. 病理多实例学习建模.ipynb",
+     "title": "病理结构化数据建模",
+     "cells": 27
+    },
+    {
+     "file": "Step5. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step6. Clinical模型.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 18
+    },
+    {
+     "file": "Step7 指标汇总.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "data_pattern",
+    "dataset_col",
+    "epoch",
+    "font.size",
+    "label_col",
+    "label_file",
+    "ml_models",
+    "model_name",
+    "model_root",
+    "p_value",
+    "sel_model",
+    "sig_sel_model",
+    "subsets",
+    "summary_models",
+    "use_smote"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol7. 传统组学-多中心-多模态 - 模态对比 -临床",
+   "task_tags": [
+    "fusion",
+    "radiomics"
+   ],
+   "step_count": 9,
+   "steps": [
+    {
+     "file": "Step0.生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1.1 Rad-CT.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.2 Rad-DWI.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step1.3 Rad-Combined.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step2. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step3. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step4.1 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step4.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "extractor_settings",
+    "font.size",
+    "intra_mask_id",
+    "label_file",
+    "ml_models",
+    "mrmr_sel_feature_num",
+    "multi_modal",
+    "pvalue",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "use_smote",
+    "with_fd"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml",
+    "exampleUS.yaml"
+   ],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol8. 深度（迁移）学习-单（多）中心-多通道-万能图像融合-临床",
+   "task_tags": [
+    "deep",
+    "fusion"
+   ],
+   "step_count": 8,
+   "steps": [
+    {
+     "file": "Step0.生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1. 深度学习模型训练.ipynb",
+     "title": "What",
+     "cells": 2
+    },
+    {
+     "file": "Step2. 模型可视化-Grad-CAM.ipynb",
+     "title": "Grad-CAM",
+     "cells": 2
+    },
+    {
+     "file": "Step3. 特征深度学习提取（非必运行）.ipynb",
+     "title": "深度学习特征",
+     "cells": 12
+    },
+    {
+     "file": "Step4. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 18
+    },
+    {
+     "file": "Step6.1 模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    },
+    {
+     "file": "Step6.2 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_models",
+    "compare_settings",
+    "epoch",
+    "font.size",
+    "fusion_models",
+    "label_file",
+    "model_root",
+    "p_value",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "train_file",
+    "val_file"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [],
+   "has_web_entry": false
+  },
+  {
+   "sol": "sol9. 生境分析-(多)单中心-临床-with极速教程",
+   "task_tags": [
+    "habitat"
+   ],
+   "step_count": 9,
+   "steps": [
+    {
+     "file": "Step0. 生成数据划分.ipynb",
+     "title": "拆分数据集",
+     "cells": 3
+    },
+    {
+     "file": "Step1. Radiomics.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 41
+    },
+    {
+     "file": "Step2. Habitat.ipynb",
+     "title": "Comp1-传统组学",
+     "cells": 40
+    },
+    {
+     "file": "Step3. 生境特征可视化.ipynb",
+     "title": "",
+     "cells": 2
+    },
+    {
+     "file": "Step4. 临床基线统计分析.ipynb",
+     "title": "统计分析",
+     "cells": 13
+    },
+    {
+     "file": "Step5. Clinical.ipynb",
+     "title": "Comp2-1 量表类型数据",
+     "cells": 19
+    },
+    {
+     "file": "Step6.1 指标-Signature对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.2 算法模型对比.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 3
+    },
+    {
+     "file": "Step6.3 指标汇总-Nomogram.ipynb",
+     "title": "训练集-Nomogram",
+     "cells": 4
+    }
+   ],
+   "config_keys": [
+    "DISABLE_VIDEO",
+    "PAPER_TMP",
+    "clinic_file",
+    "compare_algos",
+    "compare_models",
+    "dataset_column",
+    "display.colors",
+    "display.linestyle",
+    "display.linewidth",
+    "display.precision",
+    "extractor_settings",
+    "figure.dpi",
+    "figure.figsize",
+    "font.size",
+    "fusion_mode",
+    "fusion_models",
+    "habitat_dir",
+    "habitats",
+    "label_file",
+    "ml_models",
+    "mrmr_sel_feature_num",
+    "p_value",
+    "radio_dir",
+    "sel_model",
+    "subsets",
+    "summary_models",
+    "task_column",
+    "use_smote",
+    "with_fd"
+   ],
+   "config_ext_keys": [],
+   "custom_settings": [
+    "config19.yaml",
+    "exampleCT.yaml",
+    "exampleMR.yaml",
+    "examplePET.yaml"
+   ],
+   "has_web_entry": false
+  }
+ ],
+ "web": {
+  "python_files": 99,
+  "encrypted": [
+   "app.py",
+   "ConfigController.py",
+   "debugApp.py",
+   "pyarmor_runtime_004572/__init__.py",
+   "SolutionsController.py",
+   "SolutionToolController.py",
+   "StepsController.py",
+   "ToolController.py",
+   "TuneController.py",
+   "web/__init__.py",
+   "web/dao/__init__.py",
+   "web/dao/SolutionRecordDao.py",
+   "web/dao/SolutionRunStepDao.py",
+   "web/dao/SolutionTuneRecordDao.py",
+   "web/entity/__init__.py",
+   "web/entity/Database.py",
+   "web/entity/Entities.py",
+   "web/entity/Model.py",
+   "web/enums/__init__.py",
+   "web/enums/DirFileCheckType.py",
+   "web/enums/RunActionEnum.py",
+   "web/enums/RunStepStatus.py",
+   "web/enums/SolutionRunStatus.py",
+   "web/enums/SolutionSourceType.py",
+   "web/enums/SolutionStatus.py",
+   "web/enums/StageEnum.py",
+   "web/enums/StepRerunMode.py",
+   "web/enums/TuneBatchStatus.py",
+   "web/service/__init__.py",
+   "web/service/config/__init__.py",
+   "web/service/config/ConfigExtParamService.py",
+   "web/service/config/ConfigParamService.py",
+   "web/service/config/ConfService.py",
+   "web/service/db/__init__.py",
+   "web/service/db/DbManageService.py",
+   "web/service/ServiceContext.py",
+   "web/service/solution/__init__.py",
+   "web/service/solution/SolutionAccessService.py",
+   "web/service/solution/SolutionService.py",
+   "web/service/solution/SolutionTuneService.py",
+   "web/service/step/__init__.py",
+   "web/service/step/JupyterRunService.py",
+   "web/service/step/StepCommonService.py",
+   "web/service/step/StepFileOpService.py",
+   "web/service/step/StepManageService.py",
+   "web/service/step/StepRunService.py",
+   "web/service/step/StepStatusService.py",
+   "web/service/step/StepWorker.py",
+   "web/service/tool/__init__.py",
+   "web/service/tool/solutionToolService.py",
+   "web/service/tool/solutionToolValueService.py",
+   "web/service/tool/toolManifestService.py",
+   "web/service/tool/toolRunService.py",
+   "web/service/tool/toolRunStageService.py",
+   "web/service/tool/toolService.py",
+   "web/service/tool/toolValueService.py",
+   "web/service/tool/toolWorker.py",
+   "web/service/tool/utils.py",
+   "web/utils/__init__.py",
+   "web/utils/ConstantUtil.py",
+   "web/utils/ErrorCodeEnum.py",
+   "web/utils/FileAndDirUtils.py",
+   "web/utils/IdSequenceUtil.py",
+   "web/utils/LogPathUtil.py",
+   "web/utils/LogRuntimeUtil.py",
+   "web/utils/LogUtil.py",
+   "web/utils/OnekeyPathUtil.py",
+   "web/utils/ParamCheckUtil.py",
+   "web/utils/ResponseUtil.py",
+   "web/vo/__init__.py",
+   "web/vo/config/__init__.py",
+   "web/vo/config/ConfigExtParamItemVo.py",
+   "web/vo/config/ConfigExtParamYamlVo.py",
+   "web/vo/config/ConfigParamYamlVo.py",
+   "web/vo/config/ConfItemVo.py",
+   "web/vo/config/ConfPayloadVo.py",
+   "web/vo/config/YamlFieldVo.py",
+   "web/vo/config/YamlValueVo.py",
+   "web/vo/ConfigAddParamVo.py",
+   "web/vo/ConfigParamsVo.py",
+   "web/vo/ConfigSaveGuardVo.py",
+   "web/vo/JupyterRunResultVo.py",
+   "web/vo/ParamItemVo.py",
+   "web/vo/PipelineRuntimeContextVo.py",
+   "web/vo/PipelineStepItemVo.py",
+   "web/vo/RunAllowedActionVo.py",
+   "web/vo/solution/__init__.py",
+   "web/vo/solution/SolutionDetailVo.py",
+   "web/vo/solution/SolutionItemVo.py",
+   "web/vo/solution/SolutionListPayloadVo.py",
+   "web/vo/solution/SolutionRecordVo.py",
+   "web/vo/solution/SolutionRunStepVo.py",
+   "web/vo/solution/SolutionTuneRecordVo.py",
+   "web/vo/SolutionBaseVo.py",
+   "web/vo/SolutionSaveVo.py",
+   "web/vo/SolutionStepVo.py",
+   "web/vo/StatusActionRuleVo.py",
+   "web/vo/ToolRunParamVo.py"
+  ],
+  "plain": [
+   "appWithFront.py"
+  ],
+  "endpoints": [
+   "/api",
+   "/config/params",
+   "/config/save",
+   "/config/save/handle",
+   "/solution/file/content",
+   "/solution/stage/rerun",
+   "/solution/stage/run",
+   "/solution/stage/stepList",
+   "/solution/stage/stop",
+   "/solution/step/run",
+   "/solution/step/runtime/content",
+   "/solution/step/runtime/files",
+   "/solution/step/runtime/logs",
+   "/solution/step/stop",
+   "/solutions",
+   "/solutions/save",
+   "/toolList",
+   "/tools",
+   "/tools/runLogLines",
+   "/tune/delete",
+   "/tune/generate",
+   "/tune/item/retry",
+   "/tune/items",
+   "/tune/params",
+   "/tune/pause",
+   "/tune/record",
+   "/tune/resume",
+   "/tune/save",
+   "/tune/start"
+  ],
+  "controllers": [
+   "ConfigController.py",
+   "SolutionsController.py",
+   "SolutionToolController.py",
+   "StepsController.py",
+   "ToolController.py",
+   "TuneController.py"
+  ],
+  "dao": [
+   "SolutionRecordDao.py",
+   "SolutionRunStepDao.py",
+   "SolutionTuneRecordDao.py",
+   "__init__.py"
+  ],
+  "enums": [
+   "DirFileCheckType",
+   "RunActionEnum",
+   "RunStepStatus",
+   "SolutionRunStatus",
+   "SolutionSourceType",
+   "SolutionStatus",
+   "StageEnum",
+   "StepRerunMode",
+   "TuneBatchStatus",
+   "__init__"
+  ],
+  "frontend_pages": [
+   "/artifact-viewer",
+   "/solList",
+   "/toolList"
+  ]
+ },
+ "symbol_frequency": [
+  {
+   "symbol": "Manager:onekey_show",
+   "count": 37,
+   "in": [
+    "comp0. MIET（医学图像处理）",
+    "comp1-传统组学",
+    "comp10-OnekeyInnovation",
+    "comp2-结构化数据",
+    "comp3-融合",
+    "comp4-What（分类识别）",
+    "comp5-自动识别（Which，Where）",
+    "comp6-可解释性",
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "onekey_algo:OnekeyDS",
+   "count": 34,
+   "in": [
+    "comp0. MIET（医学图像处理）",
+    "comp1-传统组学",
+    "comp2-结构化数据",
+    "comp3-融合",
+    "comp4-What（分类识别）",
+    "comp5-自动识别（Which，Where）",
+    "comp6-可解释性",
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "onekey_algo:get_param_in_cwd",
+   "count": 26,
+   "in": [
+    "comp0. MIET（医学图像处理）",
+    "comp1-传统组学",
+    "comp10-OnekeyInnovation",
+    "comp4-What（分类识别）",
+    "comp5-自动识别（Which，Where）",
+    "comp6-可解释性",
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components:*",
+   "count": 22,
+   "in": [
+    "comp1-传统组学",
+    "comp10-OnekeyInnovation",
+    "comp2-结构化数据",
+    "comp3-融合",
+    "comp4-What（分类识别）",
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:draw_matrix",
+   "count": 21,
+   "in": [
+    "comp1-传统组学",
+    "comp2-结构化数据",
+    "comp3-融合",
+    "comp6-可解释性",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:normalize_df",
+   "count": 19,
+   "in": [
+    "comp1-传统组学",
+    "comp2-结构化数据",
+    "comp3-融合",
+    "comp4-What（分类识别）",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "OnekeyDS.ct",
+   "count": 16,
+   "in": [
+    "comp0. MIET（医学图像处理）",
+    "comp1-传统组学",
+    "comp2-结构化数据",
+    "comp3-融合",
+    "comp4-What（分类识别）",
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "components.comp1:select_feature",
+   "count": 16,
+   "in": [
+    "comp1-传统组学",
+    "comp2-结构化数据",
+    "comp3-融合"
+   ]
+  },
+  {
+   "symbol": "utils:print_join_info",
+   "count": 15,
+   "in": [
+    "comp1-传统组学",
+    "comp10-OnekeyInnovation",
+    "comp2-结构化数据",
+    "comp4-What（分类识别）",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.delong:calc_95_CI",
+   "count": 12,
+   "in": [
+    "comp1-传统组学",
+    "comp2-结构化数据"
+   ]
+  },
+  {
+   "symbol": "components.Radiology:diagnose_3d_image_mask_settings",
+   "count": 11,
+   "in": [
+    "comp1-传统组学",
+    "comp3-融合",
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "components.comp1:plot_DCA",
+   "count": 11,
+   "in": [
+    "comp1-传统组学",
+    "comp10-OnekeyInnovation",
+    "comp2-结构化数据",
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.metrics:analysis_pred_binary",
+   "count": 11,
+   "in": [
+    "comp1-传统组学",
+    "comp10-OnekeyInnovation",
+    "comp2-结构化数据",
+    "comp3-融合",
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.Radiology:get_image_mask_from_dir",
+   "count": 10,
+   "in": [
+    "comp1-传统组学",
+    "comp3-融合",
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "components.comp2:extract",
+   "count": 8,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp6-可解释性",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components.Radiology:ConventionalRadiomics",
+   "count": 7,
+   "in": [
+    "comp1-传统组学"
+   ]
+  },
+  {
+   "symbol": "components.metrics:calc_sens_spec",
+   "count": 7,
+   "in": [
+    "comp1-传统组学",
+    "comp2-结构化数据"
+   ]
+  },
+  {
+   "symbol": "components.comp1:compress_df_feature",
+   "count": 7,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:analysis_features",
+   "count": 6,
+   "in": [
+    "comp1-传统组学",
+    "comp2-结构化数据",
+    "comp6-可解释性"
+   ]
+  },
+  {
+   "symbol": "components.comp2:print_feature_hook",
+   "count": 6,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components.comp2:reg_hook_on_module",
+   "count": 6,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "OnekeyDS.survival",
+   "count": 6,
+   "in": [
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:plot_feature_importance",
+   "count": 5,
+   "in": [
+    "comp1-传统组学",
+    "comp2-结构化数据",
+    "comp6-可解释性"
+   ]
+  },
+  {
+   "symbol": "components.stats:clinic_stats",
+   "count": 5,
+   "in": [
+    "comp1-传统组学",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:draw_calibration",
+   "count": 5,
+   "in": [
+    "comp10-OnekeyInnovation",
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "OnekeyDS.ct_features",
+   "count": 5,
+   "in": [
+    "comp2-结构化数据"
+   ]
+  },
+  {
+   "symbol": "components.comp2:show_cam_on_image",
+   "count": 5,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp6-可解释性",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components.delong:delong_roc_test",
+   "count": 5,
+   "in": [
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:plot_learning_curve",
+   "count": 4,
+   "in": [
+    "comp1-传统组学",
+    "comp2-结构化数据"
+   ]
+  },
+  {
+   "symbol": "components.comp1:smote_resample",
+   "count": 4,
+   "in": [
+    "comp1-传统组学",
+    "comp2-结构化数据"
+   ]
+  },
+  {
+   "symbol": "components.comp2:init_from_model",
+   "count": 4,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp6-可解释性",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components.comp2:init_from_onekey",
+   "count": 4,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp6-可解释性",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "datasets.image_loader:default_loader",
+   "count": 4,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp6-可解释性",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components.comp2:\\",
+   "count": 4,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components:metrics",
+   "count": 4,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components:nomogram",
+   "count": 4,
+   "in": [
+    "comp6-可解释性",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "OnekeyDS.grade",
+   "count": 3,
+   "in": [
+    "comp2-结构化数据",
+    "comp3-融合"
+   ]
+  },
+  {
+   "symbol": "components.comp2:extract3d",
+   "count": 3,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components.comp2:init_from_onekey3d",
+   "count": 3,
+   "in": [
+    "comp4-What（分类识别）"
+   ]
+  },
+  {
+   "symbol": "utils.MultiProcess:MultiProcess",
+   "count": 3,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp6-可解释性",
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components.comp1:draw_roc",
+   "count": 3,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components:stats",
+   "count": 3,
+   "in": [
+    "comp7-Survival",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:icc_filter_features",
+   "count": 2,
+   "in": [
+    "comp1-传统组学",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "structure_dnn.run_structure_OnekeyNet:main",
+   "count": 2,
+   "in": [
+    "comp10-OnekeyInnovation",
+    "comp2-结构化数据"
+   ]
+  },
+  {
+   "symbol": "end2end.run_OnekeyNet:main",
+   "count": 2,
+   "in": [
+    "comp10-OnekeyInnovation"
+   ]
+  },
+  {
+   "symbol": "components.comp1:merge_results",
+   "count": 2,
+   "in": [
+    "comp3-融合"
+   ]
+  },
+  {
+   "symbol": "utils:key2",
+   "count": 2,
+   "in": [
+    "comp3-融合",
+    "comp4-What（分类识别）"
+   ]
+  },
+  {
+   "symbol": "regression.run_regression:main",
+   "count": 2,
+   "in": [
+    "comp4-What（分类识别）"
+   ]
+  },
+  {
+   "symbol": "components.comp2:split_dataset4sol",
+   "count": 2,
+   "in": [
+    "comp4-What（分类识别）",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "classification3d.run_classification3d:main",
+   "count": 2,
+   "in": [
+    "comp4-What（分类识别）"
+   ]
+  },
+  {
+   "symbol": "classification.run_classification:main",
+   "count": 2,
+   "in": [
+    "comp4-What（分类识别）"
+   ]
+  },
+  {
+   "symbol": "segmentation3D.modelzoo.eval_3dsegmentation:inference",
+   "count": 2,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "segmentation3D.modelzoo.eval_3dsegmentation:init",
+   "count": 2,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "segmentation.eval_segmentation:inference",
+   "count": 2,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "segmentation.eval_segmentation:init",
+   "count": 2,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "segmentation.run_segmentation:main",
+   "count": 2,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "onekey_algo:init_CN",
+   "count": 2,
+   "in": [
+    "comp6-可解释性",
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.metrics:IDI",
+   "count": 2,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.metrics:NRI",
+   "count": 2,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "mietb.segmentation.SegmentationTools:onekey_seg",
+   "count": 1,
+   "in": [
+    "comp0. MIET（医学图像处理）"
+   ]
+  },
+  {
+   "symbol": "mietb.super_resolution.eval_super_res_reconstruction:inference",
+   "count": 1,
+   "in": [
+    "comp0. MIET（医学图像处理）"
+   ]
+  },
+  {
+   "symbol": "mietb.super_resolution.eval_super_res_reconstruction:init",
+   "count": 1,
+   "in": [
+    "comp0. MIET（医学图像处理）"
+   ]
+  },
+  {
+   "symbol": "mietb.patch_preprocess:patch2predict",
+   "count": 1,
+   "in": [
+    "comp0. MIET（医学图像处理）"
+   ]
+  },
+  {
+   "symbol": "mietb.segmentation.FullLungSegmentation:seg_full_lung",
+   "count": 1,
+   "in": [
+    "comp0. MIET（医学图像处理）"
+   ]
+  },
+  {
+   "symbol": "mietb.segmentation.USSegNet:us_seg",
+   "count": 1,
+   "in": [
+    "comp0. MIET（医学图像处理）"
+   ]
+  },
+  {
+   "symbol": "mietb.segmentation.AbdominalCTSeg:abdominal_seg",
+   "count": 1,
+   "in": [
+    "comp0. MIET（医学图像处理）"
+   ]
+  },
+  {
+   "symbol": "mietb.segmentation.ins:dental_seg15",
+   "count": 1,
+   "in": [
+    "comp0. MIET（医学图像处理）"
+   ]
+  },
+  {
+   "symbol": "components.survival:get_x_y_survival",
+   "count": 1,
+   "in": [
+    "comp1-传统组学"
+   ]
+  },
+  {
+   "symbol": "components.survival:lasso_cox_cv",
+   "count": 1,
+   "in": [
+    "comp1-传统组学"
+   ]
+  },
+  {
+   "symbol": "utils.gs_params:construct_param_grid",
+   "count": 1,
+   "in": [
+    "comp1-传统组学"
+   ]
+  },
+  {
+   "symbol": "components.comp1:draw_roc_per_class",
+   "count": 1,
+   "in": [
+    "comp10-OnekeyInnovation"
+   ]
+  },
+  {
+   "symbol": "components.metrics:calc_value_95ci",
+   "count": 1,
+   "in": [
+    "comp10-OnekeyInnovation"
+   ]
+  },
+  {
+   "symbol": "OnekeyDS.phy_bio",
+   "count": 1,
+   "in": [
+    "comp2-结构化数据"
+   ]
+  },
+  {
+   "symbol": "fusion.MultiTransformer.run_model:train_categorical_model",
+   "count": 1,
+   "in": [
+    "comp3-融合"
+   ]
+  },
+  {
+   "symbol": "OnekeyDS.Metabonomics",
+   "count": 1,
+   "in": [
+    "comp3-融合"
+   ]
+  },
+  {
+   "symbol": "components.comp1:*",
+   "count": 1,
+   "in": [
+    "comp3-融合"
+   ]
+  },
+  {
+   "symbol": "scripts.core:clf_covert2rec",
+   "count": 1,
+   "in": [
+    "comp4-What（分类识别）"
+   ]
+  },
+  {
+   "symbol": "classification.eval_classification:inference",
+   "count": 1,
+   "in": [
+    "comp4-What（分类识别）"
+   ]
+  },
+  {
+   "symbol": "classification.eval_classification:init",
+   "count": 1,
+   "in": [
+    "comp4-What（分类识别）"
+   ]
+  },
+  {
+   "symbol": "components.comp2:split_dataset",
+   "count": 1,
+   "in": [
+    "comp4-What（分类识别）"
+   ]
+  },
+  {
+   "symbol": "detection.eval_detection:inference",
+   "count": 1,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "detection.eval_detection:init",
+   "count": 1,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "detection.run_detection:main",
+   "count": 1,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "scripts.core:obj_convert2voc",
+   "count": 1,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "segmentation3D.transfer_learning.eval_3dsegmentation:main",
+   "count": 1,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "segmentation3D.transfer_learning.run_3dsegmentation:main",
+   "count": 1,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "segmentation3D.modelzoo.run_3dsegmentation:main",
+   "count": 1,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "scripts.core:seg_covert2voc",
+   "count": 1,
+   "in": [
+    "comp5-自动识别（Which，Where）"
+   ]
+  },
+  {
+   "symbol": "viz.transformer_shap:shap_viz",
+   "count": 1,
+   "in": [
+    "comp6-可解释性"
+   ]
+  },
+  {
+   "symbol": "viz.shap_clf:get_explainer",
+   "count": 1,
+   "in": [
+    "comp6-可解释性"
+   ]
+  },
+  {
+   "symbol": "viz.shap_clf:get_shap_value",
+   "count": 1,
+   "in": [
+    "comp6-可解释性"
+   ]
+  },
+  {
+   "symbol": "components.habitat:habitat_viz",
+   "count": 1,
+   "in": [
+    "comp6-可解释性"
+   ]
+  },
+  {
+   "symbol": "components.habitat:habitat_viz2D",
+   "count": 1,
+   "in": [
+    "comp6-可解释性"
+   ]
+  },
+  {
+   "symbol": "structure_dnn.run_structure_survival:main",
+   "count": 1,
+   "in": [
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "survival.run_survival:main",
+   "count": 1,
+   "in": [
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components.comp2:target_layer_mapping",
+   "count": 1,
+   "in": [
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "survival3d.run_survival3d:main",
+   "count": 1,
+   "in": [
+    "comp7-Survival"
+   ]
+  },
+  {
+   "symbol": "components.comp1:human_boost",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:get_colors_from_config",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:plot_cv_roc_from_files",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:plot_HR",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:variable_analysis",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:get_binary_gt",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.comp1:get_binary_prediction",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "text.series_desc:cut_words",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "utils.key2:key2tfidf",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.stats:clinic_stats_pluralism",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  },
+  {
+   "symbol": "components.habitat:cal_unsupervised_ITHscore",
+   "count": 1,
+   "in": [
+    "comp8-Modules"
+   ]
+  }
+ ]
+}

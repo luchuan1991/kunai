@@ -1,0 +1,88 @@
+classDiagram
+    class Profile {
+        +int rows
+        +int n_cols
+        +int n_numeric
+        +int n_categorical
+        +bool has_group
+        +bool has_binary_label
+        +bool has_multiclass_label
+        +bool has_numeric_outcome
+        +bool has_duration
+        +bool has_event
+        +bool has_exposure
+        +bool has_id
+        +bool has_date
+        +bool has_text_col
+        +bool has_image_ref
+        +bool has_report_ref
+        +bool has_genomic_ref
+        +float missing_ratio
+        +int n_missing_cols
+        +bool small_sample
+        +bool tiny_sample
+        +str modality
+        +IdentifiedColumns identified
+    }
+    class IdentifiedColumns {
+        +str duration_col
+        +str event_col
+        +str outcome_col
+        +str label_col
+        +str group_col
+        +str exposure_col
+        +str id_col
+        +list numeric_cols
+        +list categorical_cols
+        +list feature_cols
+    }
+    class Step {
+        +int order
+        +str kind
+        +str id
+        +str label
+        +str action
+        +dict param_hint
+    }
+    class Gap {
+        +str type
+        +str severity
+        +str message
+    }
+    class Recommendation {
+        +str type
+        +str label
+        +float confidence
+        +bool executable
+        +list reasons
+        +list steps
+        +list solutions
+        +list packages
+        +list courses
+        +list gaps
+    }
+    class SolCatalogEntry {
+        +int id
+        +str slug
+        +str title
+        +list types
+    }
+    class Advisor {
+        +detect_columns(columns, rows) IdentifiedColumns
+        +build_profile(columns, rows, overrides) Profile
+        +score_types(profile) tuple
+        +build_steps(code, profile) list~Step~
+        +build_gaps(code, profile) list~Gap~
+        +global_gaps(profile) list~Gap~
+        +classify_sol(slug, readme_title) list~str~
+        +load_sol_catalog() dict~int,SolCatalogEntry~
+        +sols_for_type(code) list
+        +recommend(columns, rows, overrides) dict
+    }
+    Profile --> IdentifiedColumns : 包含
+    Recommendation --> Step : 包含
+    Recommendation --> Gap : 包含
+    Recommendation --> SolCatalogEntry : solutions
+    Advisor --> Profile : 构建
+    Advisor --> Recommendation : 构建
+    Advisor --> SolCatalogEntry : 归类

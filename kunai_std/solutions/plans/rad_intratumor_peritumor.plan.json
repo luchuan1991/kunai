@@ -1,0 +1,32 @@
+{
+  "id": "rad_intratumor_peritumor",
+  "name": "Intratumoral + Peritumoral Radiomics",
+  "task": "binary",
+  "recipe": "radiomics_binary",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol3",
+    "sol18"
+  ],
+  "parameters": {
+    "ring_mm": [
+      3,
+      5,
+      10
+    ],
+    "region_comparison": "any pairwise"
+  },
+  "desc": "Tumour and peritumoral rings extracted separately, then compared across regions and modalities.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 17,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"rad_intratumor_peritumor\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution rad_intratumor_peritumor --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

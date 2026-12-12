@@ -1,0 +1,32 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>从静态辨证，走向病证演化的动态推演</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>04 总结与展望</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 34, height: 380 }}>
+        {[
+            { n: '01', t: '理论约束', d: '知识图谱与规则约束，输出可追溯到证据', h: 220, bg: '#E4EDF9', fg: '#123A73', sub: '#5C6B80' },
+            { n: '02', t: '多模态基础模型', d: '症状、舌面、脉象、理化指标联合表征', h: 273, bg: '#3E76C4', fg: '#FFFFFF', sub: '#D8E5F6' },
+            { n: '03', t: '多智能体协同', d: '分诊、检索、推理、核查分工协作', h: 326, bg: '#1F54A4', fg: '#FFFFFF', sub: '#D8E5F6' },
+            { n: '04', t: '动态病证推演', d: '纵向轨迹加干预条件，模拟病证演化', h: 380, bg: '#123A73', fg: '#FFFFFF', sub: '#C9DAF0' },
+        ].map((s, i) => (
+            <Box key={i} style={{ flex: 1, height: s.h, background: s.bg, borderRadius: 8, padding: '24px 22px', flexDirection: 'column', marginRight: i < 3 ? 20 : 0 }}>
+                <Text style={{ fontSize: 14, color: s.sub, fontFamily: 'Arial', fontWeight: 'bold' }}>{s.n}</Text>
+                <Text style={{ fontSize: 22, color: s.fg, fontWeight: 'bold', marginTop: 10, lineHeight: 1.4 }}>{s.t}</Text>
+                <Box style={{ flex: 1 }} />
+                <Text style={{ fontSize: 15, color: s.sub, lineHeight: 1.6 }}>{s.d}</Text>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 26 }}>
+        <Box style={{ width: 3, height: 40, background: '#18A848' }} />
+        <Text style={{ fontSize: 19, color: '#16273D', lineHeight: 1.5 }}>目标：从"识别一次状态"，到"推演一段病程"，并在每一步留下可核查的依据。</Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>四级递进：能力上升由左至右，每级均以临床验证为前提</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>09</Text>
+    </Box>
+</Slide>

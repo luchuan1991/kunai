@@ -1,0 +1,91 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>从静态辨证，走向理论约束下的动态决策</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>四、总结与展望</Text>
+    </Box>
+
+    <Box style={{ height: 78, marginTop: 10, background: '#F4F8FD', borderRadius: 8, paddingLeft: 20, paddingRight: 20, flexDirection: 'column', justifyContent: 'center' }}>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Text style={{ fontSize: 14, color: '#1F54A4', fontWeight: 'bold', fontFamily: 'Arial' }}>01</Text>
+            <Text style={{ fontSize: 21, color: '#123A73', fontWeight: 'bold' }}>中医理论与临床知识体系</Text>
+            <Box style={{ flex: 1 }} />
+            <Text style={{ fontSize: 14, color: '#5C6B80' }}>整体观念 · 辨证论治 · 病证结合 · 证素病机 · 理法方药</Text>
+        </Box>
+        <Text style={{ fontSize: 14, color: '#6B7A8D', marginTop: 6 }}>知识图谱、检索增强生成与可核查的理论规则</Text>
+    </Box>
+
+    <Box style={{ height: 16, justifyContent: 'center', alignItems: 'center' }}>
+        <FAIcon name='arrow-down' style={{ fill: '#9CB9DE', width: 14, height: 14 }} />
+    </Box>
+
+    <Box style={{ height: 70, background: '#3E76C4', borderRadius: 8, paddingLeft: 20, paddingRight: 20, flexDirection: 'column', justifyContent: 'center' }}>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Text style={{ fontSize: 14, color: '#D8E5F6', fontWeight: 'bold', fontFamily: 'Arial' }}>02</Text>
+            <Text style={{ fontSize: 21, color: '#FFFFFF', fontWeight: 'bold' }}>中医多模态基础模型</Text>
+            <Box style={{ flex: 1 }} />
+            <Text style={{ fontSize: 14, color: '#D8E5F6' }}>知识约束 · 证据可追溯</Text>
+        </Box>
+        <Text style={{ fontSize: 14, color: '#E4EDF9', marginTop: 6 }}>联合表征症状文本、舌面象、脉象、理化指标及疾病演变信息</Text>
+    </Box>
+
+    <Box style={{ height: 16, justifyContent: 'center', alignItems: 'center' }}>
+        <FAIcon name='arrow-down' style={{ fill: '#9CB9DE', width: 14, height: 14 }} />
+    </Box>
+
+    <Box style={{ flexDirection: 'row', height: 150, gap: 28 }}>
+        {[
+            {
+                n: '03', t: '多智能体协同诊疗', sub: '从单模型预测到临床任务协作',
+                items: ['四诊信息分析与辨证推理', '临床证据检索与风险评估', '解释核查、冲突识别与医生反馈'],
+            },
+            {
+                n: '04', t: '患者状态动态模型与世界模型探索', sub: '从静态识别到病证演化模拟',
+                items: ['联合刻画疾病状态与证候状态', '学习纵向轨迹与干预条件信息', '探索未来状态预测与条件性模拟'],
+            },
+        ].map((c, i) => (
+            <Box key={i} style={{ flex: 1, border: '1px solid #E2EAF5', borderLeft: '4px solid #1F54A4', borderRadius: 8, padding: '8px 18px', flexDirection: 'column' }}>
+                <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 28 }}>
+                    <Text style={{ fontSize: 14, color: '#1F54A4', fontWeight: 'bold', fontFamily: 'Arial' }}>{c.n}</Text>
+                    <Text style={{ fontSize: 20, color: '#123A73', fontWeight: 'bold' }}>{c.t}</Text>
+                </Box>
+                <Text style={{ fontSize: 14, color: '#6B7A8D', marginTop: 2 }}>{c.sub}</Text>
+                <Box style={{ flexDirection: 'column', gap: 4, marginTop: 8 }}>
+                    {c.items.map((t, j) => (
+                        <Box key={j} style={{ height: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Box style={{ width: 6, height: 6, borderRadius: 3, background: '#18A848' }} />
+                            <Text style={{ fontSize: 14, color: '#4A5B70' }}>{t}</Text>
+                        </Box>
+                    ))}
+                </Box>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ height: 16, justifyContent: 'center', alignItems: 'center' }}>
+        <FAIcon name='arrow-down' style={{ fill: '#9CB9DE', width: 14, height: 14 }} />
+    </Box>
+
+    <Box style={{ height: 70, background: '#123A73', borderRadius: 8, paddingLeft: 20, paddingRight: 20, flexDirection: 'column', justifyContent: 'center' }}>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 28 }}>
+            <Text style={{ fontSize: 14, color: '#9CB9DE', fontWeight: 'bold', fontFamily: 'Arial' }}>05</Text>
+            <Text style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }}>临床可信性与人机协同评价</Text>
+        </Box>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
+            {['中医理论一致性', '证据可追溯性', '预测不确定性', '独立临床验证', '医生监督'].map((t, i) => (
+                <Box key={i} style={{ paddingLeft: 12, paddingRight: 12, paddingTop: 4, paddingBottom: 4, background: '#1F4E86', borderRadius: 3 }}>
+                    <Text style={{ fontSize: 13, color: '#FFFFFF' }}>{t}</Text>
+                </Box>
+            ))}
+        </Box>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12, height: 48 }}>
+        <Box style={{ width: 3, height: 36, background: '#18A848' }} />
+        <Text style={{ fontSize: 18, color: '#16273D', lineHeight: 1.5 }}>从静态辨证与单任务预测，迈向理论约束、多模态认知、智能体协同及病证动态模拟。</Text>
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>五级递进：理论约束 → 多模态基础模型 → 智能体与动态模型 → 临床可信评价</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>08</Text>
+    </Box>
+</Slide>

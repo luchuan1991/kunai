@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "medtools"
+version = "0.1.0"
+description = "医学工具集：DICOM/NIfTI 读写转换、标注、预处理、可视化、批次校正"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = ["dicom", "nifti", "medical-imaging", "annotation", "preprocessing", "visualization"]
+
+dependencies = [
+    "pydicom>=2.4",
+    "nibabel>=5.1",
+    "SimpleITK>=2.3",
+    "pyradiomics>=3.0",
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "black"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.hatch.build.targets.wheel]
+exclude = ["**/data", "**/outputs", "**/__pycache__", "**/*.pyc", "**/.ruff_cache"]

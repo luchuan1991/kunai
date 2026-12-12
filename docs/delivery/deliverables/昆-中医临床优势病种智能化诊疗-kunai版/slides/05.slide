@@ -1,0 +1,65 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>三个任务，共用一条评价链</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>02 整体研究布局与技术基础</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 30, gap: 30 }}>
+        {[
+            {
+                n: '任务一', t: '证候标准化与智能识别',
+                q: '经验辨证能否变成可计算的判断',
+                do_: '证候要素规范化 · 文本辨证 · 舌面融合',
+                ev: '准确性 · 类别均衡 · 跨中心泛化',
+            },
+            {
+                n: '任务二', t: '病证结合风险与疗效预测',
+                q: '四诊信息能否补充疾病指标',
+                do_: '症状 + 舌脉 + 理化 + 影像 → 进展与疗效',
+                ev: '区分度 · 校准度 · 增量价值',
+            },
+            {
+                n: '任务三', t: '辨证规则量化与可解释',
+                q: '模型依据能否与专家知识对照',
+                do_: '量表权重修订 · 特征贡献 · 可读解释',
+                ev: '规则稳定 · 解释一致 · 专家认可',
+            },
+        ].map((c, i) => (
+            <Box key={i} style={{ flex: 1, flexDirection: 'column' }}>
+                <Text style={{ fontSize: 14, color: '#1F54A4', fontWeight: 'bold', letterSpacing: 1 }}>{c.n}</Text>
+                <Box style={{ height: 78, marginTop: 8 }}>
+                    <Text style={{ fontSize: 22, color: '#123A73', fontWeight: 'bold', lineHeight: 1.4 }}>{c.t}</Text>
+                </Box>
+                <Box style={{ flexDirection: 'column', gap: 10, marginTop: 8 }}>
+                    {[
+                        { k: '问', v: c.q },
+                        { k: '做', v: c.do_ },
+                        { k: '评', v: c.ev },
+                    ].map((r, j) => (
+                        <Box key={j} style={{ height: 96, flexDirection: 'row', alignItems: 'center', background: j === 0 ? '#F4F8FD' : '#FFFFFF', border: j === 0 ? 'none' : '1px solid #E2EAF5', borderRadius: 6, paddingLeft: 12, paddingRight: 14, gap: 10 }}>
+                            <Box style={{ width: 24, height: 24, borderRadius: 3, background: j === 0 ? '#1F54A4' : '#E4EDF9', justifyContent: 'center', alignItems: 'center' }}>
+                                <Text style={{ fontSize: 13, color: j === 0 ? '#FFFFFF' : '#1F54A4', fontWeight: 'bold' }}>{r.k}</Text>
+                            </Box>
+                            <Text style={{ flex: 1, fontSize: 17, color: j === 0 ? '#123A73' : '#4A5B70', lineHeight: 1.5 }}>{r.v}</Text>
+                        </Box>
+                    ))}
+                </Box>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ marginTop: 30, height: 62, background: '#123A73', borderRadius: 6, flexDirection: 'row', alignItems: 'center', paddingLeft: 22, paddingRight: 22, gap: 18 }}>
+        <Text style={{ fontSize: 15, color: '#9CB9DE' }}>贯穿</Text>
+        {['多中心数据与质控', '独立队列验证', '可信解释与医生反馈'].map((t, i) => (
+            <Box key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+                <Text style={{ fontSize: 17, color: '#FFFFFF' }}>{t}</Text>
+                {i < 2 ? <Text style={{ fontSize: 13, color: '#4A7CC0' }}>/</Text> : null}
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>组织方式：三任务并行、相互支撑，由多源数据与临床验证共同贯穿</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>05</Text>
+    </Box>
+</Slide>

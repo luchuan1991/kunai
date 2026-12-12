@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15334d">
+<meta name="description" content="kunai 医学科研工作台，用于管理研究方案、分析任务、图表与运行记录。">
+<title>科研工作台 · kunai</title>
+<link rel="stylesheet" href="assets/style.css?v=20261210a">
+<link rel="stylesheet" href="assets/studio.css?v=20261206a">
+<link rel="stylesheet" href="assets/opentools.css?v=20261207a">
+<link rel="stylesheet" href="assets/feed.css?v=20261207b">
+<link rel="stylesheet" href="assets/site-shell.css">
+<style id="jstip-css">
+/* 图编辑器悬停提示：内联一份，避免 style.css 被缓存后与 data-jstip 对不上 */
+[data-jstip] { position: relative; }
+[data-jstip]:hover::after {
+  content: attr(data-jstip); position: absolute; left: 50%; top: calc(100% + 7px);
+  transform: translateX(-50%); background: #1f2733; color: #fff; font-size: 11.5px;
+  font-weight: 400; padding: 4px 8px; border-radius: 5px; white-space: nowrap;
+  z-index: 9000; pointer-events: none; box-shadow: 0 4px 12px rgba(15,23,42,.18);
+}
+[data-jstip]:hover::before {
+  content: ''; position: absolute; left: 50%; top: calc(100% + 2px);
+  transform: translateX(-50%); border: 4px solid transparent;
+  border-bottom-color: #1f2733; z-index: 9000; pointer-events: none;
+}
+[data-jstip][title]:hover::after,
+[data-jstip][title]:hover::before { display: none; }
+</style>
+</head>
+<body>
+<script>
+/* 直接双击本文件（file:// 协议）时给出解释：这时没有后端，页面只能是空壳。
+ * 留这段是因为「打开方式不对」比「代码坏了」常见得多，一句提示能省半小时排查。 */
+(function () {
+  if (location.protocol !== 'file:') return;
+  var bar = document.createElement('div');
+  bar.setAttribute('style', 'position:sticky;top:0;z-index:99;background:#fff8e6;'
+    + 'color:#8a5a00;border-bottom:1px solid #f0d9a8;padding:10px 16px;'
+    + 'font:13px/1.6 "Microsoft YaHei",sans-serif');
+  bar.innerHTML = '当前是<b>直接打开 HTML 文件</b>，没有后端接口，页面只会是空壳。'
+    + '完整功能请访问 <a href="http://127.0.0.1:8000/" style="color:#2f6bff">'
+    + 'http://127.0.0.1:8000</a>（先运行 <code>python webapp/run.py</code>）。';
+  document.body.insertBefore(bar, document.body.firstChild);
+})();
+</script>
+<button class="skip-link" type="button" id="skip-content">跳到主要内容</button>
+<div class="shell">
+  <aside class="sidebar" id="workspace-sidebar">
+    <a class="brand" href="#/">kunai<small>医学AI研究平台</small></a>
+
+    <nav class="nav-scroll" aria-label="工作台导航">
+      <!-- 侧栏按**科研工作流的实际顺序**分组，不再平铺 15 个入口。
+           分组依据是"做完这一步，下一步自然去哪"：
+             开始 → 定题找依据 → 做图与统计 → 成稿归档 → 资源 → 账号
+           实测反馈：「科研工作台」下面紧跟「技能市场/论文推荐」是不对的——
+           用户刚打开平台时想的是"我要开始做一个研究"，而不是"我要逛市场"。
+           关系近的放一起，同组内按使用频次从高到低排。 -->
+
+      <div class="nav-sec">
+        <div class="nav-title">开始</div>
+        <a class="nav-item primary" href="#/studio" data-line="studio"><span class="ico" data-ico="agent"></span>科研工作台<span class="tag">AI</span></a>
+        <a class="nav-item" href="#/overview"><span class="ico" data-ico="home"></span>概览</a>
+      </div>
+
+      <div class="nav-sec">
+        <div class="nav-title">定题与文献</div>
+        <a class="nav-item" href="#/projects"><span class="ico" data-ico="projects"></span>研究方案</a>
+        <a class="nav-item" href="#/feed" data-line="feed"><span class="ico" data-ico="paper"></span>论文推荐<span class="cnt">每日</span></a>
+        <a class="nav-item" href="#/papers" data-line="papers"><span class="ico" data-ico="paper"></span>论文复现<span class="cnt">经典</span></a>
+        <a class="nav-item" href="#/datasets" data-line="datasets"><span class="ico" data-ico="data"></span>公开数据集<span class="cnt">目录</span></a>
+      </div>
+
+      <div class="nav-sec">
+        <div class="nav-title">分析与作图</div>
+        <a class="nav-item" href="#/stats"><span class="ico" data-ico="stats"></span>临床统计<span class="cnt">106 法</span></a>
+        <a class="nav-item" href="#/figures" data-line="figures"><span class="ico" data-ico="figures"></span>科研作图<span class="cnt" id="nav-fig-count">图库</span></a>
+        <a class="nav-item" href="#/figlab" data-line="figlab"><span class="ico" data-ico="figures"></span>Figure 工作台<span class="cnt">示意图</span></a>
+        <a class="nav-item" href="#/tools"><span class="ico" data-ico="tools"></span>科研工具<span class="cnt">40+12</span></a>
+      </div>
+
+      <div class="nav-sec">
+        <div class="nav-title">产出与归档</div>
+        <a class="nav-item" href="#/jobs"><span class="ico" data-ico="jobs"></span>运行记录</a>
+      </div>
+
+      <div class="nav-sec">
+        <div class="nav-title">扩展</div>
+        <a class="nav-item" href="#/market" data-line="market"><span class="ico" data-ico="tools"></span>技能市场<span class="cnt" id="nav-mk-cnt"></span></a>
+        <a class="nav-item" href="#/lab" data-line="lab"><span class="ico" data-ico="tools"></span>实验室<span class="cnt">工具箱</span></a>
+        <a class="nav-item" href="#/opentools" data-line="opentools"><span class="ico" data-ico="tools"></span>工具开放平台<span class="cnt">社区</span></a>
+      </div>
+
+      <div class="nav-sec">
+        <div class="nav-title">账号</div>
+        <a class="nav-item" href="#/my/tickets" data-line="my">
+          <span class="ico" data-ico="paper"></span>账号与工单</a>
+        <!-- 管理后台：只有管理员可见。默认 hidden，登录态确认后由 app.js 决定是否显示，
+             不做「先显示再隐藏」——那会让普通用户看到一闪而过的入口。 -->
+        <a class="nav-item" id="nav-admin" href="#/admin" hidden>
+          <span class="ico" data-ico="misc"></span>管理后台<span class="cnt">Admin</span></a>
+      </div>
+
+      <!-- 「按数据类型」6 条入口（机器学习/深度学习/大模型/影像组学/因果推断/组学）
+           已删除。理由：它们和上面的工具入口是同一批能力的两种切法，
+           同一个用户既看到「科研工具」又看到「机器学习 11」，
+           要么以为这是两条不同的路，要么每次都要先想"该从哪进"。
+           这些能力现在全部以卡片形式出现在 #/tools，侧栏不再重复。
+           旧链接 #/line/ml 等仍然可用，只是侧栏不给入口。 -->
+    </nav>
+
+    <a class="nav-user" id="nav-user" href="/portal.html">
+      <span class="avatar" id="nav-avatar">·</span>
+      <span class="nav-user-t"><b id="nav-user-name">未登录</b>
+        <small id="nav-user-sub">点此登录 / 注册</small></span>
+    </a>
+
+    <!-- 环境信息默认折叠成一行摘要。
+         原来设备/torch/解释器三行常驻在侧栏底部，占了约 60px 垂直空间，
+         而这三项是排查用的，日常开发不看。要点开才展开。
+         id 保持不变：app.js 的 loadEnv 会往这三个节点写值。 -->
+    <details class="envbox" id="envbox">
+      <summary><span class="env-sum-dot"></span>环境 <b id="env-dev-sum">检测中…</b></summary>
+      <div class="env-list">
+        <div><span>设备</span><b id="env-device">…</b></div>
+        <div><span>torch</span><b id="env-torch">…</b></div>
+        <div><span>解释器</span><b id="env-py" title="">…</b></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="btn sm ghost sbtoggle" id="sb-toggle" aria-controls="workspace-sidebar" aria-expanded="true" aria-label="折叠侧栏" title="隐藏 / 显示侧边栏（Ctrl+B）">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path>
+        </svg>
+      </button>
+      <div class="topbar-main">
+        <div class="crumb" id="crumb"></div>
+        <h1 id="title">科研工作台</h1>
+      </div>
+      <div class="row" id="top-actions">
+        <!-- 通知铃铛已隐藏（见 assets/app.js 的 boot）。保留容器便于恢复。 -->
+        <span id="nb-host" hidden></span>
+        <span class="chip" id="conn" role="status">连接中…</span>
+        <button class="btn sm" id="btn-refresh" title="重新加载页面（清掉 Cache API 缓存后重载）">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.5 11a8.5 8.5 0 1 0-2.6 6.1"></path><path d="M20.5 5.2v5.9h-5.9"></path>
+          </svg>刷新
+        </button>
+      </div>
+    </header>
+
+    <section id="view" tabindex="-1" aria-labelledby="title"><div class="empty">载入中…</div></section>
+  </main>
+</div>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <div class="bar"><b id="modal-title">图表</b>
+      <div class="row"><a class="btn sm" id="modal-dl" href="#" download>下载</a>
+      <button class="btn sm" id="modal-close">关闭</button></div></div>
+    <img id="modal-img" alt="figure">
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script src="assets/icons.js?v=20261127q"></script>
+<script src="assets/core.js?v=20261127q"></script>
+<script src="assets/portal_art.js?v=20261208c"></script>
+<script src="assets/runner.js?v=20261127q"></script>
+<script src="assets/pages.js?v=20261127q"></script>
+<script src="assets/pages_ppi.js?v=20261127q"></script>
+  <script src="assets/pages_omics.js?v=20261127q"></script>
+  <script src="assets/pages_blood.js?v=20261127q"></script>
+  <script src="assets/pages_consilia.js?v=20261127q"></script>
+  <script src="assets/pages_scrna.js?v=20261127q"></script>
+  <script src="assets/pages_pbpk.js?v=20261127q"></script>
+  <script src="assets/pages_formula.js?v=20261127q"></script>
+  <script src="assets/pages_targetcalc.js?v=20261127q"></script>
+  <script src="assets/pages_vko.js?v=20261127q"></script>
+  <script src="assets/pages_formuladb.js?v=20261127q"></script>
+  <script src="assets/pages_cases.js?v=20261127q"></script>
+  <script src="assets/pages_docking.js?v=20261127q"></script>
+  <script src="assets/pages_dtmode.js?v=20261127q"></script>
+  <script src="assets/pages_admet.js?v=20261127q"></script>
+  <script src="assets/pages_disease.js?v=20261127q"></script>
+  <script src="assets/pages_db.js?v=20261127q"></script>
+  <script src="assets/pages_heritage.js?v=20261205a"></script>
+  <script src="assets/pages_netperturb.js?v=20261127q"></script>
+  <script src="assets/pages_omicsfusion.js?v=20261127q"></script>
+  <script src="assets/pages_causal.js?v=20261127q"></script>
+  <script src="assets/pages_radmech.js?v=20261127q"></script>
+  <script src="assets/pages_cfdnum.js?v=20261127q"></script>
+  <script src="assets/pages_mdbind.js?v=20261127q"></script>
+  <script src="assets/pages_mr.js?v=20261127q"></script>
+  <script src="assets/pages_samplesize.js?v=20261127q"></script>
+  <script src="assets/pages_figspec.js?v=20261127q"></script>
+  <script src="assets/pages_uncertainty.js?v=20261127q"></script>
+  <script src="assets/pages_fairness.js?v=20261127q"></script>
+  <script src="assets/pages_work.js?v=20261127q"></script>
+<script src="assets/pages_figs.js?v=20261130U1"></script>
+<script src="assets/pages_quadfit.js?v=20261127q"></script>
+<script src="assets/pages_fitscatter.js?v=20261127q"></script>
+<script src="assets/mb_engine.js?v=20261127q"></script>
+<script src="assets/mb_catalog.js?v=20261127q"></script>
+<script src="assets/pages_microbio.js?v=20261127q"></script>
+<script src="assets/tb_engine.js?v=20261127q"></script>
+<script src="assets/tb_catalog.js?v=20261127q"></script>
+<script src="assets/pages_tumor.js?v=20261127q"></script>
+<script src="assets/sc_engine.js?v=20261127q"></script>
+<script src="assets/sc_catalog.js?v=20261127q"></script>
+<script src="assets/pages_sc.js?v=20261127q"></script>
+<script src="assets/tr_engine.js?v=20261127q"></script>
+<script src="assets/tr_catalog.js?v=20261127q"></script>
+<script src="assets/pages_tr.js?v=20261127q"></script>
+<script src="assets/om_engine.js?v=20261127q"></script>
+<script src="assets/om_catalog.js?v=20261127q"></script>
+<script src="assets/pages_om.js?v=20261127q"></script>
+<script src="assets/pages_ml.js?v=20261127q"></script>
+<script src="assets/pages_chat.js?v=20261130k"></script>
+<script src="assets/pages_cleanup.js?v=20261128a"></script>
+<script src="assets/pages_tcm.js?v=20261129a"></script>
+<script src="assets/pages_compute.js?v=20261129b"></script>
+<script src="assets/pages_syndrome.js?v=20261129a"></script>
+<script src="assets/pages_hd.js?v=20261129a"></script>
+<script src="assets/wb_ext.js?v=20261127q"></script>
+<script src="assets/pages_datasets.js?v=20261127q"></script>
+<script src="assets/pages_papers.js?v=20261127q"></script>
+<script src="/static/tools/lib/xlsx.js?v=20261127q"></script>
+<script src="/static/tools/lib/pack2d.js?v=20261130v"></script>
+<script src="assets/table_catalog.js?v=20261127q"></script>
+<script src="assets/pages_table.js?v=20261127q"></script>
+<script src="/static/tools/tabletools/tabletools_core.js?v=20261127q"></script>
+<script src="assets/draw_core.js?v=20261127q"></script>
+<script src="assets/pages_studio.js?v=20261208b"></script>
+<script src="assets/pages_opentools.js?v=20261207a"></script>
+<script src="assets/pages_feed.js?v=20261207b"></script>
+<script src="assets/export_bar.js?v=20261207c"></script>
+<script src="assets/notify_bell.js?v=20261207d"></script>
+<script src="assets/pages_market.js?v=20261208c"></script>
+<script src="assets/pages_lab.js?v=20261208e"></script>
+<script src="assets/pages_admin.js?v=20261210a"></script>
+<script src="assets/pages_account.js?v=20261210a"></script>
+<script src="assets/pages_tickets.js?v=20261208b"></script>
+<link rel="stylesheet" href="assets/market.css?v=20261208f">
+<script src="assets/app.js?v=20261210a"></script>
+<script src="assets/tool_kit.js?v=20261127q"></script>
+<script src="assets/tool_loader.js"></script>
+<script>
+/* 顶栏刷新：清 Cache API 后整页重载。放在 app.js 之后单独绑定，
+ * 是因为路由是 hash 级的，这个按钮属于外壳而不属于任何页面。 */
+(function () {
+  var btn = document.getElementById('btn-refresh');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    btn.classList.add('spinning');
+    var done = function () { location.reload(); };
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (keys) {
+        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      }).then(done).catch(done);
+    } else {
+      setTimeout(done, 120);
+    }
+  });
+})();
+</script>
+</body>
+</html>

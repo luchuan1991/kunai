@@ -1,0 +1,4 @@
+interface:
+  display_name: 投稿信撰写与核对
+  short_description: 对照 LaTeX 稿件起草、润色并核对期刊投稿信。信中的每条主张都能回溯到稿件中的证据。
+  example_prompts: ["为 main.tex 这篇论文写一封投 Nature 的投稿信", "核对我的投稿信有没有超出稿件证据的说法", "投稿前帮我检查这封 NeurIPS 投稿信缺哪些声明"]

@@ -1,0 +1,24 @@
+# PostgreSQL 本地联调环境（可选）
+# 用法：POSTGRES_PASSWORD='<强密码>' docker compose -f docker-compose.pg.yml up -d
+# 连接串：postgresql://kunai:<强密码>@localhost:5432/kunai_clinical
+# 密码必须经 POSTGRES_PASSWORD 环境变量注入，禁止使用弱默认值（如 kunai/kunai）。
+services:
+  postgres:
+    image: postgres:16
+    container_name: kunai-clinical-pg
+    environment:
+      POSTGRES_USER: kunai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请通过环境变量 POSTGRES_PASSWORD 设置强密码}
+      POSTGRES_DB: kunai_clinical
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kunai -d kunai_clinical"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pg_data:

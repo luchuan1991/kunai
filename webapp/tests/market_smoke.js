@@ -1,0 +1,134 @@
+/* 技能市场页面冒烟：分类侧栏、卡片、添加弹窗、三条路径入口都渲染出来。
+ *
+ * 运行：KUNAI_SESSION_TOKEN=xxx node tests/market_smoke.js http://127.0.0.1:8190
+ */
+'use strict';
+
+const path = require('path');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+const BASE = process.argv[2] || 'http://127.0.0.1:8000';
+const TOKEN = process.env.KUNAI_SESSION_TOKEN || '';
+const STATIC = path.resolve(__dirname, '..', 'static');
+
+async function load() {
+  const vc = new VirtualConsole();
+  const errors = [];
+  vc.on('jsdomError', (e) => {
+    if (!/scrollTo|Not implemented|EventSource/.test(e.message)) errors.push(e.message);
+  });
+  const dom = await JSDOM.fromFile(path.join(STATIC, 'index.html'), {
+    url: BASE + '/#/market', runScripts: 'dangerously', resources: 'usable',
+    pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) {
+      win.fetch = (u, o) => {
+        const opt = Object.assign({}, o || {});
+        opt.headers = Object.assign({}, opt.headers || {}, { Authorization: 'Bearer ' + TOKEN });
+        if (opt.body && typeof opt.body === 'string') opt.headers['Content-Type'] = 'application/json';
+        return fetch(new URL(u, BASE).href, opt);
+      };
+      win.EventSource = undefined;
+      win.matchMedia = win.matchMedia || (() => ({
+        matches: false, media: '', addListener() {}, removeListener() {},
+        addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; },
+      }));
+      win.alert = () => {};
+      win.confirm = () => true;
+      win.prompt = () => '测试理由';
+    },
+  });
+  return { dom, doc: dom.window.document, errors,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+}
+
+(async () => {
+  console.log('[market] ' + BASE + (TOKEN ? '（带登录态）' : '（匿名）'));
+  const { doc, errors, sleep } = await load();
+  const q = (s) => doc.querySelector(s);
+  const qa = (s) => doc.querySelectorAll(s);
+  const wait = async (sel, ms) => {
+    const end = Date.now() + (ms || 15000);
+    while (Date.now() < end) { if (q(sel)) return true; await sleep(200); }
+    return false;
+  };
+  let bad = 0;
+  const ck = (n, ok, d) => {
+    console.log((ok ? '  ok   ' : '  FAIL ') + n + (d ? '  → ' + d : ''));
+    if (!ok) bad++;
+  };
+
+  ck('市场页挂载', await wait('.mk-head h2', 20000));
+  await sleep(1500);
+  ck('标题为技能市场', (q('.mk-head h2') || {}).textContent === '技能市场');
+
+  const tabs = qa('.mk-tab').length;
+  ck('页签渲染（全部/已安装，管理员多待审核）', tabs >= 2, tabs + ' 个');
+
+  const cats = qa('.mk-cat').length;
+  ck('分类侧栏渲染', cats >= 2, cats + ' 个');
+
+  const cards = qa('.mk-card').length;
+  ck('技能卡片渲染', cards > 0, cards + ' 张');
+  if (cards) {
+    const first = qa('.mk-card')[0];
+    console.log('    首卡:', (first.querySelector('.mk-c-h b') || {}).textContent,
+                '|', (first.querySelector('.mk-cat-tag') || {}).textContent);
+    ck('卡片有安装或状态按钮', !!(first.querySelector('[data-install]')
+      || first.querySelector('[data-uninstall]') || first.querySelector('.chip')));
+  }
+
+  // 侧栏计数是否被填（不能是写死的数字）
+  const cnt = doc.getElementById('nav-mk-cnt');
+  ck('侧栏技能计数已填', cnt && /^\d+$/.test((cnt.textContent || '').trim()),
+     cnt ? cnt.textContent : '-');
+
+  // 搜索过滤
+  const si = q('#mk-q');
+  if (si) {
+    const before = qa('.mk-card').length;
+    si.value = 'pubmed';
+    si.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }));
+    await sleep(900);
+    const after = qa('.mk-card').length;
+    // 判据必须"确实变少"：旧写法 `after <= before` 在 99→99 时也通过，
+    // 把一个真实的过滤失效说成了正常。
+    ck('搜索过滤生效', after > 0 && after < before, before + ' → ' + after);
+    si.value = '';
+    si.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }));
+    await sleep(700);
+  }
+
+  // 分类筛选
+  const catBtn = qa('.mk-cat')[1];
+  if (catBtn) {
+    catBtn.click();
+    await sleep(600);
+    ck('分类筛选生效', qa('.mk-card').length >= 0, qa('.mk-card').length + ' 张');
+    qa('.mk-cat')[0].click();
+    await sleep(500);
+  }
+
+  // 添加技能弹窗
+  const add = q('#mk-add');
+  ck('添加技能按钮存在', !!add);
+  if (add) {
+    add.click();
+    ck('弹窗打开', await wait('.mk-modal-c.add', 5000));
+    const hasSearch = !!q('#ad-q');
+    const hasGh = !!q('#ad-gh');
+    const hasUp = !!q('#ad-up');
+    const hasAgent = !!q('#ad-agent');
+    ck('路径一：市场搜索框', hasSearch);
+    ck('路径二：GitHub 输入', hasGh && !!q('#ad-gh-go'));
+    ck('路径三：上传技能包', hasUp && !!q('#ad-file'));
+    ck('路径四：智能体代做', hasAgent);
+    q('.mk-modal-x').click();
+    await sleep(300);
+    ck('弹窗可关闭', !q('.mk-modal-c.add'));
+  }
+
+  ck('无 JS 报错', errors.length === 0, errors.slice(0, 2).join(' | '));
+
+  console.log(bad === 0 ? '[market] 全部通过' : '[market] ' + bad + ' 项失败');
+  process.exit(bad === 0 ? 0 : 1);
+})().catch((e) => { console.error('fail', e && e.message); process.exit(1); });

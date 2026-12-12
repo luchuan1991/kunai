@@ -1,0 +1,117 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# ---- 虚拟环境 ----
+.venv/
+.venv_*/
+venv/
+
+# ---- 浏览器自动化临时 profile（每次调试都会新建，务必忽略）----
+.edge_tmp*/
+_edge_*/
+_edgetmp*/
+_tmp_edge_*/
+.edge_*/
+_edgeprofile/
+_outputs/.edge*/
+**/.edge_profile/
+
+# ---- 运行产物与缓存 ----
+_outputs/
+output/
+var/cache/
+var/output/
+webapp/var/caps_data/
+webapp/var/analysis/
+webapp/var/gap_jobs/
+webapp/var/do/
+webapp/var/uploads/
+webapp/var/models/
+webapp/var/*.log
+webapp/var/*.out
+tmp/
+_tmp/
+tmp_*/
+
+# ---- 调试散件（截图、CDP 脚本、临时数据）----
+_cdp_*.mjs
+_*.png
+_*.json
+_*.npy
+_*.log
+_*.txt
+_*.html
+_tmp_*.json
+_tmp_*.py
+_preview*.png
+_shot_*.png
+var_*.png
+var_*.svg
+
+# ---- 示例运行数据（可按需保留）----
+data/*_output/
+data/*_demo/
+data/demo*/
+data/sc_run/
+data/nhanes/
+data/go_enrich/
+data/ksea/
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 数据、权重与运行产物（2026-11-29 补）----
+data/
+_data/
+var/
+pretrain/
+figures/
+_archive/
+*.sqlite3
+*.log
+
+# ---- 本地配置（含密钥）----
+.env
+config/local.yaml
+
+# ---- 账号库与智能体运行态（含手机号哈希、任务产物、用户上传技能）----
+webapp/var/accounts/
+webapp/var/agent/
+webapp/var/_old_*
+
+# 本机环境、云盘备份与工具缓存
+node_modules/
+.cache/
+.workbuddy/
+_backup/
+outputs/
+env/logs/
+.env.*
+!.env.example
+!.env.*.template
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+/webapp/tmp_manifest*.json
+/webapp/dbg_ticks_tmp.js
+/-w
+
+# ---- 模型权重与第三方二进制（2026-12-12 首次提交前补；可重新下载，不进版本库）----
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.safetensors
+/tools/pandoc-*/
+/tools/ffmpeg/
+/tools/typst/
+/tools/typst-*/
+/tools/*.zip

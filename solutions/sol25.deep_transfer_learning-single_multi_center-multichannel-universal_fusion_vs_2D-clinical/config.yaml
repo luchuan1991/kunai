@@ -1,0 +1,68 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+
+### ------------------------ 2.5D深度学习任务配置 ------------------------ ###
+# 使用Step0生成的数据划分的数据，在split_info文件夹, 这三文件需要一一对应！
+train25d_file: split_info_crop2.5D/split_info/train-RND-0.txt
+val25d_file: split_info_crop2.5D/split_info/val-RND-0.txt
+label25d_file: split_info_crop2.5D/split_info/labels.txt
+data_pattern25d: E:/kunai/data/imaging/CT/crop25d
+in_channels: 5
+### ------------------------ 2D深度学习任务配置 ------------------------ ###
+# 使用Step0生成的数据划分的数据，在split_info文件夹, 这三文件需要一一对应！
+train2d_file: split_info_crop2D/split_info/train-RND-0.txt
+val2d_file: split_info_crop2D/split_info/val-RND-0.txt
+label2d_file: split_info_crop2D/split_info/labels.txt
+data_pattern2d: E:/kunai/data/imaging/CT/crop2d
+
+# 任务的列名
+task_column: label
+label_file: split_info_crop2.5D/split_info/label-RND-0.csv
+# 你选择的模型名称
+# | **模型系列** | **模型名称**                                                   |
+# | ------------ | ------------------------------------------------------------ |
+# | AlexNet      | alexnet                                                      |
+# | VGG          | vgg11, vgg11_bn, vgg13, vgg13_bn, vgg16, vgg16_bn, vgg19_bn, vgg19 |
+# | ResNet       | resnet18, resnet34, resnet50, resnet101, resnet152, resnext50_32x4d, resnext101_32x8d, wide_resnet50_2, wide_resnet101_2 |
+# | DenseNet     | densenet121, densenet169, densenet201, densenet161           |
+# | Inception    | googlenet, inception_v3                                      |
+# | SqueezeNet   | squeezenet1_0, squeezenet1_1                                 |
+# | ShuffleNetV2 | shufflenet_v2_x2_0, shufflenet_v2_x0_5, shufflenet_v2_x1_0, shufflenet_v2_x1_5 |
+# | MobileNet    | mobilenet_v2, mobilenet_v3_large, mobilenet_v3_small         |
+# | MNASNet      | mnasnet0_5, mnasnet0_75, mnasnet1_0, mnasnet1_3              |
+# | ViT          | ViT, SimpleViT, Crossformer, TwinsSVT|
+model_names: [resnet50, resnet101, densenet121]
+
+# 这个不用动，模型存放的位置
+model_root: dl_models
+# 训练的轮数，一般情况30-50，数据量大的情况下，酌情提升。e.g. 300个样本，30就够，30000个样本，600。 多点可以，尽量不要少！
+# early_stop，早停，没有~，但好像也有~
+# 加上500个epoch，early_stop=32。 恰好在232停了，epoch=200模型。 
+# 可以找232 ~ 500继续调整。假设找到的最好结果是400，则 early_stop = 400（无提升的epoch数）。
+epoch: 1
+
+### ------------------------ 临床任务配置 ------------------------ ###
+clinic_file: E:/kunai/data/imaging/CT/Clinical.csv
+# 用于做临床特征筛选的pvalue
+p_value: 0.05
+
+### ------------------------ 汇总任务配置 ------------------------ ###
+# 对比不同的模型, 对应Step6.1 模型对比
+compare_models: [DL2D_resnet50, DL25D_resnet50, DL25D_resnet101]
+# ROC、校准、DCA、Delong汇总对比的模型。 对应的Step6.2 指标汇总-Nomogram
+summary_models: [Clinic, DL2D, DL25D]
+# 使用什么模型与临床特征进行融合，得到最终的Nomogram
+fusion_models: [DL25D, DL2D]
+sel_model: 
+  Clinic: LR
+  DL2D: resnet50
+  DL25D: resnet50
+  
+subsets: [train, test]
+font.size: 12
+DISABLE_VIDEO: True
+PAPER_TMP: MultiChannel

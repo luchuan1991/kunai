@@ -1,0 +1,86 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>政策方向已明确，缺的是可落地的技术路径</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>一、研究背景与发展现状</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 16, gap: 28 }}>
+        {[
+            {
+                n: '01', t: '国家政策与发展导向', icon: 'book-open',
+                pts: [
+                    '《"十四五"中医药信息化发展规划》提出加快关键数字技术攻关，推进人工智能等新一代信息技术融合应用。',
+                    '《关于深入实施"人工智能+"行动的意见》提出深化人工智能在医疗卫生领域的应用。',
+                ],
+            },
+            {
+                n: '02', t: '为什么开展研究', icon: 'lightbulb',
+                pts: [
+                    '岭南中医在肿瘤、妇科、肾病等领域积累了丰富的辨证论治经验，形成专科特色与临床研究基础。',
+                    '临床判断需综合症状、舌脉、现代医学检查及疾病演变信息；关键是形成可计算、可评价的数据与模型。',
+                ],
+            },
+        ].map((c, i) => (
+            <Box key={i} style={{ flex: 1, height: 196, background: '#F4F8FD', borderRadius: 8, padding: '18px 20px', flexDirection: 'column' }}>
+                <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <FAIcon name={c.icon} style={{ fill: '#1F54A4', width: 22, height: 22 }} />
+                    <Text style={{ fontSize: 21, color: '#123A73', fontWeight: 'bold' }}>{c.t}</Text>
+                    <Box style={{ flex: 1 }} />
+                    <Text style={{ fontSize: 14, color: '#C9DAF0', fontFamily: 'Arial', fontWeight: 'bold' }}>{c.n}</Text>
+                </Box>
+                <Box style={{ flexDirection: 'column', gap: 14, marginTop: 16 }}>
+                    {c.pts.map((p, j) => (
+                        <Box key={j} style={{ flexDirection: 'row', gap: 10 }}>
+                            <Box style={{ width: 6, height: 6, borderRadius: 3, background: '#18A848', marginTop: 9 }} />
+                            <Text style={{ flex: 1, fontSize: 15, color: '#4A5B70', lineHeight: 1.55 }}>{p}</Text>
+                        </Box>
+                    ))}
+                </Box>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16, height: 28 }}>
+        <Box style={{ width: 540, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <FAIcon name='exclamation-circle' style={{ fill: '#9CB9DE', width: 18, height: 18 }} />
+            <Text style={{ fontSize: 19, color: '#16273D', fontWeight: 'bold' }}>三、当前存在的关键问题</Text>
+        </Box>
+        <Box style={{ width: 40 }} />
+        <Box style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <FAIcon name='check-circle' style={{ fill: '#18A848', width: 18, height: 18 }} />
+            <Text style={{ fontSize: 19, color: '#123A73', fontWeight: 'bold' }}>四、总体解决思路</Text>
+        </Box>
+    </Box>
+
+    <Box style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
+        {[
+            { n: '01', t: '辨证标准', d: '证候内涵复杂，分类与评价依据尚需统一', s: '证候标准化', sd: '规范辨证概念、评价标准与证候数据表达' },
+            { n: '02', t: '四诊客观化', d: '依赖临床观察，采集质控与量化表达受限', s: '四诊客观化', sd: '实现四诊信息规范采集与客观表型量化' },
+            { n: '03', t: '多源信息融合', d: '结构异质，跨模态关联与互补价值待验证', s: '智能化建模', sd: '整合多源信息，开展智能辨证和风险预测' },
+            { n: '04', t: '临床可信性', d: '泛化、解释可靠性及真实场景有效性待评价', s: '评价与验证', sd: '评估泛化性能、预测解释及临床适用性' },
+        ].map((r, i) => (
+            <Box key={i} style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Box style={{ width: 540, height: 60, background: '#FFFFFF', border: '1px solid #E2EAF5', borderRadius: 6, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 12, gap: 10 }}>
+                    <Box style={{ width: 30, height: 30, borderRadius: 4, background: '#E4EDF9', justifyContent: 'center', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 13, color: '#1F54A4', fontWeight: 'bold', fontFamily: 'Arial' }}>{r.n}</Text>
+                    </Box>
+                    <Text style={{ width: 116, fontSize: 17, color: '#16273D', fontWeight: 'bold' }}>{r.t}</Text>
+                    <Text style={{ flex: 1, fontSize: 14, color: '#6B7A8D', lineHeight: 1.4 }}>{r.d}</Text>
+                </Box>
+                <Box style={{ width: 40, justifyContent: 'center', alignItems: 'center' }}>
+                    <FAIcon name='arrow-right' style={{ fill: '#1F54A4', width: 20, height: 20 }} />
+                </Box>
+                <Box style={{ flex: 1, height: 60, background: '#F4F8FD', borderRadius: 6, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 14, gap: 10 }}>
+                    <FAIcon name='check-circle' style={{ fill: '#18A848', width: 16, height: 16 }} />
+                    <Text style={{ width: 122, fontSize: 17, color: '#123A73', fontWeight: 'bold' }}>{r.s}</Text>
+                    <Text style={{ flex: 1, fontSize: 14, color: '#5C6B80', lineHeight: 1.4 }}>{r.sd}</Text>
+                </Box>
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>依据：十四五中医药信息化发展规划、关于深入实施"人工智能+"行动的意见</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>03</Text>
+    </Box>
+</Slide>

@@ -1,0 +1,4 @@
+interface:
+  display_name: 学术稿降 AI 味
+  short_description: 去掉期刊稿与中文学位论文里的 AI 写作痕迹，保留限定语、引文与学术语体，附可量化的检查脚本
+  example_prompts: ["把 discussion.md 里的 AI 腔去掉，保留限定语和引用", "检查这段中文学位论文摘要的标点、术语和 AI 痕迹，只出报告不改写", "润色这篇英文论文的方法部分，被动语态不用改"]

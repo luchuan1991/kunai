@@ -1,0 +1,31 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 72, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>汇报内容</Text>
+        <Text style={{ fontSize: 13, color: '#9CB9DE', letterSpacing: 2, fontFamily: 'Arial' }}>CONTENTS</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'column', marginTop: 32, gap: 10 }}>
+        {[
+            { n: '01', t: '研究背景与发展现状', d: '临床需求、现实挑战与科学问题', icon: 'book-open' },
+            { n: '02', t: '整体研究布局与技术基础', d: '证候标准化、四诊客观化与多模态智能建模', icon: 'sitemap' },
+            { n: '03', t: '面向中医优势病种模型方案生态建设', d: '证候智能识别、风险与疗效预测、辨证规则量化及可解释性', icon: 'project-diagram' },
+            { n: '04', t: '总结与展望', d: '知识引导、病证结合与临床智能辅助决策', icon: 'lightbulb' },
+        ].map((it, i) => (
+            <Box key={i} style={{ height: 106, flexDirection: 'row', alignItems: 'center', background: '#F4F8FD', borderRadius: 8, paddingLeft: 24, paddingRight: 24, gap: 18 }}>
+                <Box style={{ width: 50, height: 50, borderRadius: 10, background: '#E4EDF9', justifyContent: 'center', alignItems: 'center' }}>
+                    <FAIcon name={it.icon} style={{ fill: '#1F54A4', width: 24, height: 24 }} />
+                </Box>
+                <Text style={{ width: 92, fontSize: 34, color: '#C9DAF0', fontWeight: 'bold', fontFamily: 'Arial' }}>{it.n}</Text>
+                <Box style={{ width: 1, height: 40, background: '#DCE4EF' }} />
+                <Text style={{ width: 470, fontSize: 27, color: '#123A73', fontWeight: 'bold' }}>{it.t}</Text>
+                <Text style={{ flex: 1, fontSize: 17, color: '#6B7A8D', lineHeight: 1.5 }}>{it.d}</Text>
+                <FAIcon name='arrow-right' style={{ fill: '#9CB9DE', width: 20, height: 20 }} />
+            </Box>
+        ))}
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>中医药广东省实验室 · 面向中医临床优势病种的模型方案生态建设</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>02</Text>
+    </Box>
+</Slide>

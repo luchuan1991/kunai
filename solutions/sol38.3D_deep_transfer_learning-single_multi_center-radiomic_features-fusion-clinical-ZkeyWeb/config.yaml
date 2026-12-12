@@ -1,0 +1,77 @@
+# ----------------------------------------------------------------------- #
+#  sol38 ZkeyWeb：3D 深度学习迁移 + 组学 + 临床 多中心融合（开源适配版）
+#  数据源：E:/kunai/data/imaging/CT（237 例 CT，.nii.gz (160,160,20)）
+# ----------------------------------------------------------------------- #
+
+### ------------------------ 深度学习任务配置 ------------------------ ###
+train_file: split_info/train-RND-0.txt
+val_file: split_info/val-RND-0.txt
+# 3D 体数据目录（.nii.gz）
+data_pattern: E:/kunai/data/imaging/CT/images
+model_name: resnet101
+model_root: dl_models
+epoch: 3
+sel_epoch: 2
+roi_size: [64, 64, 48]
+batch_size: 4
+init_lr: 0.001
+optimizer: sgd
+
+### ------------------------ 传统组学任务配置 ------------------------ ###
+radio_dir: E:/kunai/data/imaging/CT
+task_column: label
+dataset_column: group
+label_file: split_info/label-RND-0.csv
+with_fd: false
+with_toplogy: false
+with_hessian: false
+extractor_settings: ''
+use_smote: false
+mrmr_sel_feature_num:
+ml_models:
+  - LR
+  - SVM
+  - KNN
+  - RandomForest
+  - ExtraTrees
+  - XGBoost
+  - LightGBM
+  - MLP
+combined_feature_file: ''
+dl_feature_file: features/compress_features.csv
+rad_feature_file: features/rad_features.csv
+
+### ------------------------ 临床任务配置 ------------------------ ###
+clinic_file: E:/kunai/data/imaging/CT/clinical.csv
+p_value: 0.05
+
+### ------------------------ 汇总任务配置 ------------------------ ###
+compare_algos: [Radiomics_LR, DeepLearning_resnet101, Radiomics_RandomForest]
+compare_models: [Radiomics, DeepLearning]
+summary_models:
+  - Clinic
+  - Radiomics
+  - DeepLearning
+  - Combined
+fusion_models:
+  - Radiomics
+  - DeepLearning
+sel_model:
+  Clinic: ExtraTrees
+  DeepLearning: resnet101
+  Radiomics: SVM
+subsets:
+  - train
+  - val
+  - test
+DISABLE_VIDEO: true
+PAPER_TMP: Radiomics3DL
+
+# --------------------------- 可视化配置 --------------------------- #
+figure.dpi: 300
+figure.figsize: [10, 8]
+font.size: 16
+display.precision: 3
+display.linewidth: 4
+display.linestyle: ['-', ':', '--', '-.']
+display.colors: Set1

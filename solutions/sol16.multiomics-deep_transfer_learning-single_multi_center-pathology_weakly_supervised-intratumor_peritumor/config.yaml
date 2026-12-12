@@ -1,0 +1,89 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+# 对应20240414训练营
+# -------------------------------------------------- 影像组学配置 ----------------------------------- #
+# 需要自己提前生成瘤周区域的Mask文件夹
+
+# 你自己的影像数据【目录】
+radio_dir: E:/kunai/data/imaging/CT
+# 影像 mask 子目录（sol16 瘤内+瘤周用 masks_multi，含 label1=瘤内 / label2=瘤周）
+mask_dir: masks_multi
+# 原始标签文件（无 group 列，data 模式据此生成 label-RND-0.csv）
+raw_label_file: E:/kunai/data/imaging/CT/label.csv
+# 带有group分组的label文件位置
+label_file: split_info/label-RND-0.csv
+# 瘤内的Mask中的ID
+intra_mask_id: 1
+# 瘤周的Mask中的ID
+peri_mask_id: 2
+extractor_settings: 
+# 使用MRMR模型筛选特征, 不输入数据的时候，不使用mRMR，默认不使用
+mrmr_sel_feature_num: 
+# 基本不动！
+task_column: label
+dataset_column: group
+# 筛选的模型
+sel_model: SVM
+# 汇总的模型
+compare_model: [INTRA, PERI, ALL]
+
+# -------------------------------------------------- 病理组学配置 ----------------------------------- #
+# 数据patches存放的位置，一般情况下，前置需要3个步骤
+# 1. 使用OKT-crop_WSI2patch，将所有的WSI数据转化成jpg数据。
+# 参数说明：
+  # --num_process #Cores/2
+  # --tile_size 512，磁片的大小
+  # --level 20x ，放大倍数，默认使用20x
+  # --overwrite 是否使用缓存 | 默认缓存
+# 2. 使用OKT-patch2predict，将所有的patch的黑边去掉。
+# 参数说明：
+  # --num_process #Cores/2
+  # --overwrite 是否使用缓存 | 默认缓存
+  # --del_image，是否直接删除，默认为False
+  # --bright_threshold，0-255，数值越大，准确越高，召回越低
+# 3. 使用OKT-patch_normalize，对数据进行标准化。
+# 参数说明：
+  # --method 可选：Reinhard, Macenko, Vahadane
+  # --num_process #Cores/2
+data_pattern: E:/kunai/data/imaging/multi_modal_omics/pathology_patches
+# ----------------------- 模型超参配置 -----------------------#
+epoch: 10 # 一般为30 ~ 50
+model_root: models # 模型存放的路径，如果是绝对目录，使用"绝对路径"
+# 模型名称，可选的模型包括
+  # | **模型系列** | **模型名称**                                                 |
+  # | AlexNet      | alexnet                                                      |
+  # | VGG          | vgg11, vgg11_bn, vgg13, vgg13_bn, vgg16, vgg16_bn, vgg19_bn, vgg19 |
+  # | ResNet       | resnet18, resnet34, resnet50, resnet101, resnet152, resnext50_32x4d, resnext101_32x8d, wide_resnet50_2, wide_resnet101_2 |
+  # | DenseNet     | densenet121, densenet169, densenet201, densenet161           |
+  # | Inception    | googlenet, inception_v3                                      |
+  # | SqueezeNet   | squeezenet1_0, squeezenet1_1                                 |
+  # | ShuffleNetV2 | shufflenet_v2_x2_0, shufflenet_v2_x0_5, shufflenet_v2_x1_0, shufflenet_v2_x1_5 |
+  # | MobileNet    | mobilenet_v2, mobilenet_v3_large, mobilenet_v3_small         |
+  # | MNASNet      | mnasnet0_5, mnasnet0_75, mnasnet1_0, mnasnet1_3              |
+  # | Transformer  | ViT, SimpleViT, CrossFormer, TwinsSVT              |
+model_name: resnet18
+# 病理多实例学习建模，使用到的模型名称
+ml_models:
+  - LR
+  - SVM
+  - KNN
+  - RandomForest
+  - ExtraTrees
+  - XGBoost
+  - LightGBM
+  - MLP
+  - NB
+  - GradientBoost
+
+# -------------------------------------------------- 临床数据 ----------------------------------- #
+# 临床数据位置，不要有label和group信息
+clinic_file: E:/kunai/data/imaging/CT/clinical.csv
+# 汇总的模型
+summary_model: [Clinic, ALL, Path]
+font.size: 12
+# ----------------------- 其他配置 -----------------------#
+

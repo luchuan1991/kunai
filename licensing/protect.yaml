@@ -1,0 +1,54 @@
+# 核心代码保护配置
+#
+# 原则：**代码保护是抬门槛，不是上锁。** 客户端拿到的二进制一定能被逆向；
+# 真正止损的是「授权绑机器码 + 到期停用」（见 licensing/client.py）。
+#
+# 三层策略见 ARCHITECTURE.md；具体命令由 `python -m medprotect.build` 生成。
+
+enabled: false          # 默认关闭：加密会改变代码形态，调试期不开
+level: compile          # compile | obfuscate | none
+
+# 分层：越往下越核心，手段越重
+tiers:
+  # T0 前端：压缩混淆即可，不含任何密钥与算法
+  - name: frontend
+    paths: [webapp/static]
+    method: minify
+    note: 只放界面与请求转发；配置里不许出现 key
+
+  # T1 通用工具：编译成扩展模块
+  - name: common
+    paths: [packages/medtools, packages/medreport, packages/medstat]
+    method: nuitka
+    note: 用 --module 产出 .pyd，反编译成本与 C 扩展同级
+
+  # T2 算法核心：编译 + 符号剥离
+  - name: core
+    paths: [packages/medml, packages/meddl, packages/medradiomics]
+    method: nuitka+strip
+    note: 剥离符号，避免函数名泄露方法体系
+
+  # T3 护城河：权重、阈值、参数空间——**永不进安装包**
+  - name: moat
+    paths: [pretrain, data]
+    method: server-only
+    note: 权重在本地就一定能被 dump；要保护就放云端，靠令牌调用
+
+# 保护后必须过的体检（接进 CI）
+audit:
+  fail_on_py_source: true      # 产物里残留 .py 就阻断发布
+  fail_on_pyc: true            # 残留 .pyc（可被 pyinstxtractor 拆）
+  forbid_plaintext_secrets: [api_key, secret_key, "sk-", "BEGIN PRIVATE KEY"]
+  max_file_mb: 500
+
+# 依赖
+requires:
+  compile: "pip install nuitka"
+  obfuscate: "pip install pyarmor  # --enable-bcc 需 Pro/企业版"
+
+# 常用命令
+#   python -m medprotect.build plan                     # 看分层计划
+#   python -m medprotect.build nuitka packages/medstat --module
+#   python -m medprotect.build pyarmor packages/medstat
+#   python -m medprotect.build audit build/protected    # CI 门禁
+#   python -m medprotect.build integrity build/protected --key <发布密钥>

@@ -1,0 +1,169 @@
+# ============================================================================
+# kunai · 四端发布 CI 矩阵（骨架）
+#
+# 为什么必须用矩阵：Nuitka / PyArmor 不能交叉编译，每个平台的产物只能在该平台构建。
+# 三个 runner 各编自己的一份，最后由 release job 汇总产物。
+#
+# 需要的仓库 Secrets：
+#   KUNAI_RELEASE_KEY        完整性清单 HMAC 密钥
+#   APPLE_SIGN_ID            "Developer ID Application: 名字 (TEAMID)"
+#   APPLE_ID / TEAM_ID / APP_SPECIFIC_PASSWORD   公证凭据
+#   WINDOWS_CERT_BASE64 / WINDOWS_CERT_PASSWORD  Windows 代码签名（可选）
+# ============================================================================
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 前置校验：四端共用。任何一端都要过这一关，避免"某一端忘了编译就发布"
+  # ---------------------------------------------------------------------------
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 安装构建工具
+        run: pip install -e ".[dev]" && pip install -e packages/medprotect
+      - name: 代码保护分层体检
+        run: python -m medprotect.build plan
+      - name: 读取版本号
+        id: ver
+        run: echo "version=$(python release/common/version.py)" >> "$GITHUB_OUTPUT"
+      - name: 资源清单红线检查
+        run: |
+          python - <<'PY'
+          import json, sys
+          m = json.load(open("release/common/assets_manifest.json", encoding="utf-8"))
+          banned = {"pretrain", "models", "weights", "data", "_data"}
+          hit = banned & set(m["exclude"])
+          print("exclude 红线:", sorted(hit))
+          sys.exit(0 if hit == banned else "assets_manifest.json 的 exclude 少了红线项")
+          PY
+
+  # ---------------------------------------------------------------------------
+  # 三端桌面：各在自己的 OS 上编译
+  # ---------------------------------------------------------------------------
+  build-windows:
+    needs: preflight
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", architecture: x64 }
+      - name: 安装依赖
+        run: |
+          pip install -U pip
+          pip install -e "webapp[stat,ml,imaging]" nuitka
+      - name: 编译（骨架，壳工程未建时 -SkipShell）
+        env:
+          KUNAI_RELEASE_KEY: ${{ secrets.KUNAI_RELEASE_KEY }}
+        run: powershell -ExecutionPolicy Bypass -File release/win/build.ps1 -SkipShell
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kunai-win
+          path: build/server
+          if-no-files-found: warn
+
+  build-macos:
+    needs: preflight
+    runs-on: macos-latest        # arm64；Intel 需另加 macos-13
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: 安装依赖
+        run: |
+          pip install -U pip
+          pip install -e "webapp[stat,ml,imaging]" nuitka
+      - name: 编译
+        env:
+          KUNAI_RELEASE_KEY: ${{ secrets.KUNAI_RELEASE_KEY }}
+          APPLE_SIGN_ID: ${{ secrets.APPLE_SIGN_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+          APP_SPECIFIC_PASSWORD: ${{ secrets.APP_SPECIFIC_PASSWORD }}
+          SKIP_SHELL: "1"
+        run: bash release/mac/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kunai-mac
+          path: build/server
+          if-no-files-found: warn
+
+  build-linux:
+    needs: preflight
+    runs-on: ubuntu-20.04        # 用最老的支持版本，保 AppImage 兼容性
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: 装系统库
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libglib2.0-0 libgomp1 fonts-dejavu-core
+      - name: 安装依赖
+        run: |
+          pip install -U pip
+          pip install -e "webapp[stat,ml,imaging]" nuitka
+      - name: 编译
+        env:
+          KUNAI_RELEASE_KEY: ${{ secrets.KUNAI_RELEASE_KEY }}
+          SKIP_SHELL: "1"
+        run: bash release/linux/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kunai-linux
+          path: build/server
+          if-no-files-found: warn
+
+  # ---------------------------------------------------------------------------
+  # web 端：只出镜像，不编译
+  # ---------------------------------------------------------------------------
+  build-web:
+    needs: preflight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 构建镜像
+        run: |
+          docker build -f release/web/Dockerfile \
+            -t kunai-web:${{ needs.preflight.outputs.version }} .
+      - name: 冒烟（起容器 -> 打健康检查）
+        run: |
+          docker run -d --name k -p 8000:8000 kunai-web:${{ needs.preflight.outputs.version }}
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then echo ok; exit 0; fi
+            sleep 2
+          done
+          docker logs k; exit 1
+      - name: 导出镜像
+        run: docker save kunai-web:${{ needs.preflight.outputs.version }} | gzip > kunai-web.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kunai-web
+          path: kunai-web.tar.gz
+
+  release:
+    needs: [preflight, build-windows, build-macos, build-linux, build-web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: 汇总产物
+        run: ls -R .
+      # - uses: softprops/action-gh-release@v2
+      #   with:
+      #     files: |
+      #       kunai-win/**
+      #       kunai-mac/**
+      #       kunai-linux/**
+      #       kunai-web/kunai-web.tar.gz

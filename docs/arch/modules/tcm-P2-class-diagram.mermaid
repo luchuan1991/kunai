@@ -1,0 +1,80 @@
+classDiagram
+    direction LR
+
+    class TCMOntology {
+        +List entities
+        +List relations
+        +is_valid_entity(label) bool
+        +is_valid_relation(rel) bool
+    }
+
+    class KnowledgeGraph {
+        +MultiDiGraph graph
+        +dict _entities
+        +add_triple(s, rel, o)
+        +add_triples(triples, entity_types)
+        +query_neighbors(node, relation) List
+        +query_path(start, end, max_depth) List
+        +query_syndrome(syndrome) dict
+        +to_cypher() str
+    }
+
+    class GraphRAG {
+        +KnowledgeGraph kg
+        +reason(start, end, max_depth) dict
+        +multi_hop(node, relations) List
+        +format_for_llm(result) str
+    }
+
+    class TCMNER {
+        +extract(text) List
+    }
+
+    class SimpleRAG {
+        +search(query, top_k) List
+        +multi_query_search(queries, top_k) List
+    }
+
+    class KnowledgeBuilder {
+        +build_tcm_knowledge_graph(herb_df, include_herb_props) tuple
+        +build_document_corpus(kg, herb_df) List
+    }
+
+    class SyndromeDifferentiator {
+        +KnowledgeGraph kg
+        +float w_sym
+        +float w_tongue
+        +float w_pulse
+        +float min_score
+        +int top_k
+        +differentiate(symptoms, tongue, pulse) List~SyndromeCandidate~
+        +review_formula(herbs) HerbReview
+        +check_dose(herb, dose, unit) dict
+    }
+
+    class TCMQA {
+        +KnowledgeGraph kg
+        +SimpleRAG rag
+        +ask(question, top_k) dict
+        +parse_intent(question) tuple
+        +graph_answer(intent, focus) dict
+    }
+
+    class HerbDatabase {
+        +load_herb(force) DataFrame
+    }
+
+    class check_incompatibility {
+        <<function>>
+        +check_incompatibility(herbs) List
+        +is_safe(herbs) bool
+    }
+
+    KnowledgeBuilder --> KnowledgeGraph : 构建
+    KnowledgeBuilder --> TCMOntology : 引用 schema
+    KnowledgeBuilder --> HerbDatabase : load_herb 药性
+    SyndromeDifferentiator --> KnowledgeGraph : query_neighbors/query_path
+    SyndromeDifferentiator --> check_incompatibility : 十八反/十九畏
+    TCMQA --> GraphRAG : multi_hop/reason
+    TCMQA --> TCMNER : 意图实体抽取
+    TCMQA --> SimpleRAG : 文档检索

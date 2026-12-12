@@ -1,0 +1,28 @@
+{
+  "id": "pathology_supervised_multiclass",
+  "name": "Pathology Fully Supervised (Multiclass)",
+  "task": "multiclass",
+  "recipe": "pathology",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol19"
+  ],
+  "parameters": {
+    "fusion": "multi-sequence"
+  },
+  "desc": "Patch-level supervision with multi-class labels and multi-sequence fusion.",
+  "coverage": "blocked",
+  "gaps": [
+    "sol19: WSI 全片流程未迁（需 openslide + 大显存）"
+  ],
+  "original_steps": 13,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"pathology_supervised_multiclass\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution pathology_supervised_multiclass --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

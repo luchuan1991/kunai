@@ -1,0 +1,19 @@
+Label,AUC,Acc,95% CI,Sensitivity,Specificity,PPV,NPV,Cohort,Model
+Zkey,0.7152690863579474,,0.620 - 0.810,,,,,train,resnet18
+AI,0.5975609756097561,,0.488 - 0.707,,,,,train,resnet18
+NB,0.563625450180072,,0.420 - 0.708,,,,,train,resnet18
+Class,0.617983963344788,,0.468 - 0.768,,,,,train,resnet18
+Micro-AUC,0.6966351606805294,,nan - nan,,,,,train,resnet18
+Macro-AUC,0.6236098688731408,,nan - nan,,,,,train,resnet18
+Zkey,0.5763546798029556,,0.413 - 0.740,,,,,val,resnet18
+AI,0.613095238095238,,0.452 - 0.774,,,,,val,resnet18
+NB,0.5595238095238095,,0.375 - 0.744,,,,,val,resnet18
+Class,0.4219269102990033,,0.182 - 0.662,,,,,val,resnet18
+Micro-AUC,0.6469333333333334,,nan - nan,,,,,val,resnet18
+Macro-AUC,0.5427251594302516,,nan - nan,,,,,val,resnet18
+Zkey,0.42301587301587307,,0.290 - 0.556,,,,,test,resnet18
+AI,0.4375,,0.276 - 0.599,,,,,test,resnet18
+NB,0.4098360655737705,,0.204 - 0.616,,,,,test,resnet18
+Class,0.44113263785394935,,0.274 - 0.608,,,,,test,resnet18
+Micro-AUC,0.5958076131687243,,nan - nan,,,,,test,resnet18
+Macro-AUC,0.4278711441108982,,nan - nan,,,,,test,resnet18

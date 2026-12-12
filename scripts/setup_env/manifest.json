@@ -1,0 +1,1975 @@
+{
+  "python": {
+    "numpy-scipy": {
+      "name": "NumPy / SciPy",
+      "pip": [
+        "numpy",
+        "scipy"
+      ],
+      "import": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "pandas": {
+      "name": "pandas",
+      "pip": [
+        "pandas"
+      ],
+      "import": [
+        "pandas"
+      ]
+    },
+    "matplotlib-seaborn": {
+      "name": "Matplotlib / seaborn",
+      "pip": [
+        "matplotlib",
+        "seaborn"
+      ],
+      "import": [
+        "matplotlib",
+        "seaborn"
+      ]
+    },
+    "plotly-kaleido": {
+      "name": "Plotly + kaleido",
+      "pip": [
+        "plotly",
+        "kaleido"
+      ],
+      "import": [
+        "plotly",
+        "kaleido"
+      ]
+    },
+    "duckdb-polars": {
+      "name": "DuckDB / Polars",
+      "pip": [
+        "duckdb",
+        "polars"
+      ],
+      "import": [
+        "duckdb",
+        "polars"
+      ]
+    },
+    "jupyterlab": {
+      "name": "JupyterLab",
+      "pip": [
+        "jupyterlab"
+      ],
+      "import": [
+        "jupyterlab"
+      ]
+    },
+    "web-scraping": {
+      "name": "trafilatura / newspaper4k / Scrapy",
+      "pip": [
+        "trafilatura",
+        "newspaper4k",
+        "scrapy"
+      ],
+      "import": [
+        "trafilatura",
+        "newspaper",
+        "scrapy"
+      ]
+    },
+    "asr": {
+      "name": "faster-whisper / FunASR",
+      "pip": [
+        "faster-whisper",
+        "funasr"
+      ],
+      "import": [
+        "faster_whisper",
+        "funasr"
+      ]
+    },
+    "pdf-extract": {
+      "name": "PyMuPDF / OCRmyPDF / camelot",
+      "pip": [
+        "PyMuPDF",
+        "ocrmypdf",
+        "camelot-py",
+        "pdfplumber"
+      ],
+      "import": [
+        "pymupdf",
+        "ocrmypdf",
+        "camelot",
+        "pdfplumber"
+      ]
+    },
+    "statsmodels": {
+      "name": "statsmodels",
+      "pip": [
+        "statsmodels"
+      ],
+      "import": [
+        "statsmodels"
+      ]
+    },
+    "scikit-learn": {
+      "name": "scikit-learn",
+      "pip": [
+        "scikit-learn"
+      ],
+      "import": [
+        "sklearn"
+      ]
+    },
+    "boosting": {
+      "name": "XGBoost / LightGBM / CatBoost",
+      "pip": [
+        "xgboost",
+        "lightgbm",
+        "catboost"
+      ],
+      "import": [
+        "xgboost",
+        "lightgbm",
+        "catboost"
+      ]
+    },
+    "pymc-arviz": {
+      "name": "PyMC + ArviZ",
+      "pip": [
+        "pymc",
+        "arviz"
+      ],
+      "import": [
+        "pymc",
+        "arviz"
+      ]
+    },
+    "pytorch": {
+      "name": "PyTorch",
+      "pip": [
+        "torch",
+        "torchvision"
+      ],
+      "import": [
+        "torch",
+        "torchvision"
+      ]
+    },
+    "darts": {
+      "name": "Darts",
+      "pip": [
+        "darts"
+      ],
+      "import": [
+        "darts"
+      ]
+    },
+    "tabpfn-tabnet": {
+      "name": "TabPFN / TabNet",
+      "pip": [
+        "tabpfn",
+        "pytorch-tabnet"
+      ],
+      "import": [
+        "tabpfn",
+        "pytorch_tabnet"
+      ]
+    },
+    "autogluon": {
+      "name": "AutoGluon / GluonTS",
+      "pip": [
+        "autogluon",
+        "gluonts"
+      ],
+      "import": [
+        "autogluon",
+        "gluonts"
+      ]
+    },
+    "fairlearn-aif360": {
+      "name": "Fairlearn / AIF360",
+      "pip": [
+        "fairlearn",
+        "aif360"
+      ],
+      "import": [
+        "fairlearn",
+        "aif360"
+      ]
+    },
+    "keras": {
+      "name": "Keras 3 / keras3 (R)",
+      "pip": [
+        "keras"
+      ],
+      "import": [
+        "keras"
+      ]
+    },
+    "ultralytics": {
+      "name": "Ultralytics YOLO",
+      "pip": [
+        "ultralytics"
+      ],
+      "import": [
+        "ultralytics"
+      ]
+    },
+    "sdv": {
+      "name": "SDV",
+      "pip": [
+        "sdv"
+      ],
+      "import": [
+        "sdv"
+      ]
+    },
+    "pyextremes": {
+      "name": "pyextremes / Copulas / pyvinecopulib",
+      "pip": [
+        "pyextremes",
+        "copulas",
+        "pyvinecopulib"
+      ],
+      "import": [
+        "pyextremes",
+        "copulas",
+        "pyvinecopulib"
+      ]
+    },
+    "ydata-profiling": {
+      "name": "ydata-profiling / Sweetviz / skimpy",
+      "pip": [
+        "ydata-profiling",
+        "sweetviz",
+        "skimpy"
+      ],
+      "import": [
+        "ydata_profiling",
+        "sweetviz",
+        "skimpy"
+      ]
+    },
+    "chroma-hnswlib": {
+      "name": "Chroma / hnswlib",
+      "pip": [
+        "chromadb",
+        "hnswlib"
+      ],
+      "import": [
+        "chromadb",
+        "hnswlib"
+      ]
+    },
+    "transformers-datasets": {
+      "name": "Transformers + datasets",
+      "pip": [
+        "transformers",
+        "datasets"
+      ],
+      "import": [
+        "transformers",
+        "datasets"
+      ]
+    },
+    "tsfresh": {
+      "name": "tsfresh / sktime / tslearn",
+      "pip": [
+        "tsfresh",
+        "sktime",
+        "tslearn"
+      ],
+      "import": [
+        "tsfresh",
+        "sktime",
+        "tslearn"
+      ]
+    },
+    "gymnasium-sb3": {
+      "name": "Gymnasium + Stable-Baselines3",
+      "pip": [
+        "gymnasium",
+        "stable-baselines3"
+      ],
+      "import": [
+        "gymnasium",
+        "stable_baselines3"
+      ]
+    },
+    "pymc-extras": {
+      "name": "pymc-extras / PreliZ / nutpie / BlackJAX",
+      "pip": [
+        "pymc-extras",
+        "preliz",
+        "nutpie",
+        "jax"
+      ],
+      "import": [
+        "pymc_extras",
+        "preliz",
+        "nutpie",
+        "jax"
+      ]
+    },
+    "bambi": {
+      "name": "Bambi / PyMC-Marketing",
+      "pip": [
+        "bambi",
+        "pymc-marketing"
+      ],
+      "import": [
+        "bambi",
+        "pymc_marketing"
+      ]
+    },
+    "sbi": {
+      "name": "sbi",
+      "pip": [
+        "sbi"
+      ],
+      "import": [
+        "sbi"
+      ]
+    },
+    "glum": {
+      "name": "glum / skglm / abess",
+      "pip": [
+        "glum",
+        "skglm",
+        "abess"
+      ],
+      "import": [
+        "glum",
+        "skglm",
+        "abess"
+      ]
+    },
+    "pygam": {
+      "name": "pyGAM",
+      "pip": [
+        "pygam"
+      ],
+      "import": [
+        "pygam"
+      ]
+    },
+    "causal-learn": {
+      "name": "causal-learn / pgmpy / Tigramite",
+      "pip": [
+        "causal-learn",
+        "pgmpy",
+        "tigramite"
+      ],
+      "import": [
+        "causal_learn",
+        "pgmpy",
+        "tigramite"
+      ]
+    },
+    "causallib": {
+      "name": "CausalML",
+      "pip": [
+        "causallib"
+      ],
+      "import": [
+        "causallib"
+      ]
+    },
+    "dowhy": {
+      "name": "DoWhy / LingAM / CausalPy",
+      "pip": [
+        "dowhy",
+        "lingam",
+        "CausalPy"
+      ],
+      "import": [
+        "dowhy",
+        "lingam",
+        "causalpy"
+      ]
+    },
+    "neuralforecast": {
+      "name": "NeuralForecast / MLForecast / pytorch-forecasting",
+      "pip": [
+        "neuralforecast",
+        "mlforecast",
+        "pytorch-forecasting"
+      ],
+      "import": [
+        "neuralforecast",
+        "mlforecast",
+        "pytorch_forecasting"
+      ]
+    },
+    "chronos-timesfm": {
+      "name": "Chronos / TimesFM",
+      "pip": [
+        "chronos-forecasting",
+        "timesfm"
+      ],
+      "import": [
+        "chronos",
+        "timesfm"
+      ]
+    },
+    "pmdarima": {
+      "name": "pmdarima / pykalman / ruptures",
+      "pip": [
+        "pmdarima",
+        "pykalman",
+        "ruptures"
+      ],
+      "import": [
+        "pmdarima",
+        "pykalman",
+        "ruptures"
+      ]
+    },
+    "aeon": {
+      "name": "aeon",
+      "pip": [
+        "aeon"
+      ],
+      "import": [
+        "aeon"
+      ]
+    },
+    "flaml": {
+      "name": "FLAML / TPOT",
+      "pip": [
+        "FLAML",
+        "TPOT"
+      ],
+      "import": [
+        "flaml",
+        "tpot"
+      ]
+    },
+    "h2o": {
+      "name": "H2O",
+      "pip": [
+        "h2o"
+      ],
+      "import": [
+        "h2o"
+      ]
+    },
+    "ax-botorch": {
+      "name": "Ax / BoTorch",
+      "pip": [
+        "ax-platform",
+        "botorch"
+      ],
+      "import": [
+        "ax",
+        "botorch"
+      ]
+    },
+    "smac": {
+      "name": "SMAC / Hyperopt / Nevergrad / BayesianOptimization",
+      "pip": [
+        "smac",
+        "hyperopt",
+        "nevergrad",
+        "bayesian-optimization"
+      ],
+      "import": [
+        "smac",
+        "hyperopt",
+        "nevergrad",
+        "bayes_opt"
+      ]
+    },
+    "category-encoders": {
+      "name": "category_encoders / feature-engine",
+      "pip": [
+        "category_encoders",
+        "feature-engine"
+      ],
+      "import": [
+        "category_encoders",
+        "feature_engine"
+      ]
+    },
+    "mlxtend": {
+      "name": "mlxtend",
+      "pip": [
+        "mlxtend"
+      ],
+      "import": [
+        "mlxtend"
+      ]
+    },
+    "imodels": {
+      "name": "imodels",
+      "pip": [
+        "imodels"
+      ],
+      "import": [
+        "imodels"
+      ]
+    },
+    "yellowbrick": {
+      "name": "Yellowbrick / dtreeviz",
+      "pip": [
+        "yellowbrick",
+        "dtreeviz"
+      ],
+      "import": [
+        "yellowbrick",
+        "dtreeviz"
+      ]
+    },
+    "onnx-deploy": {
+      "name": "ONNX / skl2onnx / OpenVINO / skops",
+      "pip": [
+        "skl2onnx",
+        "onnx",
+        "openvino",
+        "skops"
+      ],
+      "import": [
+        "skl2onnx",
+        "onnx",
+        "openvino",
+        "skops"
+      ]
+    },
+    "river": {
+      "name": "River",
+      "pip": [
+        "river"
+      ],
+      "import": [
+        "river"
+      ]
+    },
+    "pyod": {
+      "name": "PyOD",
+      "pip": [
+        "pyod"
+      ],
+      "import": [
+        "pyod"
+      ]
+    },
+    "pomegranate": {
+      "name": "pomegranate / kmodes / MiniSom",
+      "pip": [
+        "pomegranate",
+        "kmodes",
+        "minisom"
+      ],
+      "import": [
+        "pomegranate",
+        "kmodes",
+        "minisom"
+      ]
+    },
+    "opentsne": {
+      "name": "openTSNE / PaCMAP / TriMap / PHATE",
+      "pip": [
+        "openTSNE",
+        "pacmap",
+        "trimap",
+        "phate"
+      ],
+      "import": [
+        "openTSNE",
+        "pacmap",
+        "trimap",
+        "phate"
+      ]
+    },
+    "lime-dice": {
+      "name": "LIME / DiCE",
+      "pip": [
+        "lime",
+        "dice-ml"
+      ],
+      "import": [
+        "lime",
+        "dice_ml"
+      ]
+    },
+    "mapie": {
+      "name": "MAPIE / crepes / PUNCC",
+      "pip": [
+        "MAPIE",
+        "crepes",
+        "puncc"
+      ],
+      "import": [
+        "mapie",
+        "crepes",
+        "puncc"
+      ]
+    },
+    "gpytorch": {
+      "name": "GPyTorch / GPy",
+      "pip": [
+        "gpytorch",
+        "GPy"
+      ],
+      "import": [
+        "gpytorch",
+        "GPy"
+      ]
+    },
+    "tensorflow": {
+      "name": "TensorFlow / TensorFlow Probability / TFDS",
+      "pip": [
+        "tensorflow-cpu",
+        "tensorflow-probability",
+        "tensorflow-datasets"
+      ],
+      "import": [
+        "tensorflow",
+        "tensorflow_probability",
+        "tensorflow_datasets"
+      ]
+    },
+    "peft-trl": {
+      "name": "Accelerate / PEFT / TRL / Evaluate",
+      "pip": [
+        "accelerate",
+        "peft",
+        "trl",
+        "evaluate"
+      ],
+      "import": [
+        "accelerate",
+        "peft",
+        "trl",
+        "evaluate"
+      ]
+    },
+    "diffusers": {
+      "name": "Diffusers",
+      "pip": [
+        "diffusers"
+      ],
+      "import": [
+        "diffusers"
+      ]
+    },
+    "pykeen": {
+      "name": "PyKEEN",
+      "pip": [
+        "pykeen"
+      ],
+      "import": [
+        "pykeen"
+      ]
+    },
+    "opacus": {
+      "name": "Opacus / diffprivlib",
+      "pip": [
+        "opacus",
+        "diffprivlib"
+      ],
+      "import": [
+        "opacus",
+        "diffprivlib"
+      ]
+    },
+    "sb3-contrib": {
+      "name": "sb3-contrib / PettingZoo / MiniGrid / ALE",
+      "pip": [
+        "sb3-contrib",
+        "pettingzoo",
+        "minigrid",
+        "ale-py"
+      ],
+      "import": [
+        "sb3_contrib",
+        "pettingzoo",
+        "minigrid",
+        "ale_py"
+      ]
+    },
+    "implicit": {
+      "name": "implicit / Surprise",
+      "pip": [
+        "implicit",
+        "scikit-surprise"
+      ],
+      "import": [
+        "implicit",
+        "surprise"
+      ]
+    },
+    "scikit-fda": {
+      "name": "scikit-fda",
+      "pip": [
+        "scikit-fda"
+      ],
+      "import": [
+        "sklearn_fda"
+      ]
+    },
+    "ibis": {
+      "name": "Ibis / pyjanitor",
+      "pip": [
+        "ibis-framework",
+        "pyjanitor"
+      ],
+      "import": [
+        "ibis",
+        "janitor"
+      ]
+    },
+    "pyspark": {
+      "name": "PySpark / sparklyr",
+      "pip": [
+        "pyspark"
+      ],
+      "import": [
+        "pyspark"
+      ]
+    },
+    "mlflow": {
+      "name": "MLflow / DVC / W&B",
+      "pip": [
+        "mlflow",
+        "dvc",
+        "wandb"
+      ],
+      "import": [
+        "mlflow",
+        "dvc",
+        "wandb"
+      ]
+    },
+    "streamlit": {
+      "name": "Streamlit / Gradio / Shiny / FastAPI",
+      "pip": [
+        "streamlit",
+        "gradio",
+        "shiny",
+        "fastapi",
+        "voila"
+      ],
+      "import": [
+        "streamlit",
+        "gradio",
+        "shiny",
+        "fastapi",
+        "voila"
+      ]
+    },
+    "openml": {
+      "name": "openml / ucimlrepo / Kaggle API / ISLP",
+      "pip": [
+        "openml",
+        "ucimlrepo",
+        "kaggle",
+        "ISLP"
+      ],
+      "import": [
+        "openml",
+        "ucimlrepo",
+        "kaggle",
+        "ISLP"
+      ]
+    },
+    "llm-sdks": {
+      "name": "OpenAI / Anthropic / Google Gen AI SDK",
+      "pip": [
+        "openai",
+        "anthropic",
+        "google-genai"
+      ],
+      "import": [
+        "openai",
+        "anthropic",
+        "google.genai"
+      ]
+    },
+    "litellm": {
+      "name": "LiteLLM / LangChain",
+      "pip": [
+        "litellm",
+        "langchain"
+      ],
+      "import": [
+        "litellm",
+        "langchain"
+      ]
+    },
+    "llama-cpp": {
+      "name": "llama-cpp-python",
+      "pip": [
+        "llama-cpp-python"
+      ],
+      "import": [
+        "llama_cpp"
+      ]
+    },
+    "rdkit": {
+      "name": "RDKit",
+      "pip": [
+        "rdkit"
+      ],
+      "import": [
+        "rdkit"
+      ]
+    },
+    "fenicsx": {
+      "name": "FEniCSx",
+      "pip": [
+        "fenics-dolfinx"
+      ],
+      "import": [
+        "dolfinx"
+      ]
+    },
+    "openturns": {
+      "name": "OpenTURNS / chaospy",
+      "pip": [
+        "openturns",
+        "chaospy"
+      ],
+      "import": [
+        "openturns",
+        "chaospy"
+      ]
+    },
+    "bertopic": {
+      "name": "BERTopic / sentence-transformers",
+      "pip": [
+        "bertopic",
+        "sentence-transformers"
+      ],
+      "import": [
+        "bertopic",
+        "sentence_transformers"
+      ]
+    },
+    "gensim": {
+      "name": "gensim / jieba",
+      "pip": [
+        "gensim",
+        "jieba"
+      ],
+      "import": [
+        "gensim",
+        "jieba"
+      ]
+    },
+    "hanlp": {
+      "name": "HanLP / LTP / Stanza",
+      "pip": [
+        "hanlp",
+        "ltp",
+        "stanza"
+      ],
+      "import": [
+        "hanlp",
+        "ltp",
+        "stanza"
+      ]
+    },
+    "pyfixest": {
+      "name": "pyfixest / linearmodels / DoubleML / EconML",
+      "pip": [
+        "pyfixest",
+        "linearmodels",
+        "DoubleML",
+        "econml"
+      ],
+      "import": [
+        "pyfixest",
+        "linearmodels",
+        "doubleml",
+        "econml"
+      ]
+    },
+    "networkx": {
+      "name": "NetworkX / igraph / CDlib / pyvis",
+      "pip": [
+        "networkx",
+        "igraph",
+        "cdlib",
+        "pyvis"
+      ],
+      "import": [
+        "networkx",
+        "igraph",
+        "cdlib",
+        "pyvis"
+      ]
+    },
+    "rdrobust": {
+      "name": "rdrobust / PyBLP / marginaleffects",
+      "pip": [
+        "rdrobust",
+        "pyblp",
+        "marginaleffects"
+      ],
+      "import": [
+        "rdrobust",
+        "pyblp",
+        "marginaleffects"
+      ]
+    },
+    "semopy": {
+      "name": "semopy / factor_analyzer / pingouin",
+      "pip": [
+        "semopy",
+        "factor_analyzer",
+        "pingouin"
+      ],
+      "import": [
+        "semopy",
+        "factor_analyzer",
+        "pingouin"
+      ]
+    },
+    "girth": {
+      "name": "girth / pyBKT",
+      "pip": [
+        "girth",
+        "pyBKT"
+      ],
+      "import": [
+        "girth",
+        "pyBKT"
+      ]
+    },
+    "mesa": {
+      "name": "Mesa / AgentPy / pynetlogo",
+      "pip": [
+        "mesa",
+        "agentpy",
+        "pynetlogo"
+      ],
+      "import": [
+        "mesa",
+        "agentpy",
+        "pynetlogo"
+      ]
+    },
+    "biogeme": {
+      "name": "Biogeme / xlogit",
+      "pip": [
+        "biogeme",
+        "xlogit"
+      ],
+      "import": [
+        "biogeme",
+        "xlogit"
+      ]
+    },
+    "riskfolio": {
+      "name": "Riskfolio-Lib / backtrader / pyfolio",
+      "pip": [
+        "Riskfolio-Lib",
+        "backtrader",
+        "pyfolio-reloaded"
+      ],
+      "import": [
+        "riskfolio",
+        "backtrader",
+        "pyfolio"
+      ]
+    },
+    "otree": {
+      "name": "oTree",
+      "pip": [
+        "otree"
+      ],
+      "import": [
+        "otree"
+      ]
+    },
+    "cntext": {
+      "name": "cntext / SnowNLP / OpenCC / pypinyin",
+      "pip": [
+        "cntext",
+        "snownlp",
+        "opencc-python-reimplemented",
+        "pypinyin"
+      ],
+      "import": [
+        "cntext",
+        "snownlp",
+        "opencc",
+        "pypinyin"
+      ]
+    },
+    "lifelines": {
+      "name": "lifelines",
+      "pip": [
+        "lifelines"
+      ],
+      "import": [
+        "lifelines"
+      ]
+    },
+    "totalsegmentator": {
+      "name": "TotalSegmentator / HD-BET / lungmask",
+      "pip": [
+        "TotalSegmentator",
+        "HD-BET",
+        "lungmask"
+      ],
+      "import": [
+        "totalsegmentator",
+        "HD_BET",
+        "lungmask"
+      ]
+    },
+    "pyradiomics": {
+      "name": "PyRadiomics",
+      "pip": [
+        "pyradiomics"
+      ],
+      "import": [
+        "radiomics"
+      ]
+    },
+    "pydicom": {
+      "name": "pydicom / SimpleITK",
+      "pip": [
+        "pydicom",
+        "SimpleITK"
+      ],
+      "import": [
+        "pydicom",
+        "SimpleITK"
+      ]
+    },
+    "nibabel": {
+      "name": "NiBabel / nilearn",
+      "pip": [
+        "nibabel",
+        "nilearn"
+      ],
+      "import": [
+        "nibabel",
+        "nilearn"
+      ]
+    },
+    "mne": {
+      "name": "MNE",
+      "pip": [
+        "mne"
+      ],
+      "import": [
+        "mne"
+      ]
+    },
+    "monai": {
+      "name": "MONAI / TorchIO / nnU-Net",
+      "pip": [
+        "monai",
+        "torchio",
+        "nnunetv2"
+      ],
+      "import": [
+        "monai",
+        "torchio",
+        "nnunetv2"
+      ]
+    },
+    "torchxrayvision": {
+      "name": "TorchXRayVision",
+      "pip": [
+        "torchxrayvision"
+      ],
+      "import": [
+        "torchxrayvision"
+      ]
+    },
+    "highdicom": {
+      "name": "highdicom / pynetdicom / dicom2nifti",
+      "pip": [
+        "highdicom",
+        "pynetdicom",
+        "dicom2nifti"
+      ],
+      "import": [
+        "highdicom",
+        "pynetdicom",
+        "dicom2nifti"
+      ]
+    },
+    "itk": {
+      "name": "ITK / itk-elastix",
+      "pip": [
+        "itk"
+      ],
+      "import": [
+        "itk"
+      ]
+    },
+    "pymedphys": {
+      "name": "PyMedPhys / dicompyler-core",
+      "pip": [
+        "pymedphys",
+        "dicompyler-core"
+      ],
+      "import": [
+        "pymedphys",
+        "dicompyler_core"
+      ]
+    },
+    "mne-bids": {
+      "name": "MNE-BIDS / autoreject / YASA / braindecode",
+      "pip": [
+        "mne-bids",
+        "autoreject",
+        "yasa",
+        "braindecode"
+      ],
+      "import": [
+        "mne_bids",
+        "autoreject",
+        "yasa",
+        "braindecode"
+      ]
+    },
+    "nimare": {
+      "name": "NiMARE / neuromaps / pybids",
+      "pip": [
+        "nimare",
+        "neuromaps",
+        "pybids"
+      ],
+      "import": [
+        "nimare",
+        "neuromaps",
+        "pybids"
+      ]
+    },
+    "neurokit2": {
+      "name": "NeuroKit2 / wfdb / BioSPPy",
+      "pip": [
+        "neurokit2",
+        "wfdb",
+        "biosppy"
+      ],
+      "import": [
+        "neurokit2",
+        "wfdb",
+        "biosppy"
+      ]
+    },
+    "neuron": {
+      "name": "NEURON / NetPyNE / Elephant",
+      "pip": [
+        "neuron",
+        "netpyne",
+        "elephant"
+      ],
+      "import": [
+        "neuron",
+        "netpyne",
+        "elephant"
+      ]
+    },
+    "openslide": {
+      "name": "OpenSlide / tifffile / wsidicom",
+      "pip": [
+        "openslide-python",
+        "tifffile",
+        "wsidicom"
+      ],
+      "import": [
+        "openslide",
+        "tifffile",
+        "wsidicom"
+      ]
+    },
+    "tiatoolbox": {
+      "name": "TIAToolbox",
+      "pip": [
+        "tiatoolbox"
+      ],
+      "import": [
+        "tiatoolbox"
+      ]
+    },
+    "scikit-survival": {
+      "name": "scikit-survival / pycox",
+      "pip": [
+        "scikit-survival",
+        "pycox"
+      ],
+      "import": [
+        "sksurv",
+        "pycox"
+      ]
+    },
+    "medspacy": {
+      "name": "medspaCy / scispaCy",
+      "pip": [
+        "medspacy",
+        "scispacy"
+      ],
+      "import": [
+        "medspacy",
+        "scispacy"
+      ]
+    },
+    "fhir": {
+      "name": "fhir.resources / hl7apy / PyCap",
+      "pip": [
+        "fhir.resources",
+        "hl7apy",
+        "PyCap"
+      ],
+      "import": [
+        "fhir",
+        "hl7apy",
+        "redcap"
+      ]
+    },
+    "pharmpy": {
+      "name": "Pharmpy / myokit / admet-ai",
+      "pip": [
+        "pharmpy",
+        "myokit",
+        "admet-ai"
+      ],
+      "import": [
+        "pharmpy",
+        "myokit",
+        "admet_ai"
+      ]
+    },
+    "medsam2": {
+      "name": "MedSAM2",
+      "pip": [
+        "sam2"
+      ],
+      "import": [
+        "sam2"
+      ]
+    },
+    "gate10": {
+      "name": "GATE 10",
+      "pip": [
+        "opengate"
+      ],
+      "import": [
+        "opengate"
+      ]
+    }
+  },
+  "r": {
+    "lme4": {
+      "name": "lme4 + lmerTest + emmeans",
+      "r": [
+        "lme4",
+        "lmerTest",
+        "emmeans"
+      ]
+    },
+    "metafor": {
+      "name": "metafor",
+      "r": [
+        "metafor"
+      ]
+    },
+    "bnlearn": {
+      "name": "bnlearn / gRain / pcalg",
+      "r": [
+        "bnlearn",
+        "gRain",
+        "pcalg"
+      ]
+    },
+    "causalimpact": {
+      "name": "CausalImpact / bsts",
+      "r": [
+        "CausalImpact",
+        "bsts"
+      ]
+    },
+    "modeltime-fpp3": {
+      "name": "modeltime / fpp3 / prophet",
+      "r": [
+        "modeltime",
+        "fable",
+        "tsibble",
+        "feasts",
+        "prophet"
+      ]
+    },
+    "efatools": {
+      "name": "EFAtools / psychTools / irrCAC / lavaanPlot",
+      "r": [
+        "EFAtools",
+        "psychTools",
+        "irrCAC",
+        "lavaanPlot"
+      ]
+    },
+    "missranger": {
+      "name": "missRanger / miceadds",
+      "r": [
+        "missRanger",
+        "miceadds"
+      ]
+    },
+    "doe-base": {
+      "name": "DoE.base / FrF2 / rsm / qcc",
+      "r": [
+        "DoE.base",
+        "FrF2",
+        "rsm",
+        "qcc"
+      ]
+    },
+    "brms": {
+      "name": "brms + rstan",
+      "r": [
+        "brms",
+        "rstan"
+      ]
+    },
+    "rstanarm": {
+      "name": "rstanarm / tidybayes / projpred / shinystan",
+      "r": [
+        "rstanarm",
+        "tidybayes",
+        "projpred",
+        "shinystan"
+      ]
+    },
+    "bart": {
+      "name": "BART / bartMachine / BAS",
+      "r": [
+        "BART",
+        "bartMachine",
+        "BAS"
+      ]
+    },
+    "nimble": {
+      "name": "NIMBLE / R2jags / runjags / MCMCglmm",
+      "r": [
+        "nimble",
+        "R2jags",
+        "runjags",
+        "MCMCglmm"
+      ]
+    },
+    "gamlss": {
+      "name": "gamlss / gamm4 / gratia / mboost",
+      "r": [
+        "gamlss",
+        "gamm4",
+        "gratia",
+        "mboost"
+      ]
+    },
+    "dharma": {
+      "name": "DHARMa / easystats",
+      "r": [
+        "DHARMa",
+        "easystats"
+      ]
+    },
+    "sensemakr": {
+      "name": "sensemakr / rbounds",
+      "r": [
+        "sensemakr",
+        "rbounds"
+      ]
+    },
+    "rmgarch": {
+      "name": "rmgarch / changepoint",
+      "r": [
+        "rmgarch",
+        "changepoint"
+      ]
+    },
+    "tidymodels-ext": {
+      "name": "stacks / finetune / tidyclust / themis",
+      "r": [
+        "stacks",
+        "finetune",
+        "tidyclust",
+        "themis"
+      ]
+    },
+    "kknn": {
+      "name": "kknn / naivebayes / klaR / kohonen",
+      "r": [
+        "kknn",
+        "naivebayes",
+        "klaR",
+        "kohonen"
+      ]
+    },
+    "dalex": {
+      "name": "DALEXtra / modelStudio / pdp / fairmodels",
+      "r": [
+        "DALEXtra",
+        "modelStudio",
+        "pdp",
+        "fairmodels"
+      ]
+    },
+    "torch-r": {
+      "name": "torch (R) / luz / tabnet",
+      "r": [
+        "torch",
+        "luz",
+        "tabnet"
+      ]
+    },
+    "synthpop": {
+      "name": "synthpop",
+      "r": [
+        "synthpop"
+      ]
+    },
+    "recommenderlab": {
+      "name": "recommenderlab",
+      "r": [
+        "recommenderlab"
+      ]
+    },
+    "extremes": {
+      "name": "extRemes / evd / copula / VineCopula",
+      "r": [
+        "extRemes",
+        "evd",
+        "copula",
+        "VineCopula"
+      ]
+    },
+    "refund": {
+      "name": "refund",
+      "r": [
+        "refund"
+      ]
+    },
+    "targets-renv": {
+      "name": "targets / renv",
+      "r": [
+        "targets",
+        "renv"
+      ]
+    },
+    "learnr": {
+      "name": "learnr / swirl",
+      "r": [
+        "learnr",
+        "swirl"
+      ]
+    },
+    "openair": {
+      "name": "openair / SPEI / climdex.pcic",
+      "r": [
+        "openair",
+        "SPEI",
+        "climdex.pcic"
+      ]
+    },
+    "fixest": {
+      "name": "fixest / did / HonestDiD / rdrobust",
+      "r": [
+        "fixest",
+        "did",
+        "HonestDiD",
+        "rdrobust"
+      ]
+    },
+    "lavaan": {
+      "name": "lavaan / blavaan / psych",
+      "r": [
+        "lavaan",
+        "blavaan",
+        "psych"
+      ]
+    },
+    "mirt": {
+      "name": "mirt / TAM / GDINA / equate",
+      "r": [
+        "mirt",
+        "TAM",
+        "GDINA",
+        "equate"
+      ]
+    },
+    "pwt10": {
+      "name": "pwt10 / maddison / vdemdata / wpp2024",
+      "r": [
+        "pwt10",
+        "maddison",
+        "vdemdata",
+        "wpp2024"
+      ]
+    },
+    "quanteda": {
+      "name": "quanteda / stm / seededlda / keyATM",
+      "r": [
+        "quanteda",
+        "stm",
+        "seededlda",
+        "keyATM"
+      ]
+    },
+    "modelsummary": {
+      "name": "modelsummary / stargazer / texreg",
+      "r": [
+        "modelsummary",
+        "stargazer",
+        "texreg"
+      ]
+    },
+    "aer": {
+      "name": "AER / plm / vars / rugarch",
+      "r": [
+        "AER",
+        "plm",
+        "vars",
+        "rugarch"
+      ]
+    },
+    "apollo": {
+      "name": "apollo / mlogit / sampleSelection",
+      "r": [
+        "apollo",
+        "mlogit",
+        "sampleSelection"
+      ]
+    },
+    "dea": {
+      "name": "deaR / Benchmarking / sfaR",
+      "r": [
+        "deaR",
+        "Benchmarking",
+        "sfaR"
+      ]
+    },
+    "qca": {
+      "name": "QCA / SetMethods",
+      "r": [
+        "QCA",
+        "SetMethods"
+      ]
+    },
+    "seminr": {
+      "name": "seminr / cSEM",
+      "r": [
+        "seminr",
+        "cSEM"
+      ]
+    },
+    "psychonetrics": {
+      "name": "psychonetrics / bootnet / bruceR / jmv",
+      "r": [
+        "psychonetrics",
+        "bootnet",
+        "bruceR",
+        "jmv"
+      ]
+    },
+    "statnet": {
+      "name": "statnet / RSiena / btergm",
+      "r": [
+        "statnet",
+        "RSiena",
+        "btergm"
+      ]
+    },
+    "survey": {
+      "name": "survey / sampling",
+      "r": [
+        "survey",
+        "sampling"
+      ]
+    },
+    "demography": {
+      "name": "demography / MortalityLaws / bayesPop",
+      "r": [
+        "demography",
+        "MortalityLaws",
+        "bayesPop"
+      ]
+    },
+    "wdi": {
+      "name": "WDI / eurostat / rsdmx / OECD",
+      "r": [
+        "WDI",
+        "eurostat",
+        "rsdmx",
+        "OECD"
+      ]
+    },
+    "jiebar": {
+      "name": "jiebaR / udpipe / text2vec",
+      "r": [
+        "jiebaR",
+        "udpipe",
+        "text2vec"
+      ]
+    },
+    "survival": {
+      "name": "survival + survminer",
+      "r": [
+        "survival",
+        "survminer"
+      ]
+    },
+    "gtsummary": {
+      "name": "gtsummary + tableone",
+      "r": [
+        "gtsummary",
+        "tableone"
+      ]
+    },
+    "meta": {
+      "name": "meta / netmeta / dmetar",
+      "r": [
+        "meta",
+        "netmeta",
+        "dmetar"
+      ]
+    },
+    "matchit": {
+      "name": "MatchIt / WeightIt / cobalt",
+      "r": [
+        "MatchIt",
+        "WeightIt",
+        "cobalt"
+      ]
+    },
+    "twosamplemr": {
+      "name": "TwoSampleMR / MendelianRandomization / coloc",
+      "r": [
+        "TwoSampleMR",
+        "MendelianRandomization",
+        "coloc"
+      ]
+    },
+    "riskregression": {
+      "name": "riskRegression / timeROC / dcurves",
+      "r": [
+        "riskRegression",
+        "timeROC",
+        "dcurves"
+      ]
+    },
+    "cmprsk": {
+      "name": "cmprsk / flexsurv / JMbayes2",
+      "r": [
+        "cmprsk",
+        "flexsurv",
+        "JMbayes2"
+      ]
+    },
+    "comparegroups": {
+      "name": "compareGroups / table1 / finalfit",
+      "r": [
+        "compareGroups",
+        "table1",
+        "finalfit"
+      ]
+    },
+    "gsdesign": {
+      "name": "gsDesign / rpact / pwr",
+      "r": [
+        "gsDesign",
+        "rpact",
+        "pwr"
+      ]
+    },
+    "nlmixr2": {
+      "name": "nlmixr2 / rxode2 / mrgsolve / PKNCA",
+      "r": [
+        "nlmixr2",
+        "rxode2",
+        "mrgsolve",
+        "PKNCA"
+      ]
+    },
+    "epir": {
+      "name": "epiR / EpiEstim / EpiModel / surveillance",
+      "r": [
+        "epiR",
+        "EpiEstim",
+        "EpiModel",
+        "surveillance"
+      ]
+    },
+    "inla": {
+      "name": "INLA / CARBayes",
+      "r": [
+        "INLA",
+        "CARBayes"
+      ]
+    },
+    "heemod": {
+      "name": "heemod / hesim / BCEA",
+      "r": [
+        "heemod",
+        "hesim",
+        "BCEA"
+      ]
+    },
+    "admiral": {
+      "name": "admiral / rtables / tern",
+      "r": [
+        "admiral",
+        "rtables",
+        "tern"
+      ]
+    },
+    "openebgm": {
+      "name": "openEBGM / pvLRT",
+      "r": [
+        "openEBGM",
+        "pvLRT"
+      ]
+    },
+    "ggpubr-patchwork": {
+      "name": "ggpubr / patchwork / ggsci",
+      "r": [
+        "ggpubr",
+        "patchwork",
+        "ggsci"
+      ]
+    },
+    "tidyverse-datatable": {
+      "name": "tidyverse / data.table",
+      "r": [
+        "dplyr",
+        "tidyr",
+        "readr",
+        "ggplot2",
+        "data.table"
+      ]
+    }
+  },
+  "julia": [
+    {
+      "slug": "flux-jl",
+      "name": "Flux.jl / Lux.jl / Optim.jl"
+    },
+    {
+      "slug": "julia-stats",
+      "name": "GLM.jl / MixedModels.jl / HypothesisTests.jl / Distributions.jl"
+    },
+    {
+      "slug": "turing",
+      "name": "Turing.jl / MLJ.jl"
+    }
+  ],
+  "system": [
+    {
+      "slug": "latex",
+      "name": "TeX Live",
+      "version": "v2023",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "pandoc",
+      "name": "Pandoc",
+      "version": "v3.1",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "quarto",
+      "name": "Quarto",
+      "version": "v1.10",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "typst",
+      "name": "Typst",
+      "version": "v0.15",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "ffmpeg-imagemagick",
+      "name": "FFmpeg / ImageMagick",
+      "version": "v6.1 / v6.9",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "tesseract",
+      "name": "Tesseract",
+      "version": "v5.3",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "vosviewer",
+      "name": "VOSviewer",
+      "version": "v1.6.21",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "gimp-inkscape",
+      "name": "GIMP / Inkscape",
+      "version": "v2.10 / v1.2",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "libreoffice",
+      "name": "LibreOffice",
+      "version": "v24.2",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "chrome",
+      "name": "Chrome + agent-browser",
+      "version": "v151",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "cmdstan",
+      "name": "CmdStan / CmdStanPy / PyStan / cmdstanr",
+      "version": "v2.40.0 / v1.3.0 / v3.14.0 / v0.9.0",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "fastsurfer",
+      "name": "FastSurfer",
+      "version": "v2.5.4",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "orthanc",
+      "name": "Orthanc",
+      "version": "v1.12",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "plastimatch",
+      "name": "plastimatch / elastix",
+      "version": "v1.9 / v5.1",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "eeglab",
+      "name": "EEGLAB / FieldTrip / matRad (Octave)",
+      "version": "v2026.0 / 20251218 / v3.2",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "smr",
+      "name": "SMR / MAGMA / PharmCAT",
+      "version": "v1.4.3 / v1.10 / v3.4",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "synthea",
+      "name": "Synthea",
+      "version": "v4.0",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "afni",
+      "name": "AFNI",
+      "version": "v26.2",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "ants",
+      "name": "ANTs / MRtrix3 / Workbench",
+      "version": "v2.6.5 / v3.0.8 / v2.2",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "spm-cat",
+      "name": "SPM 25 + CAT 26",
+      "version": "v25 · 26.0rc4",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "fsl",
+      "name": "FSL",
+      "version": "v6.0.7",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "dcm2niix",
+      "name": "dcm2niix / DCMTK / GDCM",
+      "version": "v1.0.20260724 / v3.6 / v3.0",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "qupath",
+      "name": "QuPath",
+      "version": "v0.6",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "mricrogl",
+      "name": "MRICroGL / DSI Studio",
+      "version": "v1.2 / 2026.7",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "weasis",
+      "name": "Weasis",
+      "version": "v4.7",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "netlogo",
+      "name": "NetLogo",
+      "version": "v7.0",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "gephi",
+      "name": "Gephi",
+      "version": "v0.11",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "praat",
+      "name": "Praat / MFA / eSpeak NG",
+      "version": "v6.4 / v3.4 / v1.51",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "avogadro",
+      "name": "Avogadro / Jmol / XCrySDen",
+      "version": "v1.99",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "openfoam",
+      "name": "OpenFOAM",
+      "version": "ESI v2512 · Foundation 14",
+      "category": "命令行工具"
+    },
+    {
+      "slug": "freecad",
+      "name": "FreeCAD",
+      "version": "v1.1",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "paraview",
+      "name": "ParaView",
+      "version": "v6.1",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "orange",
+      "name": "Orange",
+      "version": "v3.40.0",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "pspp",
+      "name": "PSPP",
+      "version": "v2.0",
+      "category": "桌面应用"
+    },
+    {
+      "slug": "intel-fortran",
+      "name": "Intel oneAPI / fpm",
+      "version": "v2026.1 / v0.13.0",
+      "category": "命令行工具"
+    }
+  ]
+}

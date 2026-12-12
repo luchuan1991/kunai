@@ -1,0 +1,21 @@
+train:
+  batch_size: 16
+  epochs: 100
+  init_lr: 0.0001
+  optimizer: adam
+  weight_decay: 0.0001
+  lr_scheduler: cosine
+  save_per_epoch: true
+  iters_verbose: 5
+
+data:
+  train_file: data/splits/train.txt
+  val_file: data/splits/val.txt
+  test_files:
+    - data/splits/test.txt
+  num_workers: 4
+
+output:
+  model_root: outputs/checkpoints
+  log_dir: outputs/logs
+  vis_dir: outputs/visuals

@@ -1,0 +1,52 @@
+# ----------------------------------------------------------------------- #
+# sol19: 多组学 - 深度迁移学习 - 病理监督(多分类) - 多序列融合
+# 本机已去 onekey 化：所有路径指向 E:/kunai/data 真实数据。
+# ----------------------------------------------------------------------- #
+
+# -------------------------------------------------- 影像组学配置 ----------------------------------- #
+# 多组学数据根目录（内含 CT / DWI 子目录，各含 images/ masks/ label.csv）
+radio_dir: E:/kunai/data/imaging/multi_modal_omics
+# 顶层标签文件（CT 与 DWI 共用的二分类 label，列 ID,label）
+label_file: E:/kunai/data/imaging/multi_modal_omics/label.csv
+# 参与融合的多序列（每个模态一个子文件夹，里面含 images/ masks 目录）
+multi_modal: [CT, DWI]
+# 瘤内 Mask 中的 ROI 标签值
+mask_id: 1
+# 特征提取器设置（可留空）
+extractor_settings:
+# 使用 mRMR 筛选的特征数（留空则不用 mRMR）
+mrmr_sel_feature_num:
+# 任务/分组列名
+task_column: label
+dataset_column: group
+# 筛选模型（用于 signature comparison）
+sel_model: SVM
+# 参与对比的签名（CT / DWI / CT_DWI 融合）
+compare_models: [CT, DWI, CT_DWI]
+
+# -------------------------------------------------- 病理组学配置 ----------------------------------- #
+# 2D 图像目录（本机无病理 patch，用 CT 2D crop 验证 DL 引擎；正式建模需先 WSI→patch 切片）
+data_pattern: E:/kunai/data/imaging/CT/crop2d
+# 病理多分类标签（4 类），ID 与 crop2d 文件名对应（去 .nii.gz 后为 png 前缀）
+patch_label_file: E:/kunai/data/imaging/CT/label_multiclass.csv
+
+# ----------------------- 模型超参配置 -----------------------#
+epoch: 1
+model_root: models
+model_name: resnet18
+# 病理多实例学习建模用到的 ML 模型
+ml_models:
+  - LR
+  - SVM
+  - KNN
+  - RandomForest
+  - ExtraTrees
+  - XGBoost
+  - LightGBM
+  - MLP
+
+# -------------------------------------------------- 临床数据 ----------------------------------- #
+clinic_file: E:/kunai/data/imaging/multi_modal_omics/clinical.csv
+summary_model: [Clinic, CT_DWI, Path]
+font.size: 12
+# ----------------------- 其他配置 -----------------------#

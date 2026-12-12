@@ -1,0 +1,91 @@
+classDiagram
+    class ExecuteRequest {
+        +str skill_path
+        +str goal
+        +str material = ""
+        +list~UploadedFileRef~ files = []
+    }
+    class UploadedFileRef {
+        +str name
+        +str local_path
+    }
+    class ExecuteResponse {
+        +str skill_name
+        +str skill_path
+        +str command
+        +str deep_link
+        +str template_version
+    }
+    class UploadResponse {
+        +bool ok
+        +str filename
+        +str local_path
+        +int size_bytes
+        +str content_type
+    }
+    class InstallPreflightRequest {
+        +str skill_path
+    }
+    class InstallPreflightResponse {
+        +str skill_name
+        +str source_dir
+        +str target_dir
+        +bool exists
+        +str action
+        +int files_count
+        +int total_size_bytes
+        +list~str~ top_entries
+        +list~str~ existing_entries
+        +list~str~ overwritten_entries
+        +int existing_size_bytes
+    }
+    class InstallRequest {
+        +str skill_path
+        +bool overwrite = false
+    }
+    class InstallResponse {
+        +bool ok
+        +str action
+        +str skill_name
+        +str target_dir
+        +int files_copied
+        +int overwritten_count
+        +int total_size_bytes
+    }
+    class SkillExecutorService {
+        +str skill_path
+        +str name
+        +Path source_dir
+        +Path target_dir
+        +__init__(skill_path: str)
+        +resolve() None
+        +build_command(goal: str, material: str, files: list~UploadedFileRef~) str
+        +build_deep_link(command: str, goal: str, material: str, files: list~UploadedFileRef~) str
+        +save_upload(upload_file) UploadResponse
+        +preflight() InstallPreflightResponse
+        +install(overwrite: bool) InstallResponse
+    }
+    class skills_module {
+        <<module app/api/skills.py>>
+        +OPENSCIENCE_SKILLS_DIR
+        +KUNAI_SKILLS_DIR
+        +REPO_ROOT
+    }
+    class executor_router {
+        <<module app/api/skill_executor.py>>
+        +POST /api/skill/execute
+        +POST /api/skill/upload
+        +POST /api/skill/install/preflight
+        +POST /api/skill/install
+    }
+
+    executor_router --> SkillExecutorService : 调用
+    SkillExecutorService --> skills_module : 复用路径常量与解析/校验规则
+    executor_router --> ExecuteRequest : 校验
+    executor_router --> UploadedFileRef : 校验
+    executor_router --> InstallPreflightRequest : 校验
+    executor_router --> InstallRequest : 校验
+    SkillExecutorService --> ExecuteResponse : 返回
+    SkillExecutorService --> UploadResponse : 返回
+    SkillExecutorService --> InstallPreflightResponse : 返回
+    SkillExecutorService --> InstallResponse : 返回

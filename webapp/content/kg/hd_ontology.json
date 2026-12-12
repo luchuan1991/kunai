@@ -1,0 +1,349 @@
+{
+  "_meta": {
+    "name": "血液透析知识图谱本体",
+    "version": "1.0.0",
+    "scope": "维持性血液透析（MHD）血管通路 + 透析充分性 + 通路相关并发症",
+    "derived_from": "packages/medllm/clinical-disease-graphrag-web（原植物病害 GraphRAG 模板）",
+    "design_note": "节点/关系以「通路失功」这一临床问题为中心收拢，而不是按学科铺开。理由：图谱的价值在回答『为什么失功、怎么防、凭什么这么说』，铺开的学科本体只会让每个问题都检索到大片无关子图。",
+    "edited_by": "人工维护，改动需同步 hd_seed.json 与 docs/arch/血液透析知识增强.md"
+  },
+  "node_types": [
+    {
+      "key": "AccessType",
+      "cn": "通路类型",
+      "en": "Vascular access type",
+      "color": "#ee6666",
+      "definition": "维持性血液透析的血管通路形式，决定并发症谱与随访重点。"
+    },
+    {
+      "key": "Lesion",
+      "cn": "通路病变",
+      "en": "Access lesion",
+      "color": "#fac858",
+      "definition": "通路结构或功能的异常状态，是失功的直接原因。"
+    },
+    {
+      "key": "AnatomySite",
+      "cn": "解剖部位",
+      "en": "Anatomical site",
+      "color": "#73c0de",
+      "definition": "病变或干预发生的解剖位置，决定干预方式与预后。"
+    },
+    {
+      "key": "RiskFactor",
+      "cn": "危险因素",
+      "en": "Risk factor",
+      "color": "#ea7ccc",
+      "definition": "与通路失功或并发症发生相关、且可测量或可干预的因素。"
+    },
+    {
+      "key": "Biomarker",
+      "cn": "监测指标",
+      "en": "Monitoring index / biomarker",
+      "color": "#5470c6",
+      "definition": "用于筛查、预测或评价的量化指标，含影像与实验室指标。必须写明单位或判定口径。"
+    },
+    {
+      "key": "Intervention",
+      "cn": "干预措施",
+      "en": "Intervention",
+      "color": "#91cc75",
+      "definition": "用于预防、治疗或修复的临床措施，含介入、外科、药物与护理操作。"
+    },
+    {
+      "key": "Outcome",
+      "cn": "结局指标",
+      "en": "Outcome",
+      "color": "#3ba272",
+      "definition": "研究或随访的终点，须与论文中的定义完全一致（如初级通畅率的定义差异会直接改变结论）。"
+    },
+    {
+      "key": "Mechanism",
+      "cn": "病理机制",
+      "en": "Mechanism",
+      "color": "#9a60b4",
+      "definition": "连接危险因素与病变的中介过程，是讨论部分与机制假说的落点。"
+    },
+    {
+      "key": "Population",
+      "cn": "研究人群",
+      "en": "Population",
+      "color": "#fc8452",
+      "definition": "结论适用的人群边界。缺这一层，任何关联都可能被审稿人指为外推过度。"
+    },
+    {
+      "key": "Guideline",
+      "cn": "指南共识",
+      "en": "Guideline",
+      "color": "#ca8622",
+      "definition": "证据等级最高的来源，回答『推荐什么』时优先引用。"
+    },
+    {
+      "key": "Study",
+      "cn": "研究文献",
+      "en": "Study",
+      "color": "#8c8c8c",
+      "definition": "单项研究。种子库刻意留空：未核实的研究不入库，宁缺勿造。"
+    },
+    {
+      "key": "Document",
+      "cn": "来源文档",
+      "en": "Document",
+      "color": "#6b7280",
+      "definition": "入库原文（指南/共识/论文）。所有三元组必须能回溯到某个 Document 或显式标注为「专家经验」。"
+    }
+  ],
+  "relation_types": [
+    {
+      "key": "HAS_RISK_FACTOR",
+      "cn": "危险因素为",
+      "en": "has risk factor",
+      "domain": [
+        "Lesion",
+        "Outcome",
+        "AccessType",
+        "RiskFactor"
+      ],
+      "range": [
+        "RiskFactor"
+      ],
+      "strength": 0.8
+    },
+    {
+      "key": "MEASURED_BY",
+      "cn": "通过…监测",
+      "en": "measured by",
+      "domain": [
+        "Lesion",
+        "Outcome"
+      ],
+      "range": [
+        "Biomarker"
+      ],
+      "strength": 0.7
+    },
+    {
+      "key": "OCCURS_AT",
+      "cn": "发生于",
+      "en": "occurs at",
+      "domain": [
+        "Lesion",
+        "Intervention",
+        "AccessType",
+        "Mechanism"
+      ],
+      "range": [
+        "AnatomySite"
+      ],
+      "strength": 0.8
+    },
+    {
+      "key": "CAUSED_BY",
+      "cn": "由…引起",
+      "en": "caused by",
+      "domain": [
+        "Lesion",
+        "Outcome",
+        "Mechanism"
+      ],
+      "range": [
+        "Mechanism",
+        "RiskFactor"
+      ],
+      "strength": 0.7
+    },
+    {
+      "key": "TREATED_BY",
+      "cn": "治疗采用",
+      "en": "treated by",
+      "domain": [
+        "Lesion"
+      ],
+      "range": [
+        "Intervention"
+      ],
+      "strength": 0.8
+    },
+    {
+      "key": "PREVENTED_BY",
+      "cn": "可预防于",
+      "en": "prevented by",
+      "domain": [
+        "Lesion",
+        "Outcome"
+      ],
+      "range": [
+        "Intervention"
+      ],
+      "strength": 0.7
+    },
+    {
+      "key": "LEADS_TO",
+      "cn": "导致",
+      "en": "leads to",
+      "domain": [
+        "Lesion",
+        "Mechanism",
+        "RiskFactor"
+      ],
+      "range": [
+        "Outcome",
+        "Lesion",
+        "RiskFactor",
+        "Mechanism"
+      ],
+      "strength": 0.8
+    },
+    {
+      "key": "AFFECTS",
+      "cn": "影响",
+      "en": "affects",
+      "domain": [
+        "AccessType",
+        "RiskFactor",
+        "Biomarker",
+        "Intervention",
+        "Outcome"
+      ],
+      "range": [
+        "Outcome",
+        "Population",
+        "AccessType"
+      ],
+      "strength": 0.6
+    },
+    {
+      "key": "PREDICTS",
+      "cn": "预测",
+      "en": "predicts",
+      "domain": [
+        "Biomarker",
+        "RiskFactor"
+      ],
+      "range": [
+        "Outcome",
+        "Lesion"
+      ],
+      "strength": 0.7
+    },
+    {
+      "key": "RECOMMENDS",
+      "cn": "推荐",
+      "en": "recommends",
+      "domain": [
+        "Guideline"
+      ],
+      "range": [
+        "Intervention",
+        "AccessType",
+        "Biomarker"
+      ],
+      "strength": 0.95
+    },
+    {
+      "key": "REPORTED_IN",
+      "cn": "记载于",
+      "en": "reported in",
+      "domain": [
+        "Study",
+        "Guideline"
+      ],
+      "range": [
+        "Document"
+      ],
+      "strength": 0.9
+    },
+    {
+      "key": "ASSOCIATED_WITH",
+      "cn": "与…相关",
+      "en": "associated with",
+      "domain": [
+        "RiskFactor",
+        "Biomarker",
+        "Lesion",
+        "Outcome"
+      ],
+      "range": [
+        "Lesion",
+        "Outcome",
+        "Biomarker",
+        "Mechanism",
+        "RiskFactor"
+      ],
+      "strength": 0.5
+    },
+    {
+      "key": "CONTRAINDICATED_IN",
+      "cn": "禁忌于",
+      "en": "contraindicated in",
+      "domain": [
+        "Intervention"
+      ],
+      "range": [
+        "Population",
+        "Lesion"
+      ],
+      "strength": 0.85
+    },
+    {
+      "key": "APPLIES_TO",
+      "cn": "适用于",
+      "en": "applies to",
+      "domain": [
+        "Guideline",
+        "Intervention",
+        "Biomarker"
+      ],
+      "range": [
+        "Population"
+      ],
+      "strength": 0.7
+    },
+    {
+      "key": "PRONE_TO",
+      "cn": "易发生",
+      "en": "prone to",
+      "domain": [
+        "AccessType",
+        "Population"
+      ],
+      "range": [
+        "Lesion",
+        "Outcome"
+      ],
+      "strength": 0.6
+    }
+  ],
+  "evidence_levels": {
+    "guideline": {
+      "cn": "指南/共识",
+      "rank": 5,
+      "note": "回答『推荐什么』时唯一可单独支撑结论的层级"
+    },
+    "systematic": {
+      "cn": "系统评价/Meta",
+      "rank": 4,
+      "note": ""
+    },
+    "rct": {
+      "cn": "随机对照试验",
+      "rank": 3,
+      "note": ""
+    },
+    "cohort": {
+      "cn": "队列/病例对照",
+      "rank": 2,
+      "note": "关联性结论的主要来源，需报告混杂控制"
+    },
+    "mechanism": {
+      "cn": "机制研究",
+      "rank": 1,
+      "note": "只能支撑机制假说，不能直接推临床结论"
+    },
+    "expert": {
+      "cn": "专家经验",
+      "rank": 0,
+      "note": "最低层级；入库时必须显式标注，不得与文献证据混排"
+    }
+  }
+}

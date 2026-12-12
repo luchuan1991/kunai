@@ -1,0 +1,61 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+
+# 文本数据路径
+text_file: /mnt/data/vscode/zcode/data/complaint.csv
+# 词典文件，那些汉字不要切开。
+dict_file:
+# 停用词文件，那些词是没用的
+stopwords_file: 
+# 临床文件
+clinic_file: /mnt/data/vscode/zcode/data/imaging/CT/clinical.csv
+# 任务列名
+task_column: label
+# 分组列名
+dataset_column: group
+# 结局文件，带有group列。基于Step0生成的【伪】多中心数据。
+label_file: split_info/label-RND-0.csv
+# 是否使用经过PCA压缩之后的特征。
+use_compress: False
+# 需要做文本分析的列名
+analysis_columns: 
+# 特征是筛选，mrmr特征筛选。默认不做。注意，如果本身保留的特征比较少，就不要用了。
+mrmr_sel_feature_num: 
+# SMOTE采样，解决样本均衡性的设置。默认为False，就是不用。
+use_smote: False
+# 使用的机器学习算法建模的模型
+ml_models:
+  - LR
+  - SVM
+  - RandomForest
+  - ExtraTrees
+  - XGBoost
+  - LightGBM
+  - MLP
+  - KNN
+  - GradientBoosting
+  - NaiveBayes
+  - AdaBoost
+# 对比不同的算法 【算法模型对比】
+compare_algos: [Text_LR, Text_SVM, Clinic_AdaBoost, Clinic_GradientBoosting]
+# 对比不同Signature，不设计到融合，【指标-Signature对比】
+compare_models: [Clinic, Text]
+# 汇总的模型看，会生成Combined，用的LR（Nomogram）
+summary_models: [Clinic, Text, Combined]
+# 每个Signature选择什么样的算法模型。注意每个Signature一定要指定一个算法。
+# 不同的Signature，模型可以不同。一定要符合一个统一的标准。
+sel_model: 
+  Clinic: LR
+  Text: LR
+# 你要拆分的亚组，所有的亚组，在你的label文件group列必须存在
+subsets: [train, val, test, test2]
+DISABLE_VIDEO: True
+# 字体
+font.sans-serif: Microsoft YaHei
+font.size: 12
+### ZkeyStyle同样支持 ###
+PAPER_TMP: Text

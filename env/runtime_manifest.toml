@@ -1,0 +1,74 @@
+# kunai 统一运行时环境清单
+# 用途：一次性把 Python / R / LaTeX 三引擎 + 常用统计绘图库装齐，供 kunairuntime 调用。
+# 版本锁定原则：主版本锁死、小版本用 >=，避免某天 pip 上游破坏性更新导致复现失败。
+# 安装：Windows 跑 env/install_runtime.ps1 -Full；Linux/macOS 见下方手工步骤。
+
+[meta]
+schema = "kunai.runtime.env-manifest.v1"
+python_min = "3.10"
+updated = "2026-12-04"
+
+# ---------------------------------------------------------------------------
+# Python：分三层。base 必装；stat/ml 覆盖临床统计与建模；viz 覆盖期刊出图。
+# 与 webapp/pyproject.toml 的 extras 对齐，避免两套清单漂移。
+# ---------------------------------------------------------------------------
+[python.base]
+numpy = ">=1.24,<3"
+pandas = ">=2.0,<3"
+scipy = ">=1.10,<2"
+networkx = ">=3.0,<4"
+openpyxl = ">=3.1,<4"
+python-docx = ">=1.1"
+jinja2 = ">=3.1"
+
+[python.stat]
+statsmodels = ">=0.14,<1"
+lifelines = ">=0.27,<1"
+scikit-learn = ">=1.3,<2"
+statsmodels_formula = "# statsmodels 自带 formula API，不另装"
+patsy = ">=0.5"
+
+[python.viz]
+matplotlib = ">=3.7,<4"
+seaborn = ">=0.12,<1"
+plotly = ">=5.15"
+kaleido = ">=0.2"          # 静态导出
+
+[python.ml]
+xgboost = ">=2.0"
+lightgbm = ">=4.0"
+shap = ">=0.45"
+
+[python.optional]
+# 只在需要时装（体积大 / 有 CUDA 依赖）
+torch = "# 见 requirements-gpu.txt / requirements-npu.txt"
+rdkit = "# 分子对接与药物"
+transformers = "# 本地大模型"
+
+# ---------------------------------------------------------------------------
+# R：覆盖 rbridge.COMMON_PACKAGES 全部 19 个包，另加绘图与报告。
+# install.packages(..., type="binary") 优先，Windows 免编译。
+# ---------------------------------------------------------------------------
+[r]
+mirror = "https://cloud.r-project.org"
+cran = [
+  "jsonlite", "survival", "survey", "mice", "cmprsk", "lavaan", "lme4",
+  "meta", "metafor", "rms", "tableone", "MatchIt", "glmnet", "data.table",
+  "WeightIt", "lmerTest", "logistf", "ResourceSelection", "pROC",
+  "ggplot2", "ggpubr", "forestploter", "readxl", "writexl",
+]
+
+# ---------------------------------------------------------------------------
+# LaTeX：中文论文用 xelatex + ctex；期刊模板走 skills/venue-templates/。
+# ---------------------------------------------------------------------------
+[latex]
+scheme = "scheme-chinese"   # TeX Live 完整中文方案（含 xelatex + ctex）
+engines = ["xelatex", "latexmk"]
+packages = ["ctex", "geometry", "amsmath", "graphicx", "booktabs", "multirow"]
+
+# ---------------------------------------------------------------------------
+# 设备：本地与 SSH 两类，kunairuntime.engines.probe_device 自动识别。
+# ---------------------------------------------------------------------------
+[device]
+local_priority = ["cuda", "npu", "cpu"]
+ssh_probe = "nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits"

@@ -1,0 +1,73 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+
+### ------------------------ 深度学习任务配置 ------------------------ ###
+# 使用Step0生成的数据划分的数据，在split_info文件夹
+train_file: split_info/train-RND-0.txt
+val_file: split_info/val-RND-0.txt
+# 自己数据存放的目录。一般是由OKT-crop_max_ro工具生成。
+data_pattern: E:/kunai/data/imaging/CT/crop2d
+# 你选择的模型名称（本机 CPU 跑通用 resnet18，可换 resnet50/resnet101）
+model_name: resnet18
+# 这个不用动，模型存放的位置
+model_root: dl_models
+epoch: 3
+
+### ------------------------ 传统组学任务配置 ------------------------ ###
+# 影像数据存放位置，需要确保该目录下存在images和masks文件夹。
+radio_dir: E:/kunai/data/imaging/CT
+task_column: label
+# label文件位置，注意这里需要是多中心的配置，包括group信息。
+label_file: split_info/label-RND-0.csv
+dataset_column: group
+
+# 特征提取的配置文件位置
+extractor_settings:
+# 使用MRMR模型筛选特征, 不输入数据的时候，不使用mRMR，默认不使用
+mrmr_sel_feature_num:
+ml_models:
+  - LR
+  - SVM
+  - KNN
+  - RandomForest
+  - ExtraTrees
+  - XGBoost
+  - LightGBM
+  - MLP
+
+### ------------------------ 传统组学+深度学习任务配置 ------------------------ ###
+# 使用ctl c+ ctl v拼接之后的特征文件
+combined_feature_file:
+dl_feature_file: features\resnet18_compress_features.csv
+rad_feature_file: features/rad_features.csv
+
+### ------------------------ 临床任务配置 ------------------------ ###
+clinic_file: E:/kunai/data/imaging/CT/clinical.csv
+# 用于做临床特征筛选的pvalue
+p_value: 0.05
+
+### ------------------------ 汇总任务配置 ------------------------ ###
+# ROC、校准、DCA、Delong汇总对比的模型。
+summary_models: [Clinic, Rad, DTL, DLR, ]
+# 使用什么模型与临床特征进行融合，得到最终的Nomogram
+fusion_models: [DLR]
+sel_model:
+  Clinic: LR
+  Rad: LR
+  DTL: resnet18
+  DLR: LR
+
+subsets: [train, val, test]
+font.size: 12
+DISABLE_VIDEO: True
+PAPER_TMP: RadiomicsDL
+
+### ------------------------ 树模型可解释性配置 ------------------------ ###
+# 要可视化的模型目录位置（train 阶段产出的 .pkl 模型）
+viz_model_root: models
+# 可视化结果存放目录
+save_dir: img

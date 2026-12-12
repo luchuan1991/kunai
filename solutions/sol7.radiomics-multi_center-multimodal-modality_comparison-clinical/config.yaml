@@ -1,0 +1,48 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+# 你自己的影像数据【目录】
+radio_dir: E:/kunai/data/imaging/multi_modal_omics
+# 带有group分组的label文件位置
+label_file: split_info/label-RND-0.csv
+# 临床数据位置，不要有label和group信息
+clinic_file: E:/kunai/data/imaging/multi_modal_omics/clinical.csv
+# 瘤内的Mask中的ID
+intra_mask_id: 1
+# 一共几个模态
+multi_modal: ['CT', 'DWI']
+# 一般不用动
+task_column: label
+dataset_column: group
+# 衡量显著性的阈值，一般别动！
+p_value: 0.05
+# 是否使用分形维数特征，默认是False，当ROI比较小或者是单层(超声数据)的时候会导致计算失败。
+with_fd: False
+# 是否使用SMOTE，解决样本不均衡的问题。
+use_smote: False
+# 提取特征的配置文件，在custom_settings文件夹里面按需选择
+extractor_settings: 
+# 使用MRMR模型筛选特征, 不输入数据的时候，不使用mRMR，默认不使用
+mrmr_sel_feature_num: 
+ml_models: [LR, SVM, RandomForest, ExtraTrees, XGBoost, LightGBM]
+# 对比不同算法
+compare_algos: [CT_LR, CT_SVM, DWI_SVM, DWI_XGBoost, DWI_LR]
+# 对比不同模型
+compare_models: [CT, DWI, DWI_CT]
+# 汇总的模型
+summary_models: [Clinic, DWI_CT, Combined]
+subsets: [train, test]
+# 筛选的模型
+sel_model: 
+  Clinic: LR
+  CT: LR
+  DWI: LR
+  DWI_CT: LR
+  ImageFusion3mm: LR
+font.size: 12
+# 是否显示视频
+DISABLE_VIDEO: True
+PAPER_TMP: MultiModalRadiomics

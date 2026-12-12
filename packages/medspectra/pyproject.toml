@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "medspectra"
+version = "0.1.0"
+description = "光谱化学计量学模块：NIR 预处理、变量选择、PLSR/SVR 建模、RPD 评估、仿生传感特征（对应资产库 82/93/97 章）"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = ["spectroscopy", "nir", "plsr", "chemometrics", "variable-selection", "biosensor"]
+
+dependencies = [
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+# 完整建模（PLSR / SVR / 变量选择）所需重依赖，按需安装
+full = [
+    "scikit-learn",
+    "scipy",
+]
+dev = ["pytest", "ruff", "black"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.hatch.build.targets.wheel]
+exclude = ["**/data", "**/outputs", "**/__pycache__", "**/*.pyc", "**/.ruff_cache"]

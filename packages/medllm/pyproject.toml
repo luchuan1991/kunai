@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "medllm"
+version = "0.1.0"
+description = "大语言模型模块：SKILL.md 加载、RAG 检索增强、科研提示词模板、语义熵、LoRA 微调封装"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Kun Zou" }]
+keywords = ["llm", "rag", "agent", "semantic-entropy", "fine-tuning", "medical-nlp"]
+
+dependencies = [
+    "transformers>=4.40",
+    "torch>=2.0",
+    "sentence-transformers>=2.7",
+    "datasets>=2.19",
+    "numpy>=1.24",
+    "pandas>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "black"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.hatch.build.targets.wheel]
+exclude = ["**/data", "**/outputs", "**/__pycache__", "**/*.pyc", "**/.ruff_cache"]

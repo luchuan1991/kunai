@@ -1,0 +1,6 @@
+model:
+  # 可选: bert-base-chinese | tcm-bert | ZY-BERT
+  # 权重已迁至 pretrain/nlp/（Model Hub），路径相对 tcm_models/ 目录解析
+  pretrain_path: ../../../../pretrain/nlp/ZY-BERT
+  num_labels: 2
+  max_position_embeddings: 512

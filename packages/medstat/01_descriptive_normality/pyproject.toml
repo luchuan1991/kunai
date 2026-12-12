@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "descriptive_normality"
+version = "0.1.0"
+description = "Descriptive statistics and normality testing (Shapiro-Wilk, K-S, Q-Q plot)"
+requires-python = ">=3.9"
+dependencies = [
+    "pandas", "numpy", "scipy", "matplotlib", "pingouin",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "jupyter"]

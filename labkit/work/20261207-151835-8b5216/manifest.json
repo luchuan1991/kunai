@@ -1,0 +1,86 @@
+{
+  "run_id": "20261207-151835-8b5216",
+  "nodes": {
+    "prepare": {
+      "updated_at": "2026-12-07T15:18:37",
+      "artifacts": [
+        {
+          "path": "D:\\kunai\\labkit\\work\\20261207-151835-8b5216\\artifacts\\cohort.json",
+          "name": "cohort.json",
+          "kind": "data",
+          "bytes": 25515,
+          "sha256": "c6b55c552f138227a7b5ac6a036f91c74d030f258bd5f1c34516af4756b51650"
+        },
+        {
+          "path": "D:\\kunai\\labkit\\work\\20261207-151835-8b5216\\artifacts\\prepare.txt",
+          "name": "prepare.txt",
+          "kind": "log",
+          "bytes": 18,
+          "sha256": "17376f5e13d36f315ac77c98017eed1474ee5478545a54d8b1678ded926f1c2b"
+        }
+      ]
+    },
+    "describe": {
+      "updated_at": "2026-12-07T15:18:42",
+      "artifacts": [
+        {
+          "path": "D:\\kunai\\labkit\\work\\20261207-151835-8b5216\\artifacts\\table_describe.csv",
+          "name": "table_describe.csv",
+          "kind": "table",
+          "bytes": 202,
+          "sha256": "050af8fb2872f330d1bea0b6c4f88198b83cf12d2d443dc6c4c635cbde5682e5"
+        },
+        {
+          "path": "D:\\kunai\\labkit\\work\\20261207-151835-8b5216\\artifacts\\table_describe.md",
+          "name": "table_describe.md",
+          "kind": "table",
+          "bytes": 235,
+          "sha256": "8b259de9f1c1341259aab36407e44b0dcb8a53752269c603ef9c80c326ffddac"
+        }
+      ]
+    },
+    "model": {
+      "updated_at": "2026-12-07T15:18:53",
+      "artifacts": [
+        {
+          "path": "D:\\kunai\\labkit\\work\\20261207-151835-8b5216\\artifacts\\model_result.json",
+          "name": "model_result.json",
+          "kind": "result",
+          "bytes": 161,
+          "sha256": "b5754f4a268c4822a112b72e94ae0d641b60c60eff28c4881c645a6383e23231"
+        },
+        {
+          "path": "D:\\kunai\\labkit\\work\\20261207-151835-8b5216\\artifacts\\model_report.md",
+          "name": "model_report.md",
+          "kind": "report",
+          "bytes": 153,
+          "sha256": "8a55a212789f17fa85bf13e20937d843933d9aee4a76a66c5921a1484729f5f5"
+        }
+      ]
+    },
+    "plot": {
+      "updated_at": "2026-12-07T15:18:55",
+      "artifacts": [
+        {
+          "path": "D:\\kunai\\labkit\\work\\20261207-151835-8b5216\\artifacts\\figure_distribution.png",
+          "name": "figure_distribution.png",
+          "kind": "figure",
+          "bytes": 106996,
+          "sha256": "4f8b7031dc40b0deb4af8baf8eca361c10e836bda225b6ee67383ffc3d5a8f04"
+        }
+      ]
+    },
+    "summarize": {
+      "updated_at": "2026-12-07T15:18:55",
+      "artifacts": [
+        {
+          "path": "D:\\kunai\\labkit\\work\\20261207-151835-8b5216\\artifacts\\report.md",
+          "name": "report.md",
+          "kind": "report",
+          "bytes": 454,
+          "sha256": "c2f46c19fc6084d2e8ff54a2494e67e91fe07419316e6a25da500e317e1bf2e4"
+        }
+      ]
+    }
+  }
+}

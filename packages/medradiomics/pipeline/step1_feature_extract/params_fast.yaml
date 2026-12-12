@@ -1,0 +1,14 @@
+setting:
+  label: 1
+  binWidth: 25
+  interpolator: sitkBSpline
+  normalize: false
+  removeOutliers: null
+  correctMask: true
+
+imageType:
+  Original: {}
+
+featureClass:
+  firstorder: []
+  shape: []

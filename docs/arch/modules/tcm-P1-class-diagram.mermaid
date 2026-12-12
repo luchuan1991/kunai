@@ -1,0 +1,97 @@
+classDiagram
+    direction LR
+
+    class HerbName {
+        +str herb
+        +str paozhi
+        +str raw
+    }
+
+    class HerbDatabase {
+        +Path cache_dir
+        +Path raw_path
+        +Path normalized_tsv
+        +Path pkl_path
+        +Path license_log
+        +download_herb(url) Path
+        +import_herb(raw_path) DataFrame
+        +load_herb(force) DataFrame
+        +query_herb(name) dict
+        +write_license_log(source, date, license, url)
+    }
+
+    class HerbNormalizer {
+        +dict alias
+        +tuple PAOZHI_MARKS
+        +tuple PLACE_PREFIX
+        +load_alias_from_herb(herb_df) dict
+        +normalize(name) HerbName
+        +normalize_many(names) list
+    }
+
+    class HerbStats {
+        +DataFrame herb_df
+        +frequency(df, herb_col) DataFrame
+        +property_distribution(df, herb_col) dict
+        +effect_distribution(df, herb_col) DataFrame
+        +expand_multi_value(series) Counter
+    }
+
+    class AssociationMiner {
+        +apriori_rules(df, formula_col, herb_col, min_support, min_confidence, metric) tuple
+        +cooccurrence_network(df, formula_col, herb_col, top_n) list
+        +plot_network(edges, out_path)
+    }
+
+    class HerbCluster {
+        +cooccurrence_matrix(df, formula_col, herb_col) DataFrame
+        +cooccurrence_distance(matrix) DataFrame
+        +hierarchical_cluster(dist_df, method) ndarray
+        +plot_dendrogram(Z, labels, out_path)
+        +cooccurrence_cluster(df, formula_col, herb_col, min_count) DataFrame
+    }
+
+    class MindMapBuilder {
+        +syndrome_network(kg, herbs) dict
+        +efficacy_tree(herb_df, herbs) dict
+        +herb_card(name, herb_df) dict
+    }
+
+    class Deidentifier {
+        +bool keep_demographics
+        +deidentify(text) str
+        +deidentify_df(df, cols) DataFrame
+    }
+
+    class MedicalCaseProcessor {
+        +TCMNER ner
+        +HerbNormalizer normalizer
+        +Deidentifier deidentifier
+        +process(text, meta) dict
+        +batch(inputs) DataFrame
+        +export_excel(df, path) Path
+        +build_custom_lexicon(herb_names) dict
+    }
+
+    class TCMNER {
+        +extract(text) list
+    }
+    class RelationExtractor {
+        +extract(entities) list
+    }
+    class KnowledgeGraph {
+        +add_triples(triples)
+        +query_syndrome(s)
+    }
+
+    HerbDatabase --> HerbNormalizer : 提供异名表
+    HerbNormalizer --> HerbName : 产出
+    HerbStats --> HerbDatabase : load_herb
+    AssociationMiner --> HerbDatabase : load_herb
+    HerbCluster --> HerbDatabase : load_herb
+    MindMapBuilder --> HerbDatabase : load_herb
+    MindMapBuilder --> KnowledgeGraph : 证-方-药网络
+    MedicalCaseProcessor --> TCMNER : 抽取
+    MedicalCaseProcessor --> RelationExtractor : 关系
+    MedicalCaseProcessor --> HerbNormalizer : 标准化
+    MedicalCaseProcessor --> Deidentifier : 脱敏

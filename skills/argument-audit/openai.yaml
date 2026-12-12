@@ -1,0 +1,3 @@
+interface:
+  display_name: 论文论证审计
+  short_description: 把整篇论文的论证画成依赖图，查前后矛盾、谬误、隐含前提与缺口，最后给出论证的最强版本

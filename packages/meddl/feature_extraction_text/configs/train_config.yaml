@@ -1,0 +1,21 @@
+epochs: 30
+batch_size: 64
+lr: 1.0e-4
+lr_min: 1.0e-6
+weight_decay: 1.0e-5
+gradient_clip: 1.0
+device: "cuda"
+num_workers: 4
+seed: 42
+output_dir: "checkpoints/ehr"
+
+# Class imbalance: ratio of negatives to positives
+pos_weight: 5.0
+
+# Logging
+log_every_n_steps: 20
+
+# Data
+train_data: "data/train.parquet"
+val_data: "data/val.parquet"
+label_col: "label"

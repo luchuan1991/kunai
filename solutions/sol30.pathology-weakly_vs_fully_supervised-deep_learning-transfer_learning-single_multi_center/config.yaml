@@ -1,0 +1,133 @@
+# ----------------------------------------------------------------------- #
+#                                                                         #
+#                               YMAL文件语法                               #
+
+#                                                                         #
+# ----------------------------------------------------------------------- #
+# 数据patches存放的位置，一般情况下，前置需要3个步骤
+# 1. 使用OKT-crop_WSI2patch，将所有的WSI数据转化成jpg数据。
+# 参数说明：
+  # --num_process #Cores/2
+  # --tile_size 512，磁片的大小
+  # --level 20x ，放大倍数，默认使用20x
+  # --overwrite 是否使用缓存 | 默认缓存
+# 2. 使用OKT-patch2predict，将所有的patch的黑边去掉。
+# 参数说明：
+  # --num_process #Cores/2
+  # --overwrite 是否使用缓存 | 默认缓存
+  # --del_image，是否直接删除，默认为False
+  # --bright_threshold，0-255，数值越大，准确越高，召回越低
+# 3. 使用OKT-patch_normalize，对数据进行标准化。
+# 参数说明：
+  # --method 可选：Reinhard, Macenko, Vahadane
+  # --num_process #Cores/2
+
+# Patch所在的目录，预处理好的数据所在的目录
+data_pattern: E:/kunai/data/multi_modal_omics/patches
+# label文件位置，注意这里需要是多中心的配置，包括group信息。
+label_col: label
+dataset_col: group
+# 默认为空，即非_background_为roi区域，也可以自己指定ROI区域的label。
+supervise_label:
+# 自己的label文件用那个，必要的时候，所有的都试一下，挑好的！
+label_file: split_info\label-RND-0.csv
+# ----------------------- 病理模型超参配置 -----------------------#
+# 深度学习模型的迭代次数，时间跟epoch成正比
+epoch: 1 # 一般为30 ~ 50
+model_root: . # 模型存放的路径，如果是绝对目录，使用"绝对路径"
+# | **模型系列**  | **模型名称**                                                 |
+# | ------------ | ------------------------------------------------------------ |
+# | AlexNet      | alexnet                                                      |
+# | VGG          | vgg11, vgg11_bn, vgg13, vgg13_bn, vgg16, vgg16_bn, vgg19_bn, vgg19 |
+# | ResNet       | resnet18, resnet34, resnet50, resnet101, resnet152, resnext50_32x4d, resnext101_32x8d, wide_resnet50_2, wide_resnet101_2 |
+# | DenseNet     | densenet121, densenet169, densenet201, densenet161           |
+# | Inception    | googlenet, inception_v3                                      |
+# | SqueezeNet   | squeezenet1_0, squeezenet1_1                                 |
+# | ShuffleNetV2 | shufflenet_v2_x2_0, shufflenet_v2_x0_5, shufflenet_v2_x1_0, shufflenet_v2_x1_5 |
+# | MobileNet    | mobilenet_v2, mobilenet_v3_large, mobilenet_v3_small         |
+# | MNASNet      | mnasnet0_5, mnasnet0_75, mnasnet1_0, mnasnet1_3              |
+# | ViT          | ViT, CrossFormer(50系显卡暂不支持), SimpleViT, TwinsSVT|
+# 挑几个你喜欢的~
+model_name: [resnet18, resnet50, vgg19]
+# 挑选一个最好的, 评估的时候自己选择~
+sel_model: 
+  # 弱监督学习
+  semi: resnet50
+  # 监督性
+  full: resnet18
+# 选择那个epoch，如果为空的时候，默认选择viz目录最好的那个。
+sel_epoch:
+  # 弱监督学习
+  semi: 
+  # 监督性
+  full: 
+# 那些cohort进行汇总, 如果设置不对，容易出现n_samples=0的错误！
+subsets: [train, test]
+# 多实例学习，对特征建模用到的机器学习算法
+ml_models:
+  - LR
+  - SVM
+  - KNN
+  - RandomForest
+  - ExtraTrees
+  - XGBoost
+  - LightGBM
+  - MLP
+  - NB
+  - GradientBoost
+# 是否使用SMOTE采样，解决样本不均衡的问题
+use_smote: False
+### ------------------------ 临床任务配置 ------------------------ ###
+# 临床特征文件路径
+# 注意1：临床文件种不能包括任何中文字符
+# 注意2：文件种，不要有label、group列
+clinic_file: E:/kunai/data/multi_modal_omics/Clinical.csv
+# 用于做临床特征筛选的pvalue
+p_value: 0.05
+### ------------------------ 汇总任务配置 ------------------------ ###
+# ROC、校准、DCA、Delong汇总对比的模型。 只能出现英文字母！
+summary_models: [Clinical, PathSemi, PathFull, Combined]
+# 挑好的，除了Combined不用设置，其他的，必须在sig_sel_model中指定使用的机器学习算法！
+sig_sel_model: 
+  Clinical: KNN
+  PathSemi: LR
+  PathFull: LR
+
+### ------------------------ ZkeyStyle ------------------------------ ###
+# DPI
+figure.dpi: 300
+# 画布大小
+figure.figsize: [10, 8]
+# 字体大小
+font.size: 15
+# 显示精度，保留记为小数。
+display.precision: 3
+# 线宽
+display.linewidth: 4 
+# 线的类型
+display.linestyle: ['-', ':', '--', '-.']
+# 目前支持的色系：
+# Accent, Accent_r, Blues, Blues_r, BrBG, BrBG_r, BuGn, BuGn_r, BuPu, BuPu_r, 
+# CMRmap, CMRmap_r, Dark2, Dark2_r, GnBu, GnBu_r, Greens, Greens_r, Greys, 
+# Greys_r, OrRd, OrRd_r, Oranges, Oranges_r, PRGn, PRGn_r, Paired, Paired_r, 
+# Pastel1, Pastel1_r, Pastel2, Pastel2_r, PiYG, PiYG_r, PuBu, PuBuGn, PuBuGn_r, PuBu_r, 
+# PuOr, PuOr_r, PuRd, PuRd_r, Purples, Purples_r, RdBu, RdBu_r, RdGy, RdGy_r, RdPu, 
+# RdPu_r, RdYlBu, RdYlBu_r, RdYlGn, RdYlGn_r, Reds, Reds_r, Set1, Set1_r, Set2, Set2_r, 
+# Set3, Set3_r, Spectral, Spectral_r, Wistia, Wistia_r, YlGn, YlGnBu, YlGnBu_r, YlGn_r, 
+# YlOrBr, YlOrBr_r, YlOrRd, YlOrRd_r, afmhot, afmhot_r, autumn, autumn_r, binary, binary_r, 
+# bone, bone_r, brg, brg_r, bwr, bwr_r, cividis, cividis_r, cool, cool_r, coolwarm, coolwarm_r, 
+# copper, copper_r, crest, crest_r, cubehelix, cubehelix_r, flag, flag_r, flare, flare_r, 
+# gist_earth, gist_earth_r, gist_gray, gist_gray_r, gist_heat, gist_heat_r, gist_ncar, 
+# gist_ncar_r, gist_rainbow, gist_rainbow_r, gist_stern, gist_stern_r, gist_yarg, gist_yarg_r, 
+# gnuplot, gnuplot2, gnuplot2_r, gnuplot_r, gray, gray_r, hot, hot_r, hsv, hsv_r, icefire, icefire_r, 
+# inferno, inferno_r, jet, jet_r, magma, magma_r, mako, mako_r, nipy_spectral, nipy_spectral_r, 
+# ocean, ocean_r, pink, pink_r, plasma, plasma_r, prism, prism_r, rainbow, rainbow_r, rocket, 
+# rocket_r, seismic, seismic_r, spring, spring_r, summer, summer_r, tab10, tab10_r, tab20, tab20_r, 
+# tab20b, tab20b_r, tab20c, tab20c_r, terrain, terrain_r, twilight, twilight_r, twilight_shifted, 
+# twilight_shifted_r, viridis, viridis_r, vlag, vlag_r, winter, winter_r
+# 你也可以自己定义16进制的色彩图
+# display.colors: ['#47C190', '#2FD93B', '#B3A855']
+display.colors: Set1
+
+DISABLE_VIDEO: True
+PAPER_TMP: PathomicsSup

@@ -1,0 +1,29 @@
+{
+  "id": "tabular_clinical",
+  "name": "Structured Clinical Data (Transformer)",
+  "task": "binary",
+  "recipe": "tabular",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol32"
+  ],
+  "parameters": {
+    "encoder": [
+      "transformer",
+      "gbdt"
+    ]
+  },
+  "desc": "Tabular clinical series modelled with a Transformer or gradient boosting.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 6,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"tabular_clinical\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution tabular_clinical --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

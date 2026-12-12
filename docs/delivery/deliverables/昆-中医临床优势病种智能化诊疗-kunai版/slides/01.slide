@@ -1,0 +1,31 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', position: 'relative', fontFamily: 'Microsoft YaHei' }}>
+    <svg width={520} height={600} viewBox='0 0 520 600' style={{ position: 'absolute', right: 0, top: 60 }}>
+        <circle cx={400} cy={280} r='230' fill='none' stroke='#EDF3FB' strokeWidth='1' />
+        <circle cx={400} cy={280} r='165' fill='none' stroke='#E4EDF9' strokeWidth='1' />
+        <circle cx={400} cy={280} r='100' fill='none' stroke='#D8E5F6' strokeWidth='1' />
+        <circle cx={400} cy={50} r='6' fill='#18A848' />
+    </svg>
+
+    <Box style={{ flex: 1, flexDirection: 'column', justifyContent: 'space-between', position: 'relative', zIndex: 2 }}>
+        <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <Box style={{ flexDirection: 'column', gap: 8 }}>
+                <Text style={{ fontSize: 19, color: '#1F54A4', fontWeight: 'bold', letterSpacing: 3 }}>中医药广东省实验室</Text>
+                <Text style={{ fontSize: 13, color: '#8A96A6', letterSpacing: 1.5 }}>CHINESE MEDICINE GUANGDONG LABORATORY</Text>
+            </Box>
+            <Image src='assets/lab_logo.png' style={{ width: 86, height: 86 }} />
+        </Box>
+
+        <Box style={{ flexDirection: 'column', gap: 16, width: 880 }}>
+            <Text style={{ fontSize: 22, color: '#18A848', fontWeight: 'bold', letterSpacing: 2 }}>建设方案</Text>
+            <Text style={{ fontSize: 56, color: '#16273D', fontWeight: 'bold', lineHeight: 1.15, letterSpacing: 1 }}>中医临床优势病种的智能化诊疗</Text>
+            <Text style={{ fontSize: 28, color: '#1F54A4', fontWeight: 'bold' }}>kunai 技术路线与平台支撑</Text>
+            <Box style={{ width: 1160, height: 1, background: '#DCE4EF', marginTop: 12 }} />
+            <Text style={{ fontSize: 19, color: '#5C6B80', lineHeight: 1.6 }}>证候识别 · 病证结合预测 · 规则量化 · 临床可信</Text>
+        </Box>
+
+        <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            <Text style={{ fontSize: 16, color: '#8A96A6' }}>2026 年 11 月 19 日</Text>
+            <Text style={{ fontSize: 15, color: '#9CB9DE' }}>v2.0</Text>
+        </Box>
+    </Box>
+</Slide>

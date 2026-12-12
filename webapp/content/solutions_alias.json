@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "purpose": "方案编号重映射：sol6/sol14 曾有各两个内容不同的目录共用同一编号，现把扩展设计改到 41/42。",
+    "policy": "小号保留给更经典、被引用更多的范式；扩展设计迁到高位。旧链接通过本表重定向，不 404。",
+    "date": "2026-11-29"
+  },
+  "aliases": [
+    {
+      "from": "sol6.pathology-weakly_supervised_deep_learning-transfer_learning-single_multi_center",
+      "to": "sol41.pathology-weakly_supervised_deep_learning-transfer_learning-single_multi_center",
+      "old_no": 6, "new_no": 41,
+      "why": "sol6 保留 2.5D 多通道深度+组学融合（经典深度影像组学基线，复现与引用最多）；病理弱监督属扩展设计，迁至 41"
+    },
+    {
+      "from": "sol14.deep-radiomics-survival",
+      "to": "sol42.deep-radiomics-survival",
+      "old_no": 14, "new_no": 42,
+      "why": "sol14 保留「影像组学+临床变量→生存」这一经典范式；组学+深度融合生存属扩展，迁至 42"
+    }
+  ]
+}

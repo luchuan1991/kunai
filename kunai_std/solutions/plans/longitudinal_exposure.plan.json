@@ -1,0 +1,30 @@
+{
+  "id": "longitudinal_exposure",
+  "name": "Environmental Exposure Trajectory",
+  "task": "longitudinal",
+  "recipe": "tabular_survival",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol24"
+  ],
+  "parameters": {
+    "model": [
+      "LMM",
+      "GEE",
+      "trajectory k-means"
+    ]
+  },
+  "desc": "Repeated exposure measurements analysed as trajectories and linked to spatiotemporal outcomes.",
+  "coverage": "full",
+  "gaps": [],
+  "original_steps": 0,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"longitudinal_exposure\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution longitudinal_exposure --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

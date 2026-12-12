@@ -1,0 +1,31 @@
+num_features: 20
+num_classes: 1
+d_model: 128
+nhead: 8
+num_layers: 4
+dim_feedforward: 512
+dropout: 0.1
+max_seq_len: 48
+
+# Feature names (must match column names in data)
+feature_names:
+  - heart_rate
+  - sbp
+  - dbp
+  - temperature
+  - resp_rate
+  - spo2
+  - wbc
+  - hemoglobin
+  - platelets
+  - creatinine
+  - bun
+  - sodium
+  - potassium
+  - glucose
+  - lactate
+  - gcs_total
+  - urine_output
+  - fio2
+  - peep
+  - age

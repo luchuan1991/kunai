@@ -1,0 +1,4 @@
+No license is declared in the upstream repository (mrilikecoding/dotfiles@1d20ece, a personal dotfiles
+repository; skill at home/.claude/skills/argument-audit): there is no LICENSE file anywhere in the
+repository and no license statement in the skill or the repository.
+Author: Nathan Green (GitHub: mrilikecoding).

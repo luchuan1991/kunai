@@ -1,0 +1,62 @@
+{
+  "_comment": "四端分发的资源清单。include=必须随包分发；exclude=绝不入包（安全红线）；runtime_created=首次运行时由程序创建。维护此文件是 release 构建的前置校验依据。",
+  "version": "0.2.0",
+  "include": {
+    "webapp/app": "后端服务层源码（编译前）或编译产物",
+    "webapp/static": "前端界面（原生 JS，四端共用同一份）",
+    "webapp/content": "运行时消费的 md 内容（教程等），随包必需",
+    "webapp/config.yaml": "默认配置",
+    "webapp/pyproject.toml": "版本号与依赖声明",
+    "kunai_paths.py": "路径事实源，缺了全平台路径解析失效",
+    "kunai_runtime.py": "packages 的 sys.path 注入，缺了算法层 import 失败",
+    "packages": "17 个算法包（win/mac/linux 建议 Nuitka 编译后分发产物）",
+    "kunai_std": "知识库与智能体框架",
+    "bin": "外部可执行（vina.exe 仅 Windows）",
+    "licensing": "授权校验（仅校验逻辑，不含签发私钥）"
+  },
+  "exclude": [
+    "data",
+    "_data",
+    "var",
+    "webapp/var",
+    "pretrain",
+    "figures",
+    "_archive",
+    "solutions",
+    "skills",
+    "node_modules",
+    "webapp/node_modules",
+    ".venv",
+    ".venv_pnp",
+    "webapp/.venv",
+    "tests",
+    ".git",
+    "licensing/keys",
+    "licensing/*.pem",
+    "models",
+    "weights"
+  ],
+  "exclude_reason": {
+    "pretrain": "T3 护城河：权重与阈值只留服务端，进包等于送人",
+    "models": "同上",
+    "weights": "同上",
+    "data": "含 PHI 的原始数据，绝不能分发",
+    "_data": "历史派生中间结果",
+    "solutions": "示例数据体积大且含患者影像",
+    "figures": "图表素材库，非运行必需",
+    "licensing/keys": "签发私钥，泄露即可伪造授权"
+  },
+  "runtime_created": [
+    "%APPDATA%/kunai  (win)",
+    "~/Library/Application Support/kunai  (mac)",
+    "~/.local/share/kunai  (linux)",
+    "KUNAI_DATA_DIR  (web)"
+  ],
+  "native_deps_risk": {
+    "rdkit": "mac arm64 需锁版本",
+    "gemmi": "mac 上需源码编译",
+    "SimpleITK": "mac 需 arm64 + x86_64 双架构",
+    "torch": "按 CUDA / MPS / CPU 分 wheel",
+    "vina": "目前仅 Windows 提供 bin/vina.exe，mac/linux 需自行编译或走云端对接"
+  }
+}

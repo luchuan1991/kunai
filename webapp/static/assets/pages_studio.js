@@ -1,0 +1,1637 @@
+/* 科研工作台（#/studio）：任务 / 对话两种模式 + 步骤轨迹 + 产物 + 实验室目录。
+ *
+ * 2026-12-07 合并：原「科研智能体」(#/studio) 与「科研工作台」(#/ 的对话助手)
+ * 合成一个页面，名字统一叫「科研工作台」。对话保留为第二种模式，
+ * 因为「直接问一句」仍是高频需求，但不能因此让任务记录消失。
+ *
+ * 设计口径（与 docs/arch/云端科研智能体_前后端方案.md 一致）
+ * ------------------------------------------------
+ * 1. 进度只从 /api/agent/tasks/{id}/stream 的 step 事件累加，刷新页面则整份重建
+ *    （GET /tasks/{id}），不靠前端记住状态——页面关掉再开必须还能看到进度。
+ * 2. 实验室目录 = 现有科研工具箱（后端 cap_catalog + static/tools），前端只渲染，
+ *    不做第二份清单。
+ * 3. 技能上传与审核：普通用户看自己上传的（含待审核），管理员在「审核」页签处理。
+ * 4. 手机：<=760px 时侧栏收进抽屉，任务轨迹与产物保留（这才是用户在手机上想看的）。
+ */
+'use strict';
+
+const Studio = {
+  tasks: [],
+  task: null,
+  steps: [],
+  artifacts: [],
+  collab: null,      // 多角色协作摘要（角色、交接、路径修订）
+  es: null,          // EventSource
+  catalogTab: 'skill',
+  catalogKind: 'tool',
+  catalogItems: [],
+  discipline: '全部',
+  q: '',
+  env: null,
+  me: null,
+  init: false,
+};
+
+const S_DISC_ICON = {
+  '通用': 'misc', '统计与机器学习': 'stats', '数学': 'misc', '物理': 'misc',
+  '化学与材料': 'drug', '地球与环境': 'misc', '生命科学': 'rna', '工程': 'tools',
+  '医学与临床研究': 'tcm', '社会科学与经济': 'misc', '人文学科': 'misc',
+};
+
+function sEsc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function sAgo(ts) {
+  if (!ts) return '—';
+  const d = Math.max(0, Date.now() / 1000 - ts);
+  if (d < 60) return '刚刚';
+  if (d < 3600) return Math.floor(d / 60) + ' 分钟前';
+  if (d < 86400) return Math.floor(d / 3600) + ' 小时前';
+  return Math.floor(d / 86400) + ' 天前';
+}
+
+function sDur(a, b) {
+  if (!a) return '';
+  const s = Math.max(0, (b || Date.now() / 1000) - a);
+  if (s < 60) return s.toFixed(1) + 's';
+  return Math.floor(s / 60) + 'm ' + String(Math.round(s % 60)).padStart(2, '0') + 's';
+}
+
+const S_STATUS = {
+  queued: ['排队中', 'wait'], running: ['运行中', 'run'], done: ['已完成', 'ok'],
+  failed: ['失败', 'err'], paused: ['已暂停', 'warn'], cancelled: ['已取消', 'wait'],
+  waiting: ['待确认', 'warn'],
+};
+
+/* ============================ 页面 ============================ */
+Pages.studio = function (view) {
+  setTitle('科研工作台', '首页', 'studio');
+  view.onclick = null;
+  sCloseStream();
+  sPaintShell(view);
+  sLoadAll();
+};
+
+function sPaintShell(view) {
+  view.innerHTML = ''
+    + '<div class="studio">'
+    + '  <aside class="st-side" id="st-side">'
+    + '    <button class="btn primary block" id="st-new">＋ 新任务</button>'
+    + '    <div class="st-search"><input id="st-q-task" placeholder="搜索任务" ></div>'
+    + '    <div class="st-title">最近任务</div>'
+    + '    <div class="st-tasks" id="st-tasks"></div>'
+    + '    <div class="st-side-foot" id="st-me"></div>'
+    + '  </aside>'
+    + '  <main class="st-main">'
+    + '    <header class="st-top">'
+    + '      <button class="btn ghost sm" id="st-drawer">☰</button>'
+    + '      <div class="st-top-l">'
+    + '        <b id="st-title">科研工作台</b>'
+    + '        <span class="chip" id="st-state">—</span>'
+    + '      </div>'
+    + '      <div class="row" style="gap:6px">'
+    + '        <button class="btn sm ghost" id="st-lab">实验室</button>'
+    + '        <button class="btn sm ghost" id="st-acct">账户</button>'
+    + '      </div>'
+    + '    </header>'
+    + '    <div class="st-body" id="st-body"></div>'
+    + '  </main>'
+    + '</div>'
+    + '<div class="st-drawer-mask" id="st-mask" hidden></div>';
+
+  $('#st-new').onclick = () => sResetCompose();
+  $('#st-drawer').onclick = () => sDrawer(true);
+  $('#st-mask').onclick = () => sDrawer(false);
+  $('#st-lab').onclick = () => sOpenLab();
+  $('#st-acct').onclick = () => sOpenAccount();
+  $('#st-q-task').oninput = (e) => sPaintTaskList(e.target.value.trim());
+  sDrawer(false);
+}
+
+function sDrawer(open) {
+  const side = $('#st-side');
+  const mask = $('#st-mask');
+  if (!side) return;
+  side.classList.toggle('open', !!open);
+  if (mask) mask.hidden = !open;
+}
+
+/* ============================ 数据加载 ============================ */
+async function sLoadAll() {
+  try {
+    Studio.me = await api('/api/account/me');
+  } catch (e) { Studio.me = null; }
+  try {
+    Studio.env = await api('/api/agent/env');
+  } catch (e) { Studio.env = null; }
+  sPaintMe();
+  await sLoadTasks();
+  if (Studio.task) await sOpenTask(Studio.task.id, true);
+  else sResetCompose();
+}
+
+async function sLoadTasks() {
+  try {
+    const d = await api('/api/agent/tasks?limit=40');
+    Studio.tasks = d.tasks || [];
+  } catch (e) {
+    Studio.tasks = [];
+  }
+  sPaintTaskList();
+}
+
+/* 工作台侧栏底部的环境信息。
+ *
+ * 原来这里把「昵称 · 管理员 / 算力 1,600 · Plus」又写了一遍，
+ * 而侧栏最底部的用户头像区已经显示同样的内容 —— 同一屏里同一组数据出现两次，
+ * 用户第一反应是"是不是没加载对"，而不是"这里也有一份"。
+ *
+ * 现在只保留侧栏用户区**没有**的信息：沙箱类型、GPU 状态。
+ * 而且压成一行：「本地 · CPU」，点开才看详情。
+ * 登录态也不在这里重复：没登录时用户区自己会写「点此登录」。
+ */
+function sPaintMe() {
+  const el = $('#st-me');
+  if (!el) return;
+  const env = Studio.env || {};
+  const sb = env.sandbox || {};
+  const cp = env.compute || {};
+  const sbOk = !!sb.available;
+  const gpuOk = !!cp.ready;
+  // 一行摘要：两个状态点 + 极短文案。信息密度够，又不跟侧栏抢位置。
+  const bits = [
+    '<span class="st-env-i"><span class="dot ' + (sbOk ? 'ok' : 'warn') + '"></span>'
+      + sEsc(sb.kind || 'local') + '</span>',
+    '<span class="st-env-i"><span class="dot ' + (gpuOk ? 'ok' : 'warn') + '"></span>'
+      + (gpuOk ? 'GPU ¥' + (cp.balance || 0).toFixed(0) : 'CPU') + '</span>',
+  ];
+  const detail = gpuOk
+    ? 'GPU 已接入 AutoDL，余额 ¥' + (cp.balance || 0).toFixed(2)
+    : 'GPU 未接入，重计算任务将用本机 CPU 运行（会慢很多）';
+  el.innerHTML = '<div class="st-env-line" title="' + sEsc(detail) + '">'
+    + bits.join('<span class="st-env-sep">·</span>')
+    + '<button class="st-env-more" id="st-env-more" title="环境详情">?</button>'
+    + '</div>';
+  const b = document.getElementById('st-env-more');
+  if (b) b.onclick = () => toast(detail);
+}
+
+function sPaintTaskList(q) {
+  const host = $('#st-tasks');
+  if (!host) return;
+  const kw = (q || '').toLowerCase();
+  const rows = Studio.tasks.filter((t) => !kw
+    || (t.title || '').toLowerCase().includes(kw) || (t.prompt || '').toLowerCase().includes(kw));
+  if (!rows.length) {
+    host.innerHTML = '<div class="st-empty-sm">还没有任务。上面输入一句话开始。</div>';
+    return;
+  }
+  host.innerHTML = rows.map((t) => {
+    const st = S_STATUS[t.status] || ['—', 'wait'];
+    const active = Studio.task && Studio.task.id === t.id ? ' active' : '';
+    const prog = t.steps_total ? Math.round(100 * t.steps_done / t.steps_total) : 0;
+    return '<button class="st-task' + active + '" data-id="' + t.id + '">'
+      + '<div class="st-task-t">' + sEsc(t.title) + '</div>'
+      + '<div class="st-task-m"><span class="chip ' + st[1] + '">' + st[0] + '</span>'
+      + '<span>' + sAgo(t.created_at) + '</span>'
+      + (t.steps_total ? '<span>' + prog + '%</span>' : '') + '</div>'
+      + '</button>';
+  }).join('');
+  host.querySelectorAll('.st-task').forEach((b) => {
+    b.onclick = () => { sOpenTask(b.dataset.id); sDrawer(false); };
+  });
+}
+
+/* ============================ 撰写区 ============================ */
+function sResetCompose() {
+  sCloseStream();
+  Studio.task = null;
+  Studio.steps = [];
+  Studio.artifacts = [];
+  const t = $('#st-title');
+  if (t) t.textContent = '新任务';
+  const st = $('#st-state');
+  if (st) { st.textContent = '待开始'; st.className = 'chip'; }
+  const body = $('#st-body');
+  if (!body) return;
+  const logged = Studio.me && Studio.me.logged_in;
+  body.innerHTML = ''
+    + '<div class="st-compose">'
+    + '  <div class="st-hero">'
+    + '    <h2>交一个研究问题，kunai 替你跑完全流程</h2>'
+    + '    <p class="sub">查文献 · 读数据 · 写代码 · 画图 · 编译 LaTeX。'
+    + '每一步都留命令与产物，可重放审计。</p>'
+    + '  </div>'
+    // 任务 / 对话两种模式。合并后不能丢掉"直接问一句"的能力——
+    // 但长流程任务与单轮问答的产出形态不同，硬塞进一个输入框会让用户困惑。
+    + '  <div class="st-mode" id="st-mode">'
+    + '    <button class="st-mode-b on" data-m="task">🧪 跑任务<span>多步骤，出产物</span></button>'
+    + '    <button class="st-mode-b" data-m="chat">💬 问一句<span>直接对话，不建任务</span></button>'
+    + '  </div>'
+    + '  <div id="st-chat-pane" hidden></div>'
+    // 快捷入口：直接跳到对应工作台，而不是把一句话填进输入框。
+    // 原来四个 chip 点了只是往 textarea 里塞示例提示词，用户还得再点「开始任务」，
+    // 而且塞进去的那句话未必是他想做的——填完还得改，比不点更麻烦。
+    // 改成入口后，点「影像组学」就进影像组学工作台，那里有现成的参数表单和示例数据。
+    + '  <div class="st-quick">'
+    + '    <span class="st-quick-lb">常用工作台</span>'
+    + [['影像组学', 'radiomics', '11 项'],
+      ['临床统计', 'stats', '106 法'],
+      ['机器学习', 'ml', '11 项'],
+      ['因果推断', 'causal', '12 项']]
+      .map(([txt, key, cnt]) => '<a class="st-chip st-chip-link" href="#/line/'
+        + key + '">' + sEsc(txt) + '<i>' + cnt + '</i>↗</a>').join('')
+    + '  </div>'
+    + '  <div class="st-composer">'
+    + '    <textarea id="st-prompt" rows="4" placeholder="例如：调研 SGLT2 抑制剂延缓糖尿病肾病进展的文献，'
+    + '做统计分析与图，并起草论文初稿"></textarea>'
+    + '    <div class="st-composer-bar">'
+    + '      <label class="st-opt"><input type="checkbox" id="st-collab" checked> 多角色协作</label>'
+    + '      <label class="st-opt"><input type="checkbox" id="st-confirm"> 先确认路径</label>'
+    + '      <span class="hint" id="st-model-hint"></span>'
+    + '      <button class="btn primary" id="st-go">开始任务 ↑</button>'
+    + '    </div>'
+    + '  </div>'
+    + (!logged ? '<div class="st-note warn">当前未登录：任务会记在本机「匿名」名下。'
+      + '<a href="/portal.html">登录</a>后才能看到自己的历史与算力。</div>' : '')
+    + '  <div class="st-recent" id="st-recent"></div>'
+    + '</div>';
+
+  body.querySelectorAll('.st-mode-b').forEach((b) => {
+    b.onclick = () => {
+      body.querySelectorAll('.st-mode-b').forEach((x) => x.classList.toggle('on', x === b));
+      const chat = b.dataset.m === 'chat';
+      const ta = $('#st-prompt');
+      const go = $('#st-go');
+      const pane = $('#st-chat-pane');
+      const comp = body.querySelector('.st-composer');
+      if (chat) {
+        // 对话模式：隐藏任务输入，显示聊天面板（复用 pages_chat 的能力）
+        if (comp) comp.hidden = true;
+        if (pane) { pane.hidden = false; stMountChat(pane); }
+      } else {
+        if (comp) comp.hidden = false;
+        if (pane) pane.hidden = true;
+        if (go) go.textContent = '开始任务 ↑';
+        if (ta) ta.placeholder = '例如：调研 SGLT2 抑制剂延缓糖尿病肾病进展的文献，'
+          + '做统计分析与图，并起草论文初稿';
+      }
+    };
+  });
+  body.querySelectorAll('.st-chip').forEach((b) => {
+    b.onclick = () => {
+      const ta = $('#st-prompt');
+      ta.value = b.dataset.q;
+      ta.focus();
+    };
+  });
+  $('#st-go').onclick = sStartTask;
+  $('#st-prompt').addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') sStartTask();
+  });
+  // 模型行同时是**入口**：点一下打开模型配置弹窗。
+  // 这功能一直存在（pages_chat.js 的 chatShowConfig），只是工作台这行是纯文本，
+  // 用户看到「模型 deepseek-flash」却点不动，以为不支持接入自有模型。
+  const hint = $('#st-model-hint');
+  if (hint) {
+    const env = Studio.env || {};
+    const llm = env.llm || {};
+    const ready = !!llm.ready;
+    hint.innerHTML = (ready
+      ? '<span class="st-m-k">模型</span> <b>' + sEsc(llm.model || '') + '</b>'
+      : '<span class="st-m-k warn">未配模型</span> <b>规则版全流程</b>')
+      + '<span class="st-m-sep">·</span>'
+      + '<span class="st-m-k">沙箱</span> ' + sEsc((env.sandbox && env.sandbox.kind) || 'local')
+      + '<button class="st-m-cfg" id="st-model-cfg" title="配置模型（可接入自有 / 本地模型）">'
+      + '⚙ 配置</button>';
+    const b = $('#st-model-cfg');
+    if (b) {
+      b.onclick = () => {
+        if (typeof chatShowConfig === 'function') chatShowConfig();
+        else toast('配置面板未加载，请刷新页面', true);
+      };
+    }
+  }
+  sPaintRecent();
+}
+
+function sPaintRecent() {
+  const host = $('#st-recent');
+  if (!host) return;
+  const rows = (Studio.tasks || []).slice(0, 3);
+  if (!rows.length) return;
+  host.innerHTML = '<div class="st-title">继续上次</div>' + rows.map((t) => {
+    const st = S_STATUS[t.status] || ['—', 'wait'];
+    return '<button class="st-recent-row" data-id="' + t.id + '">'
+      + '<span class="chip ' + st[1] + '">' + st[0] + '</span>'
+      + '<span class="t">' + sEsc(t.title) + '</span>'
+      + '<span class="m">' + sAgo(t.created_at) + '</span></button>';
+  }).join('');
+  host.querySelectorAll('.st-recent-row').forEach((b) => {
+    b.onclick = () => sOpenTask(b.dataset.id);
+  });
+}
+
+async function sStartTask() {
+  const ta = $('#st-prompt');
+  if (!ta) return;
+  const prompt = (ta.value || '').trim();
+  if (!prompt) { toast('先写一句任务描述', true); return; }
+  const btn = $('#st-go');
+  btn.disabled = true;
+  const collab = $('#st-collab') ? $('#st-collab').checked : true;
+  const confirmFirst = $('#st-confirm') ? $('#st-confirm').checked : false;
+  try {
+    const d = await api('/api/agent/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: prompt,
+        mode: collab ? 'collab' : 'loop',
+        interactive: confirmFirst,
+      }),
+    });
+    await sLoadTasks();
+    sOpenTask(d.task.id);
+  } catch (e) {
+    toast(e.message, true);
+    btn.disabled = false;
+  }
+}
+
+/* ============================ 任务详情 ============================ */
+async function sOpenTask(id, quiet) {
+  sCloseStream();
+  let d;
+  try {
+    d = await api('/api/agent/tasks/' + encodeURIComponent(id));
+  } catch (e) {
+    if (!quiet) toast(e.message, true);
+    return;
+  }
+  Studio.task = d.task;
+  Studio.steps = d.steps || [];
+  Studio.artifacts = d.artifacts || [];
+  Studio.collab = d.collaboration || null;
+  sPaintTaskList();
+  sPaintTask();
+  if (['queued', 'running', 'waiting'].includes(d.task.status) || d.running) sOpenStream(id);
+}
+
+function sOpenStream(id) {
+  sCloseStream();
+  // 环境没有 EventSource（jsdom、部分内嵌 WebView、旧内核）时退回轮询：
+  // 进度是产品的核心卖点，不能因为浏览器缺一个 API 就整页不可用。
+  if (typeof EventSource !== 'function') {
+    sPollStream(id);
+    return;
+  }
+  const es = new EventSource('/api/agent/tasks/' + encodeURIComponent(id) + '/stream');
+  Studio.es = es;
+  es.addEventListener('step', (ev) => {
+    let s;
+    try { s = JSON.parse(ev.data); } catch (e) { return; }
+    const i = Studio.steps.findIndex((x) => x.id === s.id);
+    if (i >= 0) Studio.steps[i] = s; else Studio.steps.push(s);
+    Studio.steps.sort((a, b) => a.seq - b.seq);
+    sPaintStepsOnly();
+  });
+  es.addEventListener('state', (ev) => {
+    let s = {};
+    try { s = JSON.parse(ev.data); } catch (e) { /* 忽略 */ }
+    if (Studio.task) {
+      Studio.task.status = s.status || Studio.task.status;
+      Studio.task.compute_spent = s.compute_spent;
+      if (s.error) Studio.task.error = s.error;
+    }
+    sPaintStateChip();
+    if (['done', 'failed', 'cancelled', 'paused'].includes(s.status)) {
+      sCloseStream();
+      // 终态后整份重取：产物列表与步骤详情都要补全（SSE 只推增量）
+      sOpenTask(id, true);
+    }
+  });
+  es.addEventListener('end', () => sCloseStream());
+  es.onerror = () => {
+    // EventSource 自带重连；只在任务已终态时收掉
+    const st = Studio.task && Studio.task.status;
+    if (['done', 'failed', 'cancelled', 'paused'].includes(st)) sCloseStream();
+  };
+}
+
+function sCloseStream() {
+  if (Studio.es) {
+    try { Studio.es.close(); } catch (e) { /* 忽略 */ }
+    Studio.es = null;
+  }
+  if (Studio.poll) {
+    clearTimeout(Studio.poll);
+    Studio.poll = null;
+  }
+}
+
+/* 轮询兜底：与 SSE 拉同一份数据，只是频率低。终态到达后自动停。 */
+function sPollStream(id) {
+  const tick = async () => {
+    let d;
+    try {
+      d = await api('/api/agent/tasks/' + encodeURIComponent(id));
+    } catch (e) {
+      Studio.poll = setTimeout(tick, 3000);
+      return;
+    }
+    Studio.task = d.task;
+    Studio.steps = d.steps || [];
+    Studio.artifacts = d.artifacts || [];
+    Studio.collab = d.collaboration || null;
+    sPaintRoles();
+    sPaintStepsOnly();
+    sPaintArts();
+    sPaintStateChip();
+    sPaintTaskList();
+    if (['done', 'failed', 'cancelled', 'paused'].includes(d.task.status)) {
+      Studio.poll = null;
+      return;
+    }
+    Studio.poll = setTimeout(tick, 1500);
+  };
+  Studio.poll = setTimeout(tick, 800);
+}
+
+function sPaintStateChip() {
+  const el = $('#st-state');
+  if (!el) return;
+  const t = Studio.task || {};
+  const st = S_STATUS[t.status] || ['—', 'wait'];
+  el.textContent = st[0] + (t.compute_spent ? ' · ' + t.compute_spent + ' 算力' : '');
+  el.className = 'chip ' + st[1];
+}
+
+function sPaintTask() {
+  const t = Studio.task;
+  const body = $('#st-body');
+  if (!t || !body) return;
+  $('#st-title').textContent = t.title || '任务';
+  sPaintStateChip();
+  body.innerHTML = ''
+    + '<div class="st-taskwrap">'
+    + '  <div class="st-ask"><b>任务</b><p>' + sEsc(t.prompt) + '</p>'
+    + '    <div class="st-ask-meta">' + sAgo(t.created_at)
+    + ' · ' + (t.mode === 'graph' ? 'Graph 并行'
+      : t.mode === 'collab' ? '多角色协作' : 'Loop 顺序')
+    + (t.interactive ? ' · 人工确认' : '')
+    + (t.compute_spent ? ' · 消耗 ' + t.compute_spent + ' 算力' : '') + '</div></div>'
+    + '  <div class="st-actions">'
+    + sTaskActions(t)
+    + '  </div>'
+    + (t.mode === 'collab' ? sFeedbackBox(t) : '')
+    + (t.mode === 'collab' ? '  <div class="st-sec"><h3>协作角色</h3><div id="st-roles"></div></div>' : '')
+    + '  <div class="st-sec"><h3>执行轨迹</h3><div id="st-steps"></div></div>'
+    + '  <div class="st-sec" id="st-repro-wrap"><h3>复现报告</h3><div id="st-repro"></div></div>'
+    + '  <div class="st-sec"><h3>产物</h3><div id="st-arts"></div></div>'
+    + '  <div class="st-sec" id="st-audit-wrap"></div>'
+    + '</div>';
+  bindTaskActions(t);
+  sPaintRoles();
+  sPaintStepsOnly();
+  sPaintArts();
+  sPaintRepro();
+}
+
+function sPaintRoles() {
+  const host = $('#st-roles');
+  if (!host) return;
+  const c = Studio.collab || {};
+  const roles = c.roles || [];
+  if (!roles.length) {
+    host.innerHTML = '<div class="st-empty-sm">角色信息准备中…</div>';
+    return;
+  }
+  const recent = (c.handoffs || []).slice(-4).reverse();
+  const mems = c.memory_notes || [];
+  host.innerHTML = ''
+    + '<div class="st-roles">' + roles.map((r) => (
+      '<div class="st-role"><b>' + sEsc(r.name) + '</b>'
+      + '<span>' + sEsc(r.duty) + '</span>'
+      + '<em>输出：' + sEsc((r.outputs || []).join(' / ')) + '</em></div>'
+    )).join('') + '</div>'
+    + (mems.length
+      ? '<div class="st-mem"><b>规划时参考的成功经验</b>'
+        + mems.map((m) => '<span>#' + m.id + ' ' + sEsc(m.step_name || m.goal || '')
+          + ' · ' + sEsc(m.summary || '') + '</span>').join('') + '</div>'
+      : '')
+    + (recent.length
+      ? '<div class="st-handoffs">' + recent.map((h) => (
+        '<div class="st-handoff"><span>#' + h.seq + ' ' + sEsc(h.step || '') + '</span>'
+        + '<b>' + sEsc(h.from) + ' → ' + sEsc(h.to) + '</b>'
+        + '<i>' + sEsc(h.reason || '') + '</i></div>'
+      )).join('') + '</div>'
+      : '<div class="st-empty-sm">执行后在这里显示角色交接。</div>');
+}
+
+function sTaskActions(t) {
+  const live = ['queued', 'running', 'waiting'].includes(t.status);
+  return ''
+    + (live ? '<button class="btn sm ghost" data-act="pause">暂停</button>'
+      : '<button class="btn sm primary" data-act="resume">'
+        + (t.status === 'done' ? '重跑（跳过已完成步骤）' : '断点续跑') + '</button>')
+    + (t.status === 'waiting'
+      ? '<button class="btn sm primary" data-act="fb-continue">按当前计划继续</button>' : '')
+    + '<button class="btn sm ghost" data-act="zip">下载可复现包</button>';
+}
+
+function sFeedbackBox(t) {
+  const closed = ['done', 'failed', 'cancelled'].includes(t.status);
+  return ''
+    + '<div class="st-feedback">'
+    + '<div class="st-feedback-h"><b>调整研究路径</b><span>'
+    + (t.status === 'waiting' ? '计划已暂停，等你确认或修改'
+      : closed ? '任务已结束，反馈仅作记录' : '在下一步开始前生效')
+    + '</span></div>'
+    + '<textarea id="st-fb-msg" rows="2" placeholder="例如：先只做统计，不要论文；或：补一张生存曲线"'
+    + (closed ? ' disabled' : '') + '></textarea>'
+    + '<div class="row">'
+    + '<button class="btn sm primary" data-act="fb-replan"' + (closed ? ' disabled' : '')
+    + '>按反馈调整并继续</button>'
+    + '<button class="btn sm ghost" data-act="fb-continue"' + (closed ? ' disabled' : '')
+    + '>不修改，继续</button>'
+    + '</div></div>';
+}
+
+function bindTaskActions(t) {
+  document.querySelectorAll('.st-actions [data-act]').forEach((b) => {
+    b.onclick = async () => {
+      const act = b.dataset.act;
+      try {
+        if (act === 'pause') {
+          await api('/api/agent/tasks/' + t.id + '/pause', { method: 'POST' });
+          toast('已请求暂停');
+        } else if (act === 'resume') {
+          await api('/api/agent/tasks/' + t.id + '/resume', { method: 'POST' });
+          toast('已继续，从上次完成处接着跑');
+          sOpenTask(t.id);
+        } else if (act === 'fb-replan' || act === 'fb-continue') {
+          const box = $('#st-fb-msg');
+          const msg = act === 'fb-continue' ? '' : ((box && box.value) || '').trim();
+          if (act === 'fb-replan' && !msg) { toast('先写一句要改什么', true); return; }
+          await api('/api/agent/tasks/' + t.id + '/feedback', {
+            method: 'POST',
+            body: JSON.stringify({
+              message: msg,
+              action: act === 'fb-continue' ? 'continue' : 'replan',
+              auto_resume: true,
+            }),
+          });
+          toast(act === 'fb-continue' ? '已确认，继续执行' : '已提交，下一步开始前生效');
+          sOpenTask(t.id);
+        } else if (act === 'zip') {
+          const zip = (Studio.artifacts || []).find((a) => a.name === 'deliverable.zip');
+          if (zip) location.href = zip.url + '?download=1';
+          else toast('本任务还没有可复现包', true);
+        }
+      } catch (e) { toast(e.message, true); }
+    };
+  });
+}
+
+const STEP_ICON = { plan: 'misc', code: 'misc', tool: 'tools', artifact: 'figures', llm: 'llm',
+  shell: 'tools', browser: 'llm', checkpoint: 'jobs', need_input: 'assistant' };
+
+const ROLE_LABEL = { planner: '规划者', coder: '编码者', executor: '执行者' };
+
+function sPaintStepsOnly() {
+  const host = $('#st-steps');
+  if (!host) return;
+  if (!Studio.steps.length) {
+    host.innerHTML = '<div class="st-empty-sm">正在拆解任务…</div>';
+    return;
+  }
+  host.innerHTML = Studio.steps.map((s) => {
+    const cls = s.status === 'ok' ? 'ok' : s.status === 'failed' ? 'err'
+      : s.status === 'skipped' ? 'skip' : 'run';
+    const dur = s.started_at ? sDur(s.started_at, s.ended_at) : '';
+    return '<div class="st-step ' + cls + '" data-seq="' + s.seq + '">'
+      + '<span class="st-step-dot"></span>'
+      + '<div class="st-step-main">'
+      + '<div class="st-step-h"><b>' + sEsc(s.name) + '</b>'
+      + (s.role ? '<span class="st-step-r st-role-' + sEsc(s.role) + '">'
+        + sEsc(ROLE_LABEL[s.role] || s.role) + '</span>' : '')
+      + '<span class="st-step-k">' + sEsc(s.kind) + '</span>'
+      + '<span class="st-step-t">' + dur + '</span></div>'
+      + (s.detail ? '<div class="st-step-d">' + sEsc(s.detail) + '</div>' : '')
+      + (s.error ? '<div class="st-step-e">' + sEsc(s.error) + '</div>' : '')
+      + '</div></div>';
+  }).join('');
+  host.querySelectorAll('.st-step').forEach((el) => {
+    el.onclick = () => sShowStep(+el.dataset.seq);
+  });
+}
+
+async function sShowStep(seq) {
+  const st = Studio.steps.find((s) => s.seq === seq);
+  if (!st) return;
+  const wrap = $('#st-audit-wrap');
+  if (!wrap) return;
+  let text = st.payload || '';
+  if (st.kind === 'artifact' && st.payload && st.payload.length > 400) text = st.payload.slice(-4000);
+  wrap.innerHTML = ''
+    + '<h3>步骤审计 · #' + seq + ' ' + sEsc(st.name) + '</h3>'
+    + '<div class="st-audit">'
+    + '<div class="st-kv"><span>状态</span><b>' + sEsc(st.status) + '</b></div>'
+    + (st.role ? '<div class="st-kv"><span>角色</span><b>'
+      + sEsc(ROLE_LABEL[st.role] || st.role) + '</b></div>' : '')
+    + '<div class="st-kv"><span>输入哈希</span><b class="mono">' + sEsc(st.input_sha || '—') + '</b></div>'
+    + '<div class="st-kv"><span>耗时</span><b>' + sDur(st.started_at, st.ended_at) + '</b></div>'
+    + '<div class="st-kv"><span>消耗</span><b>' + (st.compute || 0) + ' 算力</b></div>'
+    + (st.handoff && st.handoff.from
+      ? '<div class="st-kv"><span>交接</span><b>' + sEsc(st.handoff.from) + ' → '
+        + sEsc(st.handoff.to) + ' · ' + sEsc(st.handoff.reason || '') + '</b></div>'
+        + '<pre class="st-pre">' + sEsc(JSON.stringify(st.handoff, null, 2)) + '</pre>' : '')
+    + (st.memory_refs && st.memory_refs.length
+      ? '<div class="st-kv"><span>复用经验</span><b>'
+        + sEsc(st.memory_refs.join('、')) + '</b></div>' : '')
+    + '<pre class="st-pre">' + sEsc(text || '（该步骤无附加输出）') + '</pre>'
+    + '<div class="row"><button class="btn sm ghost" id="st-audit-x">收起</button></div>'
+    + '</div>';
+  const x = $('#st-audit-x');
+  if (x) x.onclick = () => { wrap.innerHTML = ''; };
+  wrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+const ART_ICON = { figure: 'figures', code: 'misc', data: 'data', tex: 'paper', pdf: 'paper',
+  report: 'review', log: 'jobs', search: 'library' };
+
+function sPaintArts() {
+  const host = $('#st-arts');
+  if (!host) return;
+  const arts = Studio.artifacts || [];
+  if (!arts.length) {
+    host.innerHTML = '<div class="st-empty-sm">产物会在步骤完成后出现在这里。</div>';
+    return;
+  }
+  host.innerHTML = '<div class="st-arts">' + arts.map((a) => {
+    const img = /^image\//.test(a.mime || '') && a.name !== 'figure1.svg';
+    const head = img
+      ? '<img class="st-art-img" loading="lazy" src="' + a.url + '" alt="' + sEsc(a.name) + '">'
+      : '<div class="st-art-ico">' + ic(ART_ICON[a.kind] || 'misc', 22) + '</div>';
+    return '<div class="st-art" data-id="' + a.id + '">' + head
+      + '<div class="st-art-b"><div class="st-art-n">' + sEsc(a.name)
+      + (a.version > 1 ? ' <em>v' + a.version + '</em>' : '') + '</div>'
+      + '<div class="st-art-m">' + (a.kind || '') + ' · ' + Math.max(1, Math.round((a.size || 0) / 1024)) + ' KB</div>'
+      + '<div class="st-art-a"><a href="' + a.url + '?download=1">下载</a>'
+      + '<a href="' + a.url + '" target="_blank" rel="noopener">打开</a></div>'
+      + '</div></div>';
+  }).join('') + '</div>';
+  host.querySelectorAll('.st-art').forEach((el) => {
+    el.onclick = (e) => {
+      if (e.target.tagName === 'A') return;
+      sPreviewArtifact(+el.dataset.id);
+    };
+  });
+}
+
+async function sPreviewArtifact(id) {
+  const a = (Studio.artifacts || []).find((x) => x.id === id);
+  const wrap = $('#st-audit-wrap');
+  if (!a || !wrap) return;
+  const isText = /text\/|json|xml|javascript/.test(a.mime || '');
+  let body = '';
+  if (/^image\//.test(a.mime || '')) {
+    body = '<img class="st-prev-img" src="' + a.url + '" alt="">';
+  } else if (isText) {
+    try {
+      const d = await api('/api/agent/artifacts/' + id + '/text');
+      body = '<pre class="st-pre">' + sEsc(d.text || '') + '</pre>';
+    } catch (e) {
+      body = '<div class="st-step-e">' + sEsc(e.message) + '</div>';
+    }
+  } else {
+    body = '<div class="hint">该类型不支持内联预览，请下载查看。</div>';
+  }
+  const vers = await api('/api/agent/artifacts/' + id + '/versions').catch(() => ({ versions: [] }));
+  wrap.innerHTML = ''
+    + '<h3>产物 · ' + sEsc(a.name) + '</h3>'
+    + '<div class="st-audit">'
+    + '<div class="st-kv"><span>版本</span><b>v' + a.version + '（共 '
+    + ((vers.versions || []).length || 1) + ' 版）</b></div>'
+    + '<div class="st-kv"><span>sha256</span><b class="mono">' + sEsc((a.sha256 || '').slice(0, 24)) + '…</b></div>'
+    + body
+    + '<div class="row"><button class="btn sm ghost" id="st-prev-x">收起</button></div>'
+    + '</div>';
+  const x = $('#st-prev-x');
+  if (x) x.onclick = () => { wrap.innerHTML = ''; };
+}
+
+/* ============================ 实验室抽屉 ============================ */
+function sDrawerEl() {
+  let d = document.getElementById('st-lab-drawer');
+  if (d) return d;
+  d = document.createElement('div');
+  d.id = 'st-lab-drawer';
+  d.className = 'st-modal';
+  d.hidden = true;
+  d.innerHTML = ''
+    + '<div class="st-modal-card wide">'
+    + '  <button class="st-modal-x" id="st-lab-x">×</button>'
+    + '  <h2>实验室</h2>'
+    + '  <p class="sub">kunai 预装的软件、数据库与模型，开箱即用。点「使用」会把 @ 提示带进任务。</p>'
+    + '  <div class="st-tabs" id="st-lab-tabs"></div>'
+    + '  <div class="st-lab-body">'
+    + '    <div class="st-facets" id="st-facets"></div>'
+    + '    <div class="st-lab-list">'
+    + '      <div class="st-lab-tools">'
+    + '        <input id="st-lab-q" placeholder="搜索">'
+    + '        <span class="hint" id="st-lab-count"></span>'
+    + '      </div>'
+    + '      <div id="st-lab-items"></div>'
+    + '    </div>'
+    + '  </div>'
+    + '</div>';
+  document.body.appendChild(d);
+  d.querySelector('#st-lab-x').onclick = () => { d.hidden = true; };
+  d.onclick = (e) => { if (e.target === d) d.hidden = true; };
+  const q = d.querySelector('#st-lab-q');
+  q.oninput = (e) => { Studio.q = e.target.value.trim(); sLoadCatalog(); };
+  return d;
+}
+
+const TABS = [['skill', '技能'], ['tool', '软件与工具'], ['database', '内置数据库'],
+  ['model', '预训练模型']];
+
+async function sOpenLab() {
+  const d = sDrawerEl();
+  d.hidden = false;
+  sPaintLabTabs();
+  await sLoadCatalog();
+}
+
+function sPaintLabTabs() {
+  const host = document.getElementById('st-lab-tabs');
+  if (!host) return;
+  host.innerHTML = TABS.map(([k, cn]) => '<button class="st-tab'
+    + (Studio.catalogTab === k ? ' on' : '') + '" data-k="' + k + '">' + cn + '</button>').join('');
+  host.querySelectorAll('.st-tab').forEach((b) => {
+    b.onclick = () => {
+      Studio.catalogTab = b.dataset.k;
+      Studio.catalogKind = b.dataset.k;
+      Studio.discipline = '全部';
+      sPaintLabTabs();
+      sLoadCatalog();
+    };
+  });
+}
+
+async function sLoadCatalog() {
+  const kind = Studio.catalogKind;
+  try {
+    const qs = new URLSearchParams({ kind: kind, q: Studio.q || '' });
+    const d = await api('/api/agent/catalog?' + qs.toString());
+    Studio.catalogItems = d.items || [];
+    Studio.catalogDisc = d.disciplines || [];
+    Studio.catalogCounts = d.counts || {};
+  } catch (e) {
+    Studio.catalogItems = [];
+    Studio.catalogDisc = [];
+  }
+  sPaintFacets();
+  sPaintCatalog();
+}
+
+function sPaintFacets() {
+  const host = document.getElementById('st-facets');
+  if (!host) return;
+  const items = Studio.catalogDisc || [];
+  const all = Studio.catalogItems.length;
+  host.innerHTML = '<button class="st-facet' + (Studio.discipline === '全部' ? ' on' : '')
+    + '" data-d="全部">全部 <span>' + all + '</span></button>'
+    + items.map((d) => '<button class="st-facet'
+      + (Studio.discipline === d.name ? ' on' : '') + '" data-d="' + sEsc(d.name) + '">'
+      + ic(S_DISC_ICON[d.name] || 'misc', 14) + ' ' + sEsc(d.name)
+      + ' <span>' + d.count + '</span></button>').join('');
+  host.querySelectorAll('.st-facet').forEach((b) => {
+    b.onclick = () => {
+      Studio.discipline = b.dataset.d;
+      sPaintCatalog();
+      sPaintFacets();
+    };
+  });
+}
+
+function sPaintCatalog() {
+  const host = document.getElementById('st-lab-items');
+  const cnt = document.getElementById('st-lab-count');
+  if (!host) return;
+  let items = Studio.catalogItems || [];
+  if (Studio.discipline !== '全部') {
+    items = items.filter((i) => (i.discipline || '通用') === Studio.discipline);
+  }
+  if (cnt) cnt.textContent = items.length + ' 项';
+  if (!items.length) {
+    host.innerHTML = '<div class="st-empty-sm">没有匹配的条目。'
+      + (Studio.catalogTab === 'skill' ? '可以在下面上传自己的技能。' : '') + '</div>';
+    if (Studio.catalogTab === 'skill') host.innerHTML += sUploadSkillHTML();
+    bindUploadSkill();
+    return;
+  }
+  const groups = {};
+  items.forEach((i) => {
+    const k = i.discipline || '通用';
+    (groups[k] = groups[k] || []).push(i);
+  });
+  host.innerHTML = Object.keys(groups).map((k) => ''
+    + '<div class="st-group"><h4>' + sEsc(k) + ' <span>' + groups[k].length + '</span></h4>'
+    + '<div class="st-grid">' + groups[k].map(cardHTML).join('') + '</div></div>').join('')
+    + (Studio.catalogTab === 'skill' ? sUploadSkillHTML() : '');
+  host.querySelectorAll('.st-card-use').forEach((b) => {
+    b.onclick = () => {
+      const slug = b.dataset.slug;
+      const ui = b.dataset.ui;
+      sDrawerEl().hidden = true;
+      if (ui) { location.hash = ui; return; }
+      if (!Studio.task) sResetCompose();
+      const ta = document.getElementById('st-prompt');
+      if (ta) {
+        ta.value = (ta.value ? ta.value + ' ' : '') + '@' + slug + ' ';
+        ta.focus();
+      }
+      toast('已把 @' + slug + ' 带进输入框');
+    };
+  });
+  host.querySelectorAll('[data-pend]').forEach((el) => {
+    el.onclick = () => sReviewSkill(+el.dataset.pend);
+  });
+  // 卡片标题可点开详情（技能包能看 SKILL.md 与代码）。
+  // 之前卡片是纯展示，用户点「使用」前完全不知道包里写了什么。
+  host.querySelectorAll('.st-card-h b[data-open]').forEach((el) => {
+    el.onclick = () => sOpenPkg(el.dataset.open, el.dataset.kind || 'skill');
+  });
+  // 「详情」按钮跟点标题效果一样：标题在卡片顶部、字号小，不是所有人都想到去点它
+  host.querySelectorAll('[data-det]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      sOpenPkg(b.dataset.det, b.dataset.kind || 'skill');
+    };
+  });
+  bindUploadSkill();
+}
+
+/* ---------------- 条目详情 ----------------
+ * 技能一律走 Pages.pkgDetail —— 就是技能市场和侧栏实验室用的那个弹窗，
+ * 左侧文件树（简介 / agents / references / scripts / LICENSE / SKILL.md），
+ * 右侧简介 + 元数据 + 示例任务，点文件换源码。
+ *
+ * 之前这里另写了一套简化版（只列平铺文件名），结果同一个技能在三个入口
+ * 长得不一样，用户以为是三个不同的库。统一到一处，样式只维护一份。
+ */
+async function sOpenPkg(slug, kind) {
+  if ((kind || 'skill') === 'skill'
+      && window.Pages && typeof Pages.pkgDetail === 'function') {
+    Pages.pkgDetail(slug);
+    return;
+  }
+  // 非技能条目（软件 / 数据库 / 模型）没有包文件，只有登记信息，
+  // 用轻量弹窗把关键字段摊开即可。
+  let d;
+  try {
+    d = await api('/api/agent/catalog/item?slug=' + encodeURIComponent(slug)
+      + '&kind=' + encodeURIComponent(kind || 'skill'));
+  } catch (e) { toast(e.message, true); return; }
+  const it = d.item || {};
+  const mf = it.manifest || {};
+  const rows = [
+    ['分类', sEsc(it.category || '—')],
+    ['学科', sEsc(it.discipline || '通用')],
+    ['版本', sEsc(it.version || '—')],
+    ['状态', mf.available === true ? '<span class="chip ok">已就绪</span>'
+      : (mf.available === false ? '<span class="chip err">未安装</span>' : '未探测')],
+  ];
+  if (mf.path) rows.push(['路径', '<code>' + sEsc(mf.path) + '</code>']);
+  if (mf.hint) rows.push(['说明', sEsc(mf.hint)]);
+  const box = document.createElement('div');
+  box.className = 'mk-modal';
+  box.innerHTML = '<div class="mk-modal-c detail">'
+    + '<button class="mk-modal-x">×</button>'
+    + '<h3>' + sEsc(it.name || slug) + '</h3>'
+    + (it.summary ? '<p class="mk-d-desc">' + sEsc(it.summary) + '</p>' : '')
+    + '<table class="mk-d-meta">'
+    + rows.map(([k, v]) => '<tr><th>' + k + '</th><td>' + v + '</td></tr>').join('')
+    + '</table>'
+    + '<div class="mk-d-act"><button class="btn ghost" data-cls>关闭</button></div>'
+    + '</div>';
+  document.body.appendChild(box);
+  const close = () => box.remove();
+  box.querySelector('.mk-modal-x').onclick = close;
+  box.querySelector('[data-cls]').onclick = close;
+  box.onclick = (e) => { if (e.target === box) close(); };
+}
+
+function cardHTML(i) {
+  const st = i.status === 'approved' ? '' : (i.status === 'pending'
+    ? '<span class="chip warn">待审核</span>'
+    : '<span class="chip err">已驳回</span>');
+  const mf = i.manifest || {};
+  const ui = mf.ui_only ? mf.entry : '';
+  /* 运行时是否真的装了：后端 seed 时探测，结果在 manifest.available。
+   * 不显示"未安装"的话，用户点「使用」后编译失败会以为平台坏了。 */
+  const avail = (mf.available === false)
+    ? '<span class="chip err" title="' + sEsc(mf.hint || '') + '">未安装</span>'
+    : (mf.available === true ? '<span class="chip ok">已就绪</span>' : '');
+  return '<div class="st-card' + (mf.available === false ? ' off' : '') + '">'
+    + '<div class="st-card-h">' + ic(S_DISC_ICON[i.discipline] || 'misc', 16)
+    + '<b data-open="' + sEsc(i.slug) + '" data-kind="' + sEsc(i.kind || 'skill')
+    + '" title="点开看包内容">' + sEsc(i.name) + '</b>'
+    + (i.version ? '<span class="st-card-v">' + sEsc(i.version) + '</span>' : '')
+    + avail + '</div>'
+    + '<p>' + sEsc(i.summary || '') + '</p>'
+    + (mf.available === false && mf.hint
+      ? '<div class="st-card-hint">' + sEsc(mf.hint) + '</div>' : '')
+    + '<div class="st-card-f"><span>' + sEsc(i.discipline || '通用') + ' · '
+    + sEsc(i.category || '') + '</span>' + st
+    + '<button class="st-card-det" data-det="' + sEsc(i.slug)
+    + '" data-kind="' + sEsc(i.kind || 'skill') + '">详情</button>'
+    + '<button class="st-card-use" data-slug="' + sEsc(i.slug) + '" data-ui="' + sEsc(ui) + '">使用</button></div>'
+    + ((Studio.me && Studio.me.user && Studio.me.user.is_admin && i.status === 'pending')
+      ? '<button class="st-card-review" data-pend="' + i.id + '">审核</button>' : '')
+    + '</div>';
+}
+
+function sUploadSkillHTML() {
+  const logged = Studio.me && Studio.me.logged_in;
+  if (!logged) return '';
+  return '<div class="st-upload">'
+    + '<h4>上传技能</h4>'
+    + '<p class="sub">zip 内含 SKILL.md 与脚本。上传后进入待审核，通过后才会出现在列表里。</p>'
+    + '<div class="row"><input type="file" id="st-skill-file" accept=".zip">'
+    + '<button class="btn sm primary" id="st-skill-up">上传</button></div>'
+    + '<div class="hint" id="st-skill-hint"></div></div>';
+}
+
+function bindUploadSkill() {
+  const btn = document.getElementById('st-skill-up');
+  if (!btn) return;
+  btn.onclick = async () => {
+    const f = document.getElementById('st-skill-file');
+    const hint = document.getElementById('st-skill-hint');
+    if (!f || !f.files || !f.files[0]) { if (hint) hint.textContent = '先选一个 zip'; return; }
+    const fd = new FormData();
+    fd.append('file', f.files[0]);
+    fd.append('name', f.files[0].name.replace(/\.zip$/i, ''));
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/agent/catalog/skills', { method: 'POST', body: fd });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.detail || '上传失败');
+      if (hint) hint.textContent = d.notice || '已提交审核';
+      sLoadCatalog();
+    } catch (e) {
+      if (hint) hint.textContent = e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
+async function sReviewSkill(itemId) {
+  const d = sDrawerEl();
+  let list;
+  try {
+    list = await api('/api/agent/catalog/skills/pending');
+  } catch (e) {
+    toast(e.message, true);
+    return;
+  }
+  const it = (list.items || []).find((x) => x.id === itemId);
+  const box = document.getElementById('st-review-box');
+  if (box) box.remove();
+  const el = document.createElement('div');
+  el.id = 'st-review-box';
+  el.className = 'st-review';
+  el.innerHTML = '<h4>审核技能 · ' + sEsc(it ? it.name : itemId) + '</h4>'
+    + '<pre class="st-pre">' + sEsc((it && it.skill_md) || '（未读到 SKILL.md）') + '</pre>'
+    + '<input id="st-review-note" placeholder="审核意见（可选）">'
+    + '<div class="row"><button class="btn sm primary" id="st-approve">通过</button>'
+    + '<button class="btn sm ghost" id="st-reject">驳回</button></div>';
+  d.querySelector('.st-modal-card').appendChild(el);
+  const doReview = async (decision) => {
+    try {
+      await api('/api/agent/catalog/skills/' + itemId + '/review', {
+        method: 'POST',
+        body: JSON.stringify({ decision: decision,
+          comment: (document.getElementById('st-review-note') || {}).value || '' }),
+      });
+      toast(decision === 'approved' ? '已通过' : '已驳回');
+      el.remove();
+      sLoadCatalog();
+    } catch (e) { toast(e.message, true); }
+  };
+  document.getElementById('st-approve').onclick = () => doReview('approved');
+  document.getElementById('st-reject').onclick = () => doReview('rejected');
+}
+
+/* ============================ 账户抽屉 ============================ */
+const ACCT_TABS = [['profile', '个人资料'], ['plan', '订阅与用量'], ['invite', '邀请'],
+  ['apply', '计划申请'], ['admin', '管理员']];
+
+async function sOpenAccount() {
+  let d = document.getElementById('st-acct-drawer');
+  if (!d) {
+    d = document.createElement('div');
+    d.id = 'st-acct-drawer';
+    d.className = 'st-modal';
+    d.innerHTML = '<div class="st-modal-card wide">'
+      + '<button class="st-modal-x" id="st-acct-x">×</button>'
+      + '<h2>账户</h2><div class="st-acct-body" id="st-acct-body"></div></div>';
+    document.body.appendChild(d);
+    d.querySelector('#st-acct-x').onclick = () => { d.hidden = true; };
+    d.onclick = (e) => { if (e.target === d) d.hidden = true; };
+  }
+  d.hidden = false;
+  await sPaintAccount();
+}
+
+async function sPaintAccount() {
+  const host = document.getElementById('st-acct-body');
+  if (!host) return;
+  let me;
+  // 账户页用 billing 的汇总接口：它一次带回套餐/算力/GPU/模型额度/签到/订单/邀请，
+  // 省掉五六个请求，也保证同一个页面里的数字来自同一快照。
+  try { me = await api('/api/billing/me/summary'); } catch (e) {
+    try { me = await api('/api/account/me'); } catch (e2) { me = null; }
+  }
+  Studio.me = me;
+  if (!me || !me.logged_in) {
+    host.innerHTML = '<p class="sub">尚未登录。<a href="/portal.html">去门户登录</a></p>';
+    return;
+  }
+  const u = me.user;
+  const plan = me.plan || {};
+  const led = me.ledger || [];
+  // 顶部快捷入口：头像点开不只是"看资料"，高频的是改模型和提工单。
+  // 这几项原来散在侧栏各处，从头像进来的人找不到。
+  const quick = [
+    ['⚙', '模型接入', 'acct-model', '接自有 / 本地模型'],
+    ['◨', '账号与工单', '#/my/tickets', '提交问题、开发票'],
+    ['◫', '账户中心', '#/my', '个人资料、邀请、发票'],
+  ];
+  host.innerHTML = ''
+    + '<div class="st-acct-quick">'
+    + quick.map(([ico, name, act, desc]) => ''
+      + '<button class="st-acct-q" data-act="' + act + '">'
+      + '  <span class="st-acct-q-ico">' + ico + '</span>'
+      + '  <b>' + name + '</b><small>' + desc + '</small>'
+      + '</button>').join('')
+    + '</div>'
+    + '<div class="st-tabs">' + ACCT_TABS.map(([k, cn], i) => '<button class="st-tab'
+      + (i === 0 ? ' on' : '') + '" data-k="' + k + '">' + cn + '</button>').join('') + '</div>'
+    + '<div id="st-acct-pane"></div>';
+
+  host.querySelectorAll('.st-acct-q').forEach((b) => {
+    b.onclick = () => {
+      const act = b.dataset.act;
+      if (act === 'acct-model') {
+        // 先关账户弹窗再开模型配置，否则两层遮罩叠在一起，返回时也乱
+        const dr = document.getElementById('st-acct-drawer');
+        if (dr) dr.hidden = true;
+        if (typeof chatShowConfig === 'function') chatShowConfig();
+        else toast('配置面板未加载，请刷新页面', true);
+        return;
+      }
+      const dr = document.getElementById('st-acct-drawer');
+      if (dr) dr.hidden = true;
+      location.hash = act;
+    };
+  });
+  const panes = {
+    profile: () => ''
+      + '<div class="st-kv"><span>昵称</span><b>' + sEsc(u.nickname) + '</b></div>'
+      + '<div class="st-kv"><span>手机号</span><b>尾号 ' + sEsc(u.phone_tail || '****') + '</b></div>'
+      + '<div class="st-kv"><span>角色</span><b>' + (u.is_admin ? '管理员' : '用户') + '</b></div>'
+      + '<div class="st-kv"><span>方案</span><b>' + sEsc(plan.name || 'Free') + '</b></div>'
+      + '<div class="row" style="margin-top:12px">'
+      + '<button class="btn sm ghost" id="st-logout">退出登录</button>'
+      + '<button class="btn sm ghost" id="st-logout-all">退出所有设备</button></div>',
+    plan: () => {
+      /* 三块额度必须分开显示：算力是永久余额，GPU 与模型额度是**限时**授权。
+       * 合成一个"总余额"会让用户以为 GPU 小时也能攒着用。 */
+      const ent = me.entitlements || {};
+      const ci = me.checkin || {};
+      const orders = me.orders || [];
+      const d = (ts) => (ts ? new Date(ts * 1000).toLocaleDateString('zh-CN') : '永久');
+      const cap = ci.streak_cap || 7;
+      return ''
+        + '<div class="st-quota">'
+        + '<div class="q"><b>' + (u.compute || 0).toLocaleString('zh-CN')
+        + '</b><span>算力余额 · 永久</span></div>'
+        + '<div class="q"><b>' + (ent.gpu_hours || 0) + '</b><span>GPU 小时 · 至 '
+        + d(ent.gpu_until) + '</span></div>'
+        + '<div class="q"><b>' + (ent.model_calls || 0).toLocaleString('zh-CN')
+        + '</b><span>模型调用 · 至 ' + d(ent.model_until) + '</span></div>'
+        + '</div>'
+        + '<div class="st-src">'
+        + '<span class="dot ' + ((Studio.env && Studio.env.compute && Studio.env.compute.ready)
+          ? 'ok' : 'warn') + '"></span>'
+        + '<span class="hint">算力来源：AutoDL 租用'
+        + ((Studio.env && Studio.env.compute && Studio.env.compute.ready)
+          ? ' · 余额 ¥' + Number(Studio.env.compute.balance || 0).toFixed(2)
+          : ' · 未接入（GPU 任务暂用本机 CPU）') + '</span>'
+        + ((Studio.me && Studio.me.user && Studio.me.user.is_admin)
+          ? '<button class="btn sm ghost" id="st-adl" style="margin-left:auto">'
+            + '查看 AutoDL 状态</button>' : '')
+        + '</div>'
+        + '<div class="row" style="margin:12px 0 6px">'
+        + '<span class="chip">' + sEsc(plan.name || 'Free') + '</span>'
+        + '<span class="hint">' + sEsc(plan.host_spec || '')
+        + ' · 并行 ' + (plan.parallel || 2) + ' 个任务</span>'
+        + '<button class="btn sm primary" id="st-upgrade" style="margin-left:auto">升级 / 续订</button>'
+        + '</div>'
+        + '<div class="st-checkin-bar">'
+        + '<div class="ci-days">' + Array.from({ length: cap }, (_, i) => {
+          const on = i < Math.min(ci.streak || 0, cap);
+          return '<i class="' + (on ? 'on' : '') + '" title="第 ' + (i + 1) + ' 天">' + '</i>';
+        }).join('') + '</div>'
+        + '<span class="hint">' + (ci.done
+          ? '今天已签 · 连续 ' + ci.streak + ' 天 · +' + ci.reward_today + ' 算力'
+          : '签到可得 ' + (ci.next_reward || 100) + ' 算力') + '</span>'
+        + '<button class="btn sm ' + (ci.done ? 'ghost' : 'primary') + '" id="st-ci"'
+        + (ci.done ? ' disabled' : '') + '>' + (ci.done ? '已签到' : '签到') + '</button>'
+        + '</div>'
+        + '<h4 style="margin:16px 0 6px">额度明细</h4>'
+        + ((me.grants || []).length ? '<table class="st-table"><thead><tr><th>类型</th>'
+          + '<th>发放说明</th><th class="r">剩余 / 总量</th><th class="r">到期</th></tr></thead>'
+          + '<tbody>' + me.grants.map((g) => '<tr><td>'
+            + ({ compute: '算力', gpu: 'GPU', model: '模型' }[g.kind] || g.kind)
+            + '</td><td>' + sEsc(g.note) + '</td><td class="r">' + g.remaining + ' / '
+            + g.amount + '</td><td class="r">'
+            + (g.expires_at ? new Date(g.expires_at * 1000).toLocaleDateString('zh-CN') : '永久')
+            + '</td></tr>').join('') + '</tbody></table>'
+          : '<div class="st-empty-sm">暂无额度</div>')
+        + '<h4 style="margin:16px 0 6px">订单</h4>'
+        + (orders.length ? '<table class="st-table"><thead><tr><th>订单号</th><th>方案</th>'
+          + '<th class="r">金额</th><th>状态</th></tr></thead><tbody>'
+          + orders.map((o) => '<tr><td class="mono">' + sEsc(o.order_no) + '</td><td>'
+            + sEsc(o.plan_code) + ' · ' + (o.cycle === 'year' ? '年付' : '月付')
+            + '</td><td class="r">$' + Number(o.amount).toFixed(2) + '</td><td>'
+            + sEsc(o.status) + '</td></tr>').join('') + '</tbody></table>'
+          : '<div class="st-empty-sm">还没有订单</div>')
+        + '<h4 style="margin:16px 0 6px">算力流水</h4>'
+        + (led.length ? '<table class="st-table"><thead><tr><th>时间</th><th>说明</th>'
+          + '<th class="r">变动</th><th class="r">余额</th></tr></thead><tbody>'
+          + led.map((r) => '<tr><td>' + new Date(r.created_at * 1000).toLocaleString('zh-CN')
+            + '</td><td>' + sEsc(r.note) + '</td><td class="r '
+            + (r.delta > 0 ? 'up' : 'down') + '">' + (r.delta > 0 ? '+' : '') + r.delta
+            + '</td><td class="r">' + r.balance_after + '</td></tr>').join('')
+          + '</tbody></table>' : '<div class="st-empty-sm">暂无流水</div>');
+    },
+    invite: () => ''
+
+      + '<p class="sub">每邀请一位完成首次使用，双方各得 1,500 算力。'
+      + (u.is_admin ? '管理员可随码附带 GPU 时长与大模型额度（带有效期）。' : '') + '</p>'
+      + '<div class="row"><input id="st-inv-tag" placeholder="来源标签（可选，如：科室 / 微信群）">'
+      + '<button class="btn sm primary" id="st-inv-new">创建邀请码</button></div>'
+      + (u.is_admin ? ''
+        + '<div class="st-inv-form">'
+        + '<label>角色<select id="st-inv-role"><option value="user">普通用户</option>'
+        + '<option value="admin">管理员</option></select></label>'
+        + '<label>附赠算力<input id="st-inv-compute" type="number" value="20000"></label>'
+        + '<label>GPU 小时<input id="st-inv-gpu" type="number" value="30"></label>'
+        + '<label>有效天数<input id="st-inv-days" type="number" value="30"></label>'
+        + '<label>模型调用<input id="st-inv-model" type="number" value="5000"></label>'
+        + '</div>' : '')
+      + '<div id="st-inv-list" style="margin-top:10px">'
+      + ((me.invites || []).length ? me.invites.map((i) => {
+        const bundles = [];
+        if (i.compute) bundles.push('算力 ' + i.compute);
+        if (i.gpu_hours) bundles.push('GPU ' + i.gpu_hours + 'h/' + i.gpu_days + 'd');
+        if (i.model_quota) bundles.push('模型 ' + i.model_quota);
+        if (i.role === 'admin') bundles.push('管理员');
+        return '<div class="st-kv"><span class="mono">' + sEsc(i.code) + '</span>'
+          + '<b>' + (i.used_by ? '已使用' + (i.nickname ? '（' + sEsc(i.nickname) + '）' : '')
+            : '未使用')
+          + (bundles.length ? ' · ' + sEsc(bundles.join(' · ')) : '')
+          + ' · <a href="/portal.html?invite=' + sEsc(i.code) + '" target="_blank">链接</a></b></div>';
+      }).join('') : '<div class="st-empty-sm">还没有邀请码</div>')
+      + '</div>',
+    apply: () => ''
+      + '<p class="sub">领航者计划（团队 / 课题组）与学术计划（研究生 / 青年 PI）走人工审核。</p>'
+      + '<div class="row"><select id="st-apply-kind"><option value="academic">学术计划</option>'
+      + '<option value="pilot">领航者计划</option></select>'
+      + '<input id="st-apply-topic" placeholder="研究题目一句话" style="flex:1">'
+      + '<button class="btn sm primary" id="st-apply-go">提交</button></div>'
+      + '<div class="hint" id="st-apply-hint"></div>',
+    admin: () => (u.is_admin ? ''
+      + '<div class="st-kpi" id="st-admin-kpi"></div>'
+      + '<h4 style="margin:14px 0 6px">发放额度（算力 / GPU / 模型）</h4>'
+      + '<div class="st-grant-form">'
+      + '<input id="st-g-user" placeholder="用户 ID" style="width:90px">'
+      + '<select id="st-g-kind"><option value="compute">算力</option>'
+      + '<option value="gpu">GPU 小时</option><option value="model">模型调用</option></select>'
+      + '<input id="st-g-amount" type="number" placeholder="数量" style="width:100px">'
+      + '<input id="st-g-days" type="number" placeholder="有效天数" value="30" style="width:100px">'
+      + '<input id="st-g-note" placeholder="说明（可选）" style="flex:1">'
+      + '<button class="btn sm primary" id="st-g-go">发放</button></div>'
+      + '<h4 style="margin:14px 0 6px">待核销订单</h4><div id="st-admin-orders"></div>'
+      + '<h4 style="margin:14px 0 6px">最近发放</h4><div id="st-admin-grants"></div>'
+      + '<h4 style="margin-top:14px">计划申请</h4><div id="st-admin-apps"></div>'
+      + '<h4 style="margin-top:14px">用户</h4><div id="st-admin-users"></div>'
+      : '<p class="sub">仅管理员可见。</p>'),
+  };
+  const paint = (k) => {
+    const pane = document.getElementById('st-acct-pane');
+    if (pane) pane.innerHTML = panes[k]();
+    document.querySelectorAll('#st-acct-body .st-tab').forEach((b) => {
+      b.classList.toggle('on', b.dataset.k === k);
+    });
+    bindAcct(k, u);
+  };
+  document.querySelectorAll('#st-acct-body .st-tab').forEach((b) => {
+    b.onclick = () => paint(b.dataset.k);
+  });
+  paint('profile');
+  if (u.is_admin) sLoadAdmin();
+}
+
+function bindAcct(k, u) {
+  const $id = (x) => document.getElementById(x);
+  if (k === 'plan') {
+    const ci = $id('st-ci');
+    if (ci && !ci.disabled) {
+      ci.onclick = async () => {
+        ci.disabled = true;
+        try {
+          const d = await api('/api/rewards/checkin', { method: 'POST' });
+          toast('签到成功 +' + d.result.reward + ' 算力（连续 ' + d.result.streak + ' 天）');
+          sPaintAccount();
+        } catch (e) { toast(e.message, true); ci.disabled = false; }
+      };
+    }
+    const adl = $id('st-adl');
+    if (adl) {
+      adl.onclick = async () => {
+        try {
+          const d = await api('/api/agent/env');
+          const c = d.compute || {};
+          toast(c.ready ? ('AutoDL 就绪 · 余额 ¥' + Number(c.balance || 0).toFixed(2)
+            + ' · 单任务上限 ' + c.max_gpu_hours + ' 小时')
+            : ('AutoDL 未接入：' + (c.detail || '')), !c.ready);
+        } catch (e) { toast(e.message, true); }
+      };
+    }
+    const up = $id('st-upgrade');
+    if (up) {
+      up.onclick = () => {
+        // 订阅走门户的结账弹窗：价格与二维码只在那一处维护，不做第二份
+        window.open('/portal.html#plans', '_blank');
+      };
+    }
+  }
+  if (k === 'admin') bindAdmin();
+  if (k === 'profile') {
+    const lo = $id('st-logout');
+    if (lo) lo.onclick = async () => {
+      await fetch('/api/account/logout', { method: 'POST', credentials: 'same-origin' });
+      location.href = '/portal.html';
+    };
+    const la = $id('st-logout-all');
+    if (la) la.onclick = async () => {
+      try {
+        await api('/api/account/logout-all', { method: 'POST' });
+        location.href = '/portal.html';
+      } catch (e) { toast(e.message, true); }
+    };
+  }
+  if (k === 'invite') {
+    const btn = $id('st-inv-new');
+    if (btn) btn.onclick = async () => {
+      const isAdmin = !!(u && u.is_admin);
+      const body = isAdmin ? {
+        role: ($id('st-inv-role') || {}).value || 'user',
+        compute: +((($id('st-inv-compute') || {}).value) || 0),
+        gpu_hours: +((($id('st-inv-gpu') || {}).value) || 0),
+        gpu_days: +((($id('st-inv-days') || {}).value) || 30),
+        model_quota: +((($id('st-inv-model') || {}).value) || 0),
+        note: ($id('st-inv-tag') || {}).value || '',
+      } : { note: ($id('st-inv-tag') || {}).value || '' };
+      try {
+        const url = isAdmin ? '/api/rewards/invites' : '/api/account/invite';
+        const d = await api(url, { method: 'POST', body: JSON.stringify(body) });
+        toast('已创建邀请码 ' + (d.invite || {}).code);
+        sPaintAccount();
+      } catch (e) { toast(e.message, true); }
+    };
+  }
+  if (k === 'apply') {
+    const btn = $id('st-apply-go');
+    if (btn) btn.onclick = async () => {
+      try {
+        await api('/api/account/apply', {
+          method: 'POST',
+          body: JSON.stringify({
+            kind: $id('st-apply-kind').value,
+            form: { topic: ($id('st-apply-topic') || {}).value || '' },
+          }),
+        });
+        $id('st-apply-hint').textContent = '已提交，等待审核。';
+      } catch (e) { $id('st-apply-hint').textContent = e.message; }
+    };
+  }
+}
+
+async function sLoadAdmin() {
+  const hosts = [document.getElementById('st-admin-apps'), document.getElementById('st-admin-users')];
+  if (!hosts[0] && !hosts[1]) return;
+  try {
+    const a = await api('/api/admin/applications');
+    const apps = a.applications || [];
+    if (hosts[0]) {
+      hosts[0].innerHTML = apps.length ? apps.map((x) => '<div class="st-kv">'
+        + '<span>' + sEsc(x.nickname) + ' · ' + (x.kind === 'pilot' ? '领航者' : '学术')
+        + '</span><b>' + (x.status === 'pending'
+          ? '<button class="btn sm primary" data-app="' + x.id + '">通过（发 30,000 算力）</button>'
+          : sEsc(x.status)) + '</b></div>').join('') : '<div class="st-empty-sm">暂无申请</div>';
+      hosts[0].querySelectorAll('[data-app]').forEach((b) => {
+        b.onclick = async () => {
+          try {
+            await api('/api/admin/applications/' + b.dataset.app + '/review', {
+              method: 'POST',
+              body: JSON.stringify({ decision: 'approved', grant: 30000 }),
+            });
+            toast('已通过并发放算力');
+            sLoadAdmin();
+          } catch (e) { toast(e.message, true); }
+        };
+      });
+    }
+    const u = await api('/api/admin/users');
+    if (hosts[1]) {
+      hosts[1].innerHTML = '<table class="st-table"><thead><tr><th>ID</th><th>昵称</th>'
+        + '<th>角色</th><th>方案</th><th class="r">算力</th><th>操作</th></tr></thead><tbody>'
+        + (u.users || []).map((x) => '<tr><td>' + x.id + '</td><td>' + sEsc(x.nickname)
+          + '</td><td>' + sEsc(x.role) + '</td><td>' + sEsc(x.plan) + '</td>'
+          + '<td class="r">' + (x.compute || 0).toLocaleString('zh-CN') + '</td>'
+          + '<td><button class="btn sm ghost" data-pwd="' + x.id
+          + '" data-name="' + sEsc(x.nickname) + '">重置密码</button></td></tr>').join('')
+        + '</tbody></table>';
+      hosts[1].querySelectorAll('[data-pwd]').forEach((b) => {
+        b.onclick = () => sResetPwd(+b.dataset.pwd, b.dataset.name);
+      });
+    }
+  } catch (e) { /* 非管理员访问会被 403，这里静默 */ }
+}
+
+/* 管理员重置某个用户的密码。
+ * 默认由服务端生成 12 位随机口令并一次性回传，管理员复制给对方即可——
+ * 给别人开账号时最常做的是"设个临时密码让他自己改"，让他自己想密码反而更慢。
+ * 也允许手填：有些机构要求统一初始密码。
+ */
+async function sResetPwd(uid, name) {
+  const box = document.createElement('div');
+  box.className = 'mk-modal';
+  box.innerHTML = '<div class="mk-modal-c reset-pwd">'
+    + '<button class="mk-modal-x">×</button>'
+    + '<h3>重置密码 · ' + sEsc(name || ('#' + uid)) + '</h3>'
+    + '<p class="sub">重置后该账号的所有登录会话立即失效，需要用新密码重新登录。</p>'
+    + '<label class="rp-row"><span>方式</span><select id="rp-mode">'
+    + '<option value="gen">随机生成（推荐）</option>'
+    + '<option value="self">手动指定</option></select></label>'
+    + '<label class="rp-row" id="rp-self" hidden><span>新密码</span>'
+    + '<input id="rp-pwd" type="text" placeholder="至少 8 位" autocomplete="new-password"></label>'
+    + '<div class="rp-out" id="rp-out" hidden></div>'
+    + '<div class="mk-d-act">'
+    + '<button class="btn ghost" data-cls>取消</button>'
+    + '<button class="btn primary" data-ok>确认重置</button>'
+    + '</div></div>';
+  document.body.appendChild(box);
+  const close = () => box.remove();
+  box.querySelector('.mk-modal-x').onclick = close;
+  box.querySelector('[data-cls]').onclick = close;
+  box.onclick = (e) => { if (e.target === box) close(); };
+
+  const mode = box.querySelector('#rp-mode');
+  const self = box.querySelector('#rp-self');
+  const pwdIn = box.querySelector('#rp-pwd');
+  mode.onchange = () => { self.hidden = mode.value !== 'self'; };
+
+  box.querySelector('[data-ok]').onclick = async () => {
+    const btn = box.querySelector('[data-ok]');
+    const payload = mode.value === 'self'
+      ? { password: pwdIn.value.trim() } : { generate: true };
+    if (mode.value === 'self' && (payload.password || '').length < 8) {
+      toast('手动密码至少 8 位', true); return;
+    }
+    btn.disabled = true;
+    try {
+      const d = await api('/api/admin/users/' + uid + '/password', {
+        method: 'POST', body: JSON.stringify(payload),
+      });
+      const out = box.querySelector('#rp-out');
+      out.hidden = false;
+      out.innerHTML = '<b>新密码（只显示这一次，请立即复制给用户）</b>'
+        + '<code id="rp-val">' + sEsc(d.password || '') + '</code>'
+        + '<button class="btn sm" id="rp-copy">复制</button>'
+        + '<div class="rp-note">上次登录：' + sEsc(d.last_login || '未知') + '</div>';
+      const cp = out.querySelector('#rp-copy');
+      if (cp) cp.onclick = async () => {
+        try { await navigator.clipboard.writeText(d.password || ''); toast('已复制'); }
+        catch (err) { toast('复制失败，请手动选中', true); }
+      };
+      btn.disabled = false;
+      btn.textContent = '再重置一次';
+      toast('密码已重置');
+      sLoadAdmin();
+    } catch (e) { btn.disabled = false; toast(e.message, true); }
+  };
+}
+
+/* ============================ 管理台 ============================ */
+async function bindAdmin() {
+  const $id = (x) => document.getElementById(x);
+  const go = $id('st-g-go');
+  if (go) {
+    go.onclick = async () => {
+      const uid = +($id('st-g-user').value || 0);
+      const amount = +($id('st-g-amount').value || 0);
+      if (!uid || amount <= 0) { toast('填用户 ID 与数量', true); return; }
+      const kind = $id('st-g-kind').value;
+      const days = +($id('st-g-days').value || 30);
+      go.disabled = true;
+      try {
+        const d = await api('/api/rewards/grants', {
+          method: 'POST',
+          body: JSON.stringify({
+            user_id: uid, kind: kind, amount: amount,
+            days: kind === 'compute' ? 0 : days,
+            note: $id('st-g-note').value || '',
+          }),
+        });
+        const ent = d.entitlements || {};
+        toast('已发放 · 该用户 GPU ' + ent.gpu_hours + 'h / 模型 ' + ent.model_calls + ' 次');
+        sLoadAdmin();
+      } catch (e) { toast(e.message, true); } finally { go.disabled = false; }
+    };
+  }
+  await sLoadAdmin();
+}
+
+
+/* ============================ 论文复现报告 ============================
+ * 只在任务是"论文复现"时才显示这一块。
+ * 为什么放在工作台而不是单独页面：微信里点进来的就是 #/studio，
+ * 用户不该为了看结果再跳一次；而且轨迹与报告放在一起才讲得通。
+ */
+async function sPaintRepro() {
+  const wrap = document.getElementById('st-repro-wrap');
+  const host = document.getElementById('st-repro');
+  if (!wrap || !host || !Studio.task) return;
+  const t = Studio.task;
+  const isRepro = (t.prompt || '').indexOf('复现') >= 0 || (t.title || '').indexOf('复现') >= 0;
+  if (!isRepro) { wrap.style.display = 'none'; return; }
+  wrap.style.display = '';
+
+  let d = null;
+  try { d = await api('/api/repro/' + encodeURIComponent(t.id)); }
+  catch (e) { d = null; }
+  const rep = (d && d.report) || null;
+  if (!rep || !rep.conclusion) {
+    host.innerHTML = '<div class="st-empty-sm">复现进行中，报告会在最后一步生成。</div>';
+    return;
+  }
+
+  const levelCls = { '全文': 'ok', '摘要': 'warn', '仅元数据': 'warn', '非论文内容': 'err' };
+  const concCls = { '已复现（数值对齐）': 'ok', '已按方法学重建（数值不对齐）': 'warn',
+    '未完成：缺少必要条件': 'err' };
+  const m = rep.methods || {};
+  const rows = (k, v) => (v ? '<div class="rp-kv"><span>' + k + '</span><b>' + oEsc2(v) + '</b></div>' : '');
+  const arr = (v) => Array.isArray(v) ? v.join('、') : (v || '');
+
+  host.innerHTML = ''
+    + '<div class="rp">'
+    + '<div class="rp-h">'
+    + '<div class="rp-title">' + oEsc2(rep.title || '（未提取到标题）') + '</div>'
+    + '<div class="rp-chips">'
+    + '<span class="chip ' + (levelCls[rep.content_level_cn] || 'wait') + '">'
+    + oEsc2(rep.content_level_cn || '—') + '</span>'
+    + '<span class="chip ' + (concCls[rep.conclusion_cn] || 'wait') + '">'
+    + oEsc2(rep.conclusion_cn || '—') + '</span>'
+    + (rep.solution ? '<span class="chip">sol' + rep.solution.no + ' · '
+      + oEsc2((rep.solution.design || '').slice(0, 34)) + '</span>' : '')
+    + '</div></div>'
+    + (rep.blocking_reason ? '<div class="rp-block">🚧 ' + oEsc2(rep.blocking_reason) + '</div>' : '')
+    + (rep.solution_reason ? '<div class="rp-reason"><b>方案选择理由</b><p>'
+      + oEsc2(rep.solution_reason) + '</p></div>' : '')
+    + '<div class="rp-grid">'
+    + rows('研究设计', arr(m.design)) + rows('样本量', m.n_patients)
+    + rows('数据模态', arr(m.modality)) + rows('建模方法', arr(m.models))
+    + rows('评价指标', arr(m.metrics)) + rows('期刊/年份', rep.venue)
+    + rows('DOI', rep.doi) + rows('PMID', rep.pmid)
+    + '</div>'
+    + (rep.key_metrics && rep.key_metrics.auc
+      ? '<div class="rp-metric"><b>' + rep.key_metrics.auc + '</b>'
+        + '<span>样例数据 AUC（n_test=' + rep.key_metrics.n_test + '，不可与原文直接比较）</span></div>'
+      : '')
+    + ((rep.open_issues || []).length ? '<div class="rp-issues"><b>未解决 / 阻塞点</b><ul>'
+      + rep.open_issues.map((x) => '<li>' + oEsc2(x) + '</li>').join('') + '</ul></div>' : '')
+    + ((rep.next_steps || []).length ? '<div class="rp-next"><b>下一步</b><ul>'
+      + rep.next_steps.map((x) => '<li>' + oEsc2(x) + '</li>').join('') + '</ul></div>' : '')
+    + '</div>';
+}
+
+function oEsc2(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* ============================ 对话模式（合并自科研工作台） ============================
+ * 只搬"能直接问一句"的最小能力：输入 → 流式回答 → 附带研究标签推送。
+ * 不搬 chatside 那一整套（会话列表/附件/提示词），因为工作台已经有"最近任务"侧栏，
+ * 再来一套会话列表会让左栏同时出现两种历史，用户分不清该点哪个。
+ */
+function stMountChat(host) {
+  if (host.dataset.mounted === '1') return;
+  host.dataset.mounted = '1';
+  host.innerHTML = ''
+    + '<div class="stc">'
+    + '  <div class="stc-log" id="stc-log"></div>'
+    + '  <div class="stc-in">'
+    + '    <textarea id="stc-input" rows="2" placeholder="直接问，例如：'
+    + 'LASSO 和 Elastic Net 在我这种 n=180、p=1200 的数据上该怎么选？"></textarea>'
+    + '    <button class="btn primary" id="stc-go">发送</button>'
+    + '  </div>'
+    + '  <div class="hint" id="stc-hint">回答仅供研究参考；文献与数字请回原文核对。</div>'
+    + '</div>';
+  const input = host.querySelector('#stc-input');
+  const go = host.querySelector('#stc-go');
+  const log = host.querySelector('#stc-log');
+  const send = async () => {
+    const text = (input.value || '').trim();
+    if (!text) return;
+    input.value = '';
+    go.disabled = true;
+    log.innerHTML += '<div class="stc-q">' + sEsc(text) + '</div>';
+    const ans = document.createElement('div');
+    ans.className = 'stc-a';
+    ans.textContent = '…';
+    log.appendChild(ans);
+    try {
+      const res = await fetch('/api/chat/stream', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: [{ role: 'user', content: text }] }),
+      });
+      if (!res.ok || !res.body) throw new Error('对话接口不可用（' + res.status + '）');
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      ans.textContent = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        // OpenAI 兼容的 SSE：只取 data: 行里的 delta.content
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (const ln of lines) {
+          const s = ln.trim();
+          if (!s.startsWith('data:')) continue;
+          const payload = s.slice(5).trim();
+          if (payload === '[DONE]') continue;
+          try {
+            const j = JSON.parse(payload);
+            const d = (j.choices && j.choices[0] && j.choices[0].delta
+              && j.choices[0].delta.content) || j.delta || j.text || '';
+            if (d) ans.textContent += d;
+          } catch (e) { /* 非 JSON 行忽略 */ }
+        }
+        log.scrollTop = log.scrollHeight;
+      }
+      if (!ans.textContent) ans.textContent = '（模型未返回内容，请检查模型设置）';
+    } catch (e) {
+      ans.textContent = '对话失败：' + e.message;
+    } finally {
+      go.disabled = false;
+      // 对话里提到的主题也触发一次论文推送（与合并前的 chat 行为保持一致）
+      stChatPushHint(text, log);
+    }
+  };
+  go.onclick = send;
+  input.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') send();
+  });
+}
+
+async function stChatPushHint(text, log) {
+  try {
+    const res = await fetch('/api/feed/detect?text=' + encodeURIComponent(text.slice(0, 800)),
+      { method: 'POST', credentials: 'same-origin' });
+    if (!res.ok) return;
+    const d = await res.json();
+    if (!d || !d.pushed || !d.pushed.length) return;
+    const p = d.pushed[0];
+    const bar = document.createElement('div');
+    bar.className = 'chat-push';
+    bar.innerHTML = '<span class="cp-ico">📄</span><span class="cp-t">按「'
+      + sEsc(p.tag || '') + '」推了一篇：<b>' + sEsc(String(p.title || '').slice(0, 46))
+      + '</b></span><a class="cp-a" href="#/feed">去看看</a>';
+    log.appendChild(bar);
+  } catch (e) { /* 静默 */ }
+}

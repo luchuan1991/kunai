@@ -1,0 +1,49 @@
+{
+  "id": "pathology_weakly_supervised",
+  "name": "Pathology Weakly Supervised (incl. MIL)",
+  "task": "binary",
+  "recipe": "pathology",
+  "centers": [
+    "single",
+    "multi"
+  ],
+  "merged_from": [
+    "sol6",
+    "sol16",
+    "sol23",
+    "sol30",
+    "sol31",
+    "sol41"
+  ],
+  "parameters": {
+    "supervision": [
+      "weakly",
+      "fully"
+    ],
+    "aggregation": [
+      "attention",
+      "MIL"
+    ],
+    "endpoint": [
+      "binary",
+      "survival"
+    ]
+  },
+  "desc": "Whole-slide pipeline: patch extraction, weakly supervised training, Transformer/MIL aggregation. Blocked here — needs openslide and a GPU.",
+  "coverage": "blocked",
+  "gaps": [
+    "sol6: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol16: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol23: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol30: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol31: WSI 全片流程未迁（需 openslide + 大显存）",
+    "sol41: WSI 全片流程未迁（需 openslide + 大显存）"
+  ],
+  "original_steps": 71,
+  "provenance": "data/registry.json (42 original plans)",
+  "how_to_run": {
+    "python": "library.build(\"pathology_weakly_supervised\", data=\"data.csv\", outcome=\"label\", features=[...])",
+    "cli": "kunai-std solutions run --solution pathology_weakly_supervised --data data.csv",
+    "multi_center": "add center_col=\"center\" (python) or --center-col center (cli)"
+  }
+}

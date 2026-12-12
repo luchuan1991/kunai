@@ -1,0 +1,79 @@
+<Slide style={{ width: 1280, height: 720, padding: '60px', backgroundColor: '#FFFFFF', fontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 80, paddingBottom: 14, borderBottom: '1px solid #DCE4EF' }}>
+        <Text style={{ fontSize: 34, color: '#16273D', fontWeight: 'bold' }}>28 项任务压成 20 条技术，7 条今天就能跑</Text>
+        <Text style={{ fontSize: 14, color: '#1F54A4' }}>03 kunai 技术路线</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', marginTop: 26, gap: 34 }}>
+
+        <Box style={{ width: 640, flexDirection: 'column' }}>
+            <Box style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                {[
+                    { c: '#123A73', t: '#FFFFFF', s: '#9CB9DE', id: 'T02', n: '基线统计' },
+                    { c: '#123A73', t: '#FFFFFF', s: '#9CB9DE', id: 'T06', n: '影像组学' },
+                    { c: '#123A73', t: '#FFFFFF', s: '#9CB9DE', id: 'T10', n: '多模态融合' },
+                    { c: '#123A73', t: '#FFFFFF', s: '#9CB9DE', id: 'T13', n: '生存分析' },
+                    { c: '#123A73', t: '#FFFFFF', s: '#9CB9DE', id: 'T16', n: '外部验证' },
+                    { c: '#123A73', t: '#FFFFFF', s: '#9CB9DE', id: 'T17', n: '可解释性' },
+                    { c: '#123A73', t: '#FFFFFF', s: '#9CB9DE', id: 'T19', n: '复现版本' },
+                    { c: '#3E76C4', t: '#FFFFFF', s: '#C9DAF0', id: 'T01', n: '数据质控' },
+                    { c: '#3E76C4', t: '#FFFFFF', s: '#C9DAF0', id: 'T04', n: '证候编码' },
+                    { c: '#3E76C4', t: '#FFFFFF', s: '#C9DAF0', id: 'T05', n: '文本辨证' },
+                    { c: '#3E76C4', t: '#FFFFFF', s: '#C9DAF0', id: 'T07', n: 'DL 分类' },
+                    { c: '#3E76C4', t: '#FFFFFF', s: '#C9DAF0', id: 'T14', n: '因果推断' },
+                    { c: '#3E76C4', t: '#FFFFFF', s: '#C9DAF0', id: 'T15', n: '校准 DCA' },
+                    { c: '#3E76C4', t: '#FFFFFF', s: '#C9DAF0', id: 'T20', n: '图表规范' },
+                    { c: '#E4EDF9', t: '#123A73', s: '#6B7A8D', id: 'T03', n: '时点对齐' },
+                    { c: '#E4EDF9', t: '#123A73', s: '#6B7A8D', id: 'T08', n: '3D 分割' },
+                    { c: '#E4EDF9', t: '#123A73', s: '#6B7A8D', id: 'T09', n: '2.5D 融合' },
+                    { c: '#E4EDF9', t: '#123A73', s: '#6B7A8D', id: 'T11', n: '纵向轨迹' },
+                    { c: '#E4EDF9', t: '#123A73', s: '#6B7A8D', id: 'T12', n: '跨模态图谱' },
+                    { c: '#E4EDF9', t: '#123A73', s: '#6B7A8D', id: 'T18', n: '大模型 RAG' },
+                ].map((it, i) => (
+                    <Box key={i} style={{ width: 118, height: 76, background: it.c, borderRadius: 6, padding: '12px 12px', flexDirection: 'column', justifyContent: 'space-between' }}>
+                        <Text style={{ fontSize: 13, color: it.s, fontFamily: 'Arial', fontWeight: 'bold' }}>{it.id}</Text>
+                        <Text style={{ fontSize: 15, color: it.t, fontWeight: 'bold' }}>{it.n}</Text>
+                    </Box>
+                ))}
+            </Box>
+
+            <Box style={{ flexDirection: 'row', gap: 22, marginTop: 16, alignItems: 'center' }}>
+                {[
+                    { c: '#123A73', t: '7 条 · 今天可用' },
+                    { c: '#3E76C4', t: '7 条 · 一月内补齐' },
+                    { c: '#E4EDF9', t: '6 条 · 专项开发' },
+                ].map((l, i) => (
+                    <Box key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Box style={{ width: 12, height: 12, borderRadius: 2, background: l.c }} />
+                        <Text style={{ fontSize: 14, color: '#5C6B80' }}>{l.t}</Text>
+                    </Box>
+                ))}
+            </Box>
+        </Box>
+
+        <Box style={{ flex: 1, flexDirection: 'column', gap: 14 }}>
+            <Text style={{ fontSize: 17, color: '#6B7A8D' }}>三个样板课题，直接用已具备的技术拼出来</Text>
+            {[
+                { k: 'A', t: '免疫修复轨迹与证候', l1: '差异表达 → 纵向轨迹', l2: '→ Cox 结局分析', tag: '方向一' },
+                { k: 'B', t: '慢性肾病 12 月进展', l1: '基线 → 倾向评分', l2: '→ 校准与 DCA', tag: '方向二三' },
+                { k: 'C', t: '舌象光谱与复方筛选', l1: '光谱 → PLSR 定量', l2: '→ 网络药理排序', tag: '方向四五' },
+            ].map((s, i) => (
+                <Box key={i} style={{ height: 126, background: '#F4F8FD', borderRadius: 8, padding: '16px 18px', flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                    <Text style={{ fontSize: 26, color: '#1F54A4', fontWeight: 'bold', fontFamily: 'Arial' }}>{s.k}</Text>
+                    <Box style={{ flexDirection: 'column', gap: 6, flex: 1 }}>
+                        <Text style={{ fontSize: 19, color: '#123A73', fontWeight: 'bold' }}>{s.t}</Text>
+                        <Text style={{ fontSize: 15, color: '#5C6B80', lineHeight: 1.4 }}>{s.l1}</Text>
+                        <Text style={{ fontSize: 15, color: '#5C6B80', lineHeight: 1.4 }}>{s.l2}</Text>
+                    </Box>
+                    <Text style={{ fontSize: 13, color: '#8A96A6' }}>{s.tag}</Text>
+                </Box>
+            ))}
+        </Box>
+
+    </Box>
+
+    <Box style={{ position: 'absolute', left: 60, right: 60, top: 672, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14, color: '#8A96A6' }}>口径：28 项任务抽象为 T01–T20；"今天可用"指不改代码、换数据改配置即可跑通</Text>
+        <Text style={{ fontSize: 14, color: '#8A96A6', fontFamily: 'Arial' }}>08</Text>
+    </Box>
+</Slide>

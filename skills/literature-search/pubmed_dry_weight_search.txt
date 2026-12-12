@@ -1,0 +1,79 @@
+C:\Users\24030\.workbuddy\skills\pubmed-clinical-search\scripts\pubmed_search.py:171: DeprecationWarning: Testing an element's truth value will always return True in future versions.  Use specific 'len(elem)' or 'elem is not None' test instead.
+  pmid = mc.findtext("PMID", "") if mc else ""
+
+🔍 PubMed 检索中...
+   检索式：(dry weight hemodialysis machine learning prediction)
+   共找到 8 条结果，展示前 8 条
+
+──────────────────────────────────────────────────────────────────────
+[1] PMID: 42271122
+    标题：Transforming hemodialysis care: a tripartite collaboration model among medical staff, AI agents, and robots.
+    作者：Noda Ryunosuke, Sakurada Tsutomu, Ichikawa Daisuke et al.
+    期刊：Clinical and experimental nephrology 2026;():
+    DOI：10.1177/0018720810376055
+    类型：Journal Article, Review
+    摘要：Hemodialysis demand is rising as populations age and the chronic kidney disease burden increases, yet dialysis units face persistent workforce constraints and substantial increases in cognitive and ph...
+
+──────────────────────────────────────────────────────────────────────
+[2] PMID: 37901708
+    标题：Construction of an Early Alert System for Intradialytic Hypotension before Initiating Hemodialysis Based on Machine Learning.
+    作者：Hong Daqing, Chang Huan, He Xin et al.
+    期刊：Kidney diseases (Basel, Switzerland) 2023;9(5):433-442
+    DOI：10.1111/sdi.12781
+    类型：Journal Article
+    摘要：INTRODUCTION: Intradialytic hypotension (IDH) is prevalent and associated with high hospitalization and mortality rates. The purpose of this study was to explore the risk factors for IDH and use artif...
+
+──────────────────────────────────────────────────────────────────────
+[3] PMID: 37386392
+    标题：Predicting dry weight change in Hemodialysis patients using machine learning.
+    作者：Inoue Hiroko, Oya Megumi, Aizawa Masashi et al.
+    期刊：BMC nephrology 2023;24(1):196
+    DOI：10.1023/A:1010933404324
+    类型：Journal Article, Research Support, Non-U.S. Gov't
+    摘要：BACKGROUND: Machine Learning has been increasingly used in the medical field, including managing patients undergoing hemodialysis. The random forest classifier is a Machine Learning method that can ge...
+
+──────────────────────────────────────────────────────────────────────
+[4] PMID: 37190742
+    标题：Improvement of Dialysis Dosing Using Big Data Analytics.
+    作者：Mumtaz Syeda Leena, Shamayleh Abdulrahim, Alshraideh Hussam et al.
+    期刊：Healthcare informatics research 2023;29(2):174-185
+    DOI：10.1038/s41598-019-48263-5
+    类型：Journal Article
+    摘要：OBJECTIVES: Large amounts of healthcare data are now generated via patient health records, records of diagnosis and treatment, smart devices, and wearables. Extracting insights from such data can tran...
+
+──────────────────────────────────────────────────────────────────────
+[5] PMID: 35739632
+    标题：Artificial intelligence and digital health for volume maintenance in hemodialysis patients.
+    作者：Sandys Vicki, Sexton Donal, O'Seaghdha Conall
+    期刊：Hemodialysis international. International Symposium on Home Hemodialysis 2022;26(4):480-495
+    DOI：10.1038/s41581-022-00562-3
+    类型：Journal Article, Review, Research Support, Non-U.S. Gov't
+    摘要：Chronic fluid overload is associated with morbidity and mortality in hemodialysis patients. Optimizing the diagnosis and treatment of fluid overload remains a priority for the nephrology community. Al...
+
+──────────────────────────────────────────────────────────────────────
+[6] PMID: 34966294
+    标题：Multiple Laplacian Regularized RBF Neural Network for Assessing Dry Weight of Patients With End-Stage Renal Disease.
+    作者：Guo Xiaoyi, Zhou Wei, Yu Yan et al.
+    期刊：Frontiers in physiology 2021;12():790086
+    DOI：10.2174/1574893615999200607173829
+    类型：Journal Article
+    摘要：Dry weight (DW) is an important dialysis index for patients with end-stage renal disease. It can guide clinical hemodialysis. Brain natriuretic peptide, chest computed tomography image, ultrasound, an...
+
+──────────────────────────────────────────────────────────────────────
+[7] PMID: 33891656
+    标题：A novel approach to dry weight adjustments for dialysis patients using machine learning.
+    作者：Kim Hae Ri, Bae Hong Jin, Jeon Jae Wan et al.
+    期刊：PloS one 2021;16(4):e0250467
+    DOI：10.1159/000437151
+    类型：Journal Article, Research Support, Non-U.S. Gov't
+    摘要：BACKGROUND AND AIMS: Knowledge of the proper dry weight plays a critical role in the efficiency of dialysis and the survival of hemodialysis patients. Recently, bioimpedance spectroscopy(BIS) has been...
+
+──────────────────────────────────────────────────────────────────────
+[8] PMID: 33628794
+    标题：Assessing Dry Weight of Hemodialysis Patients via Sparse Laplacian Regularized RVFL Neural Network with L2,1-Norm.
+    作者：Guo Xiaoyi, Zhou Wei, Lu Qun et al.
+    期刊：BioMed research international 2021;2021():6627650
+    DOI：10.2174/1574893614666190227160538
+    类型：Journal Article
+    摘要：Dry weight is the normal weight of hemodialysis patients after hemodialysis. If the amount of water in diabetes is too much (during hemodialysis), the patient will experience hypotension and shock sym...
+
