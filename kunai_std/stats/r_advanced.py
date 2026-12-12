@@ -1437,5 +1437,6 @@ vc <- as.data.frame(VarCorr(fit))
 write.table(vc, "out_varcorr.csv", sep=",", row.names=FALSE, fileEncoding="UTF-8")
 """
     notes = ["固定效应 P 值用 Kenward-Roger 校正（小样本/不平衡设计更准确）。"]
-    return _finish("线性混合模型 KR（lmerTest）", data, code, run, ["lme4", "lmerTest"],
-                   notes=notes, rev=rev)
+    # pbkrtest 是 Kenward-Roger 的实际计算者，缺它时 R 脚本运行期才报错
+    return _finish("线性混合模型 KR（lmerTest）", data, code, run,
+                   ["lme4", "lmerTest", "pbkrtest"], notes=notes, rev=rev)

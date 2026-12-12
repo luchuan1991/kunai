@@ -290,7 +290,9 @@ def mixed_model(
 
     from .r_backend import resolve_engine
 
-    eng, _detail = resolve_engine(engine, ("lme4", "lmerTest"))
+    # Kenward-Roger 自由度由 pbkrtest 计算：lmerTest 能加载不代表 KR 能用，
+    # 缺它时 summary(ddf="Kenward-Roger") 会在运行期报错，所以检测口径要包含它。
+    eng, _detail = resolve_engine(engine, ("lme4", "lmerTest", "pbkrtest"))
     if eng == "r":
         return _mixed_via_r(data, y, fixed, group, slope, reml, digits, run)
 
