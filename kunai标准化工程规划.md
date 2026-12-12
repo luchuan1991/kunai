@@ -286,14 +286,37 @@ kunai 的**功能密度**已经很高（106 种统计方法、217 张图、17 �
 - [x] 保留 `webapp/gap_console.py`、`webapp/worker_agent.py`、`compute.py`：都有代码或测试在引用
 - [x] 运行产物目录（`var`、`output`、`outputs`、`_data`、`_backup`、`_archive`、`figures`、`data`、`webapp/var`）均已被 `.gitignore` 覆盖，受跟踪文件数为 0；`tmp_edge_profile2` `tmp_fig` `tmp_hz` 已不存在
 
+### W3 本轮改动（2026-12-12）
+
+**验收**：`scripts\gate.ps1` 完整模式五道检查全部通过。webapp 测试 1502 通过 / 46 跳过 / 0 失败（起点 1315 通过、81 失败、84 错误）；kunai_std 427 通过 / 27 跳过。提交 `17b559bf`、`0544d7a0`、`f4ef198e`、`9f88acef`。
+
+- [x] 门禁：`scripts\gate.ps1`（ruff 正确性 py311 / 路径不变量 / 文档链接 / kunai_std 单测 / webapp 测试；`-Quick` 跳过 webapp，约 2.5 分钟）；新增 `tools/check_links.py`，修 9 处断链
+- [x] 运行时真 bug
+  - 6 个路由用了未声明的 `user`（`api/advisor.py`、`api/syndrome.py`、`api/workbench.py`），请求即 NameError
+  - 2 处 f-string 在 3.11 上是语法错误（`agent_runner.py`、`kunai_std/stats/trajectory.py`）
+  - `kunai_std/stats/r_backend.py` 的 R 包检测把包名当变量求值，所有包都判为缺失，`engine="auto"` 一律悄悄回退 Python
+  - 混合模型 Kenward-Roger 分支的检测漏了 `pbkrtest`，缺它时 R 脚本运行期才报错
+  - `agent_catalog._probe_manifest` 对 `google.genai` 这类子模块抛异常，导致整个 `seed()` 失败
+- [x] 测试夹具
+  - `webapp/tests/conftest.py`：只在测试进程放开自助注册与同 IP 频次（线上默认值不变）
+  - 新增按模块声明安全档位 `KUNAI_TEST_SECURITY`，按用例 monkeypatch、用完还原；14 个业务逻辑模块声明 `off`，鉴权中间件由 `test_security.py` 覆盖
+  - 12 处子进程调用补 `encoding="utf-8"`（Windows 默认 GBK 解码失败）；依赖 bash 的 3 个用例在无 bash 时跳过
+  - 删除 `test_wx_login.py`（被测模块已按 `docs/交付/删除微信登录.md` 下线）；`/apply` 已下线，测试改为断言 410
+- [x] 数据与清单：`solutions/_mapping.json` 补回 41/42 改名记录；重跑 `scripts/setup_env/build_manifest.py`；webapp 依赖补 `requests`，锁文件重新生成
+- [x] `.gitignore` 的 `_*.json` 误伤两个运行时源码文件（`solutions/_mapping.json`、`kunai_std/dl/pnp/zoo/_manifest.json`），加例外后入库
+- [x] 后台启动：`webapp/start_server.bat`、`stop_server.bat`、`launch_server.py` 按「就绪标记 > `webapp\.venv` > PATH」找解释器
+- [ ] 风格类规则（约 700 条存量）未进门禁，按目录逐步清
+- [ ] 工作区里有 3 处非本轮改动（`webapp/app/gap_service.py`、`webapp/static/portal.html`、`.claude/launch.json`），按用户要求保持不动、不提交
+
 ### 待放行
 
-- [ ] git 提交身份目前是占位值（`Kun Zou <kunzou@localhost.invalid>`），推送到远程前要改成真实邮箱
+- [x] git 提交身份已改为 `2403036333@qq.com`（此前 4 个提交仍是占位邮箱，未改写历史）
 - [ ] 第二个嵌套仓库 `_data/_orig_src/.git`：`_data/` 已被忽略，未进提交；是否保留待定
+- [ ] R 包 `pbkrtest`、`meta`、`metafor`、`rms` 等本机未装；装上后对应统计走 R 分支
 
 ### 下一步（顺序固定）
 
-1. 本地跑通（`doctor.py` 全绿 + `/api/health` 200）
-2. W1 环境基线
-3. W2 仓库卫生
-4. 再谈上云
+1. ~~本地跑通~~、~~W1 环境基线~~、~~W2 仓库卫生~~、~~W3 质量门禁~~
+2. data 标准化：清单（用途 / 来源 / SHA256 / 引用脚本）→ 按领域分目录并配数据说明 → 去重；脚本改为经清单取文件
+3. 引用标准化：统一 `references.bib` + 稳定 citekey + 校验脚本进门禁
+4. W4 智能体契约 → W5 上云
