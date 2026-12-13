@@ -148,7 +148,7 @@
       b.onclick = () => reviewOne(b.dataset.review, b.dataset.act, view);
     });
     view.querySelectorAll('[data-detail]').forEach((b) => {
-      b.onclick = () => showDetail(b.dataset.detail);
+      b.onclick = () => Pages.pkgDetail(b.dataset.detail);
     });
   }
 
@@ -632,5 +632,12 @@
 
   /* 详情弹窗对外暴露：实验室页（#/lab）也用它。
    * 两处各写一遍的话，改一次样式要改两处，很快就会分叉。 */
-  Pages.pkgDetail = showDetail;
+  // 新版详情（pkg_detail.js）：文件树按类型筛选，.py / .md / 配置都能逐个打开看源码。
+  // 旧的 showDetail 留作兜底，新脚本没加载时仍能用。
+  Pages.pkgDetail = function (name) {
+    if (window.KunaiPkg && KunaiPkg.open) {
+      return KunaiPkg.open(name, { onChange: () => { if (window.__mkView) load(window.__mkView); } });
+    }
+    return showDetail(name);
+  };
 })();

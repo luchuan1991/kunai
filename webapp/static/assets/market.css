@@ -253,3 +253,12 @@
 }
 .lab-card-act { display: inline-flex; gap: 6px; align-items: center; flex: none; }
 .lab-card-act .btn { padding: 4px 10px; font-size: 11.6px; }
+
+/* 软件与工具：分类分面（软件环境 / 平台分析工具 两大组 + 子类型），安装状态筛选 */
+.lab-facet-g { margin: 4px 0 6px; padding-left: 0; }
+.lab-facet-g .lab-facet:not(:first-child) { padding-left: 22px; font-size: 12.3px; }
+.lab-facet-g .lab-facet b { font-weight: 650; color: var(--wf-ink, #17364d); }
+.lab-dot { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%;
+  background: #c3cddb; vertical-align: middle; }
+.lab-facet.on .lab-dot { background: var(--wf-ink, #17364d); }
+.lab-facet-t + .lab-facet, .lab-facet-g + .lab-facet-t { margin-top: 10px; }

@@ -1,0 +1,82 @@
+/* 技能详情弹窗（pkg_detail.js）：左栏文件树 + 右栏概览 / 源码。主色沿用侧栏的墨蓝 --wf-ink。 */
+.pd-mask { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(17,24,39,.46); }
+.pd { display: flex; flex-direction: column; width: min(1080px, 100%); height: min(760px, calc(100vh - 48px));
+  background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 64px rgba(15,23,42,.28); }
+
+.pd-h { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 18px 20px 16px;
+  color: #fff; background: linear-gradient(120deg, #17364d 0%, #1d5a8a 100%); }
+.pd-h h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 18px; color: #fff; }
+.pd-h p { margin: 6px 0 0; max-width: 64em; font-size: 13px; line-height: 1.6; color: rgba(255,255,255,.86); }
+.pd-h small { display: block; margin-top: 6px; font-size: 11.8px; color: rgba(255,255,255,.66); }
+.pd-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  color: #fff; background: rgba(255,255,255,.18); }
+.pd-chip.ok { background: rgba(110,220,170,.28); }
+.pd-chip.wait { background: rgba(255,210,140,.28); }
+.pd-act { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.pd-act .btn.ghost { color: #fff; border-color: rgba(255,255,255,.45); background: transparent; }
+.pd-x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: rgba(255,255,255,.8);
+  font-size: 22px; line-height: 1; cursor: pointer; }
+.pd-x:hover { background: rgba(255,255,255,.12); color: #fff; }
+
+.pd-main { display: grid; grid-template-columns: 280px 1fr; flex: 1; min-height: 0; }
+.pd-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #e6e9f0; background: #f7f9fc; }
+.pd-types { display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 12px 10px; border-bottom: 1px solid #e6e9f0; }
+.pd-types button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid #dfe4ec;
+  border-radius: 999px; background: #fff; font: inherit; font-size: 12px; color: #4d5666; cursor: pointer; }
+.pd-types button i { font-style: normal; font-size: 11px; color: #8b94a5; }
+.pd-types button.on { border-color: var(--wf-ink, #17364d); background: var(--wf-ink, #17364d); color: #fff; }
+.pd-types button.on i { color: rgba(255,255,255,.75); }
+.pd-tree { flex: 1; overflow-y: auto; padding: 8px 8px 14px; }
+.pd-dir { margin: 12px 8px 4px; font-size: 11.5px; font-weight: 650; color: #6b7484; }
+.pd-dir i { font-style: normal; font-weight: 400; color: #a0a8b6; }
+.pd-f { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 7px;
+  background: transparent; font: inherit; font-size: 12.6px; color: #2b3444; text-align: left; cursor: pointer; }
+.pd-f:hover { background: #eaf0f7; }
+.pd-f.on { background: var(--wf-ink-w, #e3edf6); color: var(--wf-ink, #17364d); font-weight: 650; }
+.pd-f span:not(.pd-fb) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-f em { font-style: normal; font-size: 10.8px; color: #a0a8b6; }
+.pd-f:focus-visible, .pd-types button:focus-visible { outline: 2px solid #7fb4e6; outline-offset: 1px; }
+.pd-ovb { margin-bottom: 4px; font-weight: 650; }
+.pd-f .pd-fb { flex: 0 0 auto !important; width: auto; min-width: 30px; padding: 1px 4px; border-radius: 4px; font-size: 9.5px; font-weight: 700;
+  text-align: center; letter-spacing: .02em; color: #fff; background: #8b94a5; }
+.pd-fb.t-py { background: #3b6fb6; }
+.pd-fb.t-md { background: #0f7a63; }
+.pd-fb.t-cfg { background: #a0620c; }
+.pd-note { margin: 10px 8px 0; font-size: 11.5px; color: #8b94a5; }
+
+.pd-body { min-width: 0; overflow-y: auto; padding: 18px 22px 24px; }
+.pd-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0 0 16px;
+  border: 1px solid #e6e9f0; border-radius: 10px; overflow: hidden; background: #e6e9f0; }
+.pd-meta div { padding: 10px 12px; background: #fff; }
+.pd-meta dt { font-size: 11.5px; color: #6b7484; }
+.pd-meta dd { margin: 3px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.pd-meta code { font-size: 12px; }
+.pd-ov h4 { margin: 18px 0 8px; font-size: 13.4px; }
+.pd-ov h4 small { margin-left: 6px; font-weight: 400; color: #8b94a5; }
+.pd-ex { display: flex; flex-wrap: wrap; gap: 6px; }
+.pd-ex button { padding: 6px 10px; border: 1px solid #dfe4ec; border-radius: 8px; background: #fff; font: inherit;
+  font-size: 12.5px; text-align: left; cursor: pointer; }
+.pd-ex button:hover { border-color: var(--wf-ink, #17364d); background: var(--wf-ink-w, #e3edf6); }
+.pd-md { margin: 0; padding: 14px 16px; border: 1px solid #e6e9f0; border-radius: 10px; background: #fafbfd;
+  font: 12.8px/1.7 inherit; white-space: pre-wrap; word-break: break-word; }
+
+.pd-code-h { position: sticky; top: -18px; z-index: 1; display: flex; align-items: center; gap: 10px;
+  margin: -18px -22px 0; padding: 12px 22px; border-bottom: 1px solid #e6e9f0; background: #fff; }
+.pd-code-h b { font-size: 13px; overflow-wrap: anywhere; }
+.pd-code-h span { margin-right: auto; font-size: 11.8px; color: #8b94a5; }
+.pd-cut { margin: 10px 0 0; font-size: 12px; color: #a0620c; }
+.pd-code { margin: 14px 0 0; padding: 12px 0; border-radius: 10px; background: #0f1d2b; color: #dbe6f2;
+  font: 12.4px/1.6 Consolas, "SFMono-Regular", Menlo, monospace; overflow-x: auto; tab-size: 4; }
+.pd-code code { display: block; white-space: pre; }
+.pd-code .ln { display: inline-block; width: 44px; padding-right: 12px; margin-right: 12px; text-align: right;
+  color: #5d7189; border-right: 1px solid #23364a; user-select: none; }
+.pd-empty { padding: 24px 8px; font-size: 12.8px; color: #8b94a5; text-align: center; }
+
+@media (max-width: 820px) {
+  .pd-mask { padding: 0; }
+  .pd { height: 100vh; border-radius: 0; }
+  .pd-main { grid-template-columns: 1fr; grid-template-rows: 220px 1fr; }
+  .pd-side { border-right: 0; border-bottom: 1px solid #e6e9f0; }
+  .pd-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

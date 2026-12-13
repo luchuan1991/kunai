@@ -104,11 +104,56 @@
     });
   }
 
+  /* 软件与工具分两大类：本机要装的软件（有安装探测）和平台内置的分析工具。
+   * 原来 792 条只按学科分组，Python 包、R 包、命令行程序和平台作图工具混在一起，找不到。 */
+  const SOFT_CATS = ['Python 包', 'R 包', '命令行工具', '桌面应用', '运行时'];
+  function bigType(i) {
+    return SOFT_CATS.includes(i.category) || (i.manifest && i.manifest.available != null)
+      ? '软件环境' : '平台分析工具';
+  }
+  function typeOf(i) { return i.category || '其他'; }
+
+  function facetBtn(key, val, label, n, on) {
+    return '<button class="lab-facet' + (on ? ' on' : '') + '" data-' + key + '="' + esc(val) + '">'
+      + '<span>' + label + '</span><em>' + n + '</em></button>';
+  }
+
+  function paintToolFacets(host) {
+    const all = S.items;
+    const types = {};
+    all.forEach((i) => {
+      const b = bigType(i);
+      const t = typeOf(i);
+      types[b] = types[b] || {};
+      types[b][t] = (types[b][t] || 0) + 1;
+    });
+    const ready = all.filter((i) => i.manifest && i.manifest.available === true).length;
+    const missing = all.filter((i) => i.manifest && i.manifest.available === false).length;
+    host.innerHTML = '<div class="lab-facet-t">分类</div>'
+      + facetBtn('c', '全部', '全部', all.length, S.cat === '全部')
+      + ['软件环境', '平台分析工具'].filter((b) => types[b]).map((b) => {
+        const n = Object.values(types[b]).reduce((a, x) => a + x, 0);
+        return '<div class="lab-facet-g">' + facetBtn('c', 'big:' + b, '<b>' + b + '</b>', n, S.cat === 'big:' + b)
+          + Object.entries(types[b]).sort((a, c) => c[1] - a[1]).map(([t, k]) =>
+            facetBtn('c', t, '<i class="lab-dot"></i>' + esc(t), k, S.cat === t)).join('') + '</div>';
+      }).join('')
+      + (ready || missing ? '<div class="lab-facet-t">安装状态</div>'
+        + facetBtn('a', '全部', '全部', all.length, S.avail === '全部')
+        + facetBtn('a', 'ok', '已就绪', ready, S.avail === 'ok')
+        + facetBtn('a', 'no', '未安装', missing, S.avail === 'no') : '');
+    host.querySelectorAll('[data-c]').forEach((b) => {
+      b.onclick = () => { S.cat = b.dataset.c; paintFacets(); paintItems(); };
+    });
+    host.querySelectorAll('[data-a]').forEach((b) => {
+      b.onclick = () => { S.avail = b.dataset.a; paintFacets(); paintItems(); };
+    });
+  }
+
   function paintFacets() {
     const host = document.getElementById('lab-facets');
     if (!host) return;
-    // 学科分面只在当前 tab 有数据时出现；软件类按「Python 包 / R 包」分，
-    // 这里统一用后端给的 disciplines（已按条目算好 count）。
+    if (S.kind === 'tool') { paintToolFacets(host); return; }
+    // 数据库、模型按学科分；软件与工具按类型分（见 paintToolFacets）
     const total = S.items.length;
     host.innerHTML = '<div class="lab-facet-t">学科</div>'
       + '<button class="lab-facet' + (S.discipline === '全部' ? ' on' : '')
@@ -157,7 +202,14 @@
     const cnt = document.getElementById('lab-count');
     if (!host) return;
     let items = S.items;
-    if (S.discipline !== '全部') {
+    const isTool = S.kind === 'tool';
+    if (isTool) {
+      const c = S.cat || '全部';
+      if (c.startsWith('big:')) items = items.filter((i) => bigType(i) === c.slice(4));
+      else if (c !== '全部') items = items.filter((i) => typeOf(i) === c);
+      if (S.avail === 'ok') items = items.filter((i) => i.manifest && i.manifest.available === true);
+      if (S.avail === 'no') items = items.filter((i) => i.manifest && i.manifest.available === false);
+    } else if (S.discipline !== '全部') {
       items = items.filter((i) => (i.discipline || '通用') === S.discipline);
     }
     if (cnt) cnt.textContent = items.length + ' 项';
@@ -167,7 +219,7 @@
     }
     const groups = {};
     items.forEach((i) => {
-      const k = i.discipline || '通用';
+      const k = isTool ? typeOf(i) : (i.discipline || '通用');
       (groups[k] = groups[k] || []).push(i);
     });
     host.innerHTML = Object.keys(groups).map((k) => ''
@@ -277,6 +329,8 @@
     if (!host) return;
     S.kind = kind;
     S.discipline = '全部';
+    S.cat = '全部';
+    S.avail = '全部';
     S.q = '';
     host.innerHTML = '<div class="lab-page in-market">'
       + '<div class="lab-head"><div><p class="lab-sub">平台预装、开箱即用，均为只读。'
