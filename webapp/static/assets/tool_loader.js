@@ -66,7 +66,7 @@
       '/assets/draw_assets_ext2.js?v=20261127q',
       '/assets/draw_assets_medical.js?v=20261213d',
       '/assets/draw_assets_ai_grid.js?v=20261127q',
-      '/assets/pages_draw.js?v=20261213i'
+      '/assets/pages_draw.js?v=20261213k'
     ]
   };
   const routeDone = Object.create(null);

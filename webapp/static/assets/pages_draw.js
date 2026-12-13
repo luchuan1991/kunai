@@ -4398,6 +4398,9 @@ function dLibraryDialog(opt) {
   const old = $d('#d-libdlg');
   if (old) old.remove();
 
+  /* 模板只在「插入 / 新建」里出现。替换模式下点模板会往画布里加一组对象，
+   * 和「替换选中图元」这个动作不是一回事，干脆不给入口。 */
+  const canTpl = mode === 'insert' || mode === 'newdoc';
   const mask = document.createElement('div');
   mask.id = 'd-libdlg';
   mask.className = 'd-libmask';
@@ -4410,7 +4413,7 @@ function dLibraryDialog(opt) {
     '<div class="d-libtabs">' +
       '<button data-tab="all">' + (DLang === 'zh' ? '全部' : 'All') + '</button>' +
       '<button data-tab="icons">' + (DLang === 'zh' ? '图标' : 'Icons') + ' <span id="lb-ni"></span></button>' +
-      '<button data-tab="tpl">' + (DLang === 'zh' ? '模板' : 'Templates') + ' <span id="lb-nt"></span></button>' +
+      (canTpl ? '<button data-tab="tpl">' + (DLang === 'zh' ? '模板' : 'Templates') + ' <span id="lb-nt"></span></button>' : '') +
     '</div>' +
     '<div class="d-libstyles" id="lb-styles">' +
       '<button data-style="all"' + (st.style === 'all' ? ' class="on"' : '') + '>' +
@@ -4548,14 +4551,17 @@ function dLibraryDialog(opt) {
     const keepTop = st.keepScroll ? body.scrollTop : 0;
     st.keepScroll = false;
     $$d('[data-tab]', mask).forEach((b) => b.classList.toggle('on', b.getAttribute('data-tab') === st.tab));
-    q('lb-ni').textContent = searchItems('', 'all').length;
-    q('lb-nt').textContent = DrawCore.TEMPLATES.length;
+    /* 替换模式没有模板页签，计数元素可能不存在；不能直接写 textContent。 */
+    const niEl = q('lb-ni');
+    if (niEl) niEl.textContent = searchItems('', 'all').length;
+    const ntEl = q('lb-nt');
+    if (ntEl) ntEl.textContent = DrawCore.TEMPLATES.length;
 
     if (st.q) {
       const list = st.tab === 'tpl' ? [] : searchItems(st.q, st.cat || 'all');
       body.innerHTML = (st.tab === 'tpl' ? '' : '<div class="d-libsec">' + (DLang === 'zh' ? '搜索结果' : 'Results') +
         ' · ' + list.length + '</div>' + grid(list)) +
-        (st.tab !== 'icons' ? '<div class="d-libsec">' + (DLang === 'zh' ? '模板' : 'Templates') + '</div>' + tplGrid(st.q) : '');
+        (st.tab !== 'icons' && canTpl ? '<div class="d-libsec">' + (DLang === 'zh' ? '模板' : 'Templates') + '</div>' + tplGrid(st.q) : '');
     } else if (st.cat) {
       const list = searchItems('', st.cat);
       body.innerHTML = '<div class="d-libback" id="lb-back">‹ ' +
@@ -4585,10 +4591,10 @@ function dLibraryDialog(opt) {
             (st.more ? (DLang === 'zh' ? '收起' : 'Show less') : (DLang === 'zh' ? '显示更多' : 'Show more')) +
             '</button>'
           : '') +
-        '<div class="d-libsec d-libsec-row">' + (DLang === 'zh' ? '常用模板' : 'Templates') +
+        (canTpl ? '<div class="d-libsec d-libsec-row">' + (DLang === 'zh' ? '常用模板' : 'Templates') +
           '<button class="d-libpopmore" data-libtplall="1">' +
           (DLang === 'zh' ? '全部 ' : 'All ') + DrawCore.TEMPLATES.length + ' ›</button></div>' +
-        tplGrid('', 'all', 4) +
+          tplGrid('', 'all', 4) : '') +
         '<div class="d-libsec d-libsec-row" style="margin-top:8px">' +
           (DLang === 'zh' ? '浏览分类' : 'Browse categories') +
           '<button class="d-libpopmore" data-libcats="1">' +
