@@ -29,6 +29,7 @@ import os
 import secrets
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -76,8 +77,7 @@ def _conn() -> sqlite3.Connection:
     return conn
 
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
+_USER_COLUMNS = """
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     -- 兼容列：老数据与手机号注册用。邮箱注册时为空串（见 identities 表）。
     phone_hash    TEXT NOT NULL DEFAULT '',
@@ -91,7 +91,10 @@ CREATE TABLE IF NOT EXISTS users (
     status        TEXT NOT NULL DEFAULT 'active',   -- active | disabled
     created_at    REAL NOT NULL,
     last_seen     REAL NOT NULL DEFAULT 0
-);
+"""
+
+SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS users ({_USER_COLUMNS});
 -- 登录身份：一个账号可绑手机号 + 邮箱（+ 以后微信）
 -- 为什么不直接在 users 上加 email 列：加一个渠道加一列，每加一次都要改表、
 -- 每个查询都要判空。identities 是"一对多"，加渠道不改 schema。
@@ -135,7 +138,7 @@ CREATE TABLE IF NOT EXISTS applications (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER NOT NULL,
     kind        TEXT NOT NULL,         -- pilot（领航者） | academic（学术）
-    form_json   TEXT NOT NULL DEFAULT '{}',
+    form_json   TEXT NOT NULL DEFAULT '{{}}',
     status      TEXT NOT NULL DEFAULT 'pending',   -- pending | approved | rejected
     reviewer    INTEGER,
     comment     TEXT NOT NULL DEFAULT '',
@@ -154,47 +157,44 @@ CREATE TABLE IF NOT EXISTS tickets (
 
 
 def init_db() -> None:
-    with _conn() as conn:
+    # 多个模块及后台线程都会调用。先获取写锁，再检查和更新表结构。
+    # executescript 会隐式提交已有事务，BEGIN 必须放在脚本内部。
+    with closing(_conn()) as conn, conn:
+        conn.executescript("PRAGMA foreign_keys=OFF; BEGIN IMMEDIATE;\n" + SCHEMA)
         _migrate_users(conn)
-        conn.executescript(SCHEMA)
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone"
+                     " ON users(phone_hash) WHERE phone_hash != ''")
         _backfill_identities(conn)
-        conn.commit()
 
 
 def _migrate_users(conn: sqlite3.Connection) -> None:
-    """老库的 users.phone_hash 是 NOT NULL UNIQUE，邮箱注册要先松绑。
+    """恢复旧版本中断的迁移，仅为存在全列唯一约束的旧库重建 users。"""
+    columns = ("id, phone_hash, phone_tail, nickname, password_hash, salt, role, "
+               "plan, compute, status, created_at, last_seen")
+    pending = conn.execute("PRAGMA table_info(_users_new)").fetchall()
+    if pending:
+        if [col["name"] for col in pending] != columns.split(", "):
+            raise sqlite3.DatabaseError("迁移表 _users_new 结构异常，已保留原表")
+        if not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            conn.execute(f"INSERT INTO users ({columns}) SELECT {columns} FROM _users_new")
+        elif conn.execute(f"SELECT {columns} FROM _users_new EXCEPT SELECT {columns} FROM users").fetchone():
+            raise sqlite3.DatabaseError("账号表与迁移表数据冲突，已保留两张表")
+        conn.execute("DROP TABLE _users_new")
 
-    SQLite 不能改列约束，只能重建表。数据量小（本地版几千行），
-    一次性重建比"留着一个不能插 NULL 的列"干净。
-    """
-    cols = {r["name"]: r for r in conn.execute("PRAGMA table_info(users)").fetchall()}
-    if not cols:
-        return
-    if cols.get("phone_hash") and cols["phone_hash"]["notnull"]:
-        conn.executescript("""
-            PRAGMA foreign_keys=OFF;
-            CREATE TABLE _users_new (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                phone_hash TEXT NOT NULL DEFAULT '',
-                phone_tail TEXT NOT NULL DEFAULT '',
-                nickname TEXT NOT NULL,
-                password_hash TEXT NOT NULL,
-                salt TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT 'user',
-                plan TEXT NOT NULL DEFAULT 'free',
-                compute INTEGER NOT NULL DEFAULT 0,
-                status TEXT NOT NULL DEFAULT 'active',
-                created_at REAL NOT NULL,
-                last_seen REAL NOT NULL DEFAULT 0
-            );
-            INSERT INTO _users_new SELECT id, phone_hash, phone_tail, nickname, password_hash,
-                salt, role, plan, compute, status, created_at, last_seen FROM users;
-            DROP TABLE users;
-            ALTER TABLE _users_new RENAME TO users;
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone_hash)
-                WHERE phone_hash != '';
-            PRAGMA foreign_keys=ON;
-        """)
+    # 新旧两种表的 phone_hash 都是 NOT NULL。新版仅对非空号码建部分唯一索引。
+    legacy = conn.execute("""
+        SELECT 1 FROM pragma_index_list('users') AS idx
+        JOIN pragma_index_info(idx.name) AS col
+        WHERE idx."unique" = 1 AND idx.partial = 0
+        GROUP BY idx.name HAVING count(*) = 1 AND max(col.name) = 'phone_hash'
+    """).fetchone()
+    if legacy:
+        conn.execute(f"CREATE TABLE _users_new ({_USER_COLUMNS})")
+        conn.execute(f"INSERT INTO _users_new ({columns}) SELECT {columns} FROM users")
+        conn.execute("DROP TABLE users")
+        conn.execute("ALTER TABLE _users_new RENAME TO users")
+    if (pending or legacy) and conn.execute("PRAGMA foreign_key_check(sessions)").fetchone():
+        raise sqlite3.IntegrityError("账号迁移后存在无法关联的会话")
 
 
 def _backfill_identities(conn: sqlite3.Connection) -> None:
