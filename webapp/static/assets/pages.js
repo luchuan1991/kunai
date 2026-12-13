@@ -181,6 +181,19 @@ Pages.home = function (view) {
     + '    <a class="btn" href="#/projects">从研究方案开始</a>'
     + '  </div>'
     + '</div>'
+    // 按目标进入：多数人打开首页想的是「我要投稿」而不是「我要先定题」。
+    // 这六个入口直接接到已有页面，不新增功能，只换一种问法。
+    + '<div class="ov-goals">' + [
+      ['studio', '一键 SCI', '说明研究问题，工作台自动跑完流程', '#/studio'],
+      ['planner', '找选题', '从公开数据倒推能做的方向', '#/planner'],
+      ['papers', '读论文', '复现经典论文，核对数据与方法', '#/papers'],
+      ['projects', '写方案', '把问题拆成可执行的步骤清单', '#/projects'],
+      ['datasets', '公共数据库', '先确认有没有数据可用', '#/datasets'],
+      ['figures', '精美图库', '按场景挑图，直接出投稿图', '#/figures'],
+    ].map(([ico, name, desc, href]) => '<a class="ov-goal" href="' + href + '">'
+      + '<span class="ov-goal-ico">' + (window.KWF ? KWF.icon(ico, 20) : ic(ico, 18)) + '</span>'
+      + '<span><b>' + esc(name) + '</b><small>' + esc(desc) + '</small></span></a>').join('')
+    + '</div>'
     + STAGES.map((st) => ''
       + '<div class="card ov-stage" data-n="' + st.cards.length + '" data-tone="' + st.tone + '">'
       + '  <div class="ov-stage-h"><b>' + esc(st.cn) + '</b>'
