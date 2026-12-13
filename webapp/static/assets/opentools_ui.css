@@ -119,6 +119,43 @@
 .ot2-faq dt { font-size: 12.4px; font-weight: 650; color: var(--wf-ink, #17364d); }
 .ot2-faq dd { margin: 3px 0 0; font-size: 12px; line-height: 1.5; }
 
+#ot-modal .st-modal-card { max-width: 720px; overflow-wrap: anywhere; }
+#ot-modal h2 { padding-right: 26px; color: var(--wf-ink, #17364d); }
+#ot-modal .sub { margin: 6px 0 16px; color: #627187; font-size: 13px; line-height: 1.6; }
+.ot-submit fieldset { display: grid; gap: 12px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.ot-fields { display: grid; gap: 10px; grid-template-columns: 2fr 1fr 1fr; }
+.ot-submit label, .ot-submit input, .ot-submit select, .ot-submit textarea { min-width: 0; width: 100%; }
+.ot-submit label, .ot-upload-head strong, .ot-files strong { color: #273e55; font-weight: 600; font-size: 13px; }
+.ot-submit input, .ot-submit textarea, .ot-submit select { font-weight: 400; }
+.ot-upload-head, .ot-submit footer { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.ot-upload-head { margin-bottom: -6px; flex-wrap: wrap; }
+.ot-submit small, .ot-file small { color: #60758a; font-size: 12px; }
+#ot-drop { display: grid; justify-items: center; gap: 5px; padding: 16px 10px; color: #31526d;
+  font: inherit; font-size: 13px; background: #f5f9ff; border: 1px dashed #95b6dc; border-radius: 10px; cursor: pointer; }
+#ot-drop svg, #ot-drop b, .ot-file b { color: #235bcb; }
+#ot-drop:hover, #ot-drop.drag, #ot-drop:focus-visible { background: #eaf3ff; border-color: #235bcb; }
+.ot-submit footer { margin-top: 4px; border-top: 1px solid #e1e8f0; padding-top: 14px; }
+#ot-f-hint { flex: 1; color: #ad263e; font-size: 12px; }
+.ot-submit :disabled { cursor: wait; }
+.ot-files, #ot-selected { display: grid; gap: 5px; min-width: 0; }
+#ot-selected:empty { display: none; }
+#ot-selected { max-height: 148px; overflow: auto; }
+.ot-files { margin: 8px 0; max-width: 620px; }
+.ot-file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  padding: 8px 10px; border: 1px solid #e1e8f0; border-radius: 8px; color: #28465e; background: #f8fafd;
+  text-decoration: none; font-size: 13px; }
+.ot-file button { cursor: pointer; background: none; border: 0; color: #ac3550; font-size: 12px; }
+.ot-file:hover { border-color: #adc6e6; background: #eff6ff; }
+.ot2-row-t, .ot-file span, .ot2-card { overflow-wrap: anywhere; }
+.ot2-row-t { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 580px) {
+  .ot-fields { grid-template-columns: 1fr 1fr; }
+  .ot-fields label:first-child { grid-column: 1 / -1; }
+  .ot2-row .ot-files { grid-column: 1 / -1; }
+  .ot-file { gap: 6px; padding: 8px; }
+  #ot-modal .st-modal-card { padding: 18px 14px; }
+}
+
 @media (max-width: 900px) {
   .ot2-flow { grid-template-columns: 1fr; }
   .ot2-step + .ot2-step::before { display: none; }

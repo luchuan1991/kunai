@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 import tempfile
@@ -138,6 +139,69 @@ def test_user_submit_enters_pending_not_visible(client, alice, bob):
     # 连详情都拿不到
     d = client.get(f"/api/open/detail/{tool['id']}", headers=_h(bob))
     assert d.status_code == 404
+
+
+def test_files_follow_review_and_release(client, admin, alice, bob):
+    script = b"print('example')\n"
+    upload = client.post("/api/open/requests/upload", headers=_h(alice),
+                         data={"kind": "new", "name": "附件审核", "version": "1.0", "summary": "示例"},
+                         files=[("files", ("分析.py", script)), ("files", ("example.csv", b"x\n1\n"))])
+    assert upload.status_code == 200, upload.text
+    req = upload.json()["request_id"]
+    tid = upload.json()["tool"]["id"]
+    pending = client.get("/api/open/admin/requests?status=pending", headers=_h(admin)).json()
+    files = next(r["files"] for r in pending["requests"] if r["id"] == req)
+    assert [f["name"] for f in files] == ["分析.py", "example.csv"]
+    assert files[0]["sha256"] == hashlib.sha256(script).hexdigest()
+    path = f"/api/open/files/{files[0]['id']}"
+    assert client.get(path, headers=_h(bob)).status_code == 404
+    assert client.get(path, headers=_h(alice)).content == script
+    original = client.get(path, headers=_h(admin))
+    assert original.content == script
+    assert "attachment;" in original.headers["content-disposition"]
+
+    def review(request_id, decision):
+        return client.post(f"/api/open/admin/requests/{request_id}/review",
+                           json={"decision": decision}, headers=_h(admin))
+
+    def published():
+        return client.get(f"/api/open/detail/{tid}", headers=_h(bob)).json()["tool"]
+
+    assert review(req, "approved").status_code == 200
+    assert review(req, "approved").status_code == 400
+    assert client.get(path, headers=_h(bob)).content == script
+    for decision in ("rejected", "approved"):
+        change = client.post("/api/open/requests/upload", headers=_h(alice),
+                             data={"kind": "maintenance", "tool_id": tid, "version": "2.0"},
+                             files={"files": ("new.zip", b"binary\x00data")})
+        assert change.status_code == 200, change.text
+        assert published()["files"][0]["id"] == files[0]["id"]
+        assert review(change.json()["request_id"], decision).status_code == 200
+    new = published()
+    assert new["version"] == "2.0" and len(new["files"]) == 1
+    new_path = f"/api/open/files/{new['files'][0]['id']}"
+    assert client.get(new_path, headers=_h(bob)).content == b"binary\x00data"
+    assert client.get(path, headers=_h(bob)).status_code == 404
+    assert client.get(path, headers=_h(admin)).content == script
+    client.post(f"/api/open/admin/{tid}/unpublish", headers=_h(admin))
+    assert client.get(new_path, headers=_h(bob)).status_code == 404
+    client.delete(f"/api/open/admin/{tid}", headers=_h(admin))
+    assert client.get(new_path, headers=_h(admin)).status_code == 404
+
+
+def test_invalid_upload_does_not_create_request(client, alice, monkeypatch):
+    def mine():
+        return client.get("/api/open/requests/mine", headers=_h(alice)).json()["requests"]
+
+    before = mine()
+    monkeypatch.setattr(_cfg, "MAX_UPLOAD_MB", 1)
+    for bad_file, code in [(("A.py", b"second"), 400), (("empty", b""), 400),
+                           (("big", b"x" * 1048576), 413)]:
+        res = client.post("/api/open/requests/upload", headers=_h(alice),
+                          data={"kind": "new", "name": "无效附件"},
+                          files=[("files", ("a.py", b"first")), ("files", bad_file)])
+        assert res.status_code == code, res.text
+    assert mine() == before
 
 
 def test_admin_approve_publishes(client, admin, alice, bob):

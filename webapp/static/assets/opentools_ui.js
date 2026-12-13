@@ -25,7 +25,7 @@ Pages.opentools = async function (view) {
 
   view.innerHTML = '<div class="ot2">'
     + '<header class="ot2-head"><p>把用得顺手的分析脚本开放给同领域的人。提交后由管理员审核，通过即发布。</p>'
-    + '<button class="btn primary" id="ot-new">提交工具</button></header>'
+    + '<button class="btn primary" id="ot-new">' + ic('upload', 16) + ' 提交工具</button></header>'
     + '<ol class="ot2-flow" id="ot-flow" aria-label="提交流程"></ol>'
     + '<nav class="ot2-tabs" id="ot-tabs" aria-label="工具开放平台分区"></nav>'
     + '<div class="ot2-body" id="ot-body"><div class="ot2-empty">读取中…</div></div>'
@@ -51,10 +51,10 @@ function oPaintFlow() {
   const myPend = mine.filter((r) => r.status === 'pending').length;
   const published = (OpenStore.items || []).filter((t) => t.status === 'published').length;
   const steps = [
-    ['projects', '提交', '填名称、一句话说明和用法', mine.length ? '我提交了 ' + mine.length + ' 条' : '还没有提交'],
-    ['admin', '审核', '管理员核对用途、安全与数据外传',
+    ['projects', '提交', '上传工具文件，填写版本和用法', mine.length ? '我提交了 ' + mine.length + ' 条' : '还没有提交'],
+    ['admin', '审核', '管理员下载原件，核对用途与安全',
       OpenStore.canManage ? (pend ? pend + ' 条等你审核' : '没有待审核') : (myPend ? myPend + ' 条审核中' : '通常 3 个工作日内')],
-    ['opentools', '发布', '按所有人、用户组或指定用户开放', '已发布 ' + published + ' 个'],
+    ['opentools', '发布', '获授权的用户可在详情中下载', '已发布 ' + published + ' 个'],
   ];
   host.innerHTML = steps.map(([ic, name, desc, stat], i) => {
     const hot = i === 1 && (OpenStore.canManage ? pend : myPend);
@@ -107,7 +107,9 @@ function oReqRow(r) {
   const name = (r.payload && r.payload.name) || r.tool_name || '—';
   return '<div class="ot2-row"><span class="ot2-row-ic">' + otIcon(r.kind === 'new' ? 'projects' : 'gear', 18) + '</span>'
     + '<div class="ot2-row-t"><b>' + oEsc(name) + '</b>'
-    + '<small>' + (r.kind === 'new' ? '新工具' : '维护申请') + ' · 提交于 ' + otWhen(r.created_at) + '</small>'
+    + '<small>' + (r.kind === 'new' ? '新工具' : '维护申请')
+    + (r.payload?.version ? ' · v' + oEsc(r.payload.version) : '') + ' · 提交于 ' + otWhen(r.created_at) + '</small>'
+    + oFileLinks(r.files, '提交原件')
     + (r.review_note ? '<p class="ot2-note">审核意见：' + oEsc(r.review_note) + '</p>' : '')
     + '</div><span class="chip ' + st[1] + '">' + st[0] + '</span></div>';
 }
@@ -117,9 +119,13 @@ function oReviewRow(r) {
   return '<div class="ot2-row ot2-review"><span class="ot2-row-ic">' + otIcon(r.kind === 'new' ? 'projects' : 'gear', 18) + '</span>'
     + '<div class="ot2-row-t"><b>' + oEsc(p.name || r.tool_name || '—') + '</b>'
     + '<small>' + (r.kind === 'new' ? '新工具' : '维护申请') + (p.kind ? ' · ' + oEsc(OT_KIND[p.kind] || p.kind) : '')
+    + (p.version ? ' · v' + oEsc(p.version) : '')
     + ' · ' + oEsc(r.submitter || ('用户 ' + r.user_id)) + ' · ' + otWhen(r.created_at) + '</small>'
     + (p.summary ? '<p class="ot2-note">' + oEsc(p.summary) + '</p>' : '')
     + (p.readme ? '<details class="ot2-more"><summary>看详细说明</summary><pre>' + oEsc(p.readme) + '</pre></details>' : '')
+    + (r.files?.length ? oFileLinks(r.files, r.kind === 'new' ? '待审文件' : '整套替换文件')
+      : '<small>仅文字说明，未附文件</small>')
+    + (r.files?.length && r.kind === 'new' ? '<small>默认所有登录用户可下载。如需限定范围，请先在「工具管理」设置可见范围。</small>' : '')
     + '</div><div class="ot2-row-a">'
     + '<button class="btn sm primary" data-ok="' + r.id + '">通过并发布</button>'
     + '<button class="btn sm ghost" data-no="' + r.id + '">驳回</button></div></div>';
@@ -134,6 +140,8 @@ function oManageRow(t) {
     + '<div>v' + oEsc(t.version || '') + '</div>'
     + '<div class="ot2-acts">'
     + (t.status === 'published' ? '<button class="btn sm ghost" data-unpub="' + t.id + '">下架</button>'
+      : t.status === 'pending' ? '<button class="btn sm ghost" data-review-tab>去审核</button>'
+      : t.status === 'rejected' ? ''
       : '<button class="btn sm primary" data-pub="' + t.id + '">发布</button>')
     + '<button class="btn sm ghost" data-vis="' + t.id + '">可见范围</button>'
     + '<button class="btn sm ghost danger" data-del="' + t.id + '">删除</button></div></div>';
@@ -172,17 +180,18 @@ function oPaintPane() {
             + '<div class="ot2-empty-act"><button class="btn primary" id="ot-empty-new">提交我的第一个工具</button>'
             + '<a class="btn ghost" href="#/market">去技能市场看看</a></div>'
             + '<dl class="ot2-faq"><div><dt>能提交什么</dt><dd>分析脚本、批量处理流程、绘图模板、数据清洗规则</dd></div>'
-            + '<div><dt>要写什么</dt><dd>名称、一句话说明、用法，有 README 更好</dd></div>'
+            + '<div><dt>要提交什么</dt><dd>工具包或脚本、版本和说明，可附 README 与示例数据</dd></div>'
             + '<div><dt>审核看什么</dt><dd>用途是否明确、会不会执行危险操作、数据是否外传</dd></div></dl></div>');
     },
     mine: () => (OpenStore.reqs.length ? '<div class="ot2-list">' + OpenStore.reqs.map(oReqRow).join('') + '</div>'
       : '<div class="ot2-empty">还没有提交过。<button class="btn sm primary" id="ot-empty-new">提交工具</button></div>'),
     review: () => {
       const pend = OpenStore.pending.filter((r) => r.status === 'pending');
-      const done = OpenStore.pending.filter((r) => r.status !== 'pending').slice(0, 10);
+      const done = OpenStore.pending.filter((r) => r.status !== 'pending');
       return (pend.length ? '<div class="ot2-list">' + pend.map(oReviewRow).join('') + '</div>'
         : '<div class="ot2-empty">没有待审核的提交。</div>')
-        + (done.length ? '<h4 class="ot2-h">最近处理过</h4><div class="ot2-list">' + done.map(oReqRow).join('') + '</div>' : '');
+        + (done.length ? '<details><summary class="ot2-h">审核记录 · ' + done.length + '</summary>'
+          + '<div class="ot2-list">' + done.map(oReqRow).join('') + '</div></details>' : '');
     },
     manage: () => (OpenStore.items.length ? '<div class="ot2-table"><div class="ot2-tr ot2-th"><div>工具</div><div>状态</div>'
       + '<div>可见范围</div><div>版本</div><div></div></div>' + OpenStore.items.map(oManageRow).join('') + '</div>'
@@ -190,6 +199,9 @@ function oPaintPane() {
     groups: () => oGroupsPane(),
   };
   host.innerHTML = (panes[OpenStore.tab] || panes.all)();
+  host.querySelectorAll('[data-review-tab]').forEach((button) => {
+    button.onclick = () => document.querySelector('#ot-tabs [data-k="review"]').click();
+  });
   const q = document.getElementById('ot-q');
   if (q) {
     q.oninput = (e) => {

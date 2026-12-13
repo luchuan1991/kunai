@@ -350,12 +350,12 @@ function oModal(html) {
     m.id = 'ot-modal';
     m.className = 'st-modal';
     document.body.appendChild(m);
-    m.onclick = (e) => { if (e.target === m) m.hidden = true; };
+    m.onclick = (e) => { if (e.target === m && !m.querySelector('form')) m.hidden = true; };
   }
-  m.innerHTML = '<div class="st-modal-card wide">'
-    + '<button class="st-modal-x" id="ot-mx">×</button>' + html + '</div>';
+  m.innerHTML = '<div class="st-modal-card wide" role="dialog" aria-modal="true" aria-label="工具开放平台">'
+    + '<button class="st-modal-x" id="ot-mx" aria-label="关闭">×</button>' + html + '</div>';
   m.hidden = false;
-  document.getElementById('ot-mx').onclick = () => { m.hidden = true; };
+  document.getElementById('ot-mx').onclick = () => { m.hidden = true; m.replaceChildren(); };
   return m;
 }
 
@@ -366,8 +366,8 @@ async function oDetail(tid) {
     const st = OPEN_STATUS[t.status] || ['—', 'wait'];
     oModal('<h2>' + oEsc(t.name) + ' <span class="chip ' + st[1] + '">' + st[0] + '</span></h2>'
       + '<p class="sub">' + oEsc(t.summary) + '</p>'
-      + '<div class="ot-kv"><span>slug</span><b class="mono">' + oEsc(t.slug) + '</b></div>'
-      + '<div class="ot-kv"><span>入口</span><b class="mono">' + oEsc(t.entry || '—') + '</b></div>'
+      + '<div class="ot-kv"><span>当前版本</span><b>v' + oEsc(t.version) + '</b></div>'
+      + (t.entry ? '<div class="ot-kv"><span>入口</span><b class="mono">' + oEsc(t.entry) + '</b></div>' : '')
       + '<div class="ot-kv"><span>可见性</span><b>' + oEsc(OPEN_VIS[t.visibility] || '')
       + (t.visible_groups && t.visible_groups.length
         ? '（' + t.visible_groups.map((g) => oEsc(g.name)).join('、') + '）' : '')
@@ -375,46 +375,164 @@ async function oDetail(tid) {
         ? '（' + t.visible_users.map((u) => oEsc(u.nickname || u.user_id)).join('、') + '）' : '')
       + '</b></div>'
       + (t.readme ? '<pre class="st-pre">' + oEsc(t.readme) + '</pre>' : '')
+      + oFileLinks(t.files, '版本文件')
       + '<div class="row" style="margin-top:10px">'
-      + '<button class="btn sm ghost" id="ot-maint">申请维护此工具</button></div>');
+      + (t.status === 'published' ? '<button class="btn sm ghost" id="ot-maint">提交更新</button>' : '') + '</div>');
     const mb = document.getElementById('ot-maint');
     if (mb) mb.onclick = () => oSubmitDialog(t);
   } catch (e) { toast(e.message, true); }
 }
 
+function oFileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+
+function oFileLinks(files, title) {
+  if (!files?.length) return '';
+  return '<section class="ot-files"><strong>' + title + ' · ' + files.length + '</strong>'
+    + files.map((f) => '<a class="ot-file" href="/api/open/files/' + f.id + '" download="' + oEsc(f.name)
+      + '" title="SHA-256 ' + oEsc(f.sha256) + '">' + ic('paper', 16)
+      + '<span>' + oEsc(f.name) + '</span><small>' + oFileSize(f.size) + '</small><b>下载</b></a>').join('')
+    + '</section>';
+}
+
 function oSubmitDialog(base) {
   const isMaint = !!base;
-  oModal('<h2>' + (isMaint ? '申请维护：' + oEsc(base.name) : '提交新工具') + '</h2>'
-    + '<p class="sub">提交后进入待审核，管理员通过后才会发布并对其他人可见。</p>'
-    + '<div class="ot-form">'
-    + (isMaint ? '' : '<label>名称<input id="ot-f-name" placeholder="如：生存曲线加速器"></label>'
-      + '<label>类别<select id="ot-f-kind"><option value="tool">工具</option>'
-      + '<option value="skill">技能</option><option value="database">数据库</option>'
-      + '<option value="model">模型</option></select></label>')
-    + '<label>一句话说明<input id="ot-f-summary" placeholder="做什么、解决什么问题"></label>'
-    + '<label>详细说明<textarea id="ot-f-readme" rows="5" placeholder="用法、输入输出、依赖"></textarea></label>'
-    + '<div class="hint" id="ot-f-hint"></div>'
-    + '<div class="row"><button class="btn primary" id="ot-f-go">提交审核</button>'
-    + '<button class="btn ghost" id="ot-f-cancel">取消</button></div></div>');
-  document.getElementById('ot-f-cancel').onclick = () => { document.getElementById('ot-modal').hidden = true; };
-  document.getElementById('ot-f-go').onclick = async () => {
-    const g = (x) => (document.getElementById(x) || {}).value || '';
-    const payload = { summary: g('ot-f-summary'), readme: g('ot-f-readme') };
-    if (!isMaint) { payload.name = g('ot-f-name'); payload.kind = g('ot-f-kind'); }
-    const hint = document.getElementById('ot-f-hint');
-    if (!isMaint && !payload.name.trim()) { hint.textContent = '请填写名称'; return; }
+  const modal = oModal('<h2>' + (isMaint ? '提交更新 · ' + oEsc(base.name) : '提交新工具') + '</h2>'
+    + '<p class="sub">' + (isMaint
+      ? '当前版本 v' + oEsc(base.version) + '。仅改说明时可不传文件。上传新版请包含全部文件，通过后整套替换。'
+      : '审核前仅你和管理员可下载。通过后默认向所有登录用户开放全部附件，请使用脱敏示例。') + '</p>'
+    + '<form class="ot-form ot-submit"><fieldset>'
+    + '<div class="ot-fields">'
+    + (isMaint ? '' : '<label>工具名称<input name="name" id="ot-f-name" required maxlength="100" placeholder="如 生存曲线绘制"></label>'
+      + '<label>类别<select name="category" id="ot-f-kind">'
+      + Object.entries(OT_KIND).map(([key, name]) => '<option value="' + key + '">' + name + '</option>').join('')
+      + '</select></label>')
+    + '<label>版本号<input name="version" maxlength="32" required value="' + (isMaint ? '' : '1.0.0') + '" placeholder="如 1.1.0"></label></div>'
+    + '<label>一句话说明<input name="summary" id="ot-f-summary" required maxlength="240" placeholder="说明工具用途与适用场景" value="'
+    + oEsc(base?.summary) + '"></label>'
+    + '<div class="ot-upload-head"><strong>工具文件' + (isMaint ? '（选填）' : '') + '</strong>'
+    + '<small id="ot-count" aria-live="polite"></small></div>'
+    + '<input type="file" id="ot-files" multiple hidden>'
+    + '<button type="button" id="ot-drop" disabled>' + ic('upload', 24)
+    + '<span><b>选择文件</b> 或将文件拖到这里</span>'
+    + '<small>上传 ZIP 工具包或脚本，可附使用文档和示例数据</small></button>'
+    + '<div id="ot-selected"></div>'
+    + '<label>使用说明（选填）<textarea name="readme" id="ot-f-readme" rows="3" placeholder="运行环境、依赖、启动方式、输入和输出示例">'
+    + oEsc(base?.readme) + '</textarea></label></fieldset>'
+    + '<footer><span id="ot-f-hint" role="alert"></span>'
+    + '<button class="btn ghost" type="button" id="ot-f-cancel">取消</button>'
+    + '<button class="btn primary" id="ot-f-go" disabled>提交审核</button></footer></form>');
+  const form = modal.querySelector('form');
+  const picker = form.querySelector('#ot-files');
+  const drop = form.querySelector('#ot-drop');
+  const list = form.querySelector('#ot-selected');
+  const hint = form.querySelector('#ot-f-hint');
+  const go = form.querySelector('#ot-f-go');
+  const cancel = form.querySelector('#ot-f-cancel');
+  const close = modal.querySelector('#ot-mx');
+  const files = [];
+  let limits;
+  const total = () => files.reduce((sum, f) => sum + f.size, 0);
+  cancel.onclick = () => close.click();
+
+  function renderFiles() {
+    form.querySelector('#ot-count').textContent = files.length + ' / ' + limits.max_files
+      + ' 个文件 · ' + oFileSize(total()) + ' / ' + limits.max_mb + ' MB';
+    list.innerHTML = files.map((f, i) => '<div class="ot-file">' + ic('paper', 16)
+      + '<span>' + oEsc(f.name) + '</span><small>' + oFileSize(f.size) + '</small>'
+      + '<button type="button" data-remove="' + i + '" aria-label="移除 ' + oEsc(f.name) + '">移除</button></div>').join('');
+    form.elements.version.required = !isMaint || files.length > 0;
+  }
+
+  function addFiles(incoming) {
+    if (!limits || go.disabled) return;
+    hint.textContent = '';
+    const batch = Array.from(incoming);
+    const names = new Set(files.map((f) => f.name.trim().toLowerCase()));
+    let bytes = total();
+    for (const f of batch) {
+      const name = f.name.trim().toLowerCase();
+      bytes += f.size;
+      if (!f.size) hint.textContent = '文件为空，请重新选择 ' + f.name;
+      else if (names.has(name)) hint.textContent = '文件重名，请先移除或重命名 ' + f.name;
+      else if (names.size >= limits.max_files) hint.textContent = '最多上传 ' + limits.max_files + ' 个文件';
+      else if (bytes > limits.max_mb * 1048576) hint.textContent = '文件总大小超过 ' + limits.max_mb + ' MB';
+      if (hint.textContent) return;
+      names.add(name);
+    }
+    files.push(...batch);
+    renderFiles();
+  }
+
+  api('/api/open/upload-limits').then((data) => {
+    limits = data;
+    renderFiles();
+    go.disabled = drop.disabled = false;
+  }).catch((e) => { hint.textContent = '无法获取上传限制，请重新打开。' + e.message; });
+  drop.onclick = () => picker.click();
+  picker.onchange = () => { addFiles(picker.files); picker.value = ''; };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('drag'); };
+  drop.ondragleave = () => drop.classList.remove('drag');
+  drop.ondrop = (e) => {
+    e.preventDefault();
+    drop.classList.remove('drag');
+    addFiles(e.dataTransfer.files);
+  };
+  list.onclick = (e) => {
+    const button = e.target.closest('[data-remove]');
+    if (!button) return;
+    files.splice(Number(button.dataset.remove), 1);
+    hint.textContent = '';
+    renderFiles();
+  };
+
+  function setSubmitting(busy) {
+    for (const control of [go, cancel, close, form.querySelector('fieldset')]) control.disabled = busy;
+    go.textContent = busy ? '提交中…' : '提交审核';
+  }
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (go.disabled) return;
+    const data = new FormData(form);
+    for (const key of Array.from(data.keys())) data.set(key, data.get(key).trim());
+    if (!isMaint && !data.get('name')) { hint.textContent = '请填写工具名称'; return; }
+    if (!data.get('summary')) { hint.textContent = '请填写一句话说明'; return; }
+    if (!isMaint && !files.length) { hint.textContent = '请上传工具包或脚本'; drop.focus(); return; }
+    if (files.length && !data.get('version')) { hint.textContent = '请填写版本号'; return; }
+    if (isMaint && files.length && data.get('version') === base.version) {
+      hint.textContent = '请为更新的文件填写新版本号';
+      return;
+    }
+    hint.textContent = '';
+    setSubmitting(true);
     try {
-      const d = await api('/api/open/requests', {
-        method: 'POST',
-        body: JSON.stringify({ kind: isMaint ? 'maintenance' : 'new',
-          tool_id: isMaint ? base.id : 0, payload: payload }),
-      });
-      document.getElementById('ot-modal').hidden = true;
-      toast(d.note || '已提交，等待审核');
-      OpenStore.tab = 'mine';
-      oPaintTabs();
-      oLoad();
-    } catch (e) { hint.textContent = e.message; }
+      if (files.length) {
+        data.set('kind', isMaint ? 'maintenance' : 'new');
+        if (isMaint) data.set('tool_id', base.id);
+        files.forEach((f) => data.append('files', f));
+        const response = await fetch('/api/open/requests/upload', { method: 'POST', body: data });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) throw new Error(result.error || result.detail || '上传失败，请重试');
+      } else {
+        if (!data.get('version')) data.delete('version');
+        await api('/api/open/requests', { method: 'POST', body: JSON.stringify({
+          kind: 'maintenance', tool_id: base.id, payload: Object.fromEntries(data),
+        }) });
+      }
+    } catch (err) {
+      hint.textContent = err.message;
+      setSubmitting(false);
+      return;
+    }
+    close.disabled = false;
+    close.click();
+    toast('已提交，等待管理员审核');
+    OpenStore.tab = 'mine';
+    oLoad().catch(() => toast('提交成功，请刷新查看审核进度', true));
   };
 }
 

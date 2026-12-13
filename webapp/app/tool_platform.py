@@ -47,7 +47,9 @@ draft ──────────► pending ──────────�
 
 from __future__ import annotations
 
+import hashlib
 import json
+import sqlite3
 import time
 from typing import Any
 
@@ -123,6 +125,22 @@ CREATE TABLE IF NOT EXISTS tool_requests (
     review_note  TEXT NOT NULL DEFAULT '',
     reviewed_at  REAL NOT NULL DEFAULT 0,
     created_at   REAL NOT NULL
+);
+-- 原件随提交保留。审核发布只切换当前版本，撤回、驳回均不改旧版文件。
+CREATE TABLE IF NOT EXISTS tool_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    request_id INTEGER NOT NULL REFERENCES tool_requests(id) ON DELETE CASCADE,
+    tool_id INTEGER NOT NULL REFERENCES tools(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    content BLOB NOT NULL,
+    UNIQUE(request_id, name)
+);
+CREATE INDEX IF NOT EXISTS idx_tool_files_tool ON tool_files(tool_id);
+CREATE TABLE IF NOT EXISTS tool_releases (
+    tool_id INTEGER PRIMARY KEY REFERENCES tools(id) ON DELETE CASCADE,
+    request_id INTEGER NOT NULL REFERENCES tool_requests(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_tools_status ON tools(status, visibility);
 CREATE INDEX IF NOT EXISTS idx_req_status ON tool_requests(status, created_at DESC);
@@ -213,6 +231,12 @@ def get_by_slug(slug: str) -> dict | None:
 
 def create_tool(data: dict, owner_id: int, status: str = "draft",
                 visibility: str = "public") -> dict:
+    with accounts._conn() as conn:
+        return _insert_tool(conn, data, owner_id, status, visibility)
+
+
+def _insert_tool(conn: sqlite3.Connection, data: dict, owner_id: int,
+                 status: str, visibility: str = "public") -> dict:
     if status not in STATUSES:
         raise ValueError(f"非法状态 {status}")
     if visibility not in VISIBILITIES:
@@ -240,23 +264,29 @@ def create_tool(data: dict, owner_id: int, status: str = "draft",
     now = time.time()
     cols = list(row) + ["status", "visibility", "owner_id", "created_at", "updated_at"]
     vals = list(row.values()) + [status, visibility, owner_id, now, now]
-    with accounts._conn() as conn:  # noqa: SLF001
-        if conn.execute("SELECT 1 FROM tools WHERE slug=?", (slug,)).fetchone():
-            raise ValueError(f"slug {slug} 已被占用")
-        conn.execute(
-            "INSERT INTO tools(" + ",".join(cols) + ") VALUES("
-            + ",".join("?" * len(cols)) + ")", tuple(vals))
-        conn.commit()
-        tid = conn.execute("SELECT id FROM tools WHERE slug=?", (slug,)).fetchone()["id"]
-    return get_tool(int(tid))  # type: ignore[return-value]
+    if conn.execute("SELECT 1 FROM tools WHERE slug=?", (slug,)).fetchone():
+        raise ValueError(f"slug {slug} 已被占用")
+    cursor = conn.execute(
+        "INSERT INTO tools(" + ",".join(cols) + ") VALUES("
+        + ",".join("?" * len(cols)) + ")", tuple(vals))
+    return _tool_in(conn, cursor.lastrowid)
+
+
+def _tool_in(conn: sqlite3.Connection, tool_id: int) -> dict:
+    row = conn.execute("SELECT * FROM tools WHERE id=?", (tool_id,)).fetchone()
+    if not row:
+        raise ValueError("工具不存在")
+    return _row(row)
 
 
 def update_tool(tool_id: int, data: dict) -> dict:
-    """只更新白名单字段。**不允许**通过这里改 status/visibility——
-    那两条必须走 approve/unpublish/set_visibility，否则审核与权限记录会被绕过。"""
-    cur = get_tool(tool_id)
-    if not cur:
-        raise ValueError("工具不存在")
+    with accounts._conn() as conn:
+        return _update_tool(conn, tool_id, data)
+
+
+def _update_tool(conn: sqlite3.Connection, tool_id: int, data: dict) -> dict:
+    """只更新白名单字段，状态和可见性走专用接口。"""
+    cur = _tool_in(conn, tool_id)
     sets, vals = [], []
     for f in FIELDS:
         if f in data and data[f] is not None:
@@ -270,15 +300,15 @@ def update_tool(tool_id: int, data: dict) -> dict:
     sets.append("updated_at=?")
     vals.append(time.time())
     vals.append(tool_id)
-    with accounts._conn() as conn:  # noqa: SLF001
-        conn.execute(f"UPDATE tools SET {', '.join(sets)} WHERE id=?", tuple(vals))
-        conn.commit()
-    return get_tool(tool_id)  # type: ignore[return-value]
+    conn.execute(f"UPDATE tools SET {', '.join(sets)} WHERE id=?", tuple(vals))
+    return _tool_in(conn, tool_id)
 
 
 def delete_tool(tool_id: int) -> dict:
     """真删（连同授权记录）。日常请用 unpublish——删了没法审计谁用过。"""
     with accounts._conn() as conn:  # noqa: SLF001
+        conn.execute("UPDATE tool_requests SET status='rejected',review_note='工具已删除',"
+                     " reviewed_at=? WHERE tool_id=? AND status='pending'", (time.time(), tool_id))
         for t in ("tool_grants", "tool_group_links"):
             conn.execute(f"DELETE FROM {t} WHERE tool_id=?", (tool_id,))
         conn.execute("DELETE FROM tools WHERE id=?", (tool_id,))
@@ -319,32 +349,39 @@ def set_visibility(tool_id: int, visibility: str, user_ids: list[int] | None = N
 
 
 def approve(tool_id: int, reviewer_id: int, note: str = "") -> dict:
-    """审核通过 → 立即发布。这是唯一能把 pending 推到 published 的入口。"""
-    cur = get_tool(tool_id)
-    if not cur:
-        raise ValueError("工具不存在")
-    # draft 也允许直接发布：管理员自己建的、或用户在"我的提交"里存草稿的，
-    # 没有理由强迫他先"提交审核"再"审核通过"（那不是流程，是绕路）。
+    with accounts._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        request = conn.execute(
+            "SELECT id FROM tool_requests WHERE tool_id=? AND kind='new' AND status='pending'",
+            (tool_id,)).fetchone()
+        if request:
+            return _review(conn, request["id"], "approved", reviewer_id, note)["tool"]
+        if _tool_in(conn, tool_id)["status"] == "rejected" and conn.execute(
+            "SELECT 1 FROM tool_files WHERE tool_id=?", (tool_id,)
+        ).fetchone():
+            raise ValueError("该工具的文件已被驳回，请重新提交审核")
+        return _publish(conn, tool_id, reviewer_id, note)
+
+
+def _publish(conn: sqlite3.Connection, tool_id: int, reviewer_id: int, note: str) -> dict:
+    cur = _tool_in(conn, tool_id)
     if cur["status"] not in ("draft", "pending", "offline", "rejected"):
         raise ValueError(f"当前状态 {cur['status']} 不可发布")
     now = time.time()
-    with accounts._conn() as conn:  # noqa: SLF001
-        conn.execute(
-            "UPDATE tools SET status='published', reviewer_id=?, review_note=?,"
-            " reviewed_at=?, published_at=?, updated_at=? WHERE id=?",
-            (reviewer_id, note, now, now, now, tool_id))
-        conn.commit()
-    return get_tool(tool_id)  # type: ignore[return-value]
+    conn.execute(
+        "UPDATE tools SET status='published', reviewer_id=?, review_note=?,"
+        " reviewed_at=?, published_at=?, updated_at=? WHERE id=?",
+        (reviewer_id, note, now, now, now, tool_id))
+    return _tool_in(conn, tool_id)
 
 
 def reject(tool_id: int, reviewer_id: int, note: str = "") -> dict:
-    with accounts._conn() as conn:  # noqa: SLF001
+    with accounts._conn() as conn:
         conn.execute(
             "UPDATE tools SET status='rejected', reviewer_id=?, review_note=?,"
             " reviewed_at=?, updated_at=? WHERE id=?",
             (reviewer_id, note, time.time(), time.time(), tool_id))
-        conn.commit()
-    return get_tool(tool_id)  # type: ignore[return-value]
+        return _tool_in(conn, tool_id)
 
 
 def unpublish(tool_id: int, note: str = "") -> dict:
@@ -389,56 +426,42 @@ def list_tools(user: dict, status: str | None = None, kind: str | None = None,
 # 提交申请
 # ---------------------------------------------------------------------------
 def submit_request(kind: str, user_id: int, payload: dict, tool_id: int = 0,
-                   note: str = "") -> dict:
-    """普通用户提交。``kind=new`` 会同时建一条 draft/pending 的工具占位，
-    这样用户能在"我的提交"里看到进度，而不是提交完就消失了。"""
+                   note: str = "", files: list[tuple[str, bytes]] | None = None) -> dict:
+    """申请、待审工具和原件一起提交，任意一项失败都回滚。"""
+    from .notify import notify
+
     if kind not in ("new", "maintenance"):
         raise ValueError("kind 只能是 new 或 maintenance")
-    now = time.time()
     if kind == "maintenance" and not tool_id:
         raise ValueError("维护申请必须指定工具")
-    with accounts._conn() as conn:  # noqa: SLF001
+    tool = None
+    with accounts._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         cur = conn.execute(
             "INSERT INTO tool_requests(kind,tool_id,user_id,payload_json,note,created_at)"
             " VALUES(?,?,?,?,?,?)",
-            (kind, tool_id, user_id, json.dumps(payload, ensure_ascii=False), note, now))
-        conn.commit()
+            (kind, tool_id, user_id, json.dumps(payload, ensure_ascii=False), note, time.time()))
         rid = int(cur.lastrowid)
-    tool = None
-    if kind == "new":
-        data = dict(payload)
-        base = (data.get("slug") or data.get("name") or f"tool-{rid}").strip()
-        # 用户提交时通常只填中文名，slug 由后端生成：
-        # 中文名直接当 slug 在 URL 里会被转义得很长，且重名概率高，
-        # 所以统一 slugify + 去重后缀。
-        base = _slugify(base) or f"tool-{rid}"
-        slug = base
-        n = 1
-        while get_by_slug(slug):
-            n += 1
-            slug = f"{base}-{n}"
-        data["slug"] = slug
-        # 提交即进入 pending：**不生效**，只有管理员 approve 才会进 published
-        tool = create_tool(data, user_id, status="pending")
-        # 必须把 tool_id 回写到申请上：否则审核通过时找不到"要发布哪个工具"，
-        # 会退化成用 payload 重新建一个（slug 已占 → 报"缺少 slug"，很难查）。
-        # 顺带把"已收到"通知写在同一事务里，让"申请存在"与"用户知道申请存在"一致。
-        from .notify import notify
-
-        with accounts._conn() as conn:  # noqa: SLF001
-            conn.execute("UPDATE tool_requests SET tool_id=? WHERE id=?",
-                         (tool["id"], rid))
-            notify(user_id, "tool_request", "submitted", ref_type="tool_request",
-                   ref_id=rid, body=f"「{data.get('name') or '未命名工具'}」已进入待审核队列。",
-                   payload={"tool_id": tool["id"], "tool_name": data.get("name") or ""},
-                   conn=conn)
-            conn.commit()
-    else:
-        from .notify import notify
-
+        if kind == "new":
+            base = _slugify(payload.get("slug") or payload.get("name")) or f"tool-{rid}"
+            slug = base
+            n = 1
+            while conn.execute("SELECT 1 FROM tools WHERE slug=?", (slug,)).fetchone():
+                n += 1
+                slug = f"{base}-{n}"
+            tool = _insert_tool(conn, {**payload, "slug": slug}, user_id, "pending")
+            tool_id = tool["id"]
+            conn.execute("UPDATE tool_requests SET tool_id=? WHERE id=?", (tool_id, rid))
+            title = tool["name"]
+        else:
+            title = _tool_in(conn, tool_id)["name"]
+        for name, content in files or []:
+            conn.execute(
+                "INSERT INTO tool_files(request_id,tool_id,name,size,sha256,content) VALUES(?,?,?,?,?,?)",
+                (rid, tool_id, name, len(content), hashlib.sha256(content).hexdigest(), content))
         notify(user_id, "tool_request", "submitted", ref_type="tool_request", ref_id=rid,
-               body=f"对「{payload.get('name') or '工具'}」的维护申请已提交，等待审核。",
-               payload={"tool_id": tool_id, "tool_name": payload.get("name") or ""})
+               body=f"「{title}」已进入待审核队列。",
+               payload={"tool_id": tool_id, "tool_name": title}, conn=conn)
 
     # 通知管理员有待审项。这一步失败不影响提交（提交本身已经成功），
     # 所以单独发、不放进上面的事务。
@@ -447,7 +470,7 @@ def submit_request(kind: str, user_id: int, payload: dict, tool_id: int = 0,
 
         _na("tool_request", "submitted", ref_type="tool_request", ref_id=rid,
             title="有新的工具申请待审核",
-            body=f"用户提交了「{payload.get('name') or '未命名工具'}」，请到工具开放平台的管理台处理。",
+            body=f"用户提交了「{title}」，请到工具开放平台的管理台处理。",
             payload={"tool_id": (tool or {}).get("id") or tool_id})
     except Exception:      # noqa: BLE001
         pass
@@ -482,6 +505,14 @@ def list_requests(status: str | None = None, user_id: int | None = None) -> list
     sql += " ORDER BY r.id DESC"
     with accounts._conn() as conn:  # noqa: SLF001
         rows = conn.execute(sql, tuple(args)).fetchall()
+        files = {}
+        if rows:
+            for file in conn.execute(
+                "SELECT f.request_id, f.id, f.name, f.size, f.sha256 FROM tool_files f "
+                "JOIN tool_requests r ON r.id=f.request_id "
+                "WHERE (? IS NULL OR r.user_id=?) AND (? IS NULL OR r.status=?) ORDER BY f.id",
+                (user_id, user_id, status or None, status or None)):
+                files.setdefault(file["request_id"], []).append(dict(file))
     out = []
     for r in rows:
         d = dict(r)
@@ -489,58 +520,85 @@ def list_requests(status: str | None = None, user_id: int | None = None) -> list
             d["payload"] = json.loads(d.pop("payload_json") or "{}")
         except ValueError:
             d["payload"] = {}
+        d["files"] = files.get(d["id"], [])
         out.append(d)
     return out
+
+
+def release_files(tool_id: int) -> list[dict]:
+    with accounts._conn() as conn:
+        return [dict(row) for row in conn.execute(
+            "SELECT f.id, f.name, f.size, f.sha256 FROM tool_files f "
+            "JOIN tool_releases v ON v.tool_id=f.tool_id AND v.request_id=f.request_id "
+            "WHERE f.tool_id=? ORDER BY f.id", (tool_id,))]
+
+
+def download_file(file_id: int, user: dict) -> tuple[str, bytes] | None:
+    """提交人及管理员可取原件，其他人只可取有权查看的已发布版本。"""
+    with accounts._conn() as conn:
+        conn.execute("BEGIN")
+        row = conn.execute(
+            "SELECT f.name, r.user_id, f.tool_id, v.request_id AS active_request "
+            "FROM tool_files f JOIN tool_requests r ON r.id=f.request_id "
+            "LEFT JOIN tool_releases v ON v.tool_id=f.tool_id AND v.request_id=f.request_id "
+            "WHERE f.id=?", (file_id,)).fetchone()
+        if not row:
+            return None
+        if user.get("role") != "admin" and user.get("id") != row["user_id"]:
+            tool = _tool_in(conn, row["tool_id"])
+            if not row["active_request"] or tool["status"] != "published" or not can_read(tool, user):
+                return None
+        data = conn.execute("SELECT content FROM tool_files WHERE id=?", (file_id,)).fetchone()
+        return row["name"], data["content"]
 
 
 def review_request(req_id: int, decision: str, reviewer_id: int, note: str = "") -> dict:
     """审核申请。通过 new → 工具发布；通过 maintenance → 把改动合并进工具。"""
     if decision not in ("approved", "rejected"):
         raise ValueError("decision 只能是 approved / rejected")
-    now = time.time()
-    with accounts._conn() as conn:  # noqa: SLF001
-        r = conn.execute("SELECT * FROM tool_requests WHERE id=?", (req_id,)).fetchone()
-        if not r:
-            raise ValueError("申请不存在")
-        if r["status"] != "pending":
-            raise ValueError("该申请已处理")
-        req = dict(r)
+    with accounts._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        return _review(conn, req_id, decision, reviewer_id, note)
 
+
+def _review(conn: sqlite3.Connection, req_id: int, decision: str, reviewer_id: int, note: str) -> dict:
+    from .notify import notify
+
+    req = conn.execute("SELECT * FROM tool_requests WHERE id=?", (req_id,)).fetchone()
+    if not req:
+        raise ValueError("申请不存在")
+    if req["status"] != "pending":
+        raise ValueError("该申请已处理")
     try:
         payload = json.loads(req["payload_json"] or "{}")
     except ValueError:
         payload = {}
-
-    # **先做业务动作，再改申请状态**。
-    # 之前的顺序反了（先 commit 状态、后 approve 工具）：一旦 approve 抛错，
-    # 申请已经是"已通过"，工具却没发布——用户会永远等一个不存在的工具，
-    # 而管理员重试会被告知"该申请已处理"。这类半完成状态人工排查极难。
+    tool_id = req["tool_id"]
+    now = time.time()
     tool = None
     if decision == "approved":
-        if req["kind"] == "new" and req["tool_id"]:
-            tool = approve(int(req["tool_id"]), reviewer_id, note or "申请通过")
-        elif req["kind"] == "new":
-            tool = create_tool(payload, int(req["user_id"]), status="published")
-        elif req["tool_id"]:
-            tool = update_tool(int(req["tool_id"]), payload)
-    elif req["kind"] == "new" and req["tool_id"]:
-        reject(int(req["tool_id"]), reviewer_id, note or "申请未通过")
-
-    with accounts._conn() as conn:  # noqa: SLF001
-        conn.execute("UPDATE tool_requests SET status=?, reviewer_id=?, review_note=?,"
-                     " reviewed_at=? WHERE id=?", (decision, reviewer_id, note, now, req_id))
-        # 通知与状态变更**同一个事务**：分开写会出现"审核成功但没通知"，
-        # 用户永远不知道自己被拒，会跑来问。
-        from .notify import notify
-
-        notify(int(req["user_id"]), "tool_request", decision,
-               ref_type="tool_request", ref_id=req_id,
-               body=(note or ("你的申请已通过，工具已发布。"
-                              if decision == "approved" else "你的申请未通过。")),
-               payload={"tool_id": (tool or {}).get("id") or req["tool_id"],
-                        "tool_name": payload.get("name") or ""},
-               conn=conn)
-        conn.commit()
+        if req["kind"] == "maintenance":
+            tool = _update_tool(conn, tool_id, payload)
+        elif tool_id:
+            tool = _publish(conn, tool_id, reviewer_id, note or "申请通过")
+        else:
+            tool = _insert_tool(conn, payload, req["user_id"], "published")
+            tool_id = tool["id"]
+        if conn.execute("SELECT 1 FROM tool_files WHERE request_id=?", (req_id,)).fetchone():
+            conn.execute(
+                "INSERT INTO tool_releases(tool_id,request_id) VALUES(?,?) "
+                "ON CONFLICT(tool_id) DO UPDATE SET request_id=excluded.request_id",
+                (tool_id, req_id))
+    elif req["kind"] == "new" and tool_id:
+        conn.execute(
+            "UPDATE tools SET status='rejected', reviewer_id=?, review_note=?, "
+            "reviewed_at=?, updated_at=? WHERE id=?",
+            (reviewer_id, note or "申请未通过", now, now, tool_id))
+    conn.execute("UPDATE tool_requests SET status=?, reviewer_id=?, review_note=?,"
+                 " reviewed_at=?, tool_id=? WHERE id=?", (decision, reviewer_id, note, now, tool_id, req_id))
+    notify(req["user_id"], "tool_request", decision, ref_type="tool_request", ref_id=req_id,
+           body=note or ("你的申请已通过。" if decision == "approved" else "你的申请已被驳回。"),
+           payload={"tool_id": tool_id, "tool_name": payload.get("name") or ""}, conn=conn)
     return {"ok": True, "request": req_id, "status": decision, "tool": tool}
 
 

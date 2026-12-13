@@ -3,15 +3,17 @@
 权限边界见 ``tool_platform`` 模块头部的表格。这里只做三件事：
 参数校验、身份取自 token、把业务逻辑转给 ``tool_platform``。
 所有写操作（编辑/审核/可见性/删除/分组）都挂 ``admin_guard``——
-**普通用户的写入口只有 ``/tools/requests``（提交申请）一处**。
+普通用户通过 ``/api/open/requests`` 或其 ``/upload`` 子路径提交申请。
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
-from .. import accounts, tool_platform as tp
+from .. import accounts, config, tool_platform as tp
 from ..auth_dep import admin_guard, current_user, optional_user
 
 # 前缀用 /api/open —— 不要用 /api/tools：那个前缀已被「科研工具箱」
@@ -66,6 +68,7 @@ def detail(tool_id: int, user: dict = Depends(optional_user)):
         users = [dict(r) for r in conn.execute(
             "SELECT g.user_id, u.nickname FROM tool_grants g LEFT JOIN users u"
             " ON u.id=g.user_id WHERE g.tool_id=?", (tool_id,)).fetchall()]
+    t["files"] = tp.release_files(tool_id)
     t["visible_groups"] = groups
     t["visible_users"] = users
     return {"ok": True, "tool": t}
@@ -83,6 +86,10 @@ class SubmitReq(BaseModel):
 
 @router.post("/requests")
 def submit(req: SubmitReq, user: dict = Depends(current_user)):
+    return _submit(req, user)
+
+
+def _submit(req: SubmitReq, user: dict, files: list[tuple[str, bytes]] | None = None):
     uid = int(user.get("id") or 0)
     if not uid:
         raise HTTPException(status_code=401, detail="请先登录后再提交")
@@ -94,9 +101,74 @@ def submit(req: SubmitReq, user: dict = Depends(current_user)):
         raise HTTPException(status_code=400, detail="请填写工具名称")
     try:
         return {"ok": True, **tp.submit_request(req.kind, uid, req.payload,
-                                                req.tool_id, req.note)}
+                                                req.tool_id, req.note, files)}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+MAX_FILES = 10
+
+
+@router.get("/upload-limits")
+def upload_limits(user: dict = Depends(current_user)):
+    return {"max_files": MAX_FILES, "max_mb": config.MAX_UPLOAD_MB}
+
+
+@router.post("/requests/upload")
+def submit_files(kind: str = Form(...), files: list[UploadFile] = File(...),
+                 tool_id: int = Form(0), name: str = Form(""), category: str = Form("tool"),
+                 summary: str = Form(""), readme: str | None = Form(None), version: str = Form(""),
+                 user: dict = Depends(current_user)):
+    if category not in tp.KINDS or kind not in ("new", "maintenance"):
+        raise HTTPException(400, "请选择有效的申请类型和工具类别")
+    if not files or len(files) > MAX_FILES:
+        raise HTTPException(400, f"请选择 1 至 {MAX_FILES} 个文件")
+    payload = {}
+    if summary.strip():
+        payload["summary"] = summary.strip()
+    if readme is not None:
+        payload["readme"] = readme.strip()
+    if version.strip():
+        payload["version"] = version.strip()
+    if kind == "new":
+        payload.update(name=name.strip(), kind=category)
+    req = SubmitReq(kind=kind, tool_id=tool_id, payload=payload)
+    remaining = config.MAX_UPLOAD_MB * 1024 * 1024
+    attachments = []
+    seen = set()
+    for upload in files:
+        filename = (upload.filename or "").strip()
+        if (not filename or filename in (".", "..") or len(filename) > 240
+                or any(ord(ch) < 32 or ch in "/\\:" for ch in filename)):
+            raise HTTPException(400, "请检查文件名，文件名中不能包含路径")
+        if filename.casefold() in seen:
+            raise HTTPException(400, f"存在同名文件：{filename}")
+        seen.add(filename.casefold())
+        if upload.size is not None and upload.size > remaining:
+            raise HTTPException(413, f"附件总大小不能超过 {config.MAX_UPLOAD_MB} MB")
+        content = upload.file.read(remaining + 1)
+        if not content:
+            raise HTTPException(400, f"文件为空：{filename}")
+        remaining -= len(content)
+        if remaining < 0:
+            raise HTTPException(413, f"附件总大小不能超过 {config.MAX_UPLOAD_MB} MB")
+        attachments.append((filename, content))
+    return _submit(req, user, attachments)
+
+
+@router.get("/files/{file_id}")
+def download(file_id: int, user: dict = Depends(current_user)):
+    if not user.get("id"):
+        raise HTTPException(401, "请先登录后再下载")
+    result = tp.download_file(file_id, user)
+    if not result:
+        raise HTTPException(404, "文件不存在")
+    name, content = result
+    return Response(content, media_type="application/octet-stream", headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name, safe='')}",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.get("/requests/mine")
