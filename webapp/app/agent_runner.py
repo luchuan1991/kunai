@@ -516,7 +516,11 @@ def _charge(task: dict, compute: int, note: str) -> None:
     uid = int(task.get("user_id") or 0)
     if uid <= 0:            # 匿名本机用户不记账
         return
-    accounts.spend_if_enough(uid, compute, f"任务 {task['id']} · {note}", task["id"])
+    # 先扣会员额度、再扣积分；用户用自己的大模型 Key 时不扣（见 membership.charge）
+    from . import membership, user_llm
+
+    membership.charge(uid, compute, f"任务 {task['id']} · {note}", task["id"],
+                      own_key=user_llm.has_own_key(uid))
 
 
 # ---------------------------------------------------------------------------

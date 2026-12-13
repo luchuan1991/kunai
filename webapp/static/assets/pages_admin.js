@@ -120,7 +120,8 @@ function paintUsers() {
     const low = r.compute < 500 ? ' low' : '';
     return '<div class="adm-tr" data-uid="' + r.id + '">'
       + '<div class="adm-user"><b>' + esc(r.nickname) + '</b>'
-      + (r.role === 'admin' ? ' <span class="adm-badge b">管理员</span>' : '')
+      // 昵称本身就是「管理员」时不再加角色徽标，避免「管理员 管理员」
+      + (r.role === 'admin' && r.nickname !== '管理员' ? ' <span class="adm-badge b">管理员</span>' : '')
       + st
       + '<small>#' + r.id + (r.phone_tail ? ' · …' + esc(r.phone_tail) : '')
       + (r.email ? ' · ' + esc(r.email) : '') + '</small></div>'
@@ -345,6 +346,42 @@ function paintDrawer(d) {
     <div class="adm-grid">${stats.map(([k, v]) =>
       `<div><span>${esc(k)}</span><b>${v}</b></div>`).join('')}</div>
 
+    <section class="adm-member">
+      <h4>会员与积分 <small id="adm-mb-sum">读取中…</small></h4>
+      <div class="adm-form">
+        <select id="adm-card">
+          <option value="month">月卡 · ¥99 · 30 天</option>
+          <option value="quarter">季卡 · ¥269 · 90 天</option>
+          <option value="year">年卡 · ¥899 · 365 天</option>
+        </select>
+        <input id="adm-card-paid" type="number" min="0" step="0.01" placeholder="实收金额（不填按标价）" />
+        <input id="adm-card-note" placeholder="备注，如：微信收款" />
+        <button class="btn primary" id="adm-card-go">开卡 / 续费</button>
+      </div>
+      <div class="adm-form">
+        <input id="adm-pt" type="number" min="1" step="1" placeholder="充值积分（永久有效）" />
+        <input id="adm-pt-paid" type="number" min="0" step="0.01" placeholder="实收金额" />
+        <input id="adm-pt-note" placeholder="备注" />
+        <button class="btn" id="adm-pt-go">充值积分</button>
+      </div>
+      <div class="adm-form">
+        <input id="adm-adj" type="number" step="1" placeholder="调整积分（可为负）" />
+        <input id="adm-adj-why" placeholder="原因（必填）" />
+        <button class="btn ghost" id="adm-adj-go">调整</button>
+      </div>
+      <div class="adm-form">
+        <select id="adm-inv-card">
+          <option value="month">月卡邀请</option>
+          <option value="quarter">季卡邀请</option>
+          <option value="year">年卡邀请</option>
+        </select>
+        <button class="btn ghost" id="adm-inv-go">生成邀请链接</button>
+        <input id="adm-inv-link" readonly placeholder="生成后在这里复制" />
+      </div>
+      <p class="adm-hint">只有平台智能体任务扣费：先扣会员额度（每 30 天一期，过期作废），再扣积分。
+        续费接在当前卡到期日之后。用户用自己的大模型 Key 时不扣。</p>
+    </section>
+
     <section>
       <h4>分配资源</h4>
       <div class="adm-form">
@@ -411,6 +448,61 @@ function paintDrawer(d) {
 
   $('#adm-close').onclick = closeDrawer;
   $('#adm-mask').onclick = closeDrawer;
+
+  // ---- 会员与积分 ----
+  const mbPaint = (b) => {
+    const s = $('#adm-mb-sum');
+    if (!s || !b) return;
+    const until = b.card_until ? new Date(b.card_until * 1000).toLocaleDateString('zh-CN') : '';
+    s.textContent = '会员额度 ' + fmtBig(b.member) + ' · 积分 ' + fmtBig(b.points)
+      + (until ? ' · 卡到期 ' + until + '（剩 ' + b.card_days_left + ' 天）' : ' · 未开卡');
+  };
+  admApi('/api/membership/users/' + u.id).then((r) => mbPaint(r.balance))
+    .catch(() => { const s = $('#adm-mb-sum'); if (s) s.textContent = '读取失败'; });
+  const num = (id) => { const v = $(id).value.trim(); return v === '' ? null : Number(v); };
+  const after = async (r, msg) => { toast(msg); mbPaint(r.result && r.result.balance); await reload(); };
+
+  $('#adm-card-go').onclick = async () => {
+    const card = $('#adm-card').value;
+    const label = $('#adm-card').selectedOptions[0].textContent;
+    if (!confirm(`给 ${u.nickname} 开通 ${label}？\n已有卡时从当前到期日往后续。`)) return;
+    try {
+      const r = await admApi(`/api/membership/users/${u.id}/card`, { method: 'POST',
+        body: JSON.stringify({ card, paid: num('#adm-card-paid'), note: $('#adm-card-note').value.trim() }) });
+      await after(r, '已开通，有效期至 ' + new Date(r.result.until * 1000).toLocaleDateString('zh-CN'));
+    } catch (e) { toast('开卡失败：' + e.message, true); }
+  };
+  $('#adm-pt-go').onclick = async () => {
+    const points = num('#adm-pt');
+    if (!points || points <= 0) { toast('请填写充值积分', true); return; }
+    try {
+      const r = await admApi(`/api/membership/users/${u.id}/recharge`, { method: 'POST',
+        body: JSON.stringify({ points, paid: num('#adm-pt-paid') || 0, note: $('#adm-pt-note').value.trim() }) });
+      await after(r, '已充值 ' + points + ' 积分');
+    } catch (e) { toast('充值失败：' + e.message, true); }
+  };
+  $('#adm-adj-go').onclick = async () => {
+    const delta = num('#adm-adj');
+    const reason = $('#adm-adj-why').value.trim();
+    if (!delta) { toast('请填写调整数额', true); return; }
+    if (!reason) { toast('调整积分必须填写原因', true); return; }
+    try {
+      const r = await admApi(`/api/membership/users/${u.id}/adjust`, { method: 'POST',
+        body: JSON.stringify({ delta, reason }) });
+      await after(r, '积分已调整 ' + (delta > 0 ? '+' : '') + delta);
+    } catch (e) { toast('调整失败：' + e.message, true); }
+  };
+  $('#adm-inv-go').onclick = async () => {
+    try {
+      const r = await admApi('/api/membership/invites', { method: 'POST',
+        body: JSON.stringify({ card: $('#adm-inv-card').value, note: u.nickname }) });
+      const link = location.origin + r.invite.link;
+      const box = $('#adm-inv-link');
+      box.value = link; box.select();
+      try { await navigator.clipboard.writeText(link); toast('邀请链接已复制'); }
+      catch (_) { toast('邀请链接已生成，请手动复制'); }
+    } catch (e) { toast('生成失败：' + e.message, true); }
+  };
 
   // ---- 发放 ----
   $('#adm-grant').onclick = async () => {
@@ -704,14 +796,14 @@ function switchTab(tab) {
   if (tab === 'push') paintPush();
   if (tab === 'audit') loadAudit();
   if (tab === 'invoices') loadInvoices();
+  if (tab === 'tickets' && Pages.ticketsAdminInto) Pages.ticketsAdminInto($('#adm-tickets'));
 }
 
 Pages.admin = function (view) {
   view.innerHTML = `
   <div class="adm">
     <div class="adm-head">
-      <div><h2>管理后台</h2>
-        <p>谁在用、用了多少、钱交了没、该给谁补额度。所有写操作都会留痕。</p></div>
+      <div><p>开账号、开卡充值、处理工单都在这里。所有写操作都会留痕。</p></div>
       <button class="btn sm" id="adm-refresh">刷新</button>
     </div>
 
@@ -719,7 +811,7 @@ Pages.admin = function (view) {
 
     <div class="adm-tabs">
       <button class="adm-tab on" data-tab="users">用户与资源</button>
-      <a class="adm-tab" href="#/tickets-admin" style="text-decoration:none">工单处理</a>
+      <button class="adm-tab" data-tab="tickets">工单处理</button>
       <button class="adm-tab" data-tab="invoices">发票</button>
       <button class="adm-tab" data-tab="orders">收款与退款</button>
       <button class="adm-tab" data-tab="push">推送消息</button>
@@ -728,7 +820,7 @@ Pages.admin = function (view) {
 
     <div class="adm-panel" data-panel="users">
       <div class="adm-toolbar">
-        <input id="adm-q" placeholder="按昵称 / 手机尾号 / 邮箱 / 套餐筛选" value="${esc(AdmState.keyword)}" />
+        <input id="adm-q" placeholder="按昵称、手机尾号或邮箱查找" value="${esc(AdmState.keyword)}" />
         <button class="btn primary sm" id="adm-newuser">＋ 新建账号</button>
         <span class="adm-hint" id="adm-count"></span>
       </div>
@@ -736,6 +828,7 @@ Pages.admin = function (view) {
       <div id="adm-users" class="adm-body"><div class="adm-empty">读取中…</div></div>
     </div>
 
+    <div class="adm-panel" data-panel="tickets" hidden><div id="adm-tickets"></div></div>
     <div class="adm-panel" data-panel="orders" hidden><div id="adm-orders" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="invoices" hidden><div id="adm-invoices" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="push" hidden><div id="adm-push"></div></div>
@@ -756,6 +849,8 @@ Pages.admin = function (view) {
     const c = $('#adm-count');
     if (c) c.textContent = `共 ${AdmState.rows.length} 位用户`;
   });
+  // 从旧地址 #/tickets-admin 跳过来时直接落在工单分区
+  if (AdmState.tab && AdmState.tab !== 'users') switchTab(AdmState.tab);
 };
 
 /* ---------------- 发票（管理侧） ----------------

@@ -20,33 +20,41 @@ from . import llm_config
 DEFAULT_MODEL = "deepseek-flash"
 
 
-def effective() -> dict:
-    """返回 {base_url, model, key, ready}。key 只在进程内使用，不外传。
+def effective(user_id: int = 0) -> dict:
+    """返回 {base_url, model, key, ready, own}。key 只在进程内使用，不外传。
 
     键名与 ``llm_config`` 对齐（provider/base_url/api_key/model），不另造一套。
+    ``user_id`` 有启用的自有 Key 时优先用它（own=True，计费侧据此不扣额度）。
     """
+    if user_id:
+        from . import user_llm
+        own = user_llm.active_config(int(user_id))
+        if own and own.get("protocol", "openai") == "openai":
+            base = (own["base_url"] or "").rstrip("/")
+            return {"base_url": base, "model": own["model"] or DEFAULT_MODEL, "key": own["key"],
+                    "ready": bool(base), "own": True}
     base = (llm_config.effective("base_url") or "").rstrip("/")
     model = llm_config.effective("model") or DEFAULT_MODEL
     key = llm_config.effective("api_key") or ""
     if key == "EMPTY":
         key = ""
     ready = bool(base) and "chat/completions" not in base
-    return {"base_url": base, "model": model, "key": key, "ready": ready}
+    return {"base_url": base, "model": model, "key": key, "ready": ready, "own": False}
 
 
-def status() -> dict:
-    e = effective()
-    return {"ready": e["ready"], "base_url": e["base_url"], "model": e["model"]}
+def status(user_id: int = 0) -> dict:
+    e = effective(user_id)
+    return {"ready": e["ready"], "base_url": e["base_url"], "model": e["model"], "own": e["own"]}
 
 
-def default_model() -> str:
-    return effective()["model"]
+def default_model(user_id: int = 0) -> str:
+    return effective(user_id)["model"]
 
 
 def chat(prompt: str, system: str = "", max_tokens: int = 1200,
-         timeout: int = 90) -> tuple[str, int, int]:
+         timeout: int = 90, user_id: int = 0) -> tuple[str, int, int]:
     """调 OpenAI 兼容端点。返回 (text, tokens_in, tokens_out)。未配置则抛 RuntimeError。"""
-    e = effective()
+    e = effective(user_id)
     if not e["ready"]:
         raise RuntimeError("未配置大模型端点")
     body = {

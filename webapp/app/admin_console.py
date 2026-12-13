@@ -207,6 +207,18 @@ def user_rows(keyword: str = "", limit: int = 200) -> list[dict[str, Any]]:
             hay = f"{row['nickname']} {row.get('phone_tail','')} {row.get('email','')} {row['plan']}".lower()
             if kw not in hay:
                 continue
+        # 头像与会员余额：列表直接显示，不让前端每行再发两个请求
+        try:
+            from . import avatars, membership
+
+            row["avatar"] = avatars.url(int(row["id"]))
+            b = membership.balance(int(row["id"]))
+            row["member"] = b["member"]
+            row["points"] = b["points"]
+            row["card_until"] = b["card_until"]
+            row["card_days_left"] = b["card_days_left"]
+        except Exception:  # noqa: BLE001 附加信息失败不影响主表
+            row.setdefault("avatar", "")
         rows.append(row)
     rows.sort(key=lambda r: (-r["paid_amount"], -r["last_active"]))
     return rows

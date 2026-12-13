@@ -517,6 +517,8 @@ async function renderTickets(view) {
     <div id="tk-drawer"></div>`);
   $('#tk-new').onclick = openNewTicket;
   await loadTickets();
+  // 从账号中心「提交工单」快捷入口进来（#/my/tickets?new=1）时直接打开新建表单
+  if (/[?&]new=1\b/.test(location.hash)) openNewTicket();
 }
 
 /* ---------------- 发票 ----------------

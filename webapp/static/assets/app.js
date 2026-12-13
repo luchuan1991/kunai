@@ -69,7 +69,23 @@ function markNav(key) {
   }
 }
 
+/* 路由外壳：先渲染页面，再按流程骨架（workflow.js）补流程条与统一面包屑。
+ * 放在外层而不是每个分支里写，是因为分支有 80 多个、各自 return，逐个补必漏。 */
 async function route() {
+  await routeInner();
+  if (!window.KWF) return;
+  const head = parseHash().seg[0] || '';
+  KWF.mountBar(head);
+  const loc = KWF.locate(head);
+  if (loc && loc.stage.flow) {
+    const t = ($('#title') && $('#title').textContent || '').trim();
+    $('#crumb').innerHTML = KWF.crumb(head, t && t !== loc.item.name ? esc(t) : '');
+  }
+  // 工作台自己有标题栏，外壳标题与之重复：给 body 打标记，由 CSS 收起外壳顶栏的大标题
+  document.body.classList.toggle('on-studio', head === '' || head === 'studio' || head === 'account');
+}
+
+async function routeInner() {
   if (!App.catalog && App.ready) await App.ready;   // 首次加载可能还在等目录
   const { seg, query } = parseHash();
   /* Figure 工作台那套矢量素材按需加载：首屏不再背一兆的示意图库 */
@@ -87,7 +103,12 @@ async function route() {
   // 管理后台：用户资产 / 资源分配 / 收款退款 / 群发。后端 admin_guard 兜底权限，
   // 前端只控制入口可见性——藏链接不是权限控制，但把「点了才 403」换成「本来就不显示」
   // 对普通用户更友好。
-  if (head === 'admin') { markNav('admin'); Pages.admin(view); return; }
+  if (head === 'admin') {
+    markNav('admin');
+    setTitle('管理后台', '<a href="#/">科研工作台</a> / 管理后台', null);
+    Pages.admin(view);
+    return;
+  }
   // 管理台 · 工单：单独一页而不是塞进 admin 的 tab 里——工单是左右分栏的
   // 阅读型界面，挤在 tab 内容区只有 900px 宽，对话栏会被压成一条缝。
   if (head === 'tickets-admin') { markNav('admin'); Pages.ticketsAdmin(view); return; }
@@ -96,7 +117,7 @@ async function route() {
   // （见下面 "账户 / 实验室" 分支），复用会让老书签打开错误的页面。
   if (head === 'my') {
     markNav(null);
-    setTitle('账号中心', '<a href="#/my">账号中心</a>', null);
+    setTitle('账号与工单', '<a href="#/my">账号与工单</a>', null);
     Pages.account(view, seg[1] || null);
     return;
   }
@@ -198,43 +219,8 @@ async function route() {
     Pages.market(view);
     return;
   }
-  // 实验室：#/lab —— 平台自带的科研工具箱（只读）。
-  // 之前它只是工作台里的一个抽屉，用户根本找不到；现在侧栏有入口。
-  if (head === 'lab') {
-    markNav('lab');
-    setTitle('实验室', '<a href="#/">首页</a> / 实验室', null);
-    // 直接调 Pages.lab（内部自己取 #view、自己兜底）。
-    // 这里不再先写「正在载入…」再延时替换：那样多一次 DOM 改写，
-    // 且首屏直接打开 #/lab 时定时器回调与 route 的时序会打架，
-    // 实测出现过「函数在、视图却停在载入中」。脚本没就位时再等。
-    if (window.Pages && typeof Pages.lab === 'function') {
-      Pages.lab(view);
-      return;
-    }
-    // 脚本还没注册：轮询等到它出现再画。
-    // 这里的写法有个坑：Pages.lab 在 pages_lab.js 末尾才赋值，而该文件是在
-    // app.js 之前同步加载的——正常情况进到这里时它早就有了。真正会落进来的场景是
-    // 缓存里只有旧版脚本（旧版没有 Pages.lab），此时轮询必然超时。
-    // 所以超时文案要指向"版本不一致"，而不是含糊地说"加载失败"。
-    view.innerHTML = '<div class="empty">实验室正在载入…</div>';
-    let tries = 0;
-    const tick = setInterval(() => {
-      tries += 1;
-      const fn = window.Pages && window.Pages.lab;
-      if (typeof fn === 'function') {
-        clearInterval(tick);
-        const v = document.getElementById('view');
-        try { fn(v); } catch (e) { routeFail(e); }
-      } else if (tries > 40) {
-        clearInterval(tick);
-        const v = document.getElementById('view');
-        if (v) v.innerHTML = '<div class="empty" style="padding:28px;line-height:1.9">'
-          + '实验室脚本没有生效（浏览器拿到的是旧版 assets/pages_lab.js，'
-          + '或该文件 404）。<br>按 <b>Ctrl+F5</b> 强制刷新一次即可。</div>';
-      }
-    }, 150);
-    return;
-  }
+  // 实验室已并入技能市场：#/lab 旧书签落到市场的「软件与工具」分区，不 404。
+  if (head === 'lab') { location.replace('#/market?sec=tool'); return; }
   // 论文推荐与推送：#/feed
   if (head === 'feed') {
     markNav('feed');
@@ -327,39 +313,40 @@ async function route() {
 }
 
 function mountQuickEntry() {
-  // 顶栏固定一个「临床统计」入口：用户不一定注意到左侧「研究入口」里的小字
-  const host = $('#top-actions');
-  if (!host || $('#quick-stats')) return;
-  const a = document.createElement('a');
-  a.id = 'quick-stats';
-  a.className = 'chip ok';
-  a.href = '#/stats';
-  // 数量按目录实时算：写死 84 之后，新入口加进来了标签还是 84，用户会以为少了方法
+  // 顶栏原来固定一个「临床统计 · N 法」chip，与侧栏、工作台快捷入口重复三处。
+  // 现在只回填侧栏计数（按目录实时算，不写死），顶栏不再放入口。
   const n = ((App.catalog && App.catalog.caps) || []).filter((c) => c.line === 'stats').length;
-  a.textContent = '临床统计 · ' + (n || 84) + ' 法';
-  a.style.textDecoration = 'none';
-  host.insertBefore(a, host.firstChild);
   const nav = document.querySelector('a.nav-item[href="#/stats"] .cnt');
   if (nav && n) nav.textContent = n + ' 法';
 }
 
 function paintEnv() {
   const e = App.env || {};
-  $('#env-device').textContent = e.device || 'unknown';
-  $('#env-torch').textContent = e.torch || '未装';
+  // 设备名翻成人话；后端已保证探测失败时回 cpu，这里再兜一层，界面上永远不出现 unknown
+  const DEV = { cpu: 'CPU', cuda: 'GPU（CUDA）', npu: 'NPU（昇腾）' };
+  const dev = DEV[e.device] || (e.python ? 'CPU' : '检测中');
+  $('#env-device').textContent = dev;
+  $('#env-torch').textContent = e.torch || '未安装';
   const py = (e.python || '').split(/[\\/]/).pop();
   $('#env-py').textContent = py || '—';
   $('#env-py').title = e.python || '';
   // 折叠状态下的摘要：只写最关键的一项（设备），其余点开看
   const sum = $('#env-dev-sum');
-  if (sum) sum.textContent = (e.device || 'unknown') + (e.torch ? ' · torch ' + e.torch : '');
+  if (sum) {
+    sum.textContent = dev + (e.torch ? ' · torch ' + e.torch : (e.python ? ' · 未装 torch' : ''));
+    sum.title = e.device_note || '';
+  }
+  // 连接状态缩成「点 + 短词」，详情放悬停提示：长文本曾把顶栏撑满（torch 报错堆栈事件）
   const chip = $('#conn');
   if (e.python) {
-    chip.className = 'chip ok';
-    chip.textContent = '已连接 · ' + (e.device || '?') + ' · ' + (e.torch || '无 torch');
+    chip.className = 'chip ok conn-dot';
+    chip.textContent = '已连接';
+    chip.title = '设备 ' + (e.device || '?') + ' · torch ' + (e.torch || '未安装')
+      + '\n解释器 ' + (e.python || '');
   } else {
-    chip.className = 'chip err';
+    chip.className = 'chip err conn-dot';
     chip.textContent = '后端未连接';
+    chip.title = '后端接口 /api/caps/env 无响应';
   }
 }
 
@@ -406,12 +393,22 @@ async function loadNavUser() {
   catch (e) { me = null; }
   if (me && me.logged_in && me.user) {
     const u = me.user;
-    name.textContent = u.nickname + (u.role === 'admin' ? ' · 管理员' : '');
+    // 昵称本身可能就叫「管理员」，再拼「· 管理员」会出现两次；角色只在副标题里写一次
+    name.textContent = u.nickname || ('用户' + (u.phone_tail || ''));
     const adm = document.getElementById('nav-admin');
     if (adm) adm.hidden = (u.role !== 'admin');
-    sub.textContent = '算力 ' + (u.compute || 0).toLocaleString('zh-CN')
-      + ' · ' + ((me.plan && me.plan.name) || 'Free');
-    av.textContent = (u.nickname || '?').slice(0, 1).toUpperCase();
+    const role = u.role === 'admin' ? '管理员' : '';
+    sub.textContent = (role && role !== u.nickname ? role + ' · ' : '')
+      + '积分 ' + (u.compute || 0).toLocaleString('zh-CN');
+    // 会员额度另取：/api/membership/me 只在已登录时有数据，失败时保留积分显示
+    fetch('/api/membership/me', { credentials: 'same-origin' }).then((r) => r.json()).then((m) => {
+      const b = m && m.balance;
+      if (!b) return;
+      const card = b.card_days_left > 0 ? '会员剩 ' + b.card_days_left + ' 天' : '';
+      sub.textContent = (role && role !== u.nickname ? role + ' · ' : '')
+        + (card ? card + ' · ' : '') + '额度 ' + (b.total || 0).toLocaleString('zh-CN');
+    }).catch(() => { /* 保持积分显示 */ });
+    paintNavAvatar(av, u.avatar || me.avatar, u.nickname);
     // 已登录：点头像弹「账户与设置」面板，而不是跳到 #/account。
     // #/account 那条路由虽然也能开弹窗，但它会先渲染整个工作台再叠弹窗，
     // 视觉上闪一下；而且用户只是想改个模型/看算力，不该被带走一个页面。
@@ -433,7 +430,27 @@ async function loadNavUser() {
   }
 }
 
+/* 侧栏头像：有图用图，图挂了或还没有图时退回昵称首字。账户面板换头像后会再调一次。 */
+function paintNavAvatar(av, avatar, nickname) {
+  if (!av) return;
+  const letter = (nickname || '?').slice(0, 1).toUpperCase();
+  // 后端 /api/account/me 给的是字符串 URL，/api/avatar/* 给的是 {url}；两种都认
+  const src = typeof avatar === 'string' ? avatar : (avatar && avatar.url);
+  if (!src) { av.textContent = letter; av.classList.remove('has-img'); return; }
+  av.textContent = '';
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = '';
+  img.onerror = () => { av.textContent = letter; av.classList.remove('has-img'); };
+  av.appendChild(img);
+  av.classList.add('has-img');
+}
+window.paintNavAvatar = paintNavAvatar;
+
 async function boot() {
+  // 侧栏必须最先生成：下面的市场计数（#nav-mk-cnt）、管理员入口（#nav-admin）、
+  // 图库计数（#nav-fig-count）都往侧栏节点里写值，节点不在就静默丢失。
+  if (window.KWF) KWF.paintNav();
   wireModal();
   // 顶栏通知铃铛已按需求隐藏：不再挂载，也不再每 60 秒轮询 /api/notify/count。
   // 通知功能（后端 /api/notify* 与 notify_bell.js）保持完好，需要恢复时取消下面两行注释即可。

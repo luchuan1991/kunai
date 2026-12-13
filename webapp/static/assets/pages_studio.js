@@ -78,6 +78,11 @@ function sPaintShell(view) {
   view.innerHTML = ''
     + '<div class="studio">'
     + '  <aside class="st-side" id="st-side">'
+    // 任务列表可折叠：全局侧栏 238px + 任务栏 250px 时主区只剩一半，撰写区被挤窄
+    + '    <button class="st-side-tg" id="st-side-tg" type="button" aria-label="折叠任务列表"'
+    + ' aria-expanded="true" title="折叠 / 展开任务列表">'
+    + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
+    + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>'
     + '    <button class="btn primary block" id="st-new">＋ 新任务</button>'
     + '    <div class="st-search"><input id="st-q-task" placeholder="搜索任务" ></div>'
     + '    <div class="st-title">最近任务</div>'
@@ -92,7 +97,7 @@ function sPaintShell(view) {
     + '        <span class="chip" id="st-state">—</span>'
     + '      </div>'
     + '      <div class="row" style="gap:6px">'
-    + '        <button class="btn sm ghost" id="st-lab">实验室</button>'
+    + '        <button class="btn sm ghost" id="st-lab" title="技能、软件、数据库与模型（技能市场）">工具箱</button>'
     + '        <button class="btn sm ghost" id="st-acct">账户</button>'
     + '      </div>'
     + '    </header>'
@@ -107,6 +112,20 @@ function sPaintShell(view) {
   $('#st-lab').onclick = () => sOpenLab();
   $('#st-acct').onclick = () => sOpenAccount();
   $('#st-q-task').oninput = (e) => sPaintTaskList(e.target.value.trim());
+  const tg = $('#st-side-tg');
+  const applySide = (c) => {
+    const side = $('#st-side');
+    if (!side || !tg) return;
+    side.classList.toggle('collapsed', c);
+    tg.setAttribute('aria-expanded', String(!c));
+    tg.setAttribute('aria-label', c ? '展开任务列表' : '折叠任务列表');
+    tg.style.transform = c ? 'rotate(180deg)' : '';
+    try { localStorage.setItem('kunai.st.side', c ? '1' : '0'); } catch (e) { /* 隐私模式 */ }
+  };
+  let c0 = false;
+  try { c0 = localStorage.getItem('kunai.st.side') === '1'; } catch (e) { /* 忽略 */ }
+  applySide(c0);
+  if (tg) tg.onclick = () => applySide(!$('#st-side').classList.contains('collapsed'));
   sDrawer(false);
 }
 
@@ -221,14 +240,17 @@ function sResetCompose() {
     + '<div class="st-compose">'
     + '  <div class="st-hero">'
     + '    <h2>交一个研究问题，kunai 替你跑完全流程</h2>'
-    + '    <p class="sub">查文献 · 读数据 · 写代码 · 画图 · 编译 LaTeX。'
-    + '每一步都留命令与产物，可重放审计。</p>'
+    + '    <p class="sub">它会按下面五个阶段依次推进，每一步都留命令与产物，可重放审计。'
+    + '也可以点任一阶段，自己动手做。</p>'
     + '  </div>'
+    + (window.KWF ? KWF.hero() : '')
     // 任务 / 对话两种模式。合并后不能丢掉"直接问一句"的能力——
     // 但长流程任务与单轮问答的产出形态不同，硬塞进一个输入框会让用户困惑。
     + '  <div class="st-mode" id="st-mode">'
-    + '    <button class="st-mode-b on" data-m="task">🧪 跑任务<span>多步骤，出产物</span></button>'
-    + '    <button class="st-mode-b" data-m="chat">💬 问一句<span>直接对话，不建任务</span></button>'
+    + '    <button class="st-mode-b on" data-m="task" data-tone="ink">'
+    + (window.KWF ? KWF.icon('run', 22) : '') + '跑任务<span>多步骤，出产物</span></button>'
+    + '    <button class="st-mode-b" data-m="chat" data-tone="ink">'
+    + (window.KWF ? KWF.icon('chat', 22) : '') + '问一句<span>直接对话，不建任务</span></button>'
     + '  </div>'
     + '  <div id="st-chat-pane" hidden></div>'
     // 快捷入口：直接跳到对应工作台，而不是把一句话填进输入框。
@@ -237,12 +259,21 @@ function sResetCompose() {
     // 改成入口后，点「影像组学」就进影像组学工作台，那里有现成的参数表单和示例数据。
     + '  <div class="st-quick">'
     + '    <span class="st-quick-lb">常用工作台</span>'
-    + [['影像组学', 'radiomics', '11 项'],
-      ['临床统计', 'stats', '106 法'],
-      ['机器学习', 'ml', '11 项'],
-      ['因果推断', 'causal', '12 项']]
-      .map(([txt, key, cnt]) => '<a class="st-chip st-chip-link" href="#/line/'
-        + key + '">' + sEsc(txt) + '<i>' + cnt + '</i>↗</a>').join('')
+    // 计数按能力目录实时算，不再写死「106 法 / 11 项」
+    + [['影像组学', 'radiomics', 'figures'],
+      ['临床统计', 'stats', 'stats'],
+      ['机器学习', 'ml', 'tools'],
+      ['因果推断', 'causal', 'planner']]
+      .map(([txt, key, ico]) => {
+        const lines = (App.catalog && App.catalog.lines) || [];
+        const l = lines.find((x) => x.key === key);
+        const n = key === 'stats'
+          ? ((App.catalog && App.catalog.caps) || []).filter((c) => c.line === 'stats').length
+          : (l ? l.count : 0);
+        return '<a class="st-chip st-chip-link" data-tone="meth" href="#/line/' + key + '">'
+          + (window.KWF ? KWF.icon(ico, 16) : '') + sEsc(txt)
+          + (n ? '<i>' + n + (key === 'stats' ? ' 法' : ' 项') + '</i>' : '') + '</a>';
+      }).join('')
     + '  </div>'
     + '  <div class="st-composer">'
     + '    <textarea id="st-prompt" rows="4" placeholder="例如：调研 SGLT2 抑制剂延缓糖尿病肾病进展的文献，'
@@ -280,7 +311,9 @@ function sResetCompose() {
       }
     };
   });
-  body.querySelectorAll('.st-chip').forEach((b) => {
+  // 快捷入口已是导航链接（href 到对应工作台），不再往输入框填示例：
+  // 旧的 onclick 会把 undefined 写进 textarea，这里只给仍带 data-q 的示例 chip 绑定。
+  body.querySelectorAll('.st-chip[data-q]').forEach((b) => {
     b.onclick = () => {
       const ta = $('#st-prompt');
       ta.value = b.dataset.q;
@@ -305,7 +338,7 @@ function sResetCompose() {
       + '<span class="st-m-sep">·</span>'
       + '<span class="st-m-k">沙箱</span> ' + sEsc((env.sandbox && env.sandbox.kind) || 'local')
       + '<button class="st-m-cfg" id="st-model-cfg" title="配置模型（可接入自有 / 本地模型）">'
-      + '⚙ 配置</button>';
+      + (window.KWF ? KWF.icon('gear', 13) : '') + '配置</button>';
     const b = $('#st-model-cfg');
     if (b) {
       b.onclick = () => {
@@ -662,6 +695,24 @@ async function sShowStep(seq) {
 const ART_ICON = { figure: 'figures', code: 'misc', data: 'data', tex: 'paper', pdf: 'paper',
   report: 'review', log: 'jobs', search: 'library' };
 
+/* 产物的「下一步」：把产物接到流程里的下一个阶段，而不是停在下载按钮。
+ * 只给有明确去处的类型：数据 → 临床统计，图 → 科研作图 / 投稿体检，文稿 → 研究方案。 */
+const ART_NEXT = {
+  data: [['stats', '拿去做统计', '#/stats', 'meth'], ['figures', '拿去作图', '#/figures', 'eosin']],
+  figure: [['figures', '换模板重画', '#/figures', 'eosin'], ['figlab', '投稿前体检', '#/figspec', 'eosin']],
+  tex: [['projects', '归入研究方案', '#/projects', 'hema']],
+  pdf: [['projects', '归入研究方案', '#/projects', 'hema']],
+  report: [['jobs', '查看运行记录', '#/jobs', 'curc']],
+};
+
+function sArtHandoff(a) {
+  const nx = ART_NEXT[a.kind];
+  if (!nx || !window.KWF) return '';
+  return '<div class="wf-handoff">' + nx.map(([ico, label, href, tone]) =>
+    '<a href="' + href + '" data-tone="' + tone + '">' + KWF.icon(ico, 14) + sEsc(label) + '</a>').join('')
+    + '</div>';
+}
+
 function sPaintArts() {
   const host = $('#st-arts');
   if (!host) return;
@@ -681,11 +732,13 @@ function sPaintArts() {
       + '<div class="st-art-m">' + (a.kind || '') + ' · ' + Math.max(1, Math.round((a.size || 0) / 1024)) + ' KB</div>'
       + '<div class="st-art-a"><a href="' + a.url + '?download=1">下载</a>'
       + '<a href="' + a.url + '" target="_blank" rel="noopener">打开</a></div>'
+      + sArtHandoff(a)
       + '</div></div>';
   }).join('') + '</div>';
   host.querySelectorAll('.st-art').forEach((el) => {
     el.onclick = (e) => {
-      if (e.target.tagName === 'A') return;
+      // 链接里有 SVG 图标，点中图标时 target 是 <path>，要用 closest 判断
+      if (e.target.closest && e.target.closest('a')) return;
       sPreviewArtifact(+el.dataset.id);
     };
   });
@@ -1030,8 +1083,9 @@ async function sReviewSkill(itemId) {
 }
 
 /* ============================ 账户抽屉 ============================ */
-const ACCT_TABS = [['profile', '个人资料'], ['plan', '订阅与用量'], ['invite', '邀请'],
-  ['apply', '计划申请'], ['admin', '管理员']];
+/* 账户面板的分区按用户实际的使用顺序排：先看额度够不够用，再看明细，最后才是资料与安全。
+ * 「计划申请」已下线（后端 /apply 返回 410）；管理员操作统一去「管理后台」页，这里不再重复一套。 */
+const ACCT_TABS = [['plan', '额度与会员'], ['invite', '邀请'], ['profile', '资料与安全']];
 
 async function sOpenAccount() {
   let d = document.getElementById('st-acct-drawer');
@@ -1070,15 +1124,15 @@ async function sPaintAccount() {
   // 顶部快捷入口：头像点开不只是"看资料"，高频的是改模型和提工单。
   // 这几项原来散在侧栏各处，从头像进来的人找不到。
   const quick = [
-    ['⚙', '模型接入', 'acct-model', '接自有 / 本地模型'],
-    ['◨', '账号与工单', '#/my/tickets', '提交问题、开发票'],
-    ['◫', '账户中心', '#/my', '个人资料、邀请、发票'],
+    ['gear', '模型接入', 'acct-model', '接自有 / 本地模型'],
+    ['chat', '账号与工单', '#/my/tickets', '提交问题、开发票'],
+    ['account', '账户中心', '#/my', '个人资料、邀请、发票'],
   ];
   host.innerHTML = ''
     + '<div class="st-acct-quick">'
     + quick.map(([ico, name, act, desc]) => ''
-      + '<button class="st-acct-q" data-act="' + act + '">'
-      + '  <span class="st-acct-q-ico">' + ico + '</span>'
+      + '<button class="st-acct-q" data-act="' + act + '" data-tone="ink">'
+      + '  <span class="st-acct-q-ico">' + (window.KWF ? KWF.icon(ico, 18) : '') + '</span>'
       + '  <b>' + name + '</b><small>' + desc + '</small>'
       + '</button>').join('')
     + '</div>'

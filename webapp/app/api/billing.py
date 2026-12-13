@@ -41,9 +41,13 @@ class OrderReq(BaseModel):
 
 @router.post("/orders")
 def create_order(req: OrderReq, user: dict = Depends(current_user)):
+    """下单。用户不能自助充值：只有管理员能调（开卡/充值走 /api/admin/membership）。"""
     uid = int(user.get("id") or 0)
     if not uid:
-        raise HTTPException(status_code=401, detail="请先登录后订阅")
+        raise HTTPException(status_code=401, detail="请先登录")
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403,
+                            detail="本站不支持自助充值，请联系管理员开通（微信 tcmenglish）")
     try:
         o = billing.create_order(uid, req.plan, req.cycle, req.channel)
     except ValueError as exc:

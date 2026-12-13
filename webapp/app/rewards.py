@@ -207,7 +207,7 @@ def redeem_invite(code: str, user_id: int) -> dict:
         add_grant(user_id, "model", int(inv["model_quota"]), days=max(1, inv["gpu_days"]),
                   note=f"邀请码 {inv['code']} 附赠大模型额度", ref=f"invite:{inv['code']}")
     accounts.add_compute(int(inv["created_by"]), INVITE_BONUS_INVITER, "grant",
-                         f"邀请奖励（对方完成注册）", f"invite:{inv['code']}")
+                         "邀请奖励（对方完成注册）", f"invite:{inv['code']}")
     accounts.add_compute(user_id, INVITE_BONUS_INVITEE, "grant",
                          "受邀注册奖励", f"invite:{inv['code']}")
     return {"code": inv["code"], "compute": inv["compute"], "gpu_hours": inv["gpu_hours"],
@@ -221,9 +221,13 @@ def redeem_invite(code: str, user_id: int) -> dict:
 def add_grant(user_id: int, kind: str, amount: float, days: int = 30,
               note: str = "", granted_by: int = 0, ref: str = "",
               starts_at: float | None = None) -> dict:
-    """发放。``kind=compute`` 且 ``days=0`` 表示永久；其余一律带到期时间。"""
-    if kind not in ("compute", "gpu", "model"):
-        raise ValueError("kind 只能是 compute / gpu / model")
+    """发放。``kind=compute`` 且 ``days=0`` 表示永久；其余一律带到期时间。
+
+    ``kind=member`` 是会员卡的期次额度（见 membership.py）：只记在 grants，
+    **不进** ``users.compute``，到期作废；``starts_at`` 在未来时，到点才可用。
+    """
+    if kind not in ("compute", "gpu", "model", "member"):
+        raise ValueError("kind 只能是 compute / gpu / model / member")
     if amount <= 0:
         raise ValueError("发放数量必须大于 0")
     now = starts_at or time.time()
@@ -255,6 +259,7 @@ def list_grants(user_id: int, include_expired: bool = False) -> list[dict]:
         d = dict(r)
         d["remaining"] = round(float(d["amount"]) - float(d["used"]), 3)
         d["expired"] = bool(d["expires_at"] and d["expires_at"] < now)
+        d["pending"] = float(d["starts_at"] or 0) > now
         d["days_left"] = (int((d["expires_at"] - now) / 86400) + 1) if d["expires_at"] else None
         out.append(d)
     return out
@@ -262,7 +267,8 @@ def list_grants(user_id: int, include_expired: bool = False) -> list[dict]:
 
 def entitlements(user_id: int) -> dict:
     """当前有效的 GPU 时长与大模型额度（把所有未过期 grant 汇总）。"""
-    grants = list_grants(user_id)
+    # 未到生效时间的期次（会员卡按月预排）不计入当前可用额度
+    grants = [g for g in list_grants(user_id) if not g["pending"]]
     gpu = [g for g in grants if g["kind"] == "gpu" and not g["expired"]]
     model = [g for g in grants if g["kind"] == "model" and not g["expired"]]
     return {
@@ -286,9 +292,9 @@ def consume(user_id: int, kind: str, amount: float, note: str = "") -> float:
     with accounts._conn() as conn:  # noqa: SLF001
         rows = conn.execute(
             "SELECT id, amount, used, expires_at FROM grants WHERE user_id=? AND kind=?"
-            " AND (expires_at=0 OR expires_at>?) ORDER BY"
+            " AND starts_at<=? AND (expires_at=0 OR expires_at>?) ORDER BY"
             " CASE WHEN expires_at=0 THEN 1 ELSE 0 END, expires_at, id",
-            (user_id, kind, time.time())).fetchall()
+            (user_id, kind, time.time(), time.time())).fetchall()
         for r in rows:
             if got >= want:
                 break

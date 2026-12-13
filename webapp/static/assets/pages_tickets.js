@@ -190,33 +190,32 @@ function paintTkDetail(t, user) {
   };
 }
 
-Pages.ticketsAdmin = function (view) {
-  view.innerHTML = `
-  <div class="tkq">
-    <div class="tkq-head">
-      <div><h2>工单</h2><p class="adm-hint">用户提交的问题、建议与账单申诉。回复会自动把工单推进到「处理中」。</p></div>
-      <button class="btn sm" id="tkq-refresh">刷新</button>
-    </div>
-    <div class="tkq-stats" id="tkq-stats"></div>
-    <div class="tkq-toolbar">
+/* 工单处理是管理后台的一个分区，和「用户与资源」共用页头、概况和分区条。
+ * 原来它是独立页面（自带标题和刷新按钮），点过去页头、概况、分区条全没了，格式也对不上。
+ * 现在只往管理后台的分区容器里画内容；旧地址 #/tickets-admin 打开管理后台并切到这一区。 */
+Pages.ticketsAdminInto = function (host) {
+  if (!host) return;
+  host.innerHTML = `
+  <div class="tkq in-admin">
+    <div class="adm-toolbar">
       <input id="tkq-q" placeholder="搜标题或用户昵称" />
-      <select id="tkq-fs">
+      <select id="tkq-fs" class="adm2-select">
         <option value="">全部状态</option>
         <option value="open">待处理</option>
         <option value="in_progress">处理中</option>
         <option value="resolved">已解决</option>
         <option value="closed">已关闭</option>
       </select>
+      <div class="tkq-stats" id="tkq-stats"></div>
     </div>
     <div class="tkq-split">
       <div class="tkq-list" id="tkq-list"><div class="tk-empty">读取中…</div></div>
       <div class="tkq-detail" id="tkq-detail">
-        <div class="tk-empty">从左侧选一条工单</div>
+        <div class="tk-empty">从左侧选一条工单。回复后工单自动进入「处理中」。</div>
       </div>
     </div>
   </div>`;
 
-  $('#tkq-refresh').onclick = () => loadTkList();
   $('#tkq-fs').onchange = (e) => { TkState.filter.status = e.target.value; loadTkList(); };
   let timer = null;
   $('#tkq-q').oninput = (e) => {
@@ -224,4 +223,10 @@ Pages.ticketsAdmin = function (view) {
     timer = setTimeout(() => { TkState.filter.q = e.target.value.trim(); loadTkList(); }, 260);
   };
   loadTkList();
+};
+
+/* 旧入口：#/tickets-admin → 管理后台的「工单处理」分区 */
+Pages.ticketsAdmin = function () {
+  AdmState.tab = 'tickets';
+  location.replace('#/admin');
 };

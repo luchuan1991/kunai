@@ -240,6 +240,9 @@ def me(user: dict = Depends(public_user)):
     """登录态查询：**未登录也必须 200**，否则门户拿不到方案卡（见 auth_dep.public_user）。"""
     logged = bool(user.get("id"))
     plan = accounts.plan_by_code(user.get("plan") or "free") or accounts.PLANS[0]
+    if logged:
+        from .. import avatars
+        user = {**user, "avatar": avatars.url(int(user["id"]))}
     return {"ok": True, "logged_in": logged, "user": user, "plan": plan,
             "plans": accounts.PLANS,
             "ledger": accounts.ledger(user["id"], 20) if logged else [],

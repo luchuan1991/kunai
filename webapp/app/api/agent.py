@@ -21,10 +21,19 @@ from pathlib import Path
 
 from fastapi import APIRouter, Cookie, Depends, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from .. import (accounts, agent_catalog, agent_collab, agent_config, agent_llm,
-                agent_memory, agent_runner, agent_store, compute_source)
+from .. import (
+    accounts,
+    agent_catalog,
+    agent_collab,
+    agent_config,
+    agent_llm,
+    agent_memory,
+    agent_runner,
+    agent_store,
+    compute_source,
+)
 from ..auth_dep import admin_guard, current_user, optional_user
 from ..sandbox import driver_status
 
@@ -217,8 +226,12 @@ def create_task(req: TaskReq, user: dict = Depends(current_user)):
     if req.mode not in ("loop", "graph", "collab"):
         raise HTTPException(status_code=400, detail="mode 只能是 loop / graph / collab")
     uid = int(user.get("id") or 0)
-    if uid and int(user.get("compute") or 0) <= 0:
-        raise HTTPException(status_code=402, detail="算力不足，请选择套餐或申请学术计划")
+    if uid:
+        from .. import membership, user_llm
+
+        # 用自己的大模型 Key 的用户不受额度限制；其余要求会员额度 + 积分 > 0
+        if not user_llm.has_own_key(uid) and membership.balance(uid)["total"] <= 0:
+            raise HTTPException(status_code=402, detail=membership.exhausted_message())
     interactive = (agent_config.INTERACTIVE_DEFAULT if req.interactive is None
                    else bool(req.interactive))
     task = agent_store.create_task(uid, req.prompt.strip(), req.title, req.mode,

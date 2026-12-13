@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -72,9 +73,38 @@ def _probe(python: str, code: str, timeout: int = 25) -> str:
     try:
         out = subprocess.run([python, "-c", code], cwd=str(REPO_ROOT), capture_output=True,
                              text=True, timeout=timeout, encoding="utf-8", errors="replace")
-        return (out.stdout or out.stderr or "").strip()
+        # 非零退出（典型是 ModuleNotFoundError）时 stdout 为空，旧写法会把整段
+        # traceback 当成「版本号」返回，前端顶栏就把堆栈原样显示出来。
+        # 失败时只返回最后一行错误摘要，并带上统一前缀，调用方据此判定为「未装」。
+        if out.returncode != 0:
+            tail = (out.stderr or "").strip().splitlines()
+            return "探测失败：" + (tail[-1] if tail else f"exit {out.returncode}")
+        return (out.stdout or "").strip()
     except Exception as exc:  # 超时/解释器坏了都不该让接口 500
         return f"探测失败：{type(exc).__name__}"
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _normalize_env(info: dict) -> dict:
+    """设备探测失败时不回 unknown。
+
+    探测失败几乎都是解释器里没装 torch：这时平台只能用 CPU 跑，直接报 ``cpu``，
+    另给一句 ``device_note`` 说明原因；``device_raw`` 去掉终端颜色码，便于排查。
+    """
+    out = dict(info)
+    raw = _ANSI.sub("", str(out.get("device_raw") or "")).strip()
+    out["device_raw"] = raw
+    dev = str(out.get("device") or "").strip()
+    if dev not in ("npu", "cuda", "cpu"):
+        dev = raw if raw in ("npu", "cuda", "cpu") else "cpu"
+    out["device"] = dev
+    if not out.get("torch"):
+        out["device_note"] = "未安装 torch，深度学习训练类工具暂不可用"
+    else:
+        out.pop("device_note", None)
+    return out
 
 
 def env_info(refresh: bool = False) -> dict:
@@ -90,7 +120,7 @@ def env_info(refresh: bool = False) -> dict:
         try:
             cached = json.loads(ENV_CACHE_FILE.read_text(encoding="utf-8"))
             if time.time() - cached.get("_ts", 0) < ENV_TTL:
-                _ENV_CACHE = {k: v for k, v in cached.items() if k != "_ts"}
+                _ENV_CACHE = _normalize_env({k: v for k, v in cached.items() if k != "_ts"})
                 return _ENV_CACHE
         except (OSError, json.JSONDecodeError):
             pass
@@ -110,12 +140,13 @@ def env_info(refresh: bool = False) -> dict:
         "python_source": src,
         "torch": torch_ver if torch_ver and "探测失败" not in torch_ver else None,
         "torch_npu": npu_ver if npu_ver and "探测失败" not in npu_ver and "No module" not in npu_ver else None,
-        "device": kind if kind in ("npu", "cuda", "cpu") else "unknown",
+        "device": kind,
         "device_raw": kind,
         "data_dir": data_dir,
         "repo_root": str(REPO_ROOT),
         "jobs_dir": str(JOBS_DIR),
     }
+    info = _normalize_env(info)
     _ENV_CACHE = info
     try:
         ENV_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)

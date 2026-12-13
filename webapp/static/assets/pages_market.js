@@ -584,11 +584,49 @@
     };
   }
 
+  /* ---------------- 分区：技能 + 原实验室的三类工具箱 ----------------
+   * 实验室已并入技能市场。技能可安装；软件与工具、内置数据库、预训练模型是平台预装，只读。
+   * 分区写在 URL 里（#/market?sec=tool），刷新和分享都能回到同一处。 */
+  const SECS = [
+    ['skill', '技能', '可安装的工作方法'],
+    ['tool', '软件与工具', '平台预装的运行时与算法库'],
+    ['database', '内置数据库', '参考数据集与知识库'],
+    ['model', '预训练模型', '基础模型与权重'],
+  ];
+  const SEC_N = {};
+
+  function curSec() {
+    const qs = (location.hash.split('?')[1] || '');
+    const s = new URLSearchParams(qs).get('sec') || 'skill';
+    return SECS.some((x) => x[0] === s) ? s : 'skill';
+  }
+
+  function paintSecs(host, sec) {
+    host.innerHTML = SECS.map(([k, cn, tip]) => '<a class="mk-sec' + (k === sec ? ' on' : '')
+      + '" href="#/market' + (k === 'skill' ? '' : '?sec=' + k) + '" title="' + esc(tip) + '"'
+      + (k === sec ? ' aria-current="page"' : '') + '>' + esc(cn)
+      + (SEC_N[k] != null ? ' <i>' + SEC_N[k] + '</i>' : '') + '</a>').join('');
+  }
+
   /* ---------------- 页面入口 ---------------- */
   Pages.market = function (view) {
     S.q = '';
-    view.innerHTML = '<div class="mk-empty">加载中…</div>';
-    load(view);
+    const sec = curSec();
+    view.innerHTML = '<nav class="mk-secs" id="mk-secs" aria-label="技能市场分区"></nav>'
+      + '<div id="mk-sec-body"><div class="mk-empty">加载中…</div></div>';
+    const bar = view.querySelector('#mk-secs');
+    const body = view.querySelector('#mk-sec-body');
+    paintSecs(bar, sec);
+    if (sec === 'skill') load(body);
+    else if (Pages.labPanel) Pages.labPanel(body, sec);
+    else body.innerHTML = '<div class="mk-empty">工具箱脚本没有加载，按 Ctrl+F5 刷新。</div>';
+    if (Pages.labCounts) {
+      Pages.labCounts().then((n) => {
+        Object.assign(SEC_N, n);
+        if (S.stats && S.stats.market_total != null) SEC_N.skill = S.stats.market_total;
+        if (document.body.contains(bar)) paintSecs(bar, sec);
+      });
+    }
   };
   Pages.market._reload = load;
 

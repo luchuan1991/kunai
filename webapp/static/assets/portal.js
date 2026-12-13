@@ -337,8 +337,67 @@ function initReveal() {
   els.forEach((el) => io.observe(el));
 }
 
+/* ---------------- 会员卡邀请 ----------------
+ * 只有管理员发出的卡种邀请链接（/portal.html?invite=<码>）才显示卡种与价格。
+ * 码无效、没有码、接口失败时 #offer 保持 hidden，门户不出现任何商业内容。
+ * 页面上没有支付按钮：用户联系管理员线下付款，由管理员在后台开卡。 */
+function offerEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function offerNum(n) { return Number(n || 0).toLocaleString('zh-CN'); }
+
+async function loadOffer() {
+  const host = document.getElementById('offer');
+  const code = new URLSearchParams(location.search).get('invite');
+  if (!host || !code) return;
+  let d;
+  try {
+    d = await (await fetch('/api/membership/offer?invite=' + encodeURIComponent(code))).json();
+  } catch (e) { return; }
+  const o = d && d.offer;
+  if (!o || !Array.isArray(o.cards) || !o.cards.length) return;
+  const card = (c) => {
+    const bonus = [];
+    if (c.bonus_member) bonus.push('另送 ' + offerNum(c.bonus_member) + ' 额度');
+    if (c.bonus_gpu) bonus.push('另送 ' + c.bonus_gpu + ' 小时 GPU');
+    return '<article class="offer-card' + (c.code === o.card ? ' is-pick' : '') + '">'
+      + (c.code === o.card ? '<span class="offer-pick">为你推荐</span>' : '')
+      + '<h3>' + offerEsc(c.name) + '</h3>'
+      + '<p class="offer-price"><b>¥' + offerNum(c.price) + '</b><span>' + c.days + ' 天</span></p>'
+      + (c.code !== 'month' ? '<p class="offer-per">约 ¥' + c.per_month + ' / 月</p>' : '<p class="offer-per">&nbsp;</p>')
+      + '<p class="offer-tag">' + offerEsc(c.tagline) + '</p>'
+      + '<ul>'
+      + '<li>每月 ' + offerNum(c.member_per_month) + ' 智能体额度</li>'
+      + '<li>每月 ' + c.gpu_per_month + ' 小时 GPU</li>'
+      + '<li>每月 ' + offerNum(c.model_per_month) + ' 次大模型调用</li>'
+      + '<li>同时运行 ' + c.parallel + ' 个任务</li>'
+      + '<li>单文件 ' + (c.upload_mb >= 1024 ? (c.upload_mb / 1024) + ' GB' : c.upload_mb + ' MB')
+      + '，个人存储 ' + c.disk_gb + ' GB</li>'
+      + bonus.map((b) => '<li class="offer-bonus">' + offerEsc(b) + '</li>').join('')
+      + '</ul></article>';
+  };
+  host.innerHTML = ''
+    + '<div class="wrap">'
+    + '<div class="sec-head"><h2 id="offer-title">开通会员</h2>'
+    + '<p class="sec-lead">每月额度当月有效。额度用完后可以充值积分，积分永久有效。'
+    + '手工作图、做表不消耗额度；绑定自己的大模型 Key 后，智能体任务也不消耗。</p></div>'
+    + '<div class="offer-grid">' + o.cards.map(card).join('') + '</div>'
+    + '<div class="offer-contact">'
+    + '<img src="' + offerEsc(o.qr) + '" width="112" height="112" alt="管理员微信二维码，微信号 '
+    + offerEsc(o.admin_wechat) + '">'
+    + '<div><b>扫码联系管理员开通</b>'
+    + '<p>付款后由管理员为你开通账号和会员，本页不在线收款。</p>'
+    + '<p>微信号 <b class="offer-wx">' + offerEsc(o.admin_wechat) + '</b></p>'
+    + (o.used ? '<p class="offer-used">这个邀请码已使用过，续费同样联系管理员。</p>' : '')
+    + '</div></div></div>';
+  host.hidden = false;
+  if (!location.hash) host.scrollIntoView({ block: 'start' });
+}
+
 /* ---------------- 绑定 ---------------- */
 function bind() {
+  loadOffer();
   $('#btn-login').onclick = () => openModal('login');
   // 首屏「进入工作台」：已登录直接进应用（syncWho 会覆盖这里的默认行为），
   // 未登录弹登录框。注册入口已下线，这里不再引导去注册。

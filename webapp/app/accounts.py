@@ -799,7 +799,13 @@ def list_tickets(user_id: int) -> list[dict]:
 
 
 def plan_by_code(code: str) -> dict | None:
-    return next((p for p in PLANS if p["code"] == code), None)
+    hit = next((p for p in PLANS if p["code"] == code), None)
+    if hit:
+        return hit
+    # 会员卡套餐（月卡/季卡 = member，年卡 = member_y）定义在 membership.py
+    from .membership import MEMBER_PLANS
+
+    return next((p for p in MEMBER_PLANS if p["code"] == code), None)
 
 
 def db_path() -> Path:

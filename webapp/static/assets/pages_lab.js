@@ -30,11 +30,15 @@
     ['model', '预训练模型', '基础模型与权重'],
   ];
 
-  const ICON = {
-    '通用': '🧩', '统计与机器学习': '📈', '数学': '∑', '物理': '⚛',
-    '化学与材料': '⚗', '地球与环境': '🌍', '生命科学': '🧬',
-    '工程': '🔧', '医学与临床研究': '🩺', '社会科学与经济': '📊', '人文学科': '📖',
+  /* 学科图标走 icons.js 的 SVG：emoji 在 Windows 字体里会变成彩色或方框，和侧栏线稿图标混在一起很乱 */
+  const ICON_NAME = {
+    '通用': 'misc', '统计与机器学习': 'stats', '数学': 'misc', '物理': 'spectra',
+    '化学与材料': 'drug', '地球与环境': 'layers', '生命科学': 'omics',
+    '工程': 'tools', '医学与临床研究': 'tcm', '社会科学与经济': 'viz', '人文学科': 'library',
   };
+  const ICON = new Proxy({}, {
+    get: (_, k) => (typeof ic === 'function' ? ic(ICON_NAME[k] || 'dot', 14) : ''),
+  });
 
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -243,27 +247,62 @@
     });
   }
 
-  window.Pages = window.Pages || {};
-  // 注册一个就绪标记：app.js 的路由据此判断"脚本到底跑没跑完"。
-  // 只看 typeof Pages.lab 不够——它在文件末尾才赋值，80 多个 script 顺序执行时
-  // 路由可能正好卡在中间，于是校验失败、页面停在兜底文案上，而实际上函数随后就注册好了。
-  window.__labReady = true;
-  window.Pages.lab = function (view) {
-    // view 参数偶发拿不到（路由在 catalog 就绪前就调用时传进来的是别的节点），
-    // 兜底自己取一次，避免整个页面停在「载入中…」。
-    view = view || document.getElementById('view');
-    if (!view) return;
-    view.innerHTML = shell();
+  function bindSearch() {
     const q = document.getElementById('lab-q');
-    if (q) {
-      // 只监听输入不监听每次按键：383 条在前端过滤足够快，
-      // 不需要为每敲一个字都发请求。回车与失焦时才真正查后端。
-      q.oninput = () => {
-        S.q = q.value.trim();
-      };
-      q.onchange = () => refresh();
-      q.onkeydown = (e) => { if (e.key === 'Enter') refresh(); };
-    }
+    if (!q) return;
+    // 只监听输入不监听每次按键：383 条在前端过滤足够快，
+    // 不需要为每敲一个字都发请求。回车与失焦时才真正查后端。
+    q.oninput = () => { S.q = q.value.trim(); };
+    q.onchange = () => refresh();
+    q.onkeydown = (e) => { if (e.key === 'Enter') refresh(); };
+  }
+
+  // pages.js 用顶层 `const Pages = {}` 声明，它与 window.Pages 是两个对象。
+  // 技能市场（pages_market.js）读的是前者，所以这里挂到同一个对象上；
+  // 两边都挂一份，旧代码里读 window.Pages 的地方也不受影响。
+  // eslint-disable-next-line no-undef
+  const P = (typeof Pages !== 'undefined') ? Pages : (window.Pages = window.Pages || {});
+  window.Pages = window.Pages || P;
+  // 注册一个就绪标记：app.js 的路由据此判断"脚本到底跑没跑完"。
+  window.__labReady = true;
+
+  /* 实验室已并入技能市场：#/lab 只做跳转，旧书签不 404。
+   * 技能市场里「软件与工具 / 内置数据库 / 预训练模型」三个分区由下面的 labPanel 渲染。 */
+  const lab = function () {
+    location.replace('#/market?sec=tool');
+  };
+
+  /** 在技能市场里渲染一个工具箱分区（kind = tool | database | model）。没有自己的 tab 条。 */
+  const labPanel = function (host, kind) {
+    if (!host) return;
+    S.kind = kind;
+    S.discipline = '全部';
+    S.q = '';
+    host.innerHTML = '<div class="lab-page in-market">'
+      + '<div class="lab-head"><div><p class="lab-sub">平台预装、开箱即用，均为只读。'
+      + '智能体任务里可以直接用 @ 调用。</p></div>'
+      + '<div class="lab-search"><input id="lab-q" type="search" placeholder="搜索名称或简介…"></div></div>'
+      + '<div class="lab-main">'
+      + '  <aside class="lab-facets" id="lab-facets"></aside>'
+      + '  <section class="lab-body"><div class="lab-count" id="lab-count"></div>'
+      + '  <div id="lab-items"></div></section>'
+      + '</div></div>';
+    bindSearch();
     refresh();
   };
+
+  /** 三个工具箱分区的条目数，给技能市场的分区角标用。 */
+  const labCounts = async function () {
+    const out = {};
+    await Promise.all(['tool', 'database', 'model'].map(async (k) => {
+      try {
+        const d = await api('/api/agent/catalog?kind=' + k + '&q=');
+        out[k] = (d.items || []).length;
+      } catch (e) { out[k] = null; }
+    }));
+    return out;
+  };
+
+  // 两个对象都挂：技能市场读顶层 Pages，旧代码可能读 window.Pages
+  for (const o of new Set([P, window.Pages])) Object.assign(o, { lab, labPanel, labCounts });
 })();

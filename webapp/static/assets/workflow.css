@@ -1,0 +1,160 @@
+/* 科研流程外观：阶段色、双色图标、流程条、首屏流程图。
+ *
+ * 阶段色取病理染色，五个流程阶段各一色；非流程分组（开始 / 扩展 / 账号）用墨色与石板灰。
+ *   hema  苏木精紫   定题与文献
+ *   prus  普鲁士蓝   数据准备
+ *   meth  甲基绿     统计与建模
+ *   eosin 伊红       作图
+ *   curc  姜黄       产出与归档
+ * 每色给一对：--c 实色（文字、线稿，对白底 ≥ 4.5:1）与 --w 淡色（图标填充、高亮底）。
+ */
+:root {
+  --wf-ink: #17364d;   --wf-ink-w: #e3edf6;
+  --wf-hema: #5a3e9b;  --wf-hema-w: #ece6f7;
+  --wf-prus: #1d5a8a;  --wf-prus-w: #e2eef8;
+  --wf-meth: #0f7a63;  --wf-meth-w: #dcf2ec;
+  --wf-eosin: #b8325f; --wf-eosin-w: #fbe5ec;
+  --wf-curc: #a0620c;  --wf-curc-w: #fbefd9;
+  --wf-slate: #56657a; --wf-slate-w: #eceff4;
+}
+[data-tone="ink"]   { --c: var(--wf-ink);   --w: var(--wf-ink-w); }
+[data-tone="hema"]  { --c: var(--wf-hema);  --w: var(--wf-hema-w); }
+[data-tone="prus"]  { --c: var(--wf-prus);  --w: var(--wf-prus-w); }
+[data-tone="meth"]  { --c: var(--wf-meth);  --w: var(--wf-meth-w); }
+[data-tone="eosin"] { --c: var(--wf-eosin); --w: var(--wf-eosin-w); }
+[data-tone="curc"]  { --c: var(--wf-curc);  --w: var(--wf-curc-w); }
+[data-tone="slate"] { --c: var(--wf-slate); --w: var(--wf-slate-w); }
+
+/* ---------- 双色图标 ---------- */
+.wf-ic { display: block; flex: 0 0 auto; }
+.wf-ic-fill { fill: var(--w, #e8edf5); stroke: none; }
+.wf-ic-line { color: var(--c, currentColor); }
+
+/* ---------- 侧栏 ---------- */
+.sidebar .nav-title { display: flex; align-items: center; gap: 7px;
+  text-transform: none; letter-spacing: .02em; font-size: 11.5px; color: #6b7686; }
+.sidebar .nav-step { display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; border-radius: 50%; font-size: 10.5px; font-weight: 700;
+  color: #fff; background: var(--c); font-variant-numeric: tabular-nums; }
+.sidebar .nav-item .ico { width: 20px; height: 20px; color: inherit; }
+.sidebar .nav-item:hover { background: var(--w); }
+.sidebar .nav-item.active { background: var(--w); color: var(--c);
+  box-shadow: inset 3px 0 0 var(--c); font-weight: 650; }
+.sidebar .nav-item.active .wf-ic-fill { fill: #fff; }
+.sidebar .nav-item.primary { background: var(--wf-ink); color: #fff; font-weight: 650;
+  border: 0; margin-bottom: 4px; }
+.sidebar .nav-item.primary .wf-ic-fill { fill: rgba(255,255,255,.18); }
+.sidebar .nav-item.primary .wf-ic-line { color: #fff; }
+.sidebar .nav-item.primary .tag { color: #cfe0f2; border-color: rgba(255,255,255,.35); }
+.sidebar .nav-item.primary.active { box-shadow: inset 3px 0 0 #7fb4e6; color: #fff; }
+.sidebar .nav-item.primary:hover { background: #21486a; }
+/* ---------- 顶栏 ---------- */
+.conn-dot { display: inline-flex; align-items: center; gap: 6px; cursor: help; }
+.conn-dot::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+/* 工作台自带标题栏：收起外壳的大标题，只留面包屑与操作区，主区多出约 40px */
+body.on-studio .shell .topbar h1 { display: none; }
+body.on-studio .shell .topbar { padding-bottom: 8px; margin-bottom: 8px; }
+
+/* ---------- 流程条 ---------- */
+#wf-bar-host { margin: 0 0 14px; }
+.wf-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 8px 10px; background: #fff; border: 1px solid var(--line, #e6e9f0); border-radius: 12px; }
+.wf-steps { display: flex; align-items: center; gap: 0; list-style: none; margin: 0; padding: 0;
+  flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+.wf-step { display: flex; align-items: center; }
+.wf-step + .wf-step::before { content: ''; width: 22px; height: 2px; margin: 0 4px;
+  background: #dfe4ec; border-radius: 2px; }
+.wf-step.past + .wf-step::before, .wf-step.now::before { background: var(--c); opacity: .55; }
+.wf-step a { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px 5px 5px;
+  border-radius: 999px; color: #5b6676; font-size: 12.8px; text-decoration: none; white-space: nowrap; }
+.wf-step a:hover { background: var(--w); color: var(--c); text-decoration: none; }
+.wf-n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+  border-radius: 50%; font-size: 11.5px; font-weight: 700; border: 1.6px solid var(--c);
+  color: var(--c); background: #fff; font-variant-numeric: tabular-nums; }
+.wf-step.past .wf-n { background: var(--w); }
+.wf-step.now a { background: var(--w); color: var(--c); font-weight: 700; }
+.wf-step.now .wf-n { background: var(--c); color: #fff; }
+.wf-move { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+.wf-prev { font-size: 12.3px; color: #6b7484; padding: 5px 8px; border-radius: 8px; }
+.wf-prev:hover { background: #f1f4f8; text-decoration: none; }
+.wf-next { font-size: 12.6px; font-weight: 650; color: #fff; background: var(--c);
+  padding: 6px 12px; border-radius: 8px; white-space: nowrap; }
+.wf-next:hover { filter: brightness(1.08); text-decoration: none; }
+.wf-crumb-st { color: var(--c); font-weight: 600; }
+
+/* ---------- 工作台首屏流程图 ---------- */
+.wf-hero { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0;
+  position: relative; margin: 4px 0 6px; }
+.wf-hero::before { content: ''; position: absolute; left: 10%; right: 10%; top: 27px; height: 2px;
+  background: linear-gradient(90deg, var(--wf-hema), var(--wf-prus), var(--wf-meth),
+  var(--wf-eosin), var(--wf-curc)); opacity: .35; border-radius: 2px; }
+.wf-hero-s { position: relative; display: grid; justify-items: center; gap: 3px; text-align: center;
+  padding: 0 6px 6px; color: inherit; text-decoration: none; }
+.wf-hero-s:hover { text-decoration: none; }
+.wf-hero-ico { width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center;
+  justify-content: center; background: var(--w); border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent);
+  transition: transform .18s, box-shadow .18s; }
+.wf-hero-ico .wf-ic { width: 28px; height: 28px; }
+.wf-hero-ico .wf-ic-fill { fill: #fff; }
+.wf-hero-s:hover .wf-hero-ico, .wf-hero-s:focus-visible .wf-hero-ico {
+  transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c); }
+.wf-hero-n { position: absolute; top: -4px; left: calc(50% + 18px); width: 18px; height: 18px;
+  border-radius: 50%; background: var(--c); color: #fff; font-size: 10.5px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; }
+.wf-hero-s b { font-size: 13px; color: var(--c); margin-top: 5px; }
+.wf-hero-s small { font-size: 11.2px; color: #7a8494; line-height: 1.45; }
+/* 唯一一处进场动效：五个阶段依次点亮 */
+@keyframes wf-lit { from { opacity: 0; transform: translateY(6px) scale(.96); }
+  to { opacity: 1; transform: none; } }
+.wf-hero-s { animation: wf-lit .42s cubic-bezier(.2,.7,.3,1) both; animation-delay: calc(var(--i) * 90ms); }
+@media (prefers-reduced-motion: reduce) {
+  .wf-hero-s { animation: none; }
+  .wf-hero-ico { transition: none; }
+}
+
+/* ---------- 产物「下一步」 ---------- */
+.wf-handoff { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.wf-handoff a { display: inline-flex; align-items: center; gap: 5px; font-size: 11.6px;
+  padding: 3px 9px; border-radius: 999px; background: var(--w); color: var(--c);
+  text-decoration: none; font-weight: 600; }
+.wf-handoff a:hover { filter: brightness(.97); text-decoration: none; }
+.wf-handoff .wf-ic { width: 14px; height: 14px; }
+.wf-handoff .wf-ic-fill { fill: #fff; }
+
+/* ---------- 概览：五阶段 ---------- */
+.ov-stage[data-tone] { border-top: 3px solid var(--c); }
+.ov-stage[data-tone] .ov-stage-h b { color: var(--c); display: inline-flex; align-items: center; gap: 8px; }
+.ov-stage[data-tone] .ov-verb { background: var(--w); color: var(--c); }
+.ov-stage[data-tone] .ov-card:hover { border-color: var(--c);
+  box-shadow: 0 3px 14px color-mix(in srgb, var(--c) 14%, transparent); }
+.ov-stage[data-tone] .ov-card b .wf-ic { width: 18px; height: 18px; }
+.ov-ico { width: 40px; height: 40px; border-radius: 11px; display: flex; align-items: center;
+  justify-content: center; background: var(--w, #eef2f8); margin-bottom: 4px; }
+.ov-ico .wf-ic-fill { fill: #fff; }
+.ov-stage[data-tone] .ov-card:hover .ov-ico { background: var(--c); }
+.ov-stage[data-tone] .ov-card:hover .ov-ico .wf-ic-line { color: #fff; }
+.ov-stage[data-tone] .ov-card:hover .ov-ico .wf-ic-fill { fill: rgba(255,255,255,.22); }
+.ov-out { font-size: 11.5px; color: var(--muted-2, #8b94a5); margin-left: auto; }
+.ov-out b { color: var(--c); font-weight: 600; }
+
+/* ---------- 工作台 ---------- */
+.st-mode-b { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; }
+.st-mode-b > .wf-ic { grid-row: span 2; width: 22px; height: 22px; }
+.st-mode-b.on { border-color: var(--wf-ink); background: var(--wf-ink-w); color: var(--wf-ink); }
+.st-chip-link { gap: 7px; }
+.st-chip-link .wf-ic { width: 16px; height: 16px; }
+.st-chip-link[data-tone]:hover { border-color: var(--c); color: var(--c); background: var(--w); }
+.studio .st-side.collapsed { width: 52px; flex-basis: 52px; padding: 12px 8px; overflow: hidden; }
+.studio .st-side.collapsed > :not(.st-side-tg) { display: none; }
+.st-side-tg { align-self: flex-end; border: 0; background: transparent; color: #7a8494;
+  width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; }
+.st-side-tg:hover { background: #eef2f9; color: var(--wf-ink); }
+
+@media (max-width: 900px) {
+  .wf-hero { grid-template-columns: repeat(5, minmax(84px, 1fr)); overflow-x: auto; }
+  .wf-hero::before { display: none; }
+  .wf-bar { padding: 6px; }
+  .wf-move { width: 100%; justify-content: flex-end; }
+  .sidebar .nav-title .nav-step { display: none; }
+}

@@ -30,7 +30,7 @@ import urllib.request
 from typing import Iterator
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, Depends
-from ..auth_dep import current_user
+from ..auth_dep import admin_guard, current_user
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -355,8 +355,12 @@ def get_settings():
 
 
 @router.post("/settings")
-def save_settings(body: SettingsBody, user: dict = Depends(current_user)):
-    """保存后立刻探一次连接，前端不用再点第二次。"""
+def save_settings(body: SettingsBody, user: dict = Depends(admin_guard)):
+    """平台模型设置：只有管理员能改（它对所有用户生效）。
+
+    普通用户接自己的 Key 走 /api/my/llm，按用户保存，不影响别人。
+    保存后立刻探一次连接，前端不用再点第二次。
+    """
     payload = {k: v for k, v in body.model_dump().items() if v is not None}
     saved = llm_config.save(payload)
     models, err = _list_models()
@@ -548,12 +552,15 @@ def _iter_anthropic(payload: dict, base: str, key: str) -> Iterator[bytes]:
 
 
 @router.post("/stream")
-def stream(body: ChatBody):
-    base = (body.base_url or _base_url()).rstrip("/")
-    key = body.api_key or _api_key()
-    proto = (body.protocol or "openai").strip().lower()
+def stream(body: ChatBody, user: dict = Depends(current_user)):
+    # 优先级：单次请求覆盖 > 用户自己启用的 Key > 平台设置
+    from .. import user_llm
+    own = user_llm.active_config(int(user.get("id") or 0)) if not body.api_key else None
+    base = (body.base_url or (own and own["base_url"]) or _base_url()).rstrip("/")
+    key = body.api_key or (own and own["key"]) or _api_key()
+    proto = (body.protocol or (own and own["protocol"]) or "openai").strip().lower()
 
-    model = body.model or _model()
+    model = body.model or (own and own["model"]) or _model()
     err = ""
     if not model:
         # 只有在没指定模型时才去探测，自定义端点不必每次多打一次 /models

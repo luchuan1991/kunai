@@ -148,6 +148,14 @@ def create_app() -> FastAPI:
         _accounts.init_db()
         _rewards.init_db()
         _billing.init_db()
+        from . import membership as _membership
+        from . import user_llm as _user_llm
+
+        _membership.ensure_schema()
+        _user_llm.init_db()
+        from . import avatars as _avatars
+
+        _avatars.init_db()
         from . import tool_platform as _tool_platform
 
         _tool_platform.init_db()
@@ -292,6 +300,15 @@ def create_app() -> FastAPI:
     app.include_router(rewards_router)
     # 订阅：月付/年付、订单、核销
     app.include_router(billing_router)
+    # 会员卡（月/季/年）、积分充值与调整、带卡种的邀请链接；写操作全部仅管理员
+    from .api.membership import router as membership_router
+    app.include_router(membership_router)
+    # 用户自己的大模型 Key（按用户加密存储）
+    from .api.user_llm import router as user_llm_router
+    app.include_router(user_llm_router)
+    # 头像：12 个预设随机分配 + 用户自己上传
+    from .api.avatar import router as avatar_router
+    app.include_router(avatar_router)
     # 科研工具开放平台：提交→审核→发布→可见性→分组
     app.include_router(tools_platform_router)
     # 论文复现（含微信 webhook）

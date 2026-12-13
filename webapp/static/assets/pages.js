@@ -145,56 +145,12 @@ Pages.home = function (view) {
   // 原来这里是 15 张卡片平铺，其中「机器学习」出现两次（#/ml 与 #/line/ml），
   // 用户分不清该点哪个；顺序也没有依据，影像工具夹在统计和作图之间。
   // 现在每张卡都写明"这一步产出什么"，让概览承担"我该从哪开始"的回答。
-  const STAGES = [
-    {
-      key: 'start', cn: '开始', hint: '把问题说清楚，剩下交给它跑',
-      cards: [
-        ['抓任务', '科研工作台', '#/studio', 'agent',
-         '描述一个研究问题，kunai 跑完整流程：查文献、写代码、出图、起草初稿'],
-        ['定方案', '研究方案', '#/projects', 'projects',
-         '多方案并列 / 参数队列 / 指标汇总，按 SCI 产出组织'],
-      ],
-    },
-    {
-      key: 'lit', cn: '定题与文献', hint: '先确认这个问题值不值得做',
-      cards: [
-        ['找依据', '论文推荐', '#/feed', 'paper',
-         '按关键词每日推送，一键转入复现流程'],
-        ['学方法', '论文复现', '#/papers', 'paper',
-         '经典论文 + 对应流水线，按系列筛选，可对照原文核验'],
-        ['找数据', '公开数据集', '#/datasets', 'data',
-         '按疾病与数据类型索引，标注获取方式与许可'],
-        ['选方法', '方法推荐', '#/planner', 'wizard',
-         '按数据类型（表格 / 影像 / 文本）推荐方法并一键跑'],
-      ],
-    },
-    {
-      key: 'ana', cn: '分析与作图', hint: '方法与数据匹配，产出可投稿的图表',
-      cards: [
-        ['出主表', '临床统计', '#/stats', 'stats',
-         '基线表 / 检验 / 回归 / 生存 / 预测模型 · 直接出三线表'],
-        ['建模', '机器学习', '#/line/ml', 'ml',
-         '特征筛选 → 训练 → 校准与 DCA，按 TRIPOD+AI 顺序检查'],
-        ['深度模型', '深度学习', '#/line/dl', 'dl',
-         '训练 / 推理 / 特征提取 / 分割'],
-        ['出图', '科研作图', '#/figures', 'figures',
-         '358 张出版级模板，300 dpi，图带代码与数据'],
-        ['示意图', 'Figure 工作台', '#/figlab', 'figures',
-         '机制图、流程图、实验设计图，矢量导出可无损缩放'],
-        ['影像批处理', '科研工具', '#/tools', 'tools',
-         '影像格式转换 / 预处理 / 脱敏，目录进目录出'],
-      ],
-    },
-    {
-      key: 'out', cn: '产出与归档', hint: '每一步都留痕，返修时不用从头跑',
-      cards: [
-        ['查记录', '运行记录', '#/jobs', 'jobs',
-         '所有任务与工具调用，带输入、输出、耗时与消耗'],
-        ['装技能', '技能市场', '#/market', 'tools',
-         '把反复用的流程打包成技能，一次配置反复调用'],
-      ],
-    },
-  ];
+  // 阶段与卡片从 workflow.js 的 KWF.STAGES 生成，与侧栏、流程条同一份定义。
+  // 只取五个流程阶段；「开始 / 扩展 / 账号」不是流程，不在概览里排队。
+  const STAGES = ((window.KWF && KWF.STAGES) || []).filter((s) => s.flow).map((s) => ({
+    key: s.key, cn: s.n + ' · ' + s.cn, hint: s.hint, tone: s.tone, out: s.out,
+    cards: s.items.map((it) => [s.cn, it.name, it.href, it.ico, it.desc || '']),
+  }));
 
   const statOf = (href) => {
     // 卡片右下角的小字统计：能拿到真实数字的就显示，拿不到的不编。
@@ -216,27 +172,26 @@ Pages.home = function (view) {
   view.innerHTML = ''
     + '<div class="card ov-hero">'
     + '  <div class="ov-hero-l">'
-    + '    <h2>按研究流程走，而不是按功能清单找</h2>'
-    + '    <p class="sub">四个阶段对应你实际推进的顺序：'
-    + '<b>定题找依据 → 备数据 → 跑分析出图表 → 归档成稿</b>。'
-    + '每一步的产物都落在各自目录，与命令行逐位一致。</p>'
+    + '    <h2>五个阶段，按你推进研究的顺序排</h2>'
+    + '    <p class="sub">定题与文献 → 数据准备 → 统计与建模 → 作图 → 产出与归档。'
+    + '每个阶段写明产出什么，做完点页面顶部的「下一步」进入下一阶段。</p>'
     + '  </div>'
     + '  <div class="ov-hero-r">'
-    + '    <a class="btn primary" href="#/studio">开始一个任务</a>'
-    + '    <a class="btn" href="#/projects">看研究方案</a>'
+    + '    <a class="btn primary" href="#/studio">交给工作台一次跑完</a>'
+    + '    <a class="btn" href="#/projects">从研究方案开始</a>'
     + '  </div>'
     + '</div>'
     + STAGES.map((st) => ''
-      + '<div class="card ov-stage" data-n="' + st.cards.length + '">'
+      + '<div class="card ov-stage" data-n="' + st.cards.length + '" data-tone="' + st.tone + '">'
       + '  <div class="ov-stage-h"><b>' + esc(st.cn) + '</b>'
       + '    <span class="sub">' + esc(st.hint) + '</span>'
-      + '    <span class="ov-stage-n">' + st.cards.length + ' 项</span></div>'
+      + '    <span class="ov-stage-n">产出：' + esc(st.out || '') + '</span></div>'
       + '  <div class="ov-cards">'
       + st.cards.map(([verb, name, href, ico, desc]) => {
         const st2 = statOf(href);
         return '<a class="ov-card" href="' + href + '">'
-          + '<span class="ov-verb">' + esc(verb) + '</span>'
-          + '<b>' + ic(ico, 15) + ' ' + esc(name) + '</b>'
+          + '<span class="ov-ico">' + (window.KWF ? KWF.icon(ico, 26) : ic(ico, 18)) + '</span>'
+          + '<b>' + esc(name) + '</b>'
           + '<span class="ov-desc">' + esc(desc) + '</span>'
           + (st2 ? '<span class="ov-n">' + esc(st2) + '</span>' : '')
           + '</a>';

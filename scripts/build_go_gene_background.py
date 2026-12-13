@@ -38,6 +38,8 @@ RAW = REPO / "webapp" / "var" / "go"
 OUT = REPO / "webapp" / "var" / "go_gene"
 HGNC = REPO / "webapp" / "var" / "do" / "hgnc_complete_set.txt"
 BASE = "https://current.geneontology.org/annotations/"
+OBO_URL = "https://current.geneontology.org/ontology/go-basic.obo"
+HGNC_URL = "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt"
 UA = "Mozilla/5.0 (compatible; kunai-go-gene-builder/1.0; academic use)"
 
 # 猿猴（Macaca mulatta）在 GO 的注释下载里没有公开 GAF（goa_macaque.gaf.gz 返回 403），
@@ -55,12 +57,12 @@ GAF = {
 ASPECT = {"P": "BP", "C": "CC", "F": "MF"}
 
 
-def ensure(name: str) -> Path:
+def ensure(name: str, url: str | None = None) -> Path:
     p = RAW / name
     if p.exists() and p.stat().st_size > 1000:
         return p
     RAW.mkdir(parents=True, exist_ok=True)
-    url = BASE + name
+    url = url or BASE + name
     print(f"  下载 {name} …", flush=True)
     # 优先用 curl：GO 的下载站对 urllib 的默认请求头直接 403，curl 反而正常
     try:
@@ -84,7 +86,8 @@ def term_names() -> dict[str, tuple[str, str]]:
     """GO 术语名与方面（只收未废弃的）。"""
     p = RAW / "go-basic.obo"
     if not p.exists():
-        ensure("go-basic.obo")
+        # 本体文件在 /ontology/ 下，不在 /annotations/（那里取 obo 返回 403）
+        ensure("go-basic.obo", OBO_URL)
     out: dict[str, tuple[str, str]] = {}
     cur_id = cur_name = ns = None
     obsolete = False
@@ -113,7 +116,18 @@ def term_names() -> dict[str, tuple[str, str]]:
 def load_hgnc() -> tuple[dict[str, str], dict[str, str]]:
     path = HGNC if HGNC.exists() else HGNC.with_suffix(".txt.gz")
     if not path.exists():
-        return {}, {}
+        # 人类 Ensembl ↔ 符号映射：本地没有就从 HGNC 官方镜像取一份
+        try:
+            HGNC.parent.mkdir(parents=True, exist_ok=True)
+            print("  下载 hgnc_complete_set.txt …", flush=True)
+            import subprocess
+            subprocess.run(["curl", "-sL", "--max-time", "300", "-o", str(HGNC), HGNC_URL], check=True)
+            path = HGNC
+        except Exception as e:  # 下载失败不阻断：只是人类页不能直接吃 Ensembl ID
+            print(f"!! HGNC 下载失败（{e}），ENSEMBL/SYMBOL 互转不可用", file=sys.stderr)
+            return {}, {}
+        if not path.exists() or path.stat().st_size < 1000:
+            return {}, {}
     opener = gzip.open if str(path).endswith(".gz") else open
     s2e: dict[str, str] = {}
     e2s: dict[str, str] = {}
