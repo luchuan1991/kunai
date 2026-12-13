@@ -1,11 +1,12 @@
-"""ADME/t 参数计算：本地计算 + 规则判定 + 待训练占位。
+"""ADME/t 参数计算：描述符、规则、本地模型与待训练字段。
 
-**为什么分三类**（用 TCMSP 示例输出 24 个分子校准过）：
+字段来源：
 
 1. `rdkit`（8 项）：确定性算法，同一分子永远同一个值。TPSA、可旋转键、LogS 与 TCMSP 逐值一致。
 2. `rule`（10 项）：公开规则判定，结论是「检出/未检出」「高/低」这类离散判断，
    不是模型回归值。规则来源都写在 `SRC_NOTE` 里，可以逐条追溯。
-3. `pending`（13 项）：口服生物利用度、半衰期、微粒体清除率、血浆蛋白结合、LogD、FASA-、
+3. `model`：随包提供的 hERG 阻断分类模型。
+4. `pending`（13 项）：口服生物利用度、半衰期、微粒体清除率、血浆蛋白结合、LogD、FASA-、
    雌激素/雄激素活性、眼/皮肤刺激、急性口服毒性——这些只能靠有标注数据训练出来。
    本地没有权重，就标「模型待训练」，等标注表到位再用 `admet_train` 训。
 
@@ -16,22 +17,22 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from rdkit import Chem, RDLogger
 from rdkit.Chem import Crippen, Descriptors, FilterCatalog, QED, rdMolDescriptors
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
-from . import admet_train
+from . import admet_train, herg
 
 RDLogger.DisableLog("rdApp.*")
 
 MAX_MOLECULES = 50
 
-#: 三类来源在界面上的说明，前端直接取用
+#: 字段来源在界面上的说明，前端直接取用
 SRC_NOTE = {
     "rdkit": "RDKit 确定性描述符",
     "rule": "公开规则判定",
+    "model": "本地分类模型",
     "pending": "模型待训练",
 }
 
@@ -62,7 +63,8 @@ FIELDS: list[dict] = [
     {"key": "logs", "en": "LogS", "cn": "水溶性对数", "group": "physchem", "src": "rdkit"},
     {"key": "dl", "en": "Drug-Likeness", "cn": "类药性（QED）", "group": "physchem", "src": "rdkit"},
 
-    # ── 毒性分析（9）──
+    # ── 毒性分析（10）──
+    {"key": "herg", "en": "hERG Blocker Score", "cn": "hERG 阻断评分", "group": "tox", "src": "model"},
     {"key": "ames", "en": "AMES Class", "cn": "AMES 致突变性提示", "group": "tox", "src": "rule"},
     {"key": "mut", "en": "Mutagenicity", "cn": "致突变性提示", "group": "tox", "src": "rule"},
     {"key": "carc", "en": "Carcinogenicity", "cn": "致癌性提示", "group": "tox", "src": "rule"},
@@ -78,7 +80,7 @@ FIELD_MAP = {f["key"]: f for f in FIELDS}
 LOCAL_KEYS = [f["key"] for f in FIELDS if f["src"] != "pending"]
 PENDING_KEYS = [f["key"] for f in FIELDS if f["src"] == "pending"]
 #: 默认勾选：三类各取代表，让人一眼看到「有数值 / 有判定」的差别
-DEFAULT_KEYS = ["mw", "tpsa", "alogp", "logs", "dl", "bbb", "caco2", "cyp3a4", "ames"]
+DEFAULT_KEYS = ["mw", "tpsa", "alogp", "logs", "dl", "bbb", "caco2", "cyp3a4", "ames", "herg"]
 
 _largest = rdMolStandardize.LargestFragmentChooser()
 _uncharger = rdMolStandardize.Uncharger()
@@ -231,7 +233,8 @@ def _tox_hint(mol, key: str, alerts: dict[str, list[str]]) -> tuple[str, str]:
 
 def calc(smiles_text: str, keys: list[str] | None = None) -> dict:
     """计算一批分子。待训练字段返回 None，并在列信息里标 src=pending。"""
-    keys = [k for k in (keys or DEFAULT_KEYS) if k in FIELD_MAP]
+    keys = ["herg" if k == "hERG" else k for k in (keys or DEFAULT_KEYS)]
+    keys = list(dict.fromkeys(k for k in keys if k in FIELD_MAP))
     if not keys:
         keys = DEFAULT_KEYS
     smis = split_smiles(smiles_text)
@@ -240,6 +243,9 @@ def calc(smiles_text: str, keys: list[str] | None = None) -> dict:
         warnings.append(f"单次最多 {MAX_MOLECULES} 个分子，已截断前 {MAX_MOLECULES} 个")
         smis = smis[:MAX_MOLECULES]
 
+    model = herg.metadata() if "herg" in keys else None
+    if "herg" in keys and not model:
+        warnings.append("hERG 本地模型不可用，请检查模型文件")
     pending_sel = [k for k in keys if FIELD_MAP[k]["src"] == "pending"]
     rows: list[dict] = []
     for smi in smis:
@@ -296,6 +302,9 @@ def calc(smiles_text: str, keys: list[str] | None = None) -> dict:
                 elif k in ("cyp2c9", "cyp2d6", "cyp3a4"):
                     label, why = _cyp_hint(mol, k)
                     row[k], row[k + "_note"] = label, why
+                elif k == "herg":
+                    row[k] = herg.score(mol) if model else None
+                    row["herg_note"] = herg.NOTE if model else "hERG 本地模型不可用"
                 elif k in _TOX_RULES:
                     label, why = _tox_hint(mol, k, alerts)
                     row[k], row[k + "_note"] = label, why
@@ -307,6 +316,9 @@ def calc(smiles_text: str, keys: list[str] | None = None) -> dict:
             except Exception as exc:
                 row[k] = None
                 row["error"] = f"{k}: {type(exc).__name__}"
+                if k == "herg":
+                    row["herg_note"] = "该结构的 hERG 评分计算失败"
+                    warnings.append(f"第 {len(rows) + 1} 行 hERG 评分计算失败")
 
         # 未勾选的字段也算好，切换字段时不用重算（只补不算）
         rows.append(row)
@@ -323,15 +335,19 @@ def calc(smiles_text: str, keys: list[str] | None = None) -> dict:
            "src": FIELD_MAP[k]["src"]} for k in keys],
         {"key": "pains", "label": "PAINS alerts", "cn": "泛筛干扰警报数", "src": "rule"},
     ]
+    notes = {k: r[k + "_note"] for r in rows[:1] for k in keys if r.get(k + "_note")}
+    if model:
+        notes["herg"] = herg.NOTE
     return {
         "columns": columns,
         "rows": rows,
-        "local_keys": [k for k in keys if FIELD_MAP[k]["src"] != "pending"],
+        "local_keys": [k for k in keys if FIELD_MAP[k]["src"] != "pending" and (k != "herg" or model)],
+        "models": {"herg": model} if model else {},
         "pending_keys": [k for k in keys if FIELD_MAP[k]["src"] == "pending"],
         "warnings": warnings,
         "n_total": len(rows),
         "n_ok": ok,
-        "notes": {k: r.get(k + "_note", "") for r in rows[:1] for k in keys if r.get(k + "_note")},
+        "notes": notes,
     }
 
 
@@ -341,15 +357,22 @@ def field_manifest() -> dict:
         {"key": "physchem", "en": "Physicochemical", "cn": "理化参数"},
         {"key": "tox", "en": "Toxicity", "cn": "毒性分析"},
     ]
+    trained = admet_train.available()
+    model = herg.metadata()
+    if model:
+        trained["herg"] = model
+    else:
+        trained.pop("herg", None)
+    pending = [k for k in PENDING_KEYS if k not in trained]
     return {
         "groups": groups,
         "fields": FIELDS,
-        "default": DEFAULT_KEYS,
+        "default": [k for k in DEFAULT_KEYS if k != "herg" or model],
         "max_molecules": MAX_MOLECULES,
-        "local_count": len(LOCAL_KEYS),
-        "pending_count": len(PENDING_KEYS),
+        "local_count": len(FIELDS) - len(pending) - int(not model),
+        "pending_count": len(pending),
         "total": len(FIELDS),
         "src_note": SRC_NOTE,
-        "trained": admet_train.available(),
+        "trained": trained,
         "min_train_samples": admet_train.MIN_SAMPLES,
     }

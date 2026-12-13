@@ -9,7 +9,7 @@ Pages.formuladb = function (view) {
     pred: ['自拟方预测', 'dynamic', '分别计算证候与治法的模型分值', '预测标签'],
     compat: ['配伍统计', 'kg', '按药味查标签，或按关键词查药味', '统计配伍'],
     sim: ['模拟生成', 'generate', '按主题匹配方剂并进行加权抽样', '生成模拟方'],
-    pharma: ['药理解析', 'lab', '查看成分、关联靶点与本地规则提示', '解析药理'],
+    pharma: ['药理解析', 'lab', '查看成分、关联靶点与 hERG 阻断评分', '解析药理'],
   };
   const examples = {
     ana: '黄芪、当归、川芎、赤芍、地龙、桃仁、红花',
@@ -324,22 +324,29 @@ Pages.formuladb = function (view) {
 
   function pharmacology(r) {
     const fixed = (v, digits) => Number.isFinite(v) ? v.toFixed(digits) : '—';
+    const hergCell = c => {
+      const note = esc(c.hERG_note || '未评分');
+      if (!Number.isFinite(c.hERG)) return `<span class="fd-muted" title="${note}">—</span><small>${note}</small>`;
+      const flag = c.hERG >= r.herg_model.threshold ? ' fd-flag' : '';
+      return `<span class="fd-score${flag}" title="${esc(r.herg_model.version)} · ${note}">${fixed(c.hERG, 4)}</span><small>${note}</small>`;
+    };
     const sections = r.rows.map((h, i) => {
       const rows = h.rows.map(c => [
         `<strong>${esc(c.name)}</strong><small>${esc(c.mol_id)}</small>`,
         fixed(c.ob, 1), fixed(c.dl, 3), fixed(c.mw, 2), fixed(c.logp, 2),
         c.n_targets ? `<details><summary>${c.n_targets} 个</summary>${esc(c.targets)}</details>` : '—',
-        esc(c.ames || '—'), esc(c.cyp3a4 || '—'),
+        esc(c.ames || '—'), esc(c.cyp3a4 || '—'), hergCell(c),
       ]);
       return `<details class="fd-fold" ${i ? '' : 'open'}><summary>${esc(h.herb)}
         <span>${h.n_ingredients} 个成分 · OB ≥ 30% ${h.n_ob30} 个 · DL ≥ 0.18 ${h.n_dl018} 个 · ${h.n_targets} 个靶点</span></summary>
-        ${table(['成分', 'OB (%)', 'DL', 'MW (Da)', 'logP', '靶点示例', 'Ames', 'CYP3A4'], rows, 'fd-compounds')}
+        ${table(['成分', 'OB (%)', 'DL', 'MW (Da)', 'logP', '靶点示例', 'Ames', 'CYP3A4', 'hERG 评分'], rows, 'fd-compounds')}
         </details>`;
     });
     return metrics([['映射药味', r.n_herbs], ['成分条目', r.n_ingredients], ['OB ≥ 30%', r.n_active],
-      ['去重靶点', r.n_targets], ['展示条目 Ames 检出', r.n_toxic_hint]]) + `
+      ['去重靶点', r.n_targets], ['展示条目 Ames 检出', r.n_toxic_hint], ['hERG 已评分条目', r.n_herg_scored ?? 0]]) + `
       ${r.missing.length ? `<p class="fd-warn">成分映射未覆盖 · ${esc(r.missing.join('、'))}</p>` : ''}
       <p>本地映射覆盖 ${number(r.coverage.n_herbs)} 味药、${number(r.coverage.n_links)} 条关系。— 表示缺少数据。</p>
+      ${r.herg_model ? `<p>hERG 单成分初筛 · 分数越高越倾向阻断，≥ ${r.herg_model.threshold} 提示预测阳性。仅供研究。</p>` : ''}
       ${sections.join('')}`;
   }
 

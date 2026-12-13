@@ -1,9 +1,4 @@
-/* ADME/t 参数计算：本地可算的 10 项真算，其余 21 项标「需云端模型」而不填假数。
- *
- * 布局参照 TCMSP「ADME/t 参数计算」面板：输入 SMILES → 三页签勾字段 → 立即开始 → 结果表。
- * 与官方界面的差别只在字段卡右上角：官方写「按套餐权益开放」，这里写「本地可算 / 需云端模型」，
- * 因为我们确实没有那 21 个模型的权重，标清楚比给个编出来的数有用。
- */
+/* 参数列表、默认选择与模型状态来自 ADME/t 字段清单。 */
 Pages.admet = function (view) {
   setTitle('ADME/t 参数计算', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / ADME/t', 'tools');
 
@@ -45,7 +40,7 @@ Pages.admet = function (view) {
 
     + '<div class="card tight" style="margin-top:12px">'
     + '  <div class="row spread"><b>选择计算字段</b>'
-    + '    <span class="sub" id="am-sel">已选 0 / 31</span></div>'
+    + '    <span class="sub" id="am-sel">已选 0</span></div>'
     + '  <div class="am-tabs" id="am-tabs"></div>'
     + '  <div class="am-grid" id="am-fields"></div>'
     + '</div>'
@@ -79,7 +74,7 @@ Pages.admet = function (view) {
     const gs = (S.man && S.man.groups) || [];
     $('#am-tabs').innerHTML = gs.map((g) => {
       const inGroup = (S.man.fields || []).filter((f) => f.group === g.key);
-      const usable = inGroup.filter((f) => f.src !== 'model').length;
+      const usable = inGroup.filter(f => ['rdkit', 'rule'].includes(f.src) || S.man.trained?.[f.key]).length;
       return '<button class="am-tab' + (S.tab === g.key ? ' on' : '') + '" data-g="' + g.key + '">'
         + esc(g.en) + '<small>' + esc(g.cn) + '</small>'
         + '<i>' + usable + '/' + inGroup.length + '</i></button>';
@@ -95,8 +90,10 @@ Pages.admet = function (view) {
       const on = S.sel.has(f.key);
       const pend = f.src === 'pending';
       const trained = (S.man && S.man.trained && S.man.trained[f.key]) ? S.man.trained[f.key] : null;
-      const tag = pend ? (trained ? '已训练 n=' + trained.n : '模型待训练')
-        : (f.src === 'rule' ? '本地规则' : '本地可算');
+      let tag = f.src === 'rule' ? '本地规则' : '本地可算';
+      if (pend) tag = '模型待训练';
+      if (trained) tag = trained.n ? '已训练 n=' + trained.n : '本地模型';
+      if (f.src === 'model' && !trained) tag = '模型不可用';
       return '<div class="am-field' + (on ? ' on' : '') + (pend ? ' pend' : '') + '"'
         + ' data-k="' + f.key + '"' + (pend ? ' data-pend="1"' : '') + '>'
         + '<input type="checkbox"' + (on ? ' checked' : '') + ' tabindex="-1">'
@@ -123,7 +120,7 @@ Pages.admet = function (view) {
   };
 
   const syncSel = () => {
-    $('#am-sel').textContent = '已选 ' + S.sel.size + ' / ' + ((S.man && S.man.total) || 31);
+    $('#am-sel').textContent = '已选 ' + S.sel.size + ' / ' + (S.man?.total ?? 0);
   };
 
   /* ── 校验 ── */
@@ -158,6 +155,7 @@ Pages.admet = function (view) {
     const head = '<tr>' + cols.map((c) => '<th><b>' + esc(c.label) + '</b>'
       + (c.cn ? '<small>' + esc(c.cn) + '</small>' : '')
       + (c.src === 'pending' ? '<i class="am-th-mark">待训练</i>' : '')
+      + (c.src === 'model' ? '<i class="am-th-mark">本地模型</i>' : '')
       + (c.src === 'rule' ? '<i class="am-th-mark">规则</i>' : '') + '</th>').join('') + '</tr>';
     const body = r.rows.map((row) => {
       const bad = row.status !== 'ok';
@@ -186,6 +184,7 @@ Pages.admet = function (view) {
       + '    </div>'
       + '  </div>'
       + warn
+      + (r.notes?.herg ? '<div class="am-note">' + esc(r.notes.herg) + '</div>' : '')
       + (r.pending_keys.length ? '<div class="am-note">本次勾选中有 ' + r.pending_keys.length
         + ' 项模型待训练（表头标「待训练」），这些列显示为占位。'
         + '<button class="lnk-todo" id="am-more">怎么训练 →</button></div>' : '')

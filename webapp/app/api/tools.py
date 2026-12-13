@@ -79,7 +79,7 @@ class AdmetBody(BaseModel):
 
 @router.get("/admet/fields")
 def admet_fields():
-    """字段清单（三组 31 项，含本地可用性），前端据此渲染勾选面板。"""
+    """字段清单（含分组与本地可用性），前端据此渲染勾选面板。"""
     return admet.field_manifest()
 
 

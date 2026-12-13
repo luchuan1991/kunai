@@ -240,10 +240,10 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
   check('三个字段页签', amTabs.length === 3, amTabs.map(text).join(' | ').slice(0, 60));
   const amFields = [...doc.querySelectorAll('#am-fields .am-field')];
   check('默认页签下 13 个 ADME 字段', amFields.length === 13, '实际 ' + amFields.length);
-  check('已选计数为 9 / 31', /已选 9 \/ 31/.test(text(doc.querySelector('#am-sel'))),
+  check('已选计数为 10 / 32', /已选 10 \/ 32/.test(text(doc.querySelector('#am-sel'))),
     text(doc.querySelector('#am-sel')));
   // ADME 组 13 项里有 7 项曾是模型字段；OB 已用 HERB 数据训练，故 6 项仍「待训练」、1 项「已训练」
-  const pendFields = amFields.filter((f) => f.dataset.pend);
+  const pendFields = amFields.filter((f) => f.dataset.pend || /已训练/.test(text(f)));
   const stillPend = pendFields.filter((f) => /待训练/.test(text(f)));
   const doneTrained = pendFields.filter((f) => /已训练/.test(text(f)));
   check('模型字段可勾选（不再禁用）',
@@ -269,6 +269,7 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
     check('结果含 2 行分子', rows.length === 2, '实际 ' + rows.length);
     const head = tbl ? text(tbl.querySelector('thead')) : '';
     check('结果含 MW 与 TPSA 列', /Molecular Weight/.test(head) && /TPSA/.test(head), '');
+    check('默认计算 hERG 阻断评分', head.includes('hERG Blocker Score'), head);
     check('乙醇 MW = 46.07',
       rows.length > 0 && /46\.0[67]/.test(text(rows[0])), rows.length ? text(rows[0]).slice(0, 60) : '');
     check('有下载 CSV 按钮', !!doc.querySelector('#am-csv'), '');

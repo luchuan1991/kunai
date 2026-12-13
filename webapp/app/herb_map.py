@@ -244,11 +244,29 @@ def count_of(herb: str) -> int | None:
     return len(items) if items else None
 
 
+def _unique_structures(herbs: dict) -> dict[str, str]:
+    """同一 TCMSP 编号仅在全库结构一致时跨药味补齐，兼容已有缓存。"""
+    structures = {}
+    for items in herbs.values():
+        for item in items:
+            mol_id = item.get("mol_id") or ""
+            smiles = (item.get("smiles") or "").strip()
+            if smiles and re.fullmatch(r"MOL[0-9]+", mol_id):
+                if structures.setdefault(mol_id, smiles) != smiles:
+                    structures[mol_id] = ""
+    return structures
+
+
 def explain(herbs: list[str], top: int = 6) -> dict:
     """药理解析：逐味药的成分清单 + 属性聚合；有 SMILES 的顺带跑本地 ADMET 提示。"""
+    from . import herg
+
     data = load()
+    model = herg.metadata()
+    structures = None
     out, missing = [], []
     actives = 0
+    scored = 0
     toxic_hint = 0
     for h in herbs:
         items = _items_for(h)
@@ -266,17 +284,30 @@ def explain(herbs: list[str], top: int = 6) -> dict:
                    "ob": it["ob"], "dl": it["dl"], "mw": it["mw"], "logp": it["logp"],
                    "n_targets": len(tg),
                    "targets": "、".join(sorted({x["target"] for x in tg if x["target"]})[:5])}
-            smi = it.get("smiles") or ""
+            smi = (it.get("smiles") or "").strip()
+            if not smi and it["mol_id"]:
+                if structures is None:
+                    structures = _unique_structures(data["herbs"])
+                smi = structures.get(it["mol_id"], "")
+                if smi:
+                    row["structure_source"] = "TCMSP 同编号成分补全"
+            row["hERG"] = None
+            row["hERG_note"] = "缺少分子结构"
             if smi:
                 try:
                     from .admet import calc
-                    r0 = (calc(smi, ["ames", "cyp3a4"]) or {}).get("rows") or [{}]
-                    v0 = r0[0]
+                    v0 = calc(smi, ["ames", "cyp3a4", "herg"])["rows"][0]
                     row["ames"] = v0.get("ames", "")
                     row["cyp3a4"] = v0.get("cyp3a4", "")
-                    row["hERG"] = ""  # 保留兼容字段，本地无 hERG 模型
-                except Exception:  # noqa: BLE001
-                    pass
+                    row["canonical"] = v0.get("canonical", "")
+                    row["hERG"] = v0.get("herg")
+                    if row["hERG"] is not None:
+                        scored += 1
+                        row["hERG_note"] = "预测阳性" if row["hERG"] >= model["threshold"] else "低于阈值"
+                    else:
+                        row["hERG_note"] = v0.get("herg_note") or v0.get("error") or "未评分"
+                except Exception:  # 单个成分失败时保留其余成分和属性
+                    row["hERG_note"] = "结构解析或计算失败"
             rows.append(row)
         actives += ob_ok
         toxic_hint += sum(1 for r in rows if (r.get("ames") or "").startswith("检出"))
@@ -294,9 +325,12 @@ def explain(herbs: list[str], top: int = 6) -> dict:
         "n_ingredients": sum(x["n_ingredients"] for x in out),
         "n_active": actives,
         "n_toxic_hint": toxic_hint,
+        "n_herg_scored": scored,
+        "herg_model": model,
         "n_targets": len({t for r in out for t in (r.get("target_set") or [])}),
         "note": ("成分与属性取自映射层（TCMSP 导出），Ames / CYP3A4 为本地药效团规则"
-                 "给出的「检出/未检出」提示，不是抑制率；映射未覆盖的药材不参与统计。"),
+                 "给出的「检出/未检出」提示。映射未覆盖的药材不参与统计。"
+                 + (herg.NOTE if model else "hERG 本地模型不可用。")),
         "coverage": merged_coverage(),
     }
 

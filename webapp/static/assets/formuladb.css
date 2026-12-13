@@ -157,7 +157,10 @@
 .fd-fold > summary { font-size: 14px; font-weight: 600; padding: 13px 0; color: #1d5362; }
 .fd-fold summary span { font-size: 12px; font-weight: 400; color: var(--mid); margin-left: 8px; }
 .fd-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.fd-compounds table { min-width: 750px; }
+.fd-compounds table { min-width: 880px; }
+.fd-compounds th:last-child { width: 102px; }
+.fd-compounds .fd-score { font-weight: 600; font-variant-numeric: tabular-nums; color: #245474; }
+.fd-compounds .fd-flag { background: #fff0dd; color: #924814; border-radius: 5px; padding: 3px 6px; }
 .fd-compounds th:first-child { width: 22%; }
 .fd-compounds th:nth-child(6) { width: 16%; }
 .fd-compounds td { font-size: 12px; }
