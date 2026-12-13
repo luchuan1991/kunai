@@ -17,7 +17,7 @@ import urllib.request
 
 from . import llm_config
 
-DEFAULT_MODEL = "deepseek-flash"
+DEFAULT_MODEL = "gpt-6.1-sol"
 
 
 def effective(user_id: int = 0) -> dict:

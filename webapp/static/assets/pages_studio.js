@@ -71,6 +71,9 @@ Pages.studio = function (view) {
   view.onclick = null;
   sCloseStream();
   sPaintShell(view);
+  // 运行记录页的「打开」会带 ?task=<id> 进来：直接打开那条任务
+  const want = new URLSearchParams((location.hash.split('?')[1] || '')).get('task');
+  if (want) Studio.task = { id: want };
   sLoadAll();
 };
 

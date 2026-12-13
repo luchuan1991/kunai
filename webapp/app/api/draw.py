@@ -595,23 +595,22 @@ def chat_status() -> dict[str, Any]:
     return {
         "ok": True,
         "configured": bool(key),
-        "provider": llm_config.effective("provider") or "deepseek",
-        "model": llm_config.effective("model") or "deepseek-flash",
-        # DeepSeek 官方规定 V4.1 Flash 的 API model 名仍是 deepseek-flash。
-        "model_label": "DeepSeek V4.1 Flash",
-        "base_url": llm_config.effective("base_url") or "https://api.deepseek.com/v1",
+        "provider": llm_config.effective("provider") or "codex",
+        "model": llm_config.effective("model") or "gpt-6.1-sol",
+        "model_label": llm_config.effective("model") or "gpt-6.1-sol",
+        "base_url": llm_config.effective("base_url") or "https://api.kakouai.top/v1",
     }
 
 
 @router.post("/chat")
 def draw_chat(req: DrawChatReq) -> dict[str, Any]:
     """对话 → 场景增量。非流式：一次拿回完整 JSON，便于严格校验 ops。"""
-    base = (llm_config.effective("base_url") or "https://api.deepseek.com/v1").rstrip("/")
+    base = (llm_config.effective("base_url") or "https://api.kakouai.top/v1").rstrip("/")
     key = llm_config.effective("api_key")
-    model = llm_config.effective("model") or "deepseek-flash"
+    model = llm_config.effective("model") or "gpt-6.1-sol"
     if not key:
         return {"ok": False, "error": "no_key",
-                "hint": "还没有配置大模型 API Key：在平台「设置 → 大模型」里填一个 DeepSeek Key 即可"}
+                "hint": "还没有配置大模型 API Key：由管理员在「连接大模型 → 平台默认模型」里填写"}
 
     c = req.scene.get("canvas") or {}
     system = DRAW_SYSTEM.replace("{W}", str(c.get("w", 840))).replace("{H}", str(c.get("h", 630)))
