@@ -1,7 +1,7 @@
 /* 工具卡按需加载器
  *
  * 为什么改：index.html 原来一次性挂 635 个 <script>（11.5 MB JS），每次整页打开都要
- * 请求 + 解析全部工具卡，科研作图首屏 DOMContentLoaded 要 3.4 s。
+ * 请求 + 解析全部工具卡，数据作图首屏 DOMContentLoaded 要 3.4 s。
  * 工具卡是「点哪张加载哪张」的，没必要在首页就把 272 张卡的脚本全解析一遍。
  *
  * 用法：EnsureTool('lqc').then(() => Pages['tool_lqc'](view, chart))
@@ -57,16 +57,16 @@
   /* 各处「有 tool 就走工具页」的通用接管：没有前端页就先拉脚本再重入，
      拉不到（清单里没有 / 网络失败）就把 __noFront 记在条目上，让调用方走原来的后备渲染。 */
 
-  /* 路由级按需资源：Figure 工作台的矢量素材有一兆多，只有 #/figlab 用得上，
+  /* 路由级按需资源：插图排版的矢量素材有一兆多，只有 #/figlab 用得上，
      没必要让每个页面都先把它解析一遍。 */
   const ROUTE_ASSETS = {
     figlab: [
       '/assets/draw_assets.js?v=20261127q',
-      '/assets/draw_assets_ext.js?v=20261127q',
+      '/assets/draw_assets_ext.js?v=20261213d',
       '/assets/draw_assets_ext2.js?v=20261127q',
-      '/assets/draw_assets_medical.js?v=20261127q',
+      '/assets/draw_assets_medical.js?v=20261213d',
       '/assets/draw_assets_ai_grid.js?v=20261127q',
-      '/assets/pages_draw.js?v=20261127q'
+      '/assets/pages_draw.js?v=20261213i'
     ]
   };
   const routeDone = Object.create(null);

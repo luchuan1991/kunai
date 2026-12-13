@@ -1,4 +1,4 @@
-/* Figure 工作台 · 页面（v2：多画布 + 矢量基础图形 + 中英切换）
+/* 插图排版 · 页面（v2：多画布 + 矢量基础图形 + 中英切换）
  *
  * 路由
  * ----
@@ -353,7 +353,7 @@ if (typeof document !== 'undefined') {
   const stripTipTitles = () => {
     /* 旧缓存/第三方如果还在用 data-tip，迁移到浏览器不认识的自定义属性，
      * 否则 Edge 会把它当原生提示再弹一个。
-     * 只处理 Figure 工作台内部的元素：工具页的 tk-tip 仍靠 data-tip 定位。 */
+     * 只处理 插图排版内部的元素：工具页的 tk-tip 仍靠 data-tip 定位。 */
     document.querySelectorAll('.dapp, .d-libdlg, .d-inmenu').forEach((root) => {
       const list = root.matches('[data-tip]') ? [root] : [];
       root.querySelectorAll('[data-tip]').forEach((el) => list.push(el));
@@ -2958,7 +2958,7 @@ function dFileMenu(anchor) {
       dDownload(dName() + '.json', new Blob([JSON.stringify(DrawState.scene, null, 1)], { type: 'application/json' }));
     } else if (v === 'keys') dShortcuts();
     else if (v === 'about') {
-      toast(DLang === 'zh' ? 'kunai Figure 工作台 · 矢量示意与数据图' : 'kunai Figure studio');
+      toast(DLang === 'zh' ? 'kunai 插图排版 · 矢量示意与数据图' : 'kunai Figure layout');
     }
   });
 }
@@ -3047,10 +3047,10 @@ function dPreview() {
 Pages.figlab = function (view, sub, id) {
   const m = (location.hash || '').match(/#\/figlab\/e\/([\w-]+)/);
   const docId = id || (m && m[1]);
-  setTitle(DLang === 'zh' ? 'Figure 工作台' : 'Figure studio',
+  setTitle(DLang === 'zh' ? '插图排版' : 'Figure layout',
     '<a href="#/">' + (DLang === 'zh' ? '概览' : 'Home') + '</a> / Figure', 'figures');
   if (docId) { renderEditor(view, docId); return; }
-  /* 从「科研作图」点拼版过来：新建一张画布，把缩略图作为可缩放的 SVG 对象放进去。 */
+  /* 从「数据作图」点拼版过来：新建一张画布，把缩略图作为可缩放的 SVG 对象放进去。 */
   const handoffRaw = sessionStorage.getItem('kunai.figlab.handoff');
   if (handoffRaw) {
     try {
@@ -3069,34 +3069,114 @@ Pages.figlab = function (view, sub, id) {
   renderList(view);
 };
 
+/* 列表页图标：线稿，跟随 currentColor。不用 emoji，emoji 在不同系统上大小和颜色都不一样。 */
+const FL_ICO = {
+  blank: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M12 9.5v5M9.5 12h5"/>',
+  tpl: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/>' +
+    '<rect x="4" y="13" width="16" height="7" rx="1"/>',
+  combo: '<rect x="3.5" y="4" width="8" height="7" rx="1"/><rect x="12.5" y="4" width="8" height="7" rx="1"/>' +
+    '<rect x="3.5" y="13" width="8" height="7" rx="1"/><rect x="12.5" y="13" width="8" height="7" rx="1"/>' +
+    '<path d="M5.5 9.5l2-2.5 2 1.5M14.5 9.5v-2M16.5 9.5V6M18.5 9.5V8"/>',
+  poster: '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M8 6.5h8M8 10h3.5M12.5 10H16M8 13.5h3.5M12.5 13.5H16M8 17h3.5"/>',
+  check: '<path d="M5 12.5l4 4 10-10"/><rect x="3" y="3" width="18" height="18" rx="2" opacity=".35"/>',
+};
+function flIco(k) {
+  return '<svg class="fl-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + FL_ICO[k] + '</svg>';
+}
+
+/* 模板缩略图构建一次就够：build() 每次都会生成新 uid，但缩略图只看形状 */
+let _flThumbs = null;
+function flTplThumbs() {
+  if (_flThumbs) return _flThumbs;
+  _flThumbs = {};
+  DrawCore.TEMPLATES.forEach((t) => {
+    try { _flThumbs[t.id] = (DrawCore.contentThumbSvg || DrawCore.thumbSvg)(t.build()); } catch (e) { _flThumbs[t.id] = ''; }
+  });
+  return _flThumbs;
+}
+let flCat = 'all';
+
 function renderList(view) {
+  const zh = DLang === 'zh';
   const docs = DrawStore.list();
+  const nTpl = DrawCore.TEMPLATES.length;
+  const sizeOf = (d) => {
+    const c = (d.scene && d.scene.canvas) || {};
+    return (c.w || DrawCore.W) + '×' + (c.h || DrawCore.H);
+  };
   const cards = docs.map((d) =>
-    '<div class="d-card" data-id="' + d.id + '">' +
+    '<div class="d-card" data-id="' + d.id + '" tabindex="0" role="button" aria-label="' +
+      dEsc((zh ? '打开 ' : 'Open ') + d.name) + '">' +
     '<div class="d-card-thumb"><img src="' + DrawCore.thumbSvg(d.scene) + '" alt=""></div>' +
-    '<div class="d-card-meta"><b>' + dEsc(d.name) + '</b><span>' +
-    (d.scene.objects || []).length + ' ' + T('stateObjs') + ' · ' + dTime(d.updated) + '</span></div>' +
+    '<div class="d-card-meta"><b>' + dEsc(d.name) + '</b><span class="d-card-sub">' +
+      '<span>' + (d.scene.objects || []).length + ' ' + T('stateObjs') + '</span>' +
+      '<span>' + sizeOf(d) + '</span>' +
+      '<span>' + dTime(d.updated) + '</span></span></div>' +
     '<div class="d-card-ops">' +
-    '<button data-op="rename"' + tip('rename') + '>✎</button>' +
-    '<button data-op="dup"' + tip('dup') + '>⧉</button>' +
-    '<button data-op="del"' + tip('del') + '>✕</button></div></div>').join('');
+    '<button data-op="rename"' + tip('rename') + ' aria-label="' + T('rename') + '">✎</button>' +
+    '<button data-op="dup"' + tip('dup') + ' aria-label="' + T('dup') + '">⧉</button>' +
+    '<button data-op="del"' + tip('del') + ' aria-label="' + T('del') + '">✕</button></div></div>').join('');
+
+  const mode = (id, ico, title, desc, extra) =>
+    '<button class="fl-mode' + (extra || '') + '" id="' + id + '" type="button">' +
+    '<span class="fl-mode-ico">' + flIco(ico) + '</span>' +
+    '<span class="fl-mode-t">' + title + '</span>' +
+    '<span class="fl-mode-d">' + desc + '</span></button>';
 
   view.innerHTML =
-    '<div class="d-lhead"><div><h2>' + T('listTitle') + '</h2>' +
-    '<div class="sub">' + T('listSub') + '</div></div>' +
-    '<div class="d-lacts">' +
-    '<button class="d-lang"' + tip('lang') + ' id="d-lang2">' + (DLang === 'zh' ? '中文 / EN' : 'EN / 中文') + '</button>' +
-    '<button class="btn" id="d-from-tpl"' + tip(DLang === 'zh' ? '从模板新建' : 'From template') + '>▦ ' +
-      (DLang === 'zh' ? '从模板新建' : 'From template') + '</button>' +
-    '<button class="btn" id="d-new-poster"' + tip('newPoster') + '>+ ' + T('newPoster') + '</button>' +
-    '<button class="btn primary" id="d-new"' + tip('newDoc') + '>+ ' + T('newDoc') + '</button></div></div>' +
-    '<div class="d-grid">' + cards +
-    '<div class="d-card d-new" id="d-new2"><div class="d-plus">+</div><div class="d-new-t">' + T('newDoc') + '</div></div></div>';
+  '<div class="fl-page">' +
+    '<section class="fl-start" aria-labelledby="fl-start-h">' +
+      '<div class="fl-start-copy">' +
+        '<h2 id="fl-start-h">' + (zh ? '新建一张插图' : 'Start a figure') + '</h2>' +
+        '<p>' + (zh
+          ? '统计图先在「数据作图」里出好，再到这里拼版、补机制示意和标注，最后按目标期刊的栏宽与 dpi 导出。'
+          : 'Make charts in Charts first, then combine panels, add schematics and labels here, and export at the journal’s column width and dpi.') +
+        '</p>' +
+        '<button class="d-lang" id="d-lang2"' + tip('lang') + '>' + (zh ? '界面 中文 / EN' : 'UI EN / 中文') + '</button>' +
+      '</div>' +
+      '<div class="fl-modes">' +
+        mode('d-new', 'blank', zh ? '空白画布' : 'Blank canvas',
+          zh ? '4:3，840×630，从零画示意图' : '4:3, 840×630, draw from scratch', ' is-main') +
+        mode('d-from-tpl', 'tpl', zh ? '从模板开始' : 'From a template',
+          zh ? nTpl + ' 个：流程、机制、版式、模型结构' : nTpl + ' flows, pathways, layouts, models') +
+        mode('d-combo', 'combo', zh ? '拼版统计图' : 'Combine charts',
+          zh ? '去数据作图选图，点「拼版」带过来' : 'Pick charts in Charts, then “Combine”') +
+        mode('d-new-poster', 'poster', T('newPoster'),
+          zh ? '1152×864，三栏六节骨架' : '1152×864, three columns, six sections') +
+      '</div>' +
+    '</section>' +
+
+    '<section class="fl-shelf" aria-labelledby="fl-shelf-h">' +
+      '<div class="fl-sec-head"><h3 id="fl-shelf-h">' + (zh ? '模板' : 'Templates') + '</h3>' +
+        '<div class="fl-chips" role="tablist" id="fl-chips"></div></div>' +
+      '<div class="fl-tpls" id="fl-tpls"></div>' +
+    '</section>' +
+
+    '<section class="fl-mine" aria-labelledby="fl-mine-h">' +
+      '<div class="fl-sec-head"><h3 id="fl-mine-h">' + T('listTitle') +
+        (docs.length ? ' <span class="fl-n">' + docs.length + '</span>' : '') + '</h3>' +
+        '<span class="fl-store">' + (zh
+          ? '保存在本机浏览器。换电脑前，在编辑器 ⋮ 菜单里「下载工程 JSON」。'
+          : 'Stored in this browser. Use ⋮ → Download JSON before switching machines.') + '</span></div>' +
+      '<div class="d-grid">' + cards +
+        '<button class="d-card d-new" id="d-new2" type="button"><span class="d-plus">' + flIco('blank') + '</span>' +
+        '<span class="d-new-t">' + (docs.length ? T('newDoc') : (zh ? '还没有插图，从空白画布开始' : 'No figures yet. Start with a blank canvas')) +
+        '</span></button></div>' +
+    '</section>' +
+
+    '<a class="fl-next" href="#/figspec">' + flIco('check') +
+      '<span><b>' + (zh ? '导出前做一次投稿体检' : 'Check before you submit') + '</b>' +
+      '<span>' + (zh ? '换算栏宽与字号、检查配色在黑白打印下能否分清、实测导出图的 dpi。'
+        : 'Column width and font size, grayscale legibility, measured export dpi.') + '</span></span></a>' +
+  '</div>';
 
   const go = (d) => { location.hash = '#/figlab/e/' + d.id; };
   $d('#d-new').onclick = () => go(DrawStore.create());
   const tplBtn = $d('#d-from-tpl');
   if (tplBtn) tplBtn.onclick = () => dLibraryDialog({ mode: 'newdoc', tab: 'tpl' });
+  const comboBtn = $d('#d-combo');
+  if (comboBtn) comboBtn.onclick = () => { location.hash = '#/figures'; };
   const posterBtn = $d('#d-new-poster');
   if (posterBtn) posterBtn.onclick = () => {
     const n = (DLang === 'zh' ? '海报 ' : 'Poster ') + (DrawStore.list().length + 1);
@@ -3105,8 +3185,41 @@ function renderList(view) {
   $d('#d-new2').onclick = () => go(DrawStore.create());
   $d('#d-lang2').onclick = () => { DLang = DLang === 'zh' ? 'en' : 'zh'; localStorage.setItem('kunai.draw.lang', DLang); renderList(view); };
 
+  /* 模板货架：分类就地筛选，点缩略图直接新建 */
+  const paintShelf = () => {
+    const chips = $d('#fl-chips'), box = $d('#fl-tpls');
+    if (!chips || !box) return;
+    chips.innerHTML = D_TPL_CATS.map((c2) => {
+      const n = c2.id === 'all' ? nTpl : DrawCore.TEMPLATES.filter((t) => t.cat === c2.id).length;
+      return '<button type="button" role="tab" data-flcat="' + c2.id + '" aria-selected="' + (flCat === c2.id) + '"' +
+        (flCat === c2.id ? ' class="on"' : '') + '>' + c2.zh + '<i>' + n + '</i></button>';
+    }).join('');
+    const th = flTplThumbs();
+    const list = DrawCore.TEMPLATES.filter((t) => flCat === 'all' || t.cat === flCat);
+    box.innerHTML = list.map((t) => {
+      const parts = String(t.zh).split(' · ');
+      return '<button type="button" class="fl-tpl" data-fltpl="' + t.id + '" title="' + dEsc(t.note || '') + '">' +
+        '<span class="fl-tpl-img"><img src="' + th[t.id] + '" alt="" loading="lazy"></span>' +
+        '<span class="fl-tpl-t">' + dEsc(parts[1] || parts[0]) + '</span>' +
+        '<span class="fl-tpl-c">' + dEsc(parts[1] ? parts[0] : '') + '</span></button>';
+    }).join('');
+  };
+  paintShelf();
+  const shelf = $d('.fl-shelf');
+  if (shelf) shelf.onclick = (ev) => {
+    const c = ev.target.closest('[data-flcat]');
+    if (c) { flCat = c.getAttribute('data-flcat'); paintShelf(); return; }
+    const b = ev.target.closest('[data-fltpl]');
+    if (!b) return;
+    const t = DrawCore.TEMPLATES.find((x) => x.id === b.getAttribute('data-fltpl'));
+    if (t) go(DrawStore.create(t.zh, t.build()));
+  };
+
   $$d('.d-card[data-id]').forEach((card) => {
     const id = card.getAttribute('data-id');
+    card.onkeydown = (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === card) { e.preventDefault(); go(DrawStore.get(id)); }
+    };
     card.onclick = (e) => {
       const op = e.target.closest('[data-op]');
       if (!op) { go(DrawStore.get(id)); return; }
@@ -3144,7 +3257,7 @@ function renderEditor(view, docId) {
     '<header class="dapp-top">' +
       '<a class="dapp-back" href="#/figlab"' + tip('back') + '>←</a>' +
       '<input id="d-name" class="dapp-name" value="' + dEsc(doc.name) + '" placeholder="' + T('namePh') + '">' +
-      '<button class="dapp-more" id="d-more" title="菜单 / Menu" style="border:0;background:transparent;color:#cfd8e6;font-size:15px;padding:2px 8px;border-radius:6px">⋮</button>' +
+      '<button class="dapp-more" id="d-more" title="菜单 / Menu" aria-label="菜单 / Menu">⋮</button>' +
       '<span class="d-dot" id="d-dot"></span>' +
       '<button class="dapp-lang" id="d-lang"' + tip('lang') + '>' + (DLang === 'zh' ? '中文 ▾' : 'EN ▾') + '</button>' +
       '<span class="dapp-saved" id="d-saved">' + T('savedAt') + ' ' + dTime(doc.updated) + '</span>' +
@@ -3160,8 +3273,9 @@ function renderEditor(view, docId) {
         '<div class="d-sec"><div class="d-sec-h">' + (DLang === 'zh' ? '矢量素材' : 'Vector assets') + '</div>' +
           '<div id="d-lib"></div>' +
           '<button class="d-import" id="d-libopen">◈ ' + (DLang === 'zh' ? '图标与模板库' : 'Icons & templates') + '</button>' +
-          '<button class="d-import" id="d-tplopen" style="margin-top:5px">▦ ' + (DLang === 'zh' ? '模板库（18 个实例）' : 'Templates (18)') + '</button>' +
-          '<button class="d-import" id="d-libadd" style="margin-top:5px">+ ' + (DLang === 'zh' ? '导入 SVG / PNG' : 'Import SVG / PNG') + '</button>' +
+          '<button class="d-import" id="d-tplopen">▦ ' + (DLang === 'zh'
+            ? '模板库（' + DrawCore.TEMPLATES.length + ' 个）' : 'Templates (' + DrawCore.TEMPLATES.length + ')') + '</button>' +
+          '<button class="d-import" id="d-libadd">+ ' + (DLang === 'zh' ? '导入 SVG / PNG' : 'Import SVG / PNG') + '</button>' +
           '<div class="d-note">' + (DLang === 'zh'
             ? '导入的素材存在本机浏览器，点一下插入画布，可任意拉伸。'
             : 'Stored in this browser. Click to insert; drag to any size.') + '</div></div>' +
@@ -3240,16 +3354,9 @@ function renderEditor(view, docId) {
           '<button class="d-cvb-x" id="cb-cancel">✕</button>' +
         '</div>' +
       '</main>' +
+      /* 右栏只放图层。缩放、网格、标尺都在底部状态条，吸附在「⋯ 视图」菜单里，
+       * 以前右栏顶上再摆一套竖排缩放按钮，同一个功能出现两次，还挤掉了图层的位置。 */
       '<aside class="dapp-right">' +
-        '<div class="d-zoom">' +
-          '<button' + tip('zoomIn') + ' id="d-zin">+</button>' +
-          '<div class="d-zoom-v" id="d-zv">100%</div>' +
-          '<button' + tip('zoomOut') + ' id="d-zout">−</button>' +
-          '<button' + tip('zoomReset') + ' id="d-zreset">100%</button>' +
-          '<button' + tip('fit') + ' id="d-zfit">⤢</button></div>' +
-        '<div class="d-toggle-row">' +
-          '<button class="d-tg on" id="d-snap"' + tip('snap') + '>⇥</button>' +
-          '<button class="d-tg" id="d-grid"' + tip('grid') + '>▦</button></div>' +
         '<div class="d-layers" id="d-layers"></div>' +
       '</aside>' +
       '<button class="d-handle d-handle-r" id="d-hide-r" type="button">▶</button>' +
@@ -3299,10 +3406,6 @@ function renderEditor(view, docId) {
   $d('#d-group').onclick = dGroup;
   $d('#d-ungroup').onclick = dUngroup;
   $d('#d-del').onclick = () => dObjAction('del');
-  $d('#d-zin').onclick = () => dZoom(DrawState.zoom * 1.15);
-  $d('#d-zout').onclick = () => dZoom(DrawState.zoom / 1.15);
-  $d('#d-zreset').onclick = () => dZoom(1);
-  $d('#d-zfit').onclick = () => dZoom(null);
   $d('#d-zin2').onclick = () => dZoom(DrawState.zoom * 1.15);
   $d('#d-zout2').onclick = () => dZoom(DrawState.zoom / 1.15);
   $d('#d-zfit2').onclick = () => dZoom(null);
@@ -3316,13 +3419,6 @@ function renderEditor(view, docId) {
       DrawState.scene.canvas.bg = (v === 'none' ? 'transparent' : v);
       dStageBg(); dUpdateStatus(); dCommit();
     }, { allowNone: true });
-  $d('#d-snap').onclick = (e) => { DrawState.snapOn = !DrawState.snapOn; e.currentTarget.classList.toggle('on', DrawState.snapOn); };
-  $d('#d-grid').onclick = (e) => {
-    DrawState.gridOn = !DrawState.gridOn;
-    e.currentTarget.classList.toggle('on', DrawState.gridOn);
-    dStageBg();
-    dUpdateStatus();
-  };
 
   /* 左右栏可收：留一个贴边把手，收起后画布立刻多出 250 / 176 px；状态记在本机 */
   const bodyEl = $d('#d-body');
@@ -4164,7 +4260,63 @@ function dDrawCellBox(svg) {
  * 顺带把「替换同类」接上（一张图里十几个 T 细胞，逐个换要命）。
  * ══════════════════════════════════════════════════════════════ */
 
-const D_CAT_ICON = { cell: '🧫', mol: '⚗', lab: '🔬', ml: '▦', mlv: '◫', mlh: '⚕', flow: '⇢' };
+/* 分类图形：线稿小图标，跟随文字色。
+ * 之前用 emoji：不同系统的字形、大小、颜色都不一样，和面板里的矢量图标不是一套语言。 */
+const D_CAT_GLYPH = {
+  cell: '<circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2.4"/>',
+  protein: '<path d="M6 4l6 7 6-7M12 11v10M6 4v3M18 4v3"/>',
+  dna: '<path d="M7 3c10 4 0 8 10 12M17 3c-10 4 0 8-10 12M8 7h8M8 13h8"/>',
+  flask: '<path d="M10 3v6L4.6 19a1 1 0 0 0 .9 1.5h13a1 1 0 0 0 .9-1.5L14 9V3M9 3h6M7.4 15h9.2"/>',
+  nodes: '<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M8 7l8 4M8 17l8-4"/>',
+  flow: '<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M9 6h4a2 2 0 0 1 2 2v7"/>',
+  leaf: '<path d="M20 4c0 9-6 13-13 13C7 9 12 4 20 4Z"/><path d="M4 20c3-6 7-9 12-11"/>',
+  kidney: '<path d="M14 3C8 3 5 7 6 12c1 5 5 9 9 8 3-1 3-4 1-6-2-2-2-4 0-6 2-2 1-5-2-5Z"/>',
+  body: '<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M12 9l-4 3M12 9l4 3M12 15l-3 5M12 15l3 5"/>',
+  paw: '<circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="6.5" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 2-2 2-4 2s-4 0-4-2Z"/>',
+  membrane: '<path d="M4 8h16M4 16h16"/><circle cx="8" cy="8" r="1.2"/><circle cx="16" cy="8" r="1.2"/><circle cx="8" cy="16" r="1.2"/><circle cx="16" cy="16" r="1.2"/>',
+  mito: '<ellipse cx="12" cy="12" rx="9" ry="5.5"/><path d="M6 12c2-3 4 3 6 0s4 3 6 0"/>',
+  hex: '<path d="M12 3l7 4v10l-7 4-7-4V7Z"/>',
+  shapes: '<rect x="3.5" y="3.5" width="7" height="7" rx="1"/><circle cx="17" cy="7" r="3.5"/><path d="M7 14l4 7H3Z"/>',
+  arrow: '<path d="M3 12h14M13 7l5 5-5 5"/>',
+  cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  callout: '<path d="M4 5h16v10H9l-5 4Z"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  micro: '<path d="M6 20h12M9 20v-6a3 3 0 0 1 6 0v2M9 9a3 3 0 0 1 6 0v2M12 11l4 4"/>',
+  box: '<path d="M4 7l8-4 8 4v10l-8 4-8-4Z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
+  dots: '<circle cx="8" cy="9" r="2"/><circle cx="16" cy="7" r="1.6"/><circle cx="15" cy="15" r="2.2"/><circle cx="7" cy="17" r="1.6"/>',
+  _default: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+};
+
+/* 分类 id → 图形。素材包新增分类时没登记也有默认格子图标，不会空着。 */
+const D_CAT_GLYPH_OF = {
+  cell: 'cell', celltype: 'cell', biomed: 'cell', cellstruct: 'cell', subcell: 'mito',
+  membrane: 'membrane', bactmem: 'membrane', neuralmem: 'membrane', epithelia: 'membrane',
+  mol: 'protein', protein: 'protein', soluble: 'protein', intercell: 'protein',
+  pathwayp: 'protein', stromal: 'protein', mapk: 'protein',
+  nucleic: 'dna', nucleic2: 'dna',
+  lipid: 'hex', lipid2: 'hex', carb: 'hex', glycan2: 'hex', biochem: 'hex',
+  compound: 'hex', chemstruct: 'hex', modelkit: 'hex',
+  lab: 'flask', labobj: 'flask', tools: 'flask', machinery: 'flask',
+  optics: 'micro', medequip: 'micro',
+  ml: 'nodes', mlx: 'nodes', llm: 'nodes', topic: 'nodes',
+  flow: 'flow',
+  tcm: 'leaf', ecology: 'leaf', agriplant: 'leaf', produce: 'leaf', plantanat: 'leaf',
+  plantpath: 'leaf', landscape: 'leaf', agriequip: 'leaf', agrisym: 'leaf', food: 'leaf',
+  renal: 'kidney',
+  anatomy: 'body', repro: 'body',
+  species: 'paw', husbandry: 'paw', anagri: 'paw',
+  symbol: 'shapes', shape2d: 'shapes', arrowshape: 'arrow', shape3d: 'cube',
+  callout: 'callout', graphicon: 'chart', listnum: 'list', nano: 'dots', otheritem: 'box',
+};
+
+function dCatGlyph(id, size) {
+  const s = size || 18;
+  const body = D_CAT_GLYPH[D_CAT_GLYPH_OF[id]] || D_CAT_GLYPH._default;
+  return '<svg class="d-catglyph" viewBox="0 0 24 24" width="' + s + '" height="' + s +
+    '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    body + '</svg>';
+}
 
 /* 模板分类：书里第 2 章是流程、第 9 章是版式，另按机制图与模型结构各归一档 */
 const D_TPL_CATS = [
@@ -4179,8 +4331,10 @@ function dAssetSvg(a, size, fill, stroke) {
     /* 位图式 SVG 也要在配色缩略图里演示换色，否则用户点色块看不出反馈。 */
     const sz = size || 40;
     if (!fill && !stroke) {
+      /* 懒加载 + 异步解码：描摹素材单张 100–170 KB，图标页一次铺 1143 张，
+       * 不懒加载会把渲染进程拖死（实测弹窗打开后截图、脚本全部超时）。 */
       return '<img src="/static/' + dEsc(a.file) + '" width="' + sz +
-        '" height="' + sz + '" alt="' + dEsc(a.zh || '') + '">';
+        '" height="' + sz + '" alt="' + dEsc(a.zh || '') + '" loading="lazy" decoding="async">';
     }
     const rgb = (h) => {
       const s = String(h || '#888888').replace('#', '');
@@ -4240,7 +4394,7 @@ function dLibraryDialog(opt) {
   const opt2 = opt || {};
   const mode = opt2.mode || 'insert';
   const st = { tab: opt2.tab || (mode === 'insert' ? 'all' : 'icons'), cat: null, tcat: 'all', q: '',
-    style: opt2.style || 'line' };
+    style: opt2.style || 'all', more: false, catsAll: false, limit: 240 };
   const old = $d('#d-libdlg');
   if (old) old.remove();
 
@@ -4251,7 +4405,7 @@ function dLibraryDialog(opt) {
     '<div class="d-libhead" data-jstip="' + (DLang === 'zh' ? '按住拖动窗口' : 'Drag to move') + '">' +
     '<b>⠿ ' + (DLang === 'zh' ? '图标与模板' : 'Icons and templates') + '</b>' +
     '<button class="d-dlg-x" id="lb-x">✕</button></div>' +
-    '<div class="d-libsearch"><input id="lb-q" placeholder="' +
+    '<div class="d-libsearch"><svg class="d-libmag" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="lb-q" placeholder="' +
     (DLang === 'zh' ? '搜索：细胞 线粒体 T 细胞 卷积' : 'Search icons') + '"></div>' +
     '<div class="d-libtabs">' +
       '<button data-tab="all">' + (DLang === 'zh' ? '全部' : 'All') + '</button>' +
@@ -4259,6 +4413,8 @@ function dLibraryDialog(opt) {
       '<button data-tab="tpl">' + (DLang === 'zh' ? '模板' : 'Templates') + ' <span id="lb-nt"></span></button>' +
     '</div>' +
     '<div class="d-libstyles" id="lb-styles">' +
+      '<button data-style="all"' + (st.style === 'all' ? ' class="on"' : '') + '>' +
+      (DLang === 'zh' ? '全部风格' : 'All styles') + '</button>' +
       (DrawAssets.styles || [{ id: 'line', zh: '线稿' }]).map((s) =>
         '<button data-style="' + s.id + '"' + (s.id === st.style ? ' class="on"' : '') + '>' +
         dEsc(s.zh) + '</button>').join('') +
@@ -4301,10 +4457,47 @@ function dLibraryDialog(opt) {
   head.addEventListener('pointerup', () => { ldrag = null; });
   head.addEventListener('pointercancel', () => { ldrag = null; });
 
-  /* 风格筛选：线稿 = 平台原有矢量；淡彩/高对比 = DeepSeek 重绘的单文件 SVG。 */
-  const searchItems = (kw, cat) => DrawAssets.search(kw, cat).filter((a) =>
-    st.style === 'line' ? !a.style : a.style === st.style);
+  /* 风格筛选：全部（默认，和 BioRender 一样混合展示）；线稿 = 平台原有矢量；
+   * 淡彩/高对比 = DeepSeek 重绘的单文件 SVG。 */
+  const searchItems = (kw, cat) => DrawAssets.search(kw, cat).filter((a) => {
+    if (!st.style || st.style === 'all') return true;
+    return st.style === 'line' ? !a.style : a.style === st.style;
+  });
   const countItems = () => searchItems('', st.cat && st.cat !== 'all' ? st.cat : 'all').length;
+
+  /* 热门分类：先放临床最常用的一组，再按素材量补足；不足 4 个的分类不进热门。 */
+  const POP_ORDER = ['celltype', 'protein', 'labobj', 'nucleic', 'anatomy', 'species',
+    'subcell', 'membrane', 'cellstruct', 'lipid', 'mlx', 'flow', 'tcm', 'renal', 'lab', 'cell', 'mol', 'ml'];
+  const popCats = () => {
+    const rank = (id) => { const i = POP_ORDER.indexOf(id); return i < 0 ? 99 : i; };
+    return DrawAssets.cats
+      .map((c) => ({ c, n: searchItems('', c.id).length }))
+      .filter((x) => x.n >= 4)
+      .sort((a, b) => (rank(a.c.id) - rank(b.c.id)) || (b.n - a.n))
+      .map((x) => x.c);
+  };
+
+  /* 四联预览的取图：彩色示意优先（观感接近 BioRender 的插画），不够再用线稿补位。 */
+  const pickThumbs = (catId, n) => {
+    const list = searchItems('', catId);
+    const out = [];
+    const push = (a) => { if (a && out.length < n && out.indexOf(a) < 0) out.push(a); };
+    list.filter((a) => a.file).forEach(push);
+    list.forEach(push);
+    return out;
+  };
+
+  const popRow = (c) => {
+    const items = pickThumbs(c.id, 4);
+    return '<div class="d-libpop">' +
+      '<div class="d-libpoph"><b>' + dEsc(c.zh) + '</b>' +
+      '<button class="d-libpopmore" data-cat="' + c.id + '">' +
+      (DLang === 'zh' ? '查看全部' : 'View all') + ' ›</button></div>' +
+      '<div class="d-libpopthumbs">' + items.map((a) =>
+        '<div class="d-libpopcell" data-asset="' + a.id + '" title="' + dEsc(a.zh + ' / ' + (a.en || '')) + '">' +
+        dAssetSvg(a, 46) + '</div>').join('') +
+      '</div></div>';
+  };
 
   const apply = (assetId) => {
     const a = DrawAssets.byId(assetId);
@@ -4336,12 +4529,24 @@ function dLibraryDialog(opt) {
 
   const grid = (items) => {
     if (!items.length) return '<div class="d-libnone">' + (DLang === 'zh' ? '没有匹配的素材' : 'Nothing found') + '</div>';
-    return '<div class="d-libgrid2">' + items.map((a) =>
+    /* 分批铺：全部风格下素材 3000+，一次插完会卡住渲染进程。
+     * 先给 240 个，剩下的点「显示更多」按需追加。 */
+    const vis = items.slice(0, st.limit || 240);
+    return '<div class="d-libgrid2">' + vis.map((a) =>
       '<div class="d-libcell" data-asset="' + a.id + '" title="' + dEsc(a.zh + ' / ' + (a.en || '')) + '">' +
-      dAssetSvg(a, 46) + '<span>' + dEsc(a.zh) + '</span></div>').join('') + '</div>';
+      dAssetSvg(a, 46) + '<span>' + dEsc(a.zh) + '</span></div>').join('') + '</div>' +
+      (items.length > vis.length
+        ? '<button class="d-showmore" data-libmore="1">' +
+          (DLang === 'zh'
+            ? '显示更多 · 剩余 ' + (items.length - vis.length)
+            : 'Show more · ' + (items.length - vis.length) + ' left') + '</button>'
+        : '');
   };
 
   const render = () => {
+    /* 「显示更多」是往下追加，重渲染后停在原地才有意义；换页签/分类则回到顶部。 */
+    const keepTop = st.keepScroll ? body.scrollTop : 0;
+    st.keepScroll = false;
     $$d('[data-tab]', mask).forEach((b) => b.classList.toggle('on', b.getAttribute('data-tab') === st.tab));
     q('lb-ni').textContent = searchItems('', 'all').length;
     q('lb-nt').textContent = DrawCore.TEMPLATES.length;
@@ -4355,7 +4560,7 @@ function dLibraryDialog(opt) {
       const list = searchItems('', st.cat);
       body.innerHTML = '<div class="d-libback" id="lb-back">‹ ' +
         ((DrawAssets.cats.find((c) => c.id === st.cat) || {}).zh || st.cat) + '</div>' + grid(list);
-      if ($d('#lb-back', mask)) $d('#lb-back', mask).onclick = () => { st.cat = null; render(); };
+      if ($d('#lb-back', mask)) $d('#lb-back', mask).onclick = () => { st.cat = null; st.limit = 240; render(); };
     } else if (st.tab === 'tpl') {
       body.innerHTML = '<div class="d-tplchips">' + D_TPL_CATS.map((c2) =>
         '<button data-tcat="' + c2.id + '"' + ((st.tcat || 'all') === c2.id ? ' class="on"' : '') + '>' +
@@ -4367,26 +4572,54 @@ function dLibraryDialog(opt) {
       body.innerHTML = '<div class="d-libsec">' + (DLang === 'zh' ? '全部图标' : 'All icons') +
         ' · ' + all.length + '</div>' + grid(all);
     } else {
-      body.innerHTML = '<div class="d-libsec">' + (DLang === 'zh' ? '按分类浏览' : 'Browse categories') + '</div>' +
-        DrawAssets.cats.map((c) => {
+      /* BioRender 式首屏：热门四联预览 → 显示更多 → 常用模板 → 浏览分类（默认折叠）。
+       * 模板放在分类前面：20 张卡片是「马上能改的东西」，71 行分类是目录，目录永远排后面。 */
+      const pop = popCats();
+      const shown = st.more ? pop : pop.slice(0, 3);
+      const cats = DrawAssets.cats.filter((c) => searchItems('', c.id).length);
+      const catsShown = st.catsAll ? cats : cats.slice(0, 16);
+      body.innerHTML = '<div class="d-libsec">' + (DLang === 'zh' ? '热门素材' : 'Popular') + '</div>' +
+        shown.map(popRow).join('') +
+        (pop.length > 3
+          ? '<button class="d-showmore" id="lb-more">' +
+            (st.more ? (DLang === 'zh' ? '收起' : 'Show less') : (DLang === 'zh' ? '显示更多' : 'Show more')) +
+            '</button>'
+          : '') +
+        '<div class="d-libsec d-libsec-row">' + (DLang === 'zh' ? '常用模板' : 'Templates') +
+          '<button class="d-libpopmore" data-libtplall="1">' +
+          (DLang === 'zh' ? '全部 ' : 'All ') + DrawCore.TEMPLATES.length + ' ›</button></div>' +
+        tplGrid('', 'all', 4) +
+        '<div class="d-libsec d-libsec-row" style="margin-top:8px">' +
+          (DLang === 'zh' ? '浏览分类' : 'Browse categories') +
+          '<button class="d-libpopmore" data-libcats="1">' +
+          (st.catsAll
+            ? (DLang === 'zh' ? '收起' : 'Collapse')
+            : (DLang === 'zh' ? '全部 ' + cats.length : 'All ' + cats.length) + ' ›') + '</button></div>' +
+        catsShown.map((c) => {
           const n = searchItems('', c.id).length;
           return '<div class="d-catrow" data-cat="' + c.id + '">' +
-            '<span class="d-catico">' + (D_CAT_ICON[c.id] || '◈') + '</span>' +
+            '<span class="d-catico">' + dCatGlyph(c.id) + '</span>' +
             '<span class="d-catname">' + dEsc(c.zh) + '</span>' +
             '<span class="d-catn">' + n + '</span><span class="d-catgo">›</span></div>';
-        }).join('') +
-        (st.tab === 'all' ? '<div class="d-libsec" style="margin-top:10px">' +
-          (DLang === 'zh' ? '常用模板' : 'Templates') + '</div>' + tplGrid('') : '');
+        }).join('');
+      const moreBtn = $d('#lb-more', mask);
+      if (moreBtn) moreBtn.onclick = () => { st.more = !st.more; render(); };
     }
+
+    if (keepTop) body.scrollTop = keepTop;
 
     /* 事件委托：素材格里是 <img>，模板格里有 <img>+文字，
      * 逐个子元素绑 onclick 一旦重渲染或点中图片边缘就会丢。
      * 统一挂在 body 上，点整格任意位置都算。 */
     body.onclick = (ev) => {
+      const more = ev.target.closest('[data-libmore]');
+      if (more) { st.keepScroll = true; st.limit = (st.limit || 240) + 240; render(); return; }
+      if (ev.target.closest('[data-libtplall]')) { st.tab = 'tpl'; st.cat = null; render(); return; }
+      if (ev.target.closest('[data-libcats]')) { st.catsAll = !st.catsAll; render(); return; }
       const asset = ev.target.closest('[data-asset]');
       if (asset) { apply(asset.getAttribute('data-asset')); return; }
       const cat = ev.target.closest('[data-cat]');
-      if (cat) { st.cat = cat.getAttribute('data-cat'); render(); return; }
+      if (cat) { st.limit = 240; st.cat = cat.getAttribute('data-cat'); render(); return; }
       const tcat = ev.target.closest('[data-tcat]');
       if (tcat) { st.tcat = tcat.getAttribute('data-tcat'); render(); return; }
       const el = ev.target.closest('[data-tpl]');
@@ -4431,7 +4664,7 @@ function dLibraryDialog(opt) {
     };
   };
 
-  const tplGrid = (kw, cat) => {
+  const tplGrid = (kw, cat, limit) => {
     const list = DrawCore.TEMPLATES.filter((t) => {
       if (cat && cat !== 'all' && t.cat !== cat) return false;
       if (!kw) return true;
@@ -4439,27 +4672,30 @@ function dLibraryDialog(opt) {
     });
     if (!list.length) return '<div class="d-libnone">' +
       (DLang === 'zh' ? '没有匹配的模板' : 'No templates') + '</div>';
-    return '<div class="d-tplgrid">' + list.map((t) =>
+    const vis = limit ? list.slice(0, limit) : list;
+    return '<div class="d-tplgrid">' + vis.map((t) =>
       '<div class="d-tplcell" data-tpl="' + t.id + '" title="' + dEsc(t.note || '') + '">' +
-      '<img src="' + DrawCore.thumbSvg(t.build()) + '" alt="">' +
+      '<img src="' + (flTplThumbs()[t.id] || DrawCore.thumbSvg(t.build())) + '" alt="" loading="lazy">' +
       '<div class="d-tplmeta"><b>' + dEsc(t.zh) + '</b>' +
-      '<i>' + dEsc(t.note || '') + '</i></div></div>').join('') + '</div>';
+      '<div class="d-tplsub">' + (t.tag ? '<em class="d-tpltag">' + dEsc(t.tag) + '</em>' : '') +
+      '<i>' + dEsc(t.note || '') + '</i></div></div></div>').join('') + '</div>';
   };
 
   q('lb-x').onclick = () => mask.remove();
   mask.addEventListener('click', (ev) => { if (ev.target === mask) mask.remove(); });
   $$d('[data-tab]', mask).forEach((b) => {
-    b.onclick = () => { st.tab = b.getAttribute('data-tab'); st.cat = null; render(); };
+    b.onclick = () => { st.tab = b.getAttribute('data-tab'); st.cat = null; st.limit = 240; render(); };
   });
   $$d('[data-style]', mask).forEach((b) => {
     b.onclick = () => {
       st.style = b.getAttribute('data-style');
       st.cat = null;
+      st.limit = 240;
       $$d('[data-style]', mask).forEach((x) => x.classList.toggle('on', x === b));
       render();
     };
   });
-  q('lb-q').oninput = (ev) => { st.q = ev.target.value.trim(); render(); };
+  q('lb-q').oninput = (ev) => { st.q = ev.target.value.trim(); st.limit = 240; render(); };
   document.addEventListener('keydown', function esc(ev) {
     if (ev.altKey && ev.key.toLowerCase() === 'g') { ev.preventDefault(); dGrayView(!DrawState.grayView); return; }
     if (ev.key === 'Escape') { mask.remove(); document.removeEventListener('keydown', esc); }
