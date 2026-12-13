@@ -41,6 +41,9 @@ from . import accounts
 #: 任何模式下都允许匿名。键是路径，值是理由（写清楚为什么，避免后人随手加）。
 PUBLIC: dict[str, str] = {
     "/api/health": "健康检查，用来判断服务是否活着，不能要求会话",
+    "/api/account/captcha": "注册与找回密码的图形验证",
+    "/api/account/email-code": "邮箱收件验证",
+    "/api/account/reset-password": "校验找回验证码并重设密码",
     "/api/account/register": "注册入口，必然匿名：注册时还没有账号",
     "/api/account/login": "登录入口，必然匿名：登录时还没有会话",
     "/api/account/wechat/start": "匿名用户从同源门户发起微信授权，绑定另验登录会话",

@@ -19,6 +19,7 @@ WEBAPP = Path(__file__).resolve().parent.parent
 if str(WEBAPP) not in sys.path:
     sys.path.insert(0, str(WEBAPP))
 
+from _isolation import provision
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import config as _cfg  # noqa: E402
@@ -53,7 +54,7 @@ def client():
 
 
 def _reg(client, phone):
-    r = client.post("/api/account/register", json={"phone": phone, "password": "kunai123"})
+    r = provision(client, json={"phone": phone, "password": "kunai123"})
     assert r.status_code == 200, r.text
     return {"Authorization": "Bearer " + r.json()["token"]}, int(r.json()["user"]["id"])
 

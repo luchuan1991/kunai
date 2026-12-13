@@ -456,3 +456,27 @@ a.dlbtn:hover { border-color: var(--blue); color: var(--blue); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* 邮箱注册、找回密码 */
+.auth-links, .verify-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.auth-pane [data-auth] { color: var(--blue); background: transparent; border: 0; cursor: pointer; font: 600 14px var(--sans); padding: 4px 0; }
+.auth-pane [data-auth]:hover { text-decoration: underline; }
+#form-email { gap: 12px; margin-top: 18px; }
+#form-email .f-box { min-width: 0; height: 42px; }
+.verify-row .f-box { flex: 1; }
+#refresh-captcha, #send-code { width: 130px; border-radius: 9px; height: 42px; margin: 0; }
+#refresh-captcha { padding: 0; cursor: pointer; border: 0; overflow: hidden; background: #eaf5fa; }
+#send-code:disabled { opacity: .65; cursor: default; }
+#terms-label, #mail-status { font-size: 13px; color: var(--muted); line-height: 1.6; }
+#terms-label input { accent-color: var(--blue); vertical-align: middle; }
+#terms-label a { color: var(--blue); }
+#mail-status { background: #eef8f6; color: #116555; border-radius: 8px; padding: 8px 12px; overflow-wrap: anywhere; }
+@media(max-width: 480px) {
+  .modal { padding: 8px; }
+  .modal-card { max-height: calc(100dvh - 16px); }
+  .auth-pane { padding: 24px 16px; }
+  #btn-register, #btn-login { padding-inline: 10px; white-space: nowrap; }
+  .verify-row .f-box { padding-inline: 8px; }
+  #refresh-captcha, #send-code { width: 112px; font-size: 13px; }
+  #captcha-img { width: 100%; object-fit: contain; }
+}

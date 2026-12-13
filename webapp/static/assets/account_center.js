@@ -64,14 +64,14 @@ async function renderGeneral(view) {
   const n = (x) => Number(x || 0).toLocaleString('zh-CN');
   const tiles = [
     ['会员额度', n(b.member), b.member_period_end ? '本期至 ' + day(b.member_period_end) : '未开通会员'],
-    ['积分', n(b.points), '永久有效'],
+    ['积分', n(b.points), b.trial ? '含体验积分 ' + b.trial + '，至 ' + day(b.trial_until) : '永久有效'],
     ['会员到期', b.card_until ? day(b.card_until) : '—', b.card_days_left ? '剩 ' + b.card_days_left + ' 天' : '续费加微信 tcmenglish'],
     ['进行中的工单', waiting.length, unread ? unread + ' 条有新回复' : '没有新回复'],
   ];
   const steps = [
     ['chat', '提交工单', '#/my/tickets?new=1', '使用问题、功能建议、账单申诉'],
     ['gear', '连接大模型', 'llm', '用自己的 Key，智能体任务不扣额度'],
-    ['account', '邀请同事', '#/my/invite', '对方注册后双方各得 1,500 积分'],
+    ['account', '邀请同事', '#/my/invite', '好友首次付费后双方各得 1,500 积分'],
     ['papers', '申请发票', '#/my/invoices', '付款后可申请开票'],
   ];
   const recent = tickets.slice(0, 4).map((t) => '<a class="acx-tk" href="#/my/tickets" data-tk="' + t.id + '">'
@@ -139,7 +139,7 @@ function renderProfile(view) {
     + '<div class="acx-form"><input id="acx-pw-old" type="password" placeholder="当前密码" autocomplete="current-password">'
     + '<input id="acx-pw-new" type="password" placeholder="新密码，至少 8 位" autocomplete="new-password">'
     + '<button class="btn primary" id="acx-pw-go">修改密码</button></div>'
-    + '<p class="adm-hint">忘记密码请提工单或加微信 tcmenglish，由管理员重置。</p></div>' : '')
+    + '<p class="adm-hint">可在门户通过邮箱找回密码。仅有手机号时请联系管理员微信 tcmenglish。</p></div>' : '')
     + '<div class="acc-card acx-card"><h2>登录设备</h2>'
     + '<div class="acx-form"><button class="btn ghost" id="acx-out">退出登录</button>'
     + '<button class="btn ghost" id="acx-out-all">退出所有设备</button></div></div>');

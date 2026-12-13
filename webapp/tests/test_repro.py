@@ -31,6 +31,7 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
+from _isolation import provision
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import config as _cfg  # noqa: E402
@@ -64,7 +65,7 @@ def client():
 
 @pytest.fixture(scope="module")
 def user(client):
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "phone": "13500001000", "password": "kunai123", "nickname": "复现员"})
     assert r.status_code == 200
     return {"token": r.json()["token"], "user": r.json()["user"]}

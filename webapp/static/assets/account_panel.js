@@ -67,7 +67,7 @@
     const until = b && b.card_until ? day(b.card_until) : '';
     const t = [
       ['会员额度', num(b && b.member), b && b.member_period_end ? '本期至 ' + day(b.member_period_end) : '当期有效'],
-      ['积分', num(b && b.points), '永久有效'],
+      ['积分', num(b && b.points), b && b.trial ? '含体验积分 ' + b.trial + '，至 ' + day(b.trial_until) : '永久有效'],
       ['GPU 额度', ent.gpu_hours || 0, ent.gpu_until ? '按 ¥2/小时折算 · 至 ' + day(ent.gpu_until) : '按 ¥2/小时折算 · 未分配'],
       ['会员到期', until || '—', b && b.member_upcoming ? '后续期次 ' + num(b.member_upcoming) : '续费加微信 ' + esc((b && b.admin_wechat) || 'tcmenglish')],
     ];
@@ -113,7 +113,7 @@
 
   function paneInvite(sum) {
     const inv = (sum && sum.invites) || [];
-    return '<p class="ap-rule">邀请同事注册，对方完成注册后双方各得 1,500 积分。</p>'
+    return '<p class="ap-rule">邀请同事注册，好友首次付费后双方各得 1,500 积分。</p>'
       + '<div class="ap-row"><input id="ap-inv-tag" placeholder="来源备注（可选，如 科室 / 微信群）">'
       + '<button class="btn sm primary" id="ap-inv-new">生成邀请码</button></div>'
       + (inv.length ? '<div class="ap-list">' + inv.map((i) => '<div class="ap-li"><code>' + esc(i.code) + '</code>'

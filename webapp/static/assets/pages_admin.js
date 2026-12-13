@@ -145,7 +145,7 @@ function paintUsers() {
 }
 
 /* ---------------- 新建账号 ----------------
- * 自助注册已关闭，这里是**唯一的建号入口**。
+ * 管理员可直接建号，门户自助注册由「注册与邮件」控制。
  *
  * 三个字段的组合是刻意的：
  *   套餐(plan)    → 决定权限上限：并发数、上传大小、磁盘配额、套餐身份
@@ -801,6 +801,7 @@ function switchTab(tab) {
   if (tab === 'orders') loadOrders();
   if (tab === 'push') paintPush();
   if (tab === 'audit') loadAudit();
+  if (tab === 'signup') loadSignup();
   if (tab === 'invoices') loadInvoices();
   if (tab === 'integrations') loadIntegrations();
   if (tab === 'tickets' && Pages.ticketsAdminInto) Pages.ticketsAdminInto($('#adm-tickets'));
@@ -905,6 +906,7 @@ Pages.admin = function (view) {
 
     <div class="adm-tabs">
       <button class="adm-tab on" data-tab="users">用户与资源</button>
+      <button class="adm-tab" data-tab="signup">注册与邮件</button>
       <button class="adm-tab" data-tab="integrations">模型与算力</button>
       <button class="adm-tab" data-tab="tickets">工单处理</button>
       <button class="adm-tab" data-tab="invoices">发票</button>
@@ -923,6 +925,7 @@ Pages.admin = function (view) {
       <div id="adm-users" class="adm-body"><div class="adm-empty">读取中…</div></div>
     </div>
 
+    <div class="adm-panel" data-panel="signup" id="adm-signup" hidden></div>
     <div class="adm-panel" data-panel="tickets" hidden><div id="adm-tickets"></div></div>
     <div class="adm-panel" data-panel="integrations" hidden><div id="adm-int" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="orders" hidden><div id="adm-orders" class="adm-body"></div></div>
@@ -1046,4 +1049,104 @@ function paintActivity(items) {
         <div class="adm-act-m">${t}${x.ref ? ' · ' + esc(x.ref) : ''}</div>
       </div></div>`;
   }).join('');
+}
+
+async function loadSignup() {
+  const host = $('#adm-signup');
+  host.textContent = '正在读取注册设置…';
+  let data;
+  try {
+    data = await admApi('/api/admin/signup');
+  } catch (error) {
+    host.textContent = error.message;
+    return;
+  }
+  const cfg = data.config;
+  const metrics = [
+    ['今日注册', data.registrations + ' 人'],
+    ['已发送 / 请求', data.sent + ' / ' + data.requests],
+    ['邮件估算', '¥' + data.mail_cost.toFixed(4)],
+    ['体验模型费用（含预留）', '¥' + data.trial_cost + ' / ' + cfg.daily_yuan],
+    ['今日拦截', data.rejected + ' 次'],
+  ];
+  const number = (name, title, max, step = 1, min = 0) =>
+    '<label>' + title + '<input type="number" required name="' + name + '" min="' + min
+      + '" max="' + max + '" step="' + step + '" value="' + cfg[name] + '"></label>';
+  const rows = data.events.map(r => '<tr><td>' + esc(fmtWhen(r.at)) + '</td><td>' + esc(r.kind)
+    + '</td><td>' + esc(r.network || '本机') + '</td><td>' + esc(r.detail || '—') + '</td><td>'
+    + (r.uid ? '<button class="btn ghost sm" data-uid="' + r.uid + '">管理 #' + r.uid + '</button>' : '—')
+    + '</td></tr>').join('');
+  host.innerHTML = `
+    <div class="adm-kpi-row">${metrics.map(([title, value]) =>
+      '<div class="adm2-kpi"><span>' + title + '</span><b>' + value + '</b></div>').join('')}</div>
+    <form id="signup-config">
+      <section><h3>注册与体验额度</h3>
+        <label>注册方式<select name="mode">
+          <option value="closed">关闭自助注册</option><option value="invite">仅邀请码</option>
+          <option value="open">开放邮箱注册</option></select></label>
+        ${number('credit', '注册体验积分（7 天）', 100000)}
+        ${number('model_calls', '每人体验模型次数（7 天）', 100)}
+        ${number('daily_yuan', '全站体验模型预算（元 / 天）', 100000, 0.01)}
+        ${number('per_hour', '同一 IP 每小时注册上限', 1000, 1, 1)}
+        ${number('per_day', '同一 IP 每 24 小时注册上限', 5000, 1, 1)}
+        <label class="wide">拦截的邮箱域名（每行一个）<textarea name="blocked" rows="4">${esc(cfg.blocked.split(' ').join('\n'))}</textarea></label>
+        <p class="wide">每日预算按北京时间重置。平台代付还需配置模型单价、单次和月度上限。体验账号的免费 GPU 额度为 0。</p>
+      </section>
+      <section><h3>邮件服务</h3>
+        <label class="wide">发送方式<select name="transport"><option value="local">本机测试信箱</option>
+          <option value="smtp">SMTP 加密发信 · 465</option></select></label>
+        <p class="wide" id="local-hint">仅本机使用 @example.test 地址。验证码保存在 webapp/var/accounts/test-mail 目录。</p>
+        <div class="wide" id="smtp-options">
+          <label>SMTP 服务器<select name="host">${data.hosts.map(h => '<option>' + esc(h) + '</option>').join('')}</select></label>
+          <label>发信账号<input type="email" name="sender" value="${esc(cfg.sender)}" autocomplete="off"></label>
+          <label>SMTP 授权密码<input name="password" type="password" autocomplete="new-password" placeholder="${data.password_saved ? '已保存，留空沿用原密码' : '填写发信密码'}"></label>
+        </div>
+        ${number('daily_mail', '每日请求上限（0 暂停）', 100000)}
+        ${number('unit_price', '每封估算成本（元）', 1, 0.0001)}
+        <p class="wide">验证码 5 分钟内有效，同一邮箱每 60 秒可获取一次，每 24 小时最多 5 次。错误 5 次后需重新获取。</p>
+        <button class="btn primary wide" type="submit">保存所有设置</button>
+      </section>
+    </form>
+    <form id="signup-test"><label>测试收件邮箱<input type="email" required name="email" placeholder="${cfg.transport === 'local' ? 'demo@example.test' : '收件邮箱'}"></label>
+      <button class="btn ghost" type="submit">按已保存配置测试发信</button></form>
+    <p id="signup-result" role="status"></p>
+    <h3>最近注册与异常记录</h3>
+    <div class="signup-history"><table><thead><tr><th>时间</th><th>事件</th><th>来源</th><th>详情</th><th>账号</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5">暂无记录</td></tr>'}</tbody></table></div>`;
+  const form = $('#signup-config');
+  const fields = form.elements;
+  for (const name of ['mode', 'transport', 'host']) fields[name].value = cfg[name];
+  fields.transport.onchange = () => {
+    const local = fields.transport.value === 'local';
+    $('#local-hint').hidden = !local;
+    $('#smtp-options').hidden = local;
+    fields.sender.required = !local;
+  };
+  fields.transport.onchange();
+  host.querySelectorAll('[data-uid]').forEach(btn => {
+    btn.onclick = () => openUser(Number(btn.dataset.uid));
+  });
+  const post = async (event, url, payload, message) => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+      await admApi(url, {method: 'POST', body: JSON.stringify(payload)});
+      await loadSignup();
+      $('#signup-result').textContent = message;
+    } catch (error) {
+      $('#signup-result').textContent = error.message;
+      button.disabled = false;
+    }
+  };
+  form.onsubmit = event => {
+    const config = {};
+    Object.keys(cfg).forEach(key => {
+      const input = fields[key];
+      config[key] = input.type === 'number' ? input.valueAsNumber : input.value;
+    });
+    post(event, '/api/admin/signup', {config, password: fields.password.value}, '注册与邮件设置已生效。');
+  };
+  $('#signup-test').onsubmit = event => post(event, '/api/admin/signup/test',
+    {email: event.currentTarget.elements.email.value}, '测试邮件已发出，请检查收件箱。');
 }

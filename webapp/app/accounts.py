@@ -43,8 +43,8 @@ DB_PATH = ACCOUNTS_DIR / "account.db"
 SESSION_TTL = int(os.getenv("KUNAI_SESSION_TTL", str(7 * 24 * 3600)))
 PBKDF2_ROUNDS = 210_000
 
-#: 注册赠送算力（对应参考产品的「注册赠送 1,500 算力」）
-SIGNUP_CREDIT = int(os.getenv("KUNAI_SIGNUP_CREDIT", "1500"))
+#: 新账号默认积分，邮箱自助注册按后台配置发放限时体验积分
+SIGNUP_CREDIT = int(os.getenv("KUNAI_SIGNUP_CREDIT", "300"))
 
 #: 订阅套餐。价格用**美元/月**表示，年付打 6 折（比 ClawsGO 的 5 折留了余地，
 #: 后面做活动时还有空间）。字段含义：
@@ -167,7 +167,9 @@ def init_db() -> None:
     # 多个模块及后台线程都会调用。先获取写锁，再检查和更新表结构。
     # executescript 会隐式提交已有事务，BEGIN 必须放在脚本内部。
     with closing(_conn()) as conn, conn:
-        conn.executescript("PRAGMA foreign_keys=OFF; BEGIN IMMEDIATE;\n" + SCHEMA)
+        from . import registration, rewards
+        conn.executescript("PRAGMA foreign_keys=OFF; BEGIN IMMEDIATE;\n"
+                           + SCHEMA + registration.SCHEMA + rewards.SCHEMA)
         _migrate_users(conn)
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone"
                      " ON users(phone_hash) WHERE phone_hash != ''")
@@ -296,6 +298,13 @@ def phone_tail(phone: str) -> str:
 # 用户
 # ---------------------------------------------------------------------------
 def _row_to_user(row: sqlite3.Row) -> dict[str, Any]:
+    with closing(_conn()) as conn, conn:
+        expired = conn.execute("SELECT 1 FROM signup_trials WHERE user_id=? AND remaining>0"
+                               " AND expires<=?", (row["id"], time.time())).fetchone()
+        if expired:
+            conn.execute("BEGIN IMMEDIATE")
+            expire_trial(conn, row["id"])
+            row = conn.execute("SELECT * FROM users WHERE id=?", (row["id"],)).fetchone()
     return {
         "id": row["id"],
         "nickname": row["nickname"],
@@ -388,19 +397,21 @@ def find_by_identity(provider: str, ident_plain: str) -> dict | None:
 
 
 def _insert_user(conn: sqlite3.Connection, nickname: str, role: str, now: float,
-                 phone: str = "", password: str | None = None) -> int:
+                 phone: str = "", password: str | None = None, credit: int | None = None) -> int:
+    amount = SIGNUP_CREDIT if credit is None else credit
+    note = "注册赠送" if credit is None else "注册体验积分 · 7 天有效"
     # 纯微信账号没有密码凭据，空摘要无法匹配任何 PBKDF2 输出。
     salt, digest = hash_password(password) if password is not None else ("", "")
     cur = conn.execute(
         "INSERT INTO users(phone_hash, phone_tail, nickname, password_hash, salt, role,"
         " plan, compute, created_at, last_seen) VALUES(?,?,?,?,?,?,?,?,?,?)",
         (phone_hash(phone) if phone else "", phone_tail(phone) if phone else "",
-         nickname, digest, salt, role, "free", SIGNUP_CREDIT, now, now),
+         nickname, digest, salt, role, "free", amount, now, now),
     )
     uid = int(cur.lastrowid)
     conn.execute("INSERT INTO ledger(user_id,kind,delta,balance_after,note,created_at)"
                  " VALUES(?,?,?,?,?,?)",
-                 (uid, "grant", SIGNUP_CREDIT, SIGNUP_CREDIT, "注册赠送", now))
+                 (uid, "grant", amount, amount, note, now))
     return uid
 
 
@@ -426,6 +437,7 @@ def create_user(phone: str, nickname: str, password: str, invite: str = "",
         ("用户" + phone[-4:]) if has_phone else email.split("@")[0][:20])
 
     with _conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         if has_phone:
             exists = conn.execute("SELECT 1 FROM users WHERE phone_hash=?",
                                   (phone_hash(phone),)).fetchone()
@@ -478,21 +490,10 @@ def create_user(phone: str, nickname: str, password: str, invite: str = "",
         if inv_v2:
             conn.execute("UPDATE invites_v2 SET used_by=?, used_at=? WHERE code=?",
                          (uid, now, inv_v2["code"]))
-        conn.commit()
-        inviter = int(inv_v2["created_by"]) if inv_v2 else 0
-
-    # 邀请奖励在事务外发放：add_compute 自己开会话，写在事务里会锁库。
-    # 双方各得 1500，与「邀请」页上写的口径一致。
-    if inviter:
-        from .rewards import INVITE_BONUS_INVITEE, INVITE_BONUS_INVITER
-
-        try:
-            add_compute(inviter, INVITE_BONUS_INVITER, "grant",
-                        "邀请奖励（对方完成注册）", f"invite:{invite.strip()}")
-            add_compute(uid, INVITE_BONUS_INVITEE, "grant",
-                        "受邀注册奖励", f"invite:{invite.strip()}")
-        except Exception:  # noqa: BLE001 —— 奖励失败不该让注册失败
-            pass
+        invitation = inv_v2 or inv_row
+        if invitation:
+            conn.execute("INSERT INTO referral_rewards(invitee,inviter) VALUES(?,?)",
+                         (uid, invitation["created_by"]))
     return get_user(uid)  # type: ignore[return-value]
 
 
@@ -622,8 +623,9 @@ def ensure_admin_seed() -> None:
         if n == 0:
             # 扫码公开注册的用户永远不能因服务重启被自动提升为管理员。
             first = conn.execute(
-                "SELECT id FROM users WHERE phone_hash != '' OR EXISTS "
-                "(SELECT 1 FROM identities WHERE user_id=users.id AND provider='email')"
+                "SELECT id FROM users WHERE NOT EXISTS "
+                "(SELECT 1 FROM signup_trials WHERE user_id=users.id) AND (phone_hash != '' OR EXISTS "
+                "(SELECT 1 FROM identities WHERE user_id=users.id AND provider='email'))"
                 " ORDER BY id LIMIT 1"
             ).fetchone()
             if first:
@@ -696,7 +698,30 @@ def add_compute(user_id: int, delta: int, kind: str, note: str, ref: str = "") -
         return change_points(conn, user_id, delta, kind, note, ref)
 
 
+def expire_trial(conn: sqlite3.Connection, user_id: int) -> None:
+    """只清理未消费的体验积分。调用方已开启写事务。"""
+    now = time.time()
+    row = conn.execute("SELECT remaining FROM signup_trials WHERE user_id=? AND expires<=?"
+                       " AND remaining>0", (user_id, now)).fetchone()
+    if row:
+        conn.execute("UPDATE signup_trials SET remaining=0 WHERE user_id=?", (user_id,))
+        _post_points(conn, user_id, -row[0], "expire", "注册体验积分到期", "signup:trial")
+
+
 def change_points(conn: sqlite3.Connection, user_id: int, delta: int,
+                  kind: str, note: str, ref: str) -> int:
+    expire_trial(conn, user_id)
+    if delta < 0 and kind != "refund":
+        conn.execute("UPDATE signup_trials SET remaining=MAX(0, remaining+?) WHERE user_id=?",
+                     (delta, user_id))
+    balance = _post_points(conn, user_id, delta, kind, note, ref)
+    if delta < 0 and kind == "refund":
+        conn.execute("UPDATE signup_trials SET remaining=MIN(remaining,?) WHERE user_id=?",
+                     (balance, user_id))
+    return balance
+
+
+def _post_points(conn: sqlite3.Connection, user_id: int, delta: int,
                   kind: str, note: str, ref: str) -> int:
     """在调用方事务里同时更新余额和流水，记录实际变动。"""
     row = conn.execute("SELECT compute FROM users WHERE id=?", (user_id,)).fetchone()
@@ -715,10 +740,12 @@ def change_points(conn: sqlite3.Connection, user_id: int, delta: int,
 def spend_if_enough(user_id: int, amount: int, note: str, ref: str = "") -> bool:
     amount = max(0, int(amount))
     with _conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        expire_trial(conn, user_id)
         row = conn.execute("SELECT compute FROM users WHERE id=?", (user_id,)).fetchone()
         if not row or int(row["compute"]) < amount:
             return False
-    add_compute(user_id, -amount, "spend", note, ref)
+        change_points(conn, user_id, -amount, "spend", note, ref)
     return True
 
 

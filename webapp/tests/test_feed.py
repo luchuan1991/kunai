@@ -30,6 +30,7 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
+from _isolation import provision
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import config as _cfg  # noqa: E402
@@ -63,7 +64,7 @@ def client():
 def _reg(client, **kw):
     body = {"password": "kunai123", "nickname": "T"}
     body.update(kw)
-    r = client.post("/api/account/register", json=body)
+    r = provision(client, json=body)
     assert r.status_code == 200, r.text
     return {"token": r.json()["token"], "user": r.json()["user"]}
 
@@ -95,7 +96,7 @@ def test_register_by_phone(client):
 
 def test_register_duplicate_email_rejected(client):
     _reg(client, email="dup@x.cn")
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "email": "DUP@x.cn", "password": "kunai123"})     # 大小写不同也算同一邮箱
     assert r.status_code == 400
     assert "已注册" in r.json()["detail"]

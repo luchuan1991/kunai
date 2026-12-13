@@ -34,8 +34,8 @@ from . import accounts
 TZ_CN = timezone(timedelta(hours=8))
 
 #: 签到奖励：基础 + 连续加成（第 7 天封顶）
-CHECKIN_BASE = 100
-CHECKIN_STREAK_BONUS = 20
+CHECKIN_BASE = 10
+CHECKIN_STREAK_BONUS = 0
 CHECKIN_STREAK_MAX = 7
 
 #: 邀请奖励：双方各得
@@ -131,6 +131,7 @@ def checkin(user_id: int) -> dict:
     """签到。同一北京日只能一次；连续天数在断签后归 1。"""
     day = today_cn()
     with accounts._conn() as conn:  # noqa: SLF001
+        conn.execute("BEGIN IMMEDIATE")
         dup = conn.execute("SELECT 1 FROM checkins WHERE user_id=? AND day=?",
                            (user_id, day)).fetchone()
         if dup:
@@ -142,8 +143,7 @@ def checkin(user_id: int) -> dict:
         now = time.time()
         conn.execute("INSERT INTO checkins(user_id,day,streak,reward,created_at)"
                      " VALUES(?,?,?,?,?)", (user_id, day, streak, reward, now))
-        conn.commit()
-    accounts.add_compute(user_id, reward, "grant", f"每日签到（连续 {streak} 天）", f"checkin:{day}")
+        accounts.change_points(conn, user_id, reward, "grant", f"每日签到（连续 {streak} 天）", f"checkin:{day}")
     return {"reward": reward, "streak": streak, "day": day, **checkin_status(user_id)}
 
 
@@ -182,37 +182,42 @@ def list_invites(created_by: int | None = None) -> list[dict]:
 
 
 def redeem_invite(code: str, user_id: int) -> dict:
-    """注册后兑换邀请码：把码上的额度发给被邀请人，并给邀请人返利。"""
+    """旧账号兑换管理员附赠额度，推荐关系只在注册时建立。"""
     now = time.time()
-    with accounts._conn() as conn:  # noqa: SLF001
+    with accounts._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         inv = conn.execute("SELECT * FROM invites_v2 WHERE code=?", (code.strip(),)).fetchone()
-        if not inv:
-            raise ValueError("邀请码无效")
-        if inv["used_by"]:
-            raise ValueError("邀请码已被使用")
+        if not inv or inv["used_by"] or inv["created_by"] == user_id:
+            raise ValueError("邀请码无效或已使用")
         conn.execute("UPDATE invites_v2 SET used_by=?, used_at=? WHERE code=?",
                      (user_id, now, inv["code"]))
-        conn.commit()
-        inv = dict(inv)
-
-    if inv["role"] == "admin":
-        accounts.set_role(user_id, "admin")
-    if inv["compute"]:
-        add_grant(user_id, "compute", int(inv["compute"]), days=0,
-                  note=f"邀请码 {inv['code']} 附赠算力", ref=f"invite:{inv['code']}")
-    if inv["gpu_hours"]:
-        add_grant(user_id, "gpu", float(inv["gpu_hours"]), days=max(1, inv["gpu_days"]),
-                  note=f"邀请码 {inv['code']} 附赠 GPU 时长", ref=f"invite:{inv['code']}")
-    if inv["model_quota"]:
-        add_grant(user_id, "model", int(inv["model_quota"]), days=max(1, inv["gpu_days"]),
-                  note=f"邀请码 {inv['code']} 附赠大模型额度", ref=f"invite:{inv['code']}")
-    accounts.add_compute(int(inv["created_by"]), INVITE_BONUS_INVITER, "grant",
-                         "邀请奖励（对方完成注册）", f"invite:{inv['code']}")
-    accounts.add_compute(user_id, INVITE_BONUS_INVITEE, "grant",
-                         "受邀注册奖励", f"invite:{inv['code']}")
+        if inv["role"] == "admin":
+            conn.execute("UPDATE users SET role='admin' WHERE id=?", (user_id,))
+        grant_invite_bundle(conn, inv, user_id, now)
     return {"code": inv["code"], "compute": inv["compute"], "gpu_hours": inv["gpu_hours"],
-            "model_quota": inv["model_quota"],
-            "bonus": {"inviter": INVITE_BONUS_INVITER, "invitee": INVITE_BONUS_INVITEE}}
+            "model_quota": inv["model_quota"], "bonus": {"inviter": 0, "invitee": 0}}
+
+
+def grant_invite_bundle(conn, inv, user_id: int, now: float) -> None:
+    """管理员指定的随码额度与首付奖励独立结算。"""
+    ref = f"invite:{inv['code']}"
+    for kind, column in (("compute", "compute"), ("model", "model_quota"), ("gpu", "gpu_hours")):
+        amount = inv[column]
+        if amount <= 0:
+            continue
+        end = 0 if kind == "compute" else now + max(1, inv["gpu_days"]) * 86400
+        insert_grant(conn, user_id, kind, amount, now, end, "邀请码附赠", inv["created_by"], ref)
+        if kind == "compute":
+            accounts.change_points(conn, user_id, int(amount), "grant", "邀请码附赠", ref)
+
+
+def first_payment(conn, user_id: int, order_no: str) -> None:
+    row = conn.execute("UPDATE referral_rewards SET order_no=? WHERE invitee=? AND order_no IS NULL"
+                       " RETURNING inviter", (order_no, user_id)).fetchone()
+    if row:
+        ref = "referral:" + order_no
+        accounts.change_points(conn, row[0], INVITE_BONUS_INVITER, "grant", "好友首次付费", ref)
+        accounts.change_points(conn, user_id, INVITE_BONUS_INVITEE, "grant", "受邀首次付费", ref)
 
 
 # ---------------------------------------------------------------------------
@@ -291,7 +296,7 @@ def debit_grants(conn: sqlite3.Connection, user_id: int, kind: str,
     rows = conn.execute(
         "SELECT id, amount-used AS available FROM grants WHERE user_id=? AND kind=?"
         " AND used<amount AND starts_at<=? AND (expires_at=0 OR expires_at>?)"
-        " ORDER BY expires_at=0, expires_at, id", (user_id, kind, now, now))
+        " ORDER BY ref='signup:trial', expires_at=0, expires_at, id", (user_id, kind, now, now))
     debits = []
     for row in rows:
         if amount <= 0:

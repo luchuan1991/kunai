@@ -4,7 +4,7 @@
 ----------
 * **会员额度**（grants.kind = ``member``）：开卡时按 30 天一期预排，每期只在本期内有效，
   过期作废。未到生效时间的期次不计入、不可扣。
-* **积分**（``users.compute``）：管理员充值、注册赠送、签到、邀请奖励，永久有效。
+* **积分**（``users.compute``）：注册体验积分限时 7 天，优先扣除，其余积分永久有效。
 
 扣费顺序：先扣会员额度，再扣积分。两池都不够时**不扣成负数**，由调用方提示充值。
 
@@ -152,11 +152,17 @@ def balance(user_id: int) -> dict:
         upcoming = conn.execute(
             "SELECT COALESCE(SUM(amount-used),0) s FROM grants"
             " WHERE user_id=? AND kind='member' AND starts_at>?", (user_id, now)).fetchone()["s"]
+        trial = conn.execute("SELECT remaining,expires FROM signup_trials WHERE user_id=?", (user_id,)).fetchone()
+        if trial and trial["remaining"] and trial["expires"] <= now:
+            conn.execute("BEGIN IMMEDIATE")
+            accounts.expire_trial(conn, user_id)
+            trial = None
         pts = conn.execute("SELECT compute FROM users WHERE id=?", (user_id,)).fetchone()
     member = max(0, int(row["s"] or 0))
     points = int(pts["compute"]) if pts else 0
     until = card_until(user_id)
     return {
+        "trial": trial["remaining"] if trial else 0, "trial_until": trial["expires"] if trial else 0,
         "member": member, "member_period_end": float(row["e"] or 0),
         "member_upcoming": int(upcoming or 0), "points": points, "total": member + points,
         "card_until": until, "card_days_left": int((until - now) / DAY) + 1 if until else 0,
@@ -174,6 +180,7 @@ def charge(user_id: int, amount: int, note: str, ref: str = "", own_key: bool = 
         return {"member": 0, "points": 0, "short": 0, "skipped": own_key}
     with accounts._conn() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        accounts.expire_trial(conn, user_id)
         user = conn.execute("SELECT compute FROM users WHERE id=?", (user_id,)).fetchone()
         if not user:
             raise ValueError("用户不存在")
@@ -204,6 +211,8 @@ def _order(conn, user_id: int, plan_code: str, cycle: str, months: int, amount: 
         "amount,channel,status,paid_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,'paid',?,?)",
         (order_no, user_id, plan_code, cycle, months, unit, float(amount), float(amount),
          channel or "offline", now, now))
+    if amount > 0:
+        rewards.first_payment(conn, user_id, order_no)
     return order_no
 
 

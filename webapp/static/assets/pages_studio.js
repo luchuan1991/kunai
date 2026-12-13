@@ -1431,7 +1431,7 @@ async function sPaintAccount() {
         }).join('') + '</div>'
         + '<span class="hint">' + (ci.done
           ? '今天已签 · 连续 ' + ci.streak + ' 天 · +' + ci.reward_today + ' 算力'
-          : '签到可得 ' + (ci.next_reward || 100) + ' 算力') + '</span>'
+          : '签到可得 ' + (ci.next_reward || 10) + ' 算力') + '</span>'
         + '<button class="btn sm ' + (ci.done ? 'ghost' : 'primary') + '" id="st-ci"'
         + (ci.done ? ' disabled' : '') + '>' + (ci.done ? '已签到' : '签到') + '</button>'
         + '</div>'
@@ -1464,7 +1464,7 @@ async function sPaintAccount() {
     },
     invite: () => ''
 
-      + '<p class="sub">每邀请一位完成首次使用，双方各得 1,500 算力。'
+      + '<p class="sub">受邀好友首次付费后，双方各得 1,500 算力。'
       + (u.is_admin ? '管理员可随码附带 GPU 时长与大模型额度（带有效期）。' : '') + '</p>'
       + '<div class="row"><input id="st-inv-tag" placeholder="来源标签（可选，如：科室 / 微信群）">'
       + '<button class="btn sm primary" id="st-inv-new">创建邀请码</button></div>'

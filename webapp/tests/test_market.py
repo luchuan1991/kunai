@@ -26,6 +26,7 @@ except Exception:  # noqa: BLE001
     pass
 
 import pytest  # noqa: E402
+from _isolation import provision
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import accounts, skill_market as mk  # noqa: E402
@@ -49,8 +50,7 @@ def _app() -> TestClient:
 
 
 def _reg(c, ident, nick):
-    r = c.post("/api/account/register",
-               json={"email": ident, "password": "kunai123", "nickname": nick})
+    r = provision(c, json={"email": ident, "password": "kunai123", "nickname": nick})
     assert r.status_code == 200, r.text
     return {"token": r.json()["token"], "user": r.json()["user"]}
 

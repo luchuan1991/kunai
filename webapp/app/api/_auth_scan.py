@@ -30,6 +30,8 @@ from pathlib import Path
 #: 允许匿名访问的写接口（路径后缀匹配）。每加一条都要有理由。
 PUBLIC_ALLOW: dict[str, str] = {
     "/api/account/register": "注册入口，必须匿名",
+    "/api/account/email-code": "注册与找回密码前用图形验证码申请邮件",
+    "/api/account/reset-password": "凭限时一次性邮箱验证码找回密码",
     "/api/account/login": "登录入口，必须匿名",
     "/api/wx/callback": "微信服务器回调，靠签名验真伪，不能要求会话",
     "/api/wx/token": "同上",

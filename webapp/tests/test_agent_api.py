@@ -68,6 +68,7 @@ WEBAPP = Path(__file__).resolve().parent.parent
 if str(WEBAPP) not in sys.path:
     sys.path.insert(0, str(WEBAPP))
 
+from _isolation import provision
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import agent_store as _store_mod  # noqa: E402
@@ -104,7 +105,7 @@ def client():
 
 @pytest.fixture(scope="module")
 def admin(client):
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "phone": "13800001111", "password": "kunai123", "nickname": "管理员"})
     assert r.status_code == 200, r.text
     data = r.json()
@@ -126,14 +127,14 @@ def test_me_anonymous(client):
 
 
 def test_register_duplicate(client, admin):
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "phone": "13800001111", "password": "kunai123"})
     assert r.status_code == 400
     assert "已注册" in r.json()["detail"]
 
 
 def test_register_short_password(client):
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "phone": "13800002222", "password": "123"})
     assert r.status_code == 400
 
@@ -149,12 +150,12 @@ def test_login_and_wrong_password(client, admin):
 
 def test_signup_credit_and_ledger(client, admin):
     d = client.get("/api/account/me", headers=_h(admin)).json()
-    assert d["user"]["compute"] == 1500, "注册赠送 1500 算力"
-    assert d["ledger"] and d["ledger"][0]["delta"] == 1500
+    assert d["user"]["compute"] == _acc_mod.SIGNUP_CREDIT
+    assert d["ledger"] and d["ledger"][0]["delta"] == _acc_mod.SIGNUP_CREDIT
 
 
 def test_second_user_is_not_admin(client):
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "phone": "13800003333", "password": "kunai123", "nickname": "学生"})
     assert r.status_code == 200
     assert r.json()["user"]["role"] == "user"
@@ -164,10 +165,10 @@ def test_invite_flow(client, admin):
     inv = client.post("/api/account/invite", json={"source_tag": "测试"},
                       headers=_h(admin)).json()["invite"]
     assert len(inv["code"]) == 6
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "phone": "13800004444", "password": "kunai123", "invite": inv["code"]})
     assert r.status_code == 200
-    again = client.post("/api/account/register", json={
+    again = provision(client, json={
         "phone": "13800005555", "password": "kunai123", "invite": inv["code"]})
     assert again.status_code == 400, "邀请码只能用一次"
 
@@ -197,7 +198,7 @@ def test_application_and_review(client, admin):
 
 
 def test_admin_endpoints_forbidden_for_normal_user(client):
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "phone": "13800006666", "password": "kunai123"})
     tok = r.json()["token"]
     d = client.get("/api/admin/users", headers={"Authorization": "Bearer " + tok})
@@ -339,7 +340,9 @@ def test_task_artifacts_downloadable(client, admin):
 
 
 def test_task_isolation_between_users(client, admin):
-    r = client.post("/api/account/register", json={
+    _store_mod.init_db()
+    tid = _store_mod.create_task(admin["user"]["id"], "任务隔离测试")["id"]
+    r = provision(client, json={
         "phone": "13800007777", "password": "kunai123", "nickname": "别人"})
     other = {"Authorization": "Bearer " + r.json()["token"]}
 
@@ -347,7 +350,7 @@ def test_task_isolation_between_users(client, admin):
     theirs = client.get("/api/agent/tasks", headers=other).json()["tasks"]
     assert not (set(t["id"] for t in mine) & set(t["id"] for t in theirs)), "任务列表必须按用户隔离"
 
-    tid = mine[0]["id"]
+    assert tid in {task["id"] for task in mine}
     assert client.get(f"/api/agent/tasks/{tid}", headers=other).status_code == 403
 
 

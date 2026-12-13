@@ -251,9 +251,12 @@ def test_exhaustion_pauses_and_resumes_at_next_step(monkeypatch):
     agent_runner._run_inner(task["id"])
     paused = agent_store.get_task(task["id"])
     assert paused["status"] == "paused" and "充值" in paused["error"]
+    planned = [step["tool"] for step in paused["plan"]["steps"]]
+    assert len(planned) > 1
+    assert ran == planned[:1]
     agent_runner._run_inner(task["id"])
-    assert ran == ["make_dataset"]
+    assert ran == planned[:1]
     membership.recharge(uid, 100, 1)
     agent_runner._run_inner(task["id"])
-    assert ran == [s["tool"] for s in paused["plan"]["steps"]]
+    assert ran == planned
     assert agent_store.get_task(task["id"])["status"] == "done"

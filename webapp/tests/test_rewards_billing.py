@@ -24,6 +24,7 @@ WEBAPP = Path(__file__).resolve().parent.parent
 if str(WEBAPP) not in sys.path:
     sys.path.insert(0, str(WEBAPP))
 
+from _isolation import provision
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import config as _cfg  # noqa: E402
@@ -64,7 +65,7 @@ def client():
 
 @pytest.fixture(scope="module")
 def admin(client):
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "phone": "13900001000", "password": "kunai123", "nickname": "管理员"})
     assert r.status_code == 200, r.text
     _acc.set_role(r.json()["user"]["id"], "admin")
@@ -76,7 +77,7 @@ def _h(who):
 
 
 def _new_user(client, phone):
-    r = client.post("/api/account/register", json={
+    r = provision(client, json={
         "phone": phone, "password": "kunai123", "nickname": phone[-4:]})
     assert r.status_code == 200, r.text
     return {"token": r.json()["token"], "user": r.json()["user"]}
@@ -154,7 +155,7 @@ def test_checkin_once_per_day_and_streak(client):
     h = _h(u)
     first = client.post("/api/rewards/checkin", headers=h)
     assert first.status_code == 200
-    assert first.json()["result"]["reward"] == 100, "首日 100"
+    assert first.json()["result"]["reward"] == 10, "每天 10 积分"
 
     dup = client.post("/api/rewards/checkin", headers=h)
     assert dup.status_code == 400, "同一自然日只能签一次"
@@ -168,7 +169,7 @@ def test_checkin_once_per_day_and_streak(client):
         conn.execute("UPDATE checkins SET streak=3 WHERE user_id=?", (u["user"]["id"],))
         conn.commit()
     nxt = client.get("/api/rewards/checkin", headers=h).json()["status"]["next_reward"]
-    assert nxt == 100 + 20 * 3
+    assert nxt == 10
 
 
 def test_checkin_bonus_capped(client):
@@ -184,7 +185,7 @@ def test_checkin_bonus_capped(client):
                      " VALUES(?,?,?,?,?)", (u["user"]["id"], yesterday, 30, 220, time.time()))
         conn.commit()
     r = client.post("/api/rewards/checkin", headers=h).json()["result"]
-    assert r["reward"] <= 100 + 20 * 6, "连续奖励第 7 天封顶"
+    assert r["reward"] == 10, "连续签到也只发放 10 积分"
 
 
 # ---------------------------------------------------------------------------

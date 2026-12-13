@@ -65,3 +65,19 @@ def make_var_dir(prefix: str) -> Path:
     d = Path(tempfile.mkdtemp(prefix=prefix))
     os.environ["KUNAI_VAR_DIR"] = str(d)
     return d
+
+
+
+def provision(client, *, json):
+    """为旧手机号、双身份及后台建号测试准备账号，再走实际的密码登录接口。"""
+    from httpx import Response
+    from app import accounts
+
+    try:
+        accounts.create_user(phone=json.get("phone", ""), email=json.get("email", ""),
+                             nickname=json.get("nickname", ""), password=json["password"],
+                             invite=json.get("invite", ""))
+    except ValueError as exc:
+        return Response(400, json={"detail": str(exc)})
+    return client.post("/api/account/login", json={
+        "phone": json.get("phone") or json["email"], "password": json["password"]})

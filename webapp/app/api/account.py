@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
-from .. import accounts, wechat_login
+from .. import accounts, registration, wechat_login
 from ..auth_dep import admin_guard, current_user, public_user
 
 router = APIRouter(prefix="/api/account", tags=["account"])
@@ -87,12 +87,13 @@ def sso_login(code: str, next: str = "/", resp: Response = None):
 
 
 class RegisterReq(BaseModel):
-    # 手机号与邮箱二选一（也可都填，后续两个都能登录）
+    code: str = Field("", max_length=12)
+    accepted: bool = False
     phone: str = ""
     email: str = ""
-    password: str
-    nickname: str = ""
-    invite: str = ""
+    password: str = Field(max_length=256)
+    nickname: str = Field("", max_length=40)
+    invite: str = Field("", max_length=64)
 
 
 class LoginReq(BaseModel):
@@ -130,12 +131,10 @@ class ReviewReq(BaseModel):
 @router.get("/signup-policy")
 def signup_policy(request: Request):
     """密码注册策略与微信网站应用授权分别配置。"""
-    from .. import accounts, signup_guard
-
     plans = [{k: p.get(k) for k in ("code", "name", "tagline", "compute_monthly",
                                     "gpu_hours", "model_calls", "parallel")}
              for p in accounts.PLANS]
-    return {"ok": True, **signup_guard.status(), "plans": plans,
+    return {"ok": True, **registration.policy(_network(request)), "plans": plans,
             "wechat_signup": bool(wechat_login.website(str(request.base_url).rstrip("/"))),
             "free_tier": {k: accounts.FREE_TIER.get(k)
                           for k in ("code", "name", "compute_monthly", "gpu_hours")}}
@@ -197,50 +196,46 @@ def wechat_callback(request: Request, state: str = "", code: str = ""):
     return out
 
 
+def _network(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+class MailRequest(BaseModel):
+    email: str = Field(max_length=254)
+    challenge: str = Field(max_length=64)
+    answer: str = Field(max_length=12)
+    purpose: str = Field(pattern="^(register|reset)$")
+    invite: str = Field("", max_length=64)
+
+
+@router.get("/captcha")
+def captcha(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return registration.captcha(_network(request))
+
+
+@router.post("/email-code")
+def send_code(req: MailRequest, request: Request):
+    registration.send(_network(request), **req.model_dump())
+    return {"ok": True}
+
+
 @router.post("/register")
 def register(req: RegisterReq, resp: Response, request: Request):
-    """手机号或邮箱密码自助注册，默认关闭。微信注册使用独立的授权回调。
+    network = _network(request)
+    if not registration.policy(network)["allow_self_signup"]:
+        raise HTTPException(403, "当前未开放自助注册，请联系管理员")
+    if req.phone or not req.accepted:
+        raise HTTPException(400, "请通过邮箱注册，并阅读同意用户协议与隐私政策")
+    result = registration.complete(network, req.email, req.code, req.password, "register",
+                                   req.invite, req.nickname)
+    _set_cookie(resp, result["token"], secure=request.url.scheme == "https")
+    return result
 
-    三层防线（按顺序）：
-    0. ``ADMIN_ONLY_SIGNUP`` 开启时直接 403 —— 连邀请码都不认
-    1. 邀请码：``KUNAI_OPEN_SIGNUP`` 未开启时必须带有效邀请码
-    2. 同 IP 频次：一小时 3 个、一天 6 个（脚本刷号的主要拦截面）
-    3. 账号层校验：手机号/邮箱唯一、密码长度 —— 在 accounts 里
 
-    ``request`` 用于取客户端 IP 做频次限制；FastAPI 会自动注入，
-    直接调用时需自行传入一个 Request 实例。
-    """
-    from .. import signup_guard
-    from starlette.requests import Request as _Req  # noqa: F401
-
-    ok, why = signup_guard.signup_allowed(req.invite)
-    if not ok:
-        # 关闭自助注册属于"功能性关闭"，用 403；带上 detail 让人知道该找谁
-        raise HTTPException(status_code=403, detail=why)
-
-    ip = ""
-    if request is not None:
-        try:
-            ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() \
-                or (request.client.host if request.client else "")
-        except Exception:      # noqa: BLE001
-            ip = ""
-    # 有邀请码时不限频：邀请码本身就是配额（一个码一个号）
-    if not (req.invite or "").strip() and ip:
-        deny = signup_guard.check_signup_rate(ip)
-        if deny:
-            raise HTTPException(status_code=429, detail=deny)
-
-    try:
-        user = accounts.create_user(req.phone, req.nickname, req.password, req.invite,
-                                    email=req.email)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if ip:
-        signup_guard.note_signup(ip)
-    token = accounts.issue_session(user["id"], "register")
-    _set_cookie(resp, token)
-    return {"ok": True, "token": token, "user": user}
+@router.post("/reset-password")
+def reset_by_email(req: RegisterReq, request: Request):
+    return registration.complete(_network(request), req.email, req.code, req.password, "reset")
 
 
 @router.post("/login")
@@ -260,7 +255,7 @@ def login(req: LoginReq, resp: Response, request: Request):
         row = conn.execute("SELECT password_hash, salt, status FROM users WHERE id=?",
                            (user["id"],)).fetchone()
     if not row or not A.verify_password(req.password, row["salt"], row["password_hash"]):
-        raise HTTPException(status_code=400, detail="手机号或密码不正确")
+        raise HTTPException(status_code=400, detail="账号或密码不正确")
     if row["status"] != "active":
         raise HTTPException(status_code=403, detail="账号已停用，请联系管理员")
     token = accounts.issue_session(user["id"], req.device or "web")
@@ -438,3 +433,29 @@ def admin_reset_password(user_id: int, req: ResetPwdReq,
     return {"ok": True, "user": rec, "password": pwd,
             "last_login": accounts.last_login_hint(user_id),
             "note": "该账号的已有登录会话已全部失效，需用新密码重新登录。"}
+
+
+class SignupSettings(BaseModel):
+    config: registration.Settings
+    password: str = Field("", max_length=512)
+
+
+class TestMail(BaseModel):
+    email: str = Field(max_length=254)
+
+
+@admin.get("/signup")
+def registration_stats(user: dict = Depends(admin_guard)):
+    return registration.dashboard()
+
+
+@admin.post("/signup")
+def save_registration(req: SignupSettings, user: dict = Depends(admin_guard)):
+    registration.save(req.config, req.password, user["id"])
+    return {"ok": True}
+
+
+@admin.post("/signup/test")
+def test_mail(req: TestMail, request: Request, user: dict = Depends(admin_guard)):
+    registration.send(_network(request), req.email, "test")
+    return {"ok": True}

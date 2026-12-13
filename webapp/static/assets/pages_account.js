@@ -439,7 +439,7 @@ async function renderInvite(view) {
 
       <h3 class="inv-h">创建邀请码</h3>
       <p class="adm-hint" style="margin:0 0 10px">
-        每位受邀者完成首次使用后，你和对方各获得
+        每位受邀者首次付费后，你和对方各获得
         ${((d.bonus || {}).inviter || 1500).toLocaleString('zh-CN')} 算力。
         可为不同来源创建邀请码，方便区分邀请记录。</p>
       <div class="inv-new">

@@ -113,8 +113,11 @@ def pay(order_id: int, channel: str = "wechat", admin_id: int = 0) -> dict:
         if row["status"] != "pending":
             raise ValueError("订单已支付")
         now = time.time()
-        conn.execute("UPDATE orders SET status='paid', paid_at=?, channel=? WHERE id=?",
-                     (now, channel, order_id))
+        if not conn.execute("UPDATE orders SET status='paid', paid_at=?, channel=?"
+                            " WHERE id=? AND status='pending'", (now, channel, order_id)).rowcount:
+            raise ValueError("订单状态已变更")
+        if row["amount"] > 0:
+            rewards.first_payment(conn, row["user_id"], row["order_no"])
         conn.commit()
         o = dict(row)
 
@@ -196,6 +199,11 @@ def refund(order_id: int, admin_id: int = 0, reason: str = "",
         if revoke:
             ref = f"order:{o['order_no']}"
             card_ref = f"card:{o['cycle']}:{o['order_no']}"
+            bonus_ref = "referral:" + o["order_no"]
+            for bonus in conn.execute("SELECT user_id,delta FROM ledger WHERE ref=? AND delta>0",
+                                      (bonus_ref,)).fetchall():
+                accounts.change_points(conn, bonus["user_id"], -bonus["delta"], "refund",
+                                       "首付退款回收邀请奖励", bonus_ref)
             credit = conn.execute(
                 "SELECT SUM(delta) FROM ledger WHERE user_id=? AND ref=? AND delta>0",
                 (uid, ref)).fetchone()[0]

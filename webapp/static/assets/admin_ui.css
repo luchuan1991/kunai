@@ -192,3 +192,20 @@
   .acx-link { white-space: nowrap; }
   .acx-help { display: none; }
 }
+
+#signup-config, #signup-config section { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-content: start; }
+#signup-config section, #signup-test, .signup-history { border: 1px solid #dfe7ef; border-radius: 14px; padding: 18px; background: #fff; }
+#adm-signup h3 { font-size: 16px; margin: 0 0 8px; }
+#signup-config .wide, #signup-config h3 { grid-column: 1 / -1; }
+#adm-signup label { display: grid; min-width: 0; gap: 6px; color: #36536a; font-size: 13px; }
+#adm-signup input, #adm-signup textarea, #adm-signup select { width: 100%; min-width: 0; font: inherit; padding: 9px; border: 1px solid #cddce9; border-radius: 8px; color: #18354e; background: #fff; }
+#adm-signup p { margin: 0; color: #536b81; font-size: 13px; line-height: 1.65; }
+#adm-signup #signup-result { margin: 12px 0; color: #006e67; }
+#smtp-options:not([hidden]) { display: grid; gap: 10px; }
+#signup-test { margin-top: 14px; display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+#signup-test label { flex: 1; min-width: 200px; }
+.signup-history { overflow: auto; }
+.signup-history table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.signup-history :is(th,td) { padding: 9px; border-bottom: 1px solid #e9eef4; }
+@media(max-width:980px) { #signup-config { grid-template-columns: 1fr; } }
+@media(max-width:540px) { #signup-config section { grid-template-columns: 1fr; } }

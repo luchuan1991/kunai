@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
 
-from . import accounts, rewards
+from . import accounts, registration, rewards
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS llm_usage (
@@ -130,11 +130,19 @@ def reserve_call(user_id: int, model: str, base_url: str, *, own_key: bool,
         debits = rewards.debit_grants(conn, user_id, "model", 1)
         if sum(value for _, value in debits) < 1:
             raise LLMUsageLimit("大模型调用额度不足，请使用自己的模型 Key 或联系管理员")
+        trial = any(conn.execute("SELECT ref FROM grants WHERE id=?", (gid,)).fetchone()[0]
+                    == "signup:trial" for gid, _ in debits)
+        if trial:
+            cap = registration.settings(conn).daily_yuan
+            if cap <= 0 or registration.trial_cost(conn, now) + estimate > cap:
+                raise LLMUsageLimit("今日免费模型预算不足，请明天再试或使用自有 Key")
         cur = conn.execute(
             "INSERT INTO llm_usage(user_id,model,input_tokens,output_tokens,reserved_yuan,"
             "status,created_at) VALUES(?,?,?,?,?,'reserved',?)",
             (user_id, model, input_tokens, output_tokens, estimate, now),
         )
+        if trial:
+            conn.execute("INSERT INTO trial_calls VALUES(?)", (cur.lastrowid,))
         conn.commit()
         return {"id": int(cur.lastrowid), "reserved_yuan": estimate,
                 "debits": debits, "prices": price, "input_tokens": input_tokens,
