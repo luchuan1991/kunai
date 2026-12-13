@@ -6,7 +6,7 @@
 
 Pages.causalEff = function (view) {
   setTitle('因果效应估计',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 因果效应估计', 'stats');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 因果效应估计', 'stats');
 
   const S = { csv: '', cols: [], treat: '', outcome: '', covars: [], res: null, busy: false };
 
@@ -24,7 +24,7 @@ Pages.causalEff = function (view) {
     + '        <b>「换个方法结论变不变」比单个 P 值有用得多</b>。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="ce-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="ce-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
 
@@ -230,7 +230,7 @@ Pages.causalEff = function (view) {
     + '</div></details></div>';
 
   /* ---------------- 绑定 ---------------- */
-  $('#ce-back').onclick = () => { location.hash = '#/tools'; };
+  $('#ce-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#ce-csv').oninput = (e) => { if (e.target.value.trim()) readCsv(e.target.value); };
   $('#ce-pick').onclick = () => $('#ce-file').click();
   $('#ce-file').onchange = () => {

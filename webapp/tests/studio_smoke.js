@@ -56,48 +56,30 @@ async function loadAuthed() {
 
   check('工作台挂载', await waitFor(doc, '#st-prompt', sleep, 240));
   check('侧栏任务列表容器就位', !!doc.getElementById('st-tasks'));
-  check('沙箱状态已显示', /沙箱/.test(doc.getElementById('st-me').textContent || ''));
+  // 侧栏底部现在显示本机设备与算力（local·CPU / GPU…），不再写「沙箱」
+  const meTxt = (doc.getElementById('st-me') || {}).textContent || '';
+  check('环境信息已显示', /CPU|GPU|NPU|local/i.test(meTxt), meTxt.trim().slice(0, 40));
 
-  // ---- 实验室：目录必须来自现有工具箱（cap_catalog），不能为空 ----
+  // ---- 「技能市场」按钮：原来的实验室抽屉已下线，改为直接跳技能市场 ----
   doc.getElementById('st-lab').click();
-  const labOn = await waitFor(doc, '#st-lab-items .st-card', sleep, 200);
-  check('实验室打开且有卡片', labOn, q('#st-lab-items .st-card') + ' 张');
-  check('学科筛选渲染', q('#st-facets .st-facet') >= 2, q('#st-facets .st-facet') + ' 个');
+  await sleep(700);
+  check('点「技能市场」跳到市场页', (doc.defaultView.location.hash || '').indexOf('#/market') === 0,
+    doc.defaultView.location.hash);
+  doc.defaultView.location.hash = '#/studio';
+  await sleep(1200);
 
-  // 切到「内置数据库」页签
-  const tabs = Array.from(doc.querySelectorAll('#st-lab-tabs .st-tab'));
-  const dbTab = tabs.find((t) => (t.textContent || '').includes('数据库'));
-  if (dbTab) {
-    dbTab.click();
-    const got = await waitFor(doc, '#st-lab-items .st-card', sleep, 200);
-    check('数据库页签有内容', got);
+  // ---- 任务抽屉：窄屏时任务列表收进左侧抽屉 ----
+  const dr = doc.getElementById('st-drawer');
+  if (dr) {
+    dr.click();
+    await sleep(400);
+    check('任务抽屉可打开', doc.getElementById('st-mask').hidden === false);
+    doc.getElementById('st-mask').click();
+    await sleep(300);
+    check('点遮罩可关闭抽屉', doc.getElementById('st-mask').hidden === true);
   } else {
-    check('数据库页签存在', false);
+    check('任务抽屉按钮存在', false);
   }
-
-  // 搜索过滤
-  const sIn = doc.getElementById('st-lab-q');
-  if (sIn) {
-    // 先切回「软件与工具」：前面切过数据库页签，在数据库里搜 python 当然 0 条。
-    // 这是测试顺序问题，不是搜索坏了——但顺序本身也该在测试里写清楚。
-    const toolTab = Array.from(doc.querySelectorAll('#st-lab-tabs .st-tab'))
-      .find((t) => (t.textContent || '').includes('软件与工具'));
-    if (toolTab) { toolTab.click(); await sleep(800); }
-    const before = q('#st-lab-items .st-card');
-    sIn.value = 'python';
-    sIn.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true }));
-    // 搜索是异步请求（目录 500+ 条），固定 sleep 在慢机器上会假失败。
-    // 判据改成"结果变少且仍有命中"，比"等 400ms 看数量"稳。
-    let after = before;
-    for (let i = 0; i < 40; i++) {
-      await sleep(150);
-      after = q('#st-lab-items .st-card');
-      if (after > 0 && after < before) break;
-    }
-    check('搜索框过滤生效', after > 0 && after <= before, before + ' → ' + after);
-  }
-  const x = doc.getElementById('st-lab-x');
-  if (x) x.click();
 
   // ---- 发起任务 → 轨迹 → 产物 ----
   const ta = doc.getElementById('st-prompt');

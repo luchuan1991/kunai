@@ -6,7 +6,7 @@
 
 Pages.mr = function (view) {
   setTitle('孟德尔随机化',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 孟德尔随机化', 'causal');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 孟德尔随机化', 'causal');
 
   const S = { res: null, busy: false };
 
@@ -24,7 +24,7 @@ Pages.mr = function (view) {
     + '        目的是让「换一个估计量结论变不变」这件事一眼看见。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="mr-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="mr-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
 
@@ -177,7 +177,7 @@ Pages.mr = function (view) {
     }
   };
 
-  $('#mr-back').onclick = () => { location.hash = '#/tools'; };
+  $('#mr-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#mr-demo').onclick = async () => {
     try {
       const d = await api('/api/tools/mr/demo');

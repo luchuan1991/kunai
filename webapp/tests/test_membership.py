@@ -162,3 +162,98 @@ def test_future_grant_not_consumable():
     rewards.add_grant(uid, "gpu", 5, days=30, starts_at=time.time() + 10 * DAY)
     assert rewards.entitlements(uid)["gpu_hours"] == 0
     assert rewards.consume(uid, "gpu", 1) == 0
+
+
+def test_refunds_reclaim_only_purchased_grants_and_points():
+    uid = _user()
+    initial = _points(uid)
+    membership.open_card(uid, "year", admin_id=1)
+    order = billing.list_orders(uid)[0]
+    billing.refund(order["id"], admin_id=1)
+    assert membership.balance(uid)["member_upcoming"] == 0
+    assert membership.balance(uid)["plan"] == "free"
+    assert rewards.entitlements(uid)["model_calls"] == 0
+    assert rewards.entitlements(uid)["gpu_hours"] == 0
+    membership.recharge(uid, 500, admin_id=1, paid=5)
+    order = billing.list_orders(uid)[0]
+    billing.refund(order["id"], admin_id=1)
+    assert _points(uid) == initial
+    with pytest.raises(ValueError):
+        billing.refund(order["id"], admin_id=1)
+
+
+def test_model_budget_and_quota_reserve_atomically(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app import llm_costing as costs
+
+    uid = _user()
+    rewards.add_grant(uid, "model", 2)
+
+    def reserve(base="https://example.invalid/v1"):
+        return costs.reserve_call(uid, "demo", base, own_key=False, input_bytes=200,
+                                  max_output_tokens=100)
+
+    monkeypatch.delenv("KUNAI_LLM_PRICES_JSON", raising=False)
+    assert reserve("http://127.0.0.1:11434") is None
+    with pytest.raises(costs.LLMUsageLimit):
+        reserve()
+    monkeypatch.setenv("KUNAI_LLM_MONTHLY_BUDGET_YUAN", "0.06")
+    monkeypatch.setenv("KUNAI_LLM_MAX_CALL_YUAN", "0.05")
+    monkeypatch.setenv("KUNAI_LLM_PRICES_JSON",
+                       '{"demo":{"input_yuan_per_million":100,"output_yuan_per_million":100}}')
+    with ThreadPoolExecutor(2) as pool:
+        calls = [pool.submit(reserve) for _ in range(2)]
+    assert sum(isinstance(c.exception(), costs.LLMUsageLimit) for c in calls) == 1
+    held = next(c.result() for c in calls if not c.exception())
+    assert rewards.entitlements(uid)["model_calls"] == 1
+    costs.cancel_call(held)
+    costs.cancel_call(held)
+    assert rewards.entitlements(uid)["model_calls"] == 2
+    costs.settle_call(reserve(), 20, 10)
+    costs.settle_call(reserve(), None, None)
+    summary = costs.usage_summary()
+    assert summary["month_reserved_yuan"] == 0
+    assert summary["month_spent_yuan"] == pytest.approx(0.0458)
+    assert summary["models"][0]["estimated_calls"] == 1
+    assert rewards.entitlements(uid)["model_calls"] == 0
+
+
+def test_gpu_reservation_rolls_back_and_settles_once():
+    from app import compute_jobs
+
+    uid = _user()
+    rewards.add_grant(uid, "gpu", 1)
+    with pytest.raises(ValueError):
+        compute_jobs.reserve_gpu(uid, 2)
+    ref = compute_jobs.reserve_gpu(uid, 1)
+    assert rewards.entitlements(uid)["gpu_hours"] == 0
+    assert compute_jobs.settle_hold(ref, 0.25) == (0.25, 0)
+    assert compute_jobs.settle_hold(ref, 0) == (0.25, 0)
+    assert rewards.entitlements(uid)["gpu_hours"] == 0.75
+
+
+def test_exhaustion_pauses_and_resumes_at_next_step(monkeypatch):
+    from app import agent_runner, agent_store, user_model
+
+    agent_store.init_db()
+    user_model.init_db()
+    uid = _user()
+    membership.adjust(uid, 5 - _points(uid), 1, "测试断点")
+    task = agent_store.create_task(uid, "做统计")
+    ran = []
+
+    def dispatch(task, ws, spec):
+        ran.append(spec["tool"])
+        return {}, 3
+
+    monkeypatch.setattr(agent_runner, "_dispatch", dispatch)
+    agent_runner._run_inner(task["id"])
+    paused = agent_store.get_task(task["id"])
+    assert paused["status"] == "paused" and "充值" in paused["error"]
+    agent_runner._run_inner(task["id"])
+    assert ran == ["make_dataset"]
+    membership.recharge(uid, 100, 1)
+    agent_runner._run_inner(task["id"])
+    assert ran == [s["tool"] for s in paused["plan"]["steps"]]
+    assert agent_store.get_task(task["id"])["status"] == "done"

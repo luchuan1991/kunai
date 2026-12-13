@@ -157,18 +157,14 @@ const Pages = {};
 Pages.home = function (view) {
   const caps = (App.catalog && App.catalog.caps) || [];
   const lines = (App.catalog && App.catalog.lines) || [];
-  const recent = App.jobs.slice(0, 6);
+  const recent = App.jobs.slice(0, 5);
 
-  // 概览按**科研工作流的四个阶段**组织，与侧栏分组一一对应。
-  // 原来这里是 15 张卡片平铺，其中「机器学习」出现两次（#/ml 与 #/line/ml），
-  // 用户分不清该点哪个；顺序也没有依据，影像工具夹在统计和作图之间。
-  // 现在每张卡都写明"这一步产出什么"，让概览承担"我该从哪开始"的回答。
-  // 阶段与卡片从 workflow.js 的 KWF.STAGES 生成，与侧栏、流程条同一份定义。
-  // 只取五个流程阶段；「开始 / 扩展 / 账号」不是流程，不在概览里排队。
-  const STAGES = ((window.KWF && KWF.STAGES) || []).filter((s) => s.flow).map((s) => ({
-    key: s.key, cn: s.n + ' · ' + s.cn, hint: s.hint, tone: s.tone, out: s.out,
-    cards: s.items.map((it) => [s.cn, it.name, it.href, it.ico, it.desc || '']),
-  }));
+  // 概览按科研流程的五个阶段组织，与侧栏、流程条共用 workflow.js 的同一份定义。
+  // 版式是「研究路线单」而不是卡片墙：阶段有先后，所以纵向排、共用一条染色脊线；
+  // 每个阶段写明产出，入口贴着阶段名排，扫一眼就知道这一步能点哪里。
+  // 只取五个流程阶段；「开始 / 扩展 / 账号」不是流程，不在路线里排队。
+  const STAGES = ((window.KWF && KWF.STAGES) || []).filter((s) => s.flow);
+  const env = App.env || {};
 
   const statOf = (href) => {
     // 卡片右下角的小字统计：能拿到真实数字的就显示，拿不到的不编。
@@ -187,63 +183,99 @@ Pages.home = function (view) {
     return '';
   };
 
+  const runHref = (j) => (j.kind === 'gap'
+    ? '#/gap/' + esc(j.gap) : '#/run/' + encodeURIComponent(j.target || ''));
+  const RUN_CLS = { running: 'run', succeeded: 'ok', failed: 'err', unknown: 'warn' };
+  // 窄栏里放不下完整时间：「月/日 时:分」足够回答「最近」，年份与秒是噪音。
+  const runWhen = (ts) => (ts ? new Date(ts * 1000).toLocaleString('zh-CN',
+    { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  // 任务标题一般是「主名：参数」：主名放粗体，参数退到后面做小字。
+  const splitRun = (t) => {
+    const i = t.indexOf('：');
+    return i > 0 ? [t.slice(0, i), t.slice(i + 1)] : [t, ''];
+  };
+  const runList = recent.length ? recent.map((j) => {
+    const full = j.title || j.gap || '未命名任务';
+    const [name, detail] = splitRun(full);
+    return '<a class="ov-run" href="' + runHref(j) + '" title="' + esc(full) + '">'
+      + '<span class="ov-run-dot ' + (RUN_CLS[j.status] || '') + '"></span>'
+      + '<span class="ov-run-t"><b>' + esc(name) + '</b>'
+      + (detail ? '<small>' + esc(detail) + '</small>' : '') + '</span>'
+      + '<span class="ov-run-m">' + esc(runWhen(j.created))
+      + (j.elapsed != null ? ' · ' + esc(fmtDur(j.elapsed)) : '') + '</span></a>';
+  }).join('')
+    : '<p class="ov-empty">还没有运行记录。在工作台或临床统计里跑完第一个分析，'
+      + '这里会按时间列出命令与产物。</p>';
+
   view.innerHTML = ''
-    + '<div class="card ov-hero">'
-    + '  <div class="ov-hero-l">'
-    + '    <h2>五个阶段，按你推进研究的顺序排</h2>'
-    + '    <p class="sub">定题与文献 → 数据准备 → 统计与建模 → 作图 → 产出与归档。'
-    + '每个阶段写明产出什么，做完点页面顶部的「下一步」进入下一阶段。</p>'
+    + '<div class="ov-page">'
+    + '<header class="ov-head">'
+    + '  <div class="ov-head-l">'
+    + '    <h2>从研究问题到投稿，五步</h2>'
+    + '    <p class="ov-lede">每一步的产出就是下一步的输入：定题出方案与候选数据，'
+    + '建模出三线表与模型指标，作图画成 300 dpi 图件，归档留下可复现的记录。'
+    + '从任一阶段接手，都不必回头翻上一页。</p>'
+    + '    <p class="ov-alt"><a href="#/projects?mode=method">'
+    + '手上还没有数据？按数据类型倒推一个能做的问题</a></p>'
     + '  </div>'
-    + '  <div class="ov-hero-r">'
-    + '    <a class="btn primary" href="#/studio">交给工作台一次跑完</a>'
-    + '    <a class="btn" href="#/projects">从研究方案开始</a>'
+    + '  <div class="ov-head-r">'
+    + '    <a class="ov-cta" href="#/studio"><span class="ov-cta-t">交给工作台</span>'
+    + '<span class="ov-cta-s">描述问题，自动拆解并执行</span></a>'
+    + '    <a class="ov-cta quiet" href="#/projects"><span class="ov-cta-t">新建研究方案</span>'
+    + '<span class="ov-cta-s">按研究类型选模板</span></a>'
     + '  </div>'
+    + '</header>'
+    // 五站一条线：横向读顺序，站点色沿用侧栏与流程条；
+    // 每站底部给出「下一步」，让流程落到一次点击上。
+    + '<section class="ov-flow" role="list" aria-label="科研流程的五个阶段">'
+    + STAGES.map((st, i) => {
+      const nx = STAGES[i + 1];
+      return '<section class="ov-step" role="listitem" data-tone="' + st.tone + '"'
+        + ' data-n="' + st.items.length + '" style="--i:' + i + '">'
+        + '  <div class="ov-step-head"><span class="ov-step-n">' + st.n + '</span></div>'
+        + '  <b class="ov-step-name">' + esc(st.cn) + '</b>'
+        + '  <p class="ov-step-hint">' + esc(st.hint) + '</p>'
+        + '  <div class="ov-step-out"><span>产出</span>' + esc(st.out || '') + '</div>'
+        + '  <div class="ov-step-entries">'
+        + st.items.map((it) => {
+          const cnt = statOf(it.href);
+          return '<a class="ov-entry" href="' + it.href + '">'
+            + '<span class="ov-entry-ico">' + (window.KWF ? KWF.icon(it.ico, 18) : ic(it.ico, 16)) + '</span>'
+            + '<span class="ov-entry-t"><b>' + esc(it.name) + '</b>'
+            + '<small>' + esc(it.desc || '') + '</small></span>'
+            + (cnt ? '<span class="ov-entry-cnt">' + esc(cnt) + '</span>' : '')
+            + '</a>';
+        }).join('')
+        + '  </div>'
+        + (nx
+          ? '<a class="ov-step-next" href="' + nx.items[0].href + '">'
+            + '<span>下一步</span>' + esc(nx.cn) + '</a>'
+          : '<a class="ov-step-next" href="#/jobs"><span>归档</span>查看全部记录</a>')
+        + '</section>';
+    }).join('')
+    + '</section>'
+    + '<div class="ov-lower">'
+    + '  <section class="ov-panel ov-runs">'
+    + '    <div class="ov-panel-h"><h3>最近运行</h3><a href="#/jobs">全部记录</a></div>'
+    + runList
+    + '  </section>'
+    + '  <details class="ov-panel ov-env"><summary><span class="ov-env-dot"></span>环境 <b>'
+    + esc(env.device || '检测中') + '</b></summary>'
+    + '    <div class="kv" id="home-env"></div>'
+    + '    <p class="ov-env-note">训练在子进程里跑，用的是这里的解释器；网页进程本身不需要 torch。</p>'
+    + '  </details>'
     + '</div>'
-    // 按目标进入：多数人打开首页想的是「我要投稿」而不是「我要先定题」。
-    // 这六个入口直接接到已有页面，不新增功能，只换一种问法。
-    + '<div class="ov-goals">' + [
-      ['studio', '一键 SCI', '说明研究问题，工作台自动跑完流程', '#/studio'],
-      ['planner', '找选题', '从公开数据倒推能做的方向', '#/planner'],
-      ['papers', '读论文', '复现经典论文，核对数据与方法', '#/papers'],
-      ['projects', '写方案', '把问题拆成可执行的步骤清单', '#/projects'],
-      ['datasets', '公共数据库', '先确认有没有数据可用', '#/datasets'],
-      ['figures', '精美图库', '按场景挑图，直接出投稿图', '#/figures'],
-    ].map(([ico, name, desc, href]) => '<a class="ov-goal" href="' + href + '">'
-      + '<span class="ov-goal-ico">' + (window.KWF ? KWF.icon(ico, 20) : ic(ico, 18)) + '</span>'
-      + '<span><b>' + esc(name) + '</b><small>' + esc(desc) + '</small></span></a>').join('')
-    + '</div>'
-    + STAGES.map((st) => ''
-      + '<div class="card ov-stage" data-n="' + st.cards.length + '" data-tone="' + st.tone + '">'
-      + '  <div class="ov-stage-h"><b>' + esc(st.cn) + '</b>'
-      + '    <span class="sub">' + esc(st.hint) + '</span>'
-      + '    <span class="ov-stage-n">产出：' + esc(st.out || '') + '</span></div>'
-      + '  <div class="ov-cards">'
-      + st.cards.map(([verb, name, href, ico, desc]) => {
-        const st2 = statOf(href);
-        return '<a class="ov-card" href="' + href + '">'
-          + '<span class="ov-ico">' + (window.KWF ? KWF.icon(ico, 26) : ic(ico, 18)) + '</span>'
-          + '<b>' + esc(name) + '</b>'
-          + '<span class="ov-desc">' + esc(desc) + '</span>'
-          + (st2 ? '<span class="ov-n">' + esc(st2) + '</span>' : '')
-          + '</a>';
-      }).join('')
-      + '  </div></div>').join('')
-    + '<div class="ov-foot">'
-    + '  <div class="card"><h3>能力线总览</h3>'
-    + '    <p class="sub">' + caps.length + ' 个命令 / ' + lines.length + ' 条线。'
-    + '想按能力线逐条看，去科研工具页的卡片墙。</p>'
+    + '<section class="ov-catalog">'
+    + '  <div class="ov-cat-h">'
+    + '    <div><h3>全部能力线</h3><p class="sub">' + caps.length + ' 个命令 / ' + lines.length
+    + ' 条线。按主题浏览时用这一节，按进度做事时用上面的路线。</p></div>'
     + '    <div class="pathbar">' + LINE_PATH.map(([k, cn], i) => (i ? '<span class="arw">→</span>' : '')
       + '<a href="javascript:void 0" data-jump="' + k + '">' + esc(cn) + '</a>').join('')
       + '</div>'
-    + '    <div id="ov-lines"></div>'
     + '  </div>'
-    + '  <div class="card"><h3>环境</h3><div class="kv" id="home-env"></div>'
-    + '    <div class="note" style="margin-top:12px">训练在子进程里跑，用的是这里的解释器；'
-    + '网页进程本身不需要 torch。</div>'
-    + '  </div>'
-    + '</div>'
-    + '<div class="card"><div class="row spread"><h2 style="margin:0">最近运行</h2>'
-    + '<a class="sub" href="#/jobs">全部记录 →</a></div><div id="home-jobs"></div></div>';
+    + '  <div id="ov-lines"></div>'
+    + '</section>'
+    + '</div>';
 
   // 能力线分组：保留原有折叠逻辑，但挪进"能力线总览"卡里，不再抢占首屏
   (() => {
@@ -268,12 +300,14 @@ Pages.home = function (view) {
       + '    <span class="sub">' + g.items.length + ' 条 · '
       + g.items.reduce((a, l) => a + l.count, 0) + ' 个命令</span></div>'
       + '  <div class="line-group-note">' + esc(g.note) + '</div>'
-      + '  <div class="line-grid" style="margin-top:10px">'
+      + '  <div class="line-grid">'
       + g.items.map((l) => {
         const meta = LINE_META[l.key] || { desc: '' };
+        // 目录行：名称在左、说明在中、命令数在右。说明取全量文案，
+        // 不再截 26 字——截断常留下「GraphRAG /」这种悬空的斜杠。
         return '<a class="line-card" href="#/line/' + l.key + '"><b>' + ic(l.key, 15) + ' '
-          + esc(l.cn) + '</b><span>' + l.count + ' 个命令 · ' + esc(meta.desc.slice(0, 26))
-          + '</span></a>';
+          + esc(l.cn) + '</b><span class="lc-d">' + esc(meta.desc) + '</span>'
+          + '<em class="lc-n">' + l.count + ' 个命令</em></a>';
       }).join('')
       + '  </div></div>').join('');
   })();
@@ -289,13 +323,11 @@ Pages.home = function (view) {
     };
   });
 
-  const env = App.env || {};
   $('#home-env').innerHTML = [
     ['设备', env.device || 'unknown'], ['torch', env.torch || '未安装'],
     ['torch_npu', env.torch_npu || '未安装'], ['解释器', (env.python || '').split(/[\\/]/).pop()],
     ['数据目录', env.data_dir || '—'],
   ].map(([k, v]) => '<div class="k">' + k + '</div><div class="mono">' + esc(v) + '</div>').join('');
-  $('#home-jobs').innerHTML = recent.length ? jobTable(recent) : '<div class="empty">还没有运行记录</div>';
 };
 
 /* ---------------- 论文工作流（按投稿顺序，而不是按命令字母序） ----------------
@@ -368,7 +400,7 @@ const LINE_WORKFLOW = {
           '方法学段漏写软件版本与随机种子'],
         links: [
           { href: '#/projects', label: '研究方案 → 论文生成' },
-          { href: '#/tools', label: '影像工具 → 生成论文草稿' },
+          { href: '#/market?sec=batch', label: '影像工具 → 生成论文草稿' },
         ],
       },
       {
@@ -775,7 +807,7 @@ const LINE_WORKFLOW = {
           '只报总体 Kappa，不分难度层；难例全被排除后指标自然好看'],
         links: [
           { href: '#/run/kunai_std.stats.diagnostic:agreement', label: '一致性分析：Kappa / ICC / Bland-Altman' },
-          { href: '#/datasets', label: '公开数据集：找可对标的评测集' },
+          { href: '#/datasets', label: '数据集：找可对标的评测集' },
         ],
       },
       {
@@ -869,7 +901,7 @@ const LINE_WORKFLOW = {
         outputs: ['采集参数表（设备、光源、采样率、环境）', '受试者准备与纳排记录'],
         traps: ['舌象在自然光与诊室灯下混拍，Lab 值系统性偏移',
           '受试者刚喝完茶或刚吸烟就采集，舌色与脉率都被干扰'],
-        links: [{ href: '#/tools', label: '舌象照片的批量裁剪/统一尺寸（科研工具 → 隐私与脱敏、影像处理）' }],
+        links: [{ href: '#/market?sec=batch', label: '舌象照片的批量裁剪/统一尺寸（技能市场 → 批处理工具 → 隐私与脱敏、影像处理）' }],
       },
       {
         cn: '四诊特征提取',
@@ -1110,7 +1142,7 @@ const LINE_WORKFLOW = {
         outputs: ['采集参数表', '原始谱叠加图与异常样本清单'],
         traps: ['不同批次用不同光程或不同仪器，谱形差异被当成样本差异',
           '饱和或信噪比过低的谱不剔除，直接进预处理'],
-        links: [{ href: '#/tools', label: '谱图批量预处理与裁剪：科研工具' }],
+        links: [{ href: '#/market?sec=batch', label: '谱图批量预处理与裁剪：技能市场 → 批处理工具' }],
       },
       {
         cn: '预处理',
@@ -1214,7 +1246,7 @@ const LINE_WORKFLOW = {
         traps: ['任务与 prompt 里的 few-shot 示例重叠，评测集实际已被"看过"',
           '事后按结果改判据（原本判错的改成对），这是最容易被撤稿的做法'],
         cmds: ['template', 'audit'],
-        links: [{ href: '#/datasets', label: '任务素材：公开数据集与外部导航' }],
+        links: [{ href: '#/datasets', label: '任务素材：数据集与外部导航' }],
       },
       {
         cn: '工具与技能冻结',
@@ -1316,7 +1348,7 @@ const LINE_WORKFLOW = {
         cmds: [],
         links: [
           { href: '#/jobs', label: '运行记录：查每次的命令、参数与产物' },
-          { href: '#/figures', label: '图不满意就重画：科研作图模板' },
+          { href: '#/figures', label: '图不满意就重画：数据作图模板' },
         ],
       },
       {
@@ -1361,7 +1393,7 @@ const LINE_WORKFLOW = {
         cmds: ['本地服务'],
         links: [
           { href: '#/papers', label: '论文复现：对照同类论文的交付方式' },
-          { href: '#/datasets', label: '公开数据集：数据来源与访问方式' },
+          { href: '#/datasets', label: '数据集：数据来源与访问方式' },
         ],
       },
     ],
@@ -1413,7 +1445,7 @@ const LINE_WORKFLOW = {
         traps: ['筛选用了全体样本，AUC 会虚高 —— 这是这类论文最常见的硬伤',
           '只报 AUC，不报校准与临床净获益'],
         cmds: ['体检'],
-        links: [{ href: '#/figures', label: '补校准 / DCA 图：科研作图里的统计与模型' }],
+        links: [{ href: '#/figures', label: '补校准 / DCA 图：数据作图里的统计与模型' }],
       },
       {
         cn: '逐步执行',
@@ -1913,8 +1945,10 @@ Pages.gapRun = function (view, gid, query) {
  * 先问数据类型，再给方法。三条流水线的入口字段完全不同，所以表单随类型切换：
  * 表格 → 统计/表格机器学习；影像 → 分割/组学/深度学习；文本 → 抽取/结构化/再统计。
  * 早起版本用一个 CSV 下拉覆盖所有情况，结果手上只有表的人也会收到「影像组学」建议。 */
-Pages.assistant = function (view, query) {
-  setTitle('研究助手', '<a href="#/">概览</a> / 研究助手', 'assistant');
+/* opts.embed：嵌在研究方案页「按数据推荐方法」页签里时不改页面标题。
+ * 独立路由 #/planner 已并入 #/projects?mode=method，这里只剩嵌入用法。 */
+Pages.assistant = function (view, query, opts) {
+  if (!(opts && opts.embed)) setTitle('研究助手', '<a href="#/">概览</a> / 研究助手', 'assistant');
   const KINDS = [
     { k: 'table', ico: 'stats', cn: '表格数据', hint: '临床表 / 组学表 / 随访表（CSV、Excel）' },
     { k: 'imaging', ico: 'radiomics', cn: '影像数据', hint: 'CT·MRI·PET 加勾画，或已按类别分好的图片目录' },

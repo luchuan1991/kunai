@@ -10,9 +10,6 @@
 """
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
 import json
 import os
 import secrets
@@ -20,7 +17,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import accounts, llm_providers
+from . import accounts, llm_providers, secretbox
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS user_llm (
@@ -49,51 +46,42 @@ def init_db() -> None:
 # 加密
 # ---------------------------------------------------------------------------
 def _secret() -> bytes:
+    """密钥文件仍叫 llm.key：改名会让已保存的 Key 全部解不开。
+
+    缓存放在模块级 ``_SECRET`` 而不是 secretbox 里——测试会把它置 None 来模拟
+    "换了一份密钥文件"，这个语义要保留。
+    """
     global _SECRET
     if _SECRET is not None:
         return _SECRET
-    p = accounts.ACCOUNTS_DIR / "llm.key"
-    if p.exists():
-        _SECRET = p.read_bytes()
-    else:
-        accounts.ACCOUNTS_DIR.mkdir(parents=True, exist_ok=True)
-        _SECRET = secrets.token_bytes(32)
-        p.write_bytes(_SECRET)
-        try:
-            os.chmod(p, 0o600)
-        except OSError:
-            pass
+    _SECRET = secretbox.load_key(accounts.ACCOUNTS_DIR / "llm.key")
     return _SECRET
 
 
-def _stream(uid: int, nonce: bytes, n: int) -> bytes:
-    out, i = b"", 0
-    while len(out) < n:
-        out += hmac.new(_secret(), b"%d|" % uid + nonce + i.to_bytes(4, "big"),
-                        hashlib.sha256).digest()
-        i += 1
-    return out[:n]
-
-
 def _enc(uid: int, key: str) -> str:
-    raw = key.encode("utf-8")
-    nonce = secrets.token_bytes(16)
-    ct = bytes(a ^ b for a, b in zip(raw, _stream(uid, nonce, len(raw))))
-    tag = hmac.new(_secret(), nonce + ct, hashlib.sha256).digest()[:16]
-    return base64.urlsafe_b64encode(nonce + tag + ct).decode()
+    return secretbox.encrypt(_secret(), int(uid), key)
 
 
 def _dec(uid: int, blob: str) -> str:
-    data = base64.urlsafe_b64decode(blob.encode())
-    nonce, tag, ct = data[:16], data[16:32], data[32:]
-    if not hmac.compare_digest(tag, hmac.new(_secret(), nonce + ct, hashlib.sha256).digest()[:16]):
-        raise ValueError("密钥校验失败")
-    return bytes(a ^ b for a, b in zip(ct, _stream(uid, nonce, len(ct)))).decode("utf-8")
+    return secretbox.decrypt(_secret(), int(uid), blob)
 
 
 # ---------------------------------------------------------------------------
 # 读写
 # ---------------------------------------------------------------------------
+def reveal_key(user_id: int, provider: str) -> str | None:
+    """管理员按需取明文 Key。只给「显示」按钮用，列表接口永远不带这段。"""
+    with accounts._conn() as conn:  # noqa: SLF001
+        row = conn.execute("SELECT key_enc FROM user_llm WHERE user_id=? AND provider=?",
+                           (int(user_id), str(provider))).fetchone()
+    if not row or not row["key_enc"]:
+        return None
+    try:
+        return _dec(int(user_id), row["key_enc"])
+    except ValueError as exc:
+        raise ValueError("保存的 Key 无法解密，请让用户重新填写") from exc
+
+
 def has_own_key(user_id: int) -> bool:
     """该用户是否启用了自己的大模型 Key。表不存在或查询失败一律按 False 处理。"""
     if int(user_id or 0) <= 0:

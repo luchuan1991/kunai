@@ -121,7 +121,7 @@ function omThumb(kind) {
 
 /* ============================ 图库页 ============================ */
 Pages.om = function (view) {
-  setTitle('蛋白·代谢·基因组', '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / 蛋白·代谢·基因组', 'spectra');
+  setTitle('蛋白·代谢·基因组', '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / 蛋白·代谢·基因组', 'spectra');
   view.onclick = null;
   const items = OM_ITEMS;
 
@@ -208,7 +208,7 @@ Pages.omItem = function (view, id) {
   // 有 tool 的条目直接渲染工具页（同一页面内，左图右面板），不再走矩阵工作台
   if (window.OpenToolPage && OpenToolPage(view, it, function () { Pages.omItem(view, id); })) return;
   if (it && it.tool && Pages['tool_' + it.tool]) {
-    setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / '
+    setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / '
       + '<a href="#/om">蛋白·代谢·基因组</a> / ' + esc(it.name), 'spectra');
     Pages['tool_' + it.tool](view, it);
     return;
@@ -217,7 +217,7 @@ Pages.omItem = function (view, id) {
     view.innerHTML = '<div class="empty">没有这个分析：' + esc(id) + '</div>';
     return;
   }
-  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / <a href="#/om">蛋白·代谢·基因组</a> / ' + esc(it.name), 'spectra');
+  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / <a href="#/om">蛋白·代谢·基因组</a> / ' + esc(it.name), 'spectra');
   view.onclick = null;
   if (it.omics && it.omics !== 'none') OM.domain = OM.model ? OM.domain : it.omics;
 

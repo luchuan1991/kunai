@@ -209,6 +209,9 @@
         || '暂无简介，点开可查看 SKILL.md 与包内文件。', 90)) + '</p>'
       + '<div class="mk-c-f"><span class="mk-cat-tag">' + esc(r.cat_cn || '其他') + '</span>'
       + '<span class="mk-c-v">v' + esc(r.version || '1.0.0') + '</span>'
+      // 合并组：卡面标出还有几个相近实现，点开详情能切换
+      + (r.variants && r.variants.length
+        ? '<span class="mk-c-n">含 ' + r.variants.length + ' 个相近实现</span>' : '')
       + (r.installs ? '<span class="mk-c-n">' + r.installs + ' 人安装</span>' : '')
       + '<span class="mk-c-act">' + actions + '</span></div>'
       + '</div>';

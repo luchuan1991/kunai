@@ -291,6 +291,31 @@ def resume(task_id: str, user: dict = Depends(current_user)):
     return {"ok": True, "started": started, "resume_after": task.get("resume_seq")}
 
 
+class CopyReq(BaseModel):
+    """把只读资产复制进任务工作区。
+
+    为什么单独一个接口而不是让智能体自己写文件：智能体改平台的唯一合法路径
+    必须是"复制一份到工作区再改"，源目录永远只读。这里把这条规则钉在服务端，
+    前端与模型都绕不过去。
+    """
+    source: str                         # 相对仓库根，或 skills/... 下的路径
+    dest: str = ""                      # 工作区内的相对路径；留空放根目录
+
+
+@router.post("/tasks/{task_id}/copy")
+def copy_into_task(task_id: str, req: CopyReq, user: dict = Depends(current_user)):
+    task = agent_store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    _assert_owner(task, user)
+    from .. import workspace_io
+
+    try:
+        return workspace_io.copy_to_workspace(task_id, req.source, req.dest or None)
+    except workspace_io.WorkspaceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 class FeedbackReq(BaseModel):
     message: str = ""
     action: str = "replan"            # replan | continue | stop

@@ -52,6 +52,13 @@ def cards(admin: dict = Depends(admin_guard)):
     return {"ok": True, "cards": membership.cards_public()}
 
 
+@router.get("/model-usage")
+def model_usage(admin: dict = Depends(admin_guard)):
+    from .. import llm_costing
+
+    return {"ok": True, **llm_costing.usage_summary()}
+
+
 @router.get("/me")
 def me(user: dict = Depends(public_user)):
     uid = int(user.get("id") or 0)

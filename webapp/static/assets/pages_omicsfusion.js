@@ -7,7 +7,7 @@
 
 Pages.omicsFusion = function (view) {
   setTitle('多组学智能融合',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 多组学智能融合', 'tools');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 多组学智能融合', 'tools');
 
   const S = {
     task: 'cluster',
@@ -31,7 +31,7 @@ Pages.omicsFusion = function (view) {
     + '再逐个抠掉一种组学看模型有多依赖它。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="of-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="of-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
 
@@ -329,7 +329,7 @@ Pages.omicsFusion = function (view) {
   };
 
   /* ---------------- 绑定 ---------------- */
-  $('#of-back').onclick = () => { location.hash = '#/tools'; };
+  $('#of-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#of-demo').onclick = () => {
     S.demoMode = true;
     S.blocks = [];

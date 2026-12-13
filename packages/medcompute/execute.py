@@ -105,6 +105,8 @@ class TaskRunner:
         timeout: int = 3600,
         dry_run: bool = False,
         paths: dict[str, Path] | None = None,
+        approved_gpu: str | None = None,
+        price_limit: float | None = None,
     ) -> TaskResult:
         """跑一个任务。
 
@@ -139,8 +141,11 @@ class TaskRunner:
 
         if decision.where == "local":
             return self._run_local(script, files, timeout, decision, job_id, scrubbed, paths)
+        if approved_gpu is not None and (not approved_gpu or decision.gpu != approved_gpu
+                                         or decision.provider != "autodl" or not price_limit):
+            raise ComputeError("云端路由已变化，请重新提交任务", ErrorKind.QUOTA)
         return self._run_cloud(script, files, timeout, decision, profile, job_id,
-                               scrubbed, paths)
+                               scrubbed, paths, price_limit)
 
     # ------------------------------------------------------------------ 本地
 
@@ -167,13 +172,13 @@ class TaskRunner:
     # ------------------------------------------------------------------ 云端
 
     def _run_cloud(self, script, files, timeout, decision, profile, job_id, scrubbed,
-                   paths=None) -> TaskResult:
-        order = [decision.provider] + [
-            p for p in self.policy.cloud_order if p != decision.provider
-        ]
+                   paths=None, price_limit=None) -> TaskResult:
+        order = [decision.provider]
+        if price_limit is None:
+            order.extend(p for p in self.policy.cloud_order if p != decision.provider)
         providers = {p.name: p for p in self._build_providers()}
         spec = InstanceSpec(
-            gpu=decision.gpu or "4090",
+            gpu=decision.gpu or "4090", price_limit=price_limit,
             vram_gb=int(profile.vram_gb or 24),
             name=f"kunai-{job_id}",
             max_hours=max(profile.gpu_hours * 1.5, 0.5),

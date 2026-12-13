@@ -41,7 +41,7 @@ __all__ = [
 COMMON_PACKAGES: tuple[str, ...] = (
     "jsonlite", "survival", "survey", "mice", "cmprsk", "lavaan", "lme4",
     "meta", "metafor", "rms", "tableone", "MatchIt", "glmnet", "data.table",
-    "WeightIt", "lmerTest", "logistf", "ResourceSelection", "pROC",
+    "WeightIt", "lmerTest", "logistf", "ResourceSelection", "pROC", "dcurves",
 )
 
 _CANDIDATES = (

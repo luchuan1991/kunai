@@ -5,7 +5,7 @@
  * 没有配体时退回全蛋白质心并标注「盲对接」，用户可以开高级模式自己改。
  */
 Pages.docking = function (view) {
-  setTitle('分子对接', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 分子对接', 'tools');
+  setTitle('分子对接', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 分子对接', 'tools');
 
   const S = { pdb: '', name: '', center: null, size: 22, exh: 8, adv: false, res: null, busy: false };
 
@@ -14,7 +14,7 @@ Pages.docking = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">分子对接</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">AutoDock Vina 本地执行</span></div>'
-    + '    <button class="btn sm ghost" id="dk-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="dk-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    受体经 Meeko 补氢、分配 Gasteiger 电荷后转为 PDBQT；配体由 RDKit 生成 3D 构象再转 PDBQT；'
@@ -193,7 +193,7 @@ Pages.docking = function (view) {
     }
   };
 
-  $('#dk-back').onclick = () => { location.hash = '#/tools'; };
+  $('#dk-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   api('/api/tools/docking/fields').then((m) => {
     S.max = m.max_ligands;

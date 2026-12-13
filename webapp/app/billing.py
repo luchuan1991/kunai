@@ -110,7 +110,7 @@ def pay(order_id: int, channel: str = "wechat", admin_id: int = 0) -> dict:
         row = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
         if not row:
             raise ValueError("订单不存在")
-        if row["status"] == "paid":
+        if row["status"] != "pending":
             raise ValueError("订单已支付")
         now = time.time()
         conn.execute("UPDATE orders SET status='paid', paid_at=?, channel=? WHERE id=?",
@@ -178,6 +178,7 @@ def refund(order_id: int, admin_id: int = 0, reason: str = "",
     钱退了、额度也留着）。这个开关必须显式传，默认回收。
     """
     with accounts._conn() as conn:  # noqa: SLF001
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
         if not row:
             raise ValueError("订单不存在")
@@ -189,40 +190,31 @@ def refund(order_id: int, admin_id: int = 0, reason: str = "",
         # 退到哪个字段：原付费金额原样退回，不做部分退款（部分退款要么按天折算、
         # 要么按用量折算，两种口径都要和财务对齐，不该在这个接口里悄悄决定）
         conn.execute("UPDATE orders SET status='refunded' WHERE id=?", (order_id,))
-        conn.commit()
         o = dict(row)
-
-    reclaimed: list[dict] = []
-    if revoke:
-        plan = accounts.plan_by_code(o["plan_code"]) or {}
-        months = int(o["months"])
-        ref = f"order:{o['order_no']}"
-        # 1) 算力：按当初发的数量反向扣（不足时扣到 0，不把余额变成负数）
-        compute = int(plan.get("compute_monthly", 0)) * months
-        if compute:
-            bal = accounts.add_compute(
-                o["user_id"], -compute, "refund",
-                f"退款回收：{plan.get('name')} · {o['cycle']}付 算力（订单 {o['order_no']}）",
-                ref)
-            reclaimed.append({"kind": "compute", "amount": -compute, "balance": bal})
-        # 2) GPU / 模型额度：把该订单对应的 grant 直接作废（expires_at 设为过去）
-        with accounts._conn() as conn:  # noqa: SLF001
-            grows = conn.execute("SELECT * FROM grants WHERE user_id=? AND ref=?",
-                                 (o["user_id"], ref)).fetchall()
-            for g in grows:
-                conn.execute("UPDATE grants SET used=amount, expires_at=? WHERE id=?",
-                             (now, g["id"]))
-                reclaimed.append({"kind": g["kind"], "amount": -float(g["amount"] - g["used"]),
+        reclaimed = []
+        uid, code = o["user_id"], o["plan_code"]
+        if revoke:
+            ref = f"order:{o['order_no']}"
+            card_ref = f"card:{o['cycle']}:{o['order_no']}"
+            credit = conn.execute(
+                "SELECT SUM(delta) FROM ledger WHERE user_id=? AND ref=? AND delta>0",
+                (uid, ref)).fetchone()[0]
+            if credit:
+                before = conn.execute("SELECT compute FROM users WHERE id=?", (uid,)).fetchone()[0]
+                bal = accounts.change_points(conn, uid, -credit, "refund",
+                                             f"退款回收积分（订单 {o['order_no']}）", ref)
+                reclaimed.append({"kind": "compute", "amount": bal - before, "balance": bal})
+            grants = conn.execute("SELECT * FROM grants WHERE user_id=? AND ref IN (?,?)",
+                                  (uid, ref, card_ref)).fetchall()
+            for g in grants:
+                conn.execute("UPDATE grants SET used=amount, expires_at=? WHERE id=?", (now, g["id"]))
+                reclaimed.append({"kind": g["kind"], "amount": g["used"] - g["amount"],
                                   "grant_id": g["id"]})
-            conn.commit()
-        # 3) 套餐回退：原来是什么套餐已经不知道了（订单表没记"退款前的套餐"），
-        #    所以只在"退款的是当前套餐"时才降回 free，避免把用户另一个套餐也误降。
-        with accounts._conn() as conn:  # noqa: SLF001
-            cur = conn.execute("SELECT plan FROM users WHERE id=?", (o["user_id"],)).fetchone()
-            if cur and cur["plan"] == o["plan_code"]:
-                conn.execute("UPDATE users SET plan='free' WHERE id=?", (o["user_id"],))
-                conn.commit()
+            if conn.execute("UPDATE users SET plan='free' WHERE id=? AND plan=?", (uid, code)).rowcount:
                 reclaimed.append({"kind": "plan", "plan": "free"})
+    if revoke and code.startswith("card_"):
+        from . import membership
+        membership.sync_plan(uid)
 
     from . import notify
 

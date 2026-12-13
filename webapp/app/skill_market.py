@@ -107,6 +107,19 @@ CREATE TABLE IF NOT EXISTS skill_installs (
 
 STATUSES = ("uploaded", "approved", "rejected", "installed")
 
+#: 合并映射：把「同一功能的多个实现」收成一组。
+#: 只记关系，不删技能、不动文件——合错了拆开即可，这是能放心自动合并的前提。
+GROUP_SCHEMA = """
+CREATE TABLE IF NOT EXISTS market_skill_groups (
+    member     TEXT PRIMARY KEY,
+    canonical  TEXT NOT NULL,
+    score      REAL NOT NULL DEFAULT 0,
+    tier       TEXT NOT NULL DEFAULT 'proposed',   -- auto | manual
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mkg_canon ON market_skill_groups(canonical);
+"""
+
 
 #: 后加的列。SQLite 没有 "ADD COLUMN IF NOT EXISTS"，
 #: 所以用 PRAGMA 读现有列再补——旧库（已有数据）必须能平滑升级，
@@ -134,6 +147,7 @@ def init_db() -> None:
     notify.init_db()
     with accounts._conn() as conn:  # noqa: SLF001
         conn.executescript(SCHEMA)
+        conn.executescript(GROUP_SCHEMA)
         _migrate(conn)          # 旧库补列
         conn.commit()
     SKILLS_DIR.mkdir(parents=True, exist_ok=True)
@@ -506,6 +520,318 @@ def _lookup(rows: list[dict], name: str) -> dict | None:
     return None
 
 
+# ---------------------------------------------------------------------------
+# 简介：从 SKILL.md 里取一段人话
+# ---------------------------------------------------------------------------
+#: 进程内缓存：384 个技能里绝大多数 description 是稳定的，
+#: 每次列表都读文件会把首屏拖慢；缓存命中后只剩一次字典查询。
+_SUMMARY_CACHE: dict[str, str] = {}
+
+
+def _clean_summary(s: str, limit: int = 240) -> str:
+    """去掉 Markdown 标记，压成一行。卡片只显示一行多，保留换行没有意义。"""
+    s = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", s or "")
+    s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
+    s = re.sub(r"[`*_>#]+", "", s)
+    s = " ".join(s.split())
+    return s[:limit].strip()
+
+
+def summary_from_text(text: str) -> str:
+    """frontmatter 的 description → 正文第一段。
+
+    顺序是有讲究的：frontmatter 是作者**特意写给市场看的**；正文第一段往往
+    是安装/用法说明，只有在前者缺失时才退而求其次。块标量（``description: >-``）
+    的正文在下一行缩进里，parse_frontmatter 已经合并好了。
+    """
+    text = text or ""
+    fm = parse_frontmatter(text)
+    for k in ("description", "summary", "metadata.description", "short_description"):
+        raw = str(fm.get(k) or "").strip()
+        if raw and raw not in _BLOCK_MARKS:
+            v = _clean_summary(raw)
+            if v:
+                return v
+    body = _FM.sub("", text)
+    for block in re.split(r"\n\s*\n", body):
+        b = block.strip()
+        if not b or b.startswith(("#", "<!--", "```", "|", "---")):
+            continue
+        v = _clean_summary(b)
+        if len(v) >= 8:
+            return v
+    return ""
+
+
+def summary_for(name: str) -> str:
+    """某个技能的简介。读不到 SKILL.md 时返回空串，调用方显示回退文案。"""
+    key = str(name or "")
+    if key in _SUMMARY_CACHE:
+        return _SUMMARY_CACHE[key]
+    s = ""
+    p = md_path(key)
+    if p:
+        try:
+            s = summary_from_text(p.read_text(encoding="utf-8", errors="ignore")[:40000])
+        except OSError:
+            s = ""
+    _SUMMARY_CACHE[key] = s
+    return s
+
+
+def backfill_summaries(limit: int = 5000) -> dict:
+    """把空简介写回库。启动时后台跑一次，管理员同步时也跑。
+
+    只补空的不覆盖已有的：作者/上传者写过的简介比自动抽取更准。
+    """
+    with accounts._conn() as conn:  # noqa: SLF001
+        table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_skills'"
+        ).fetchone()
+        if table is None:
+            return {"scanned": 0, "filled": 0, "skipped": "market_skills table is not initialized"}
+        rows = conn.execute(
+            "SELECT name FROM market_skills WHERE COALESCE(description,'')='' LIMIT ?",
+            (max(1, int(limit)),)).fetchall()
+    filled = 0
+    if rows:
+        with accounts._conn() as conn:  # noqa: SLF001
+            for r in rows:
+                s = summary_for(r["name"])
+                if not s:
+                    continue
+                conn.execute("UPDATE market_skills SET description=?, updated_at=? WHERE name=?",
+                             (s[:600], time.time(), r["name"]))
+                filled += 1
+            conn.commit()
+    return {"scanned": len(rows), "filled": filled}
+
+
+# ---------------------------------------------------------------------------
+# 合并：相近技能收成一组（文件不删，映射可回滚）
+# ---------------------------------------------------------------------------
+#: 合并判断里不算"实义"的词：出现这些词的技能名不足以说明是同一件东西。
+_GENERIC_TOKENS = {
+    "database", "training", "integration", "workbench", "tool", "tools", "cli",
+    "skill", "skills", "model", "models", "api", "data", "analysis", "research",
+    "workflow", "pipeline", "builder", "manager", "management", "search",
+}
+
+
+def _norm_name(s: str) -> str:
+    s = (s or "").lower()
+    s = re.sub(r"[-_/·\s]+", " ", s)
+    s = re.sub(r"\b(v|ver|version)\d+(\.\d+)*\b", "", s)
+    s = re.sub(r"\s*(zh|cn|en)$", "", s).strip()
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _sim(a: str, b: str, limit: int = 220) -> float:
+    from difflib import SequenceMatcher
+
+    a, b = (a or "")[:limit], (b or "")[:limit]
+    if len(a) < 12 or len(b) < 12:
+        return 0.0
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def group_map() -> dict[str, str]:
+    with accounts._conn() as conn:  # noqa: SLF001
+        rows = conn.execute("SELECT member, canonical FROM market_skill_groups").fetchall()
+    return {r["member"]: r["canonical"] for r in rows}
+
+
+def groups_view() -> list[dict]:
+    with accounts._conn() as conn:  # noqa: SLF001
+        rows = [dict(r) for r in conn.execute(
+            "SELECT g.member, g.canonical, g.tier, s.title AS member_title, c.title AS canon_title "
+            "FROM market_skill_groups g "
+            "LEFT JOIN market_skills s ON s.name=g.member "
+            "LEFT JOIN market_skills c ON c.name=g.canonical "
+            "ORDER BY g.canonical, g.member").fetchall()]
+    out: dict[str, dict] = {}
+    for r in rows:
+        g = out.setdefault(r["canonical"], {"canonical": r["canonical"],
+                                            "canonical_title": r["canon_title"] or r["canonical"],
+                                            "tier": r["tier"], "members": []})
+        g["members"].append({"name": r["member"], "title": r["member_title"] or r["member"]})
+    return list(out.values())
+
+
+def _pick_canonical(rows: list[dict]) -> str:
+    """官方来源优先，其次安装数多，最后名字短——用户最先看到的是官方实现。"""
+    def key(r: dict) -> tuple:
+        official = 0 if (r.get("source") or "") in ("builtin", "openscience") else 1
+        return (official, -int(r.get("installs") or 0), len(r["name"]))
+
+    return sorted(rows, key=key)[0]["name"]
+
+
+def merge_group(canonical: str, members: list[str], tier: str = "manual") -> dict:
+    names = [canonical] + [m for m in members if m and m != canonical]
+    if len(names) < 2:
+        raise ValueError("至少要有两个技能才能合并")
+    marks = ",".join("?" * len(names))
+    with accounts._conn() as conn:  # noqa: SLF001
+        found = {r["name"] for r in conn.execute(
+            f"SELECT name FROM market_skills WHERE name IN ({marks})", names).fetchall()}
+        missing = [n for n in names if n not in found]
+        if missing:
+            raise ValueError("技能不存在：" + "、".join(missing))
+        # 成员或 canonical 之前参与过别的组：先整组拆掉，避免一人挂两组
+        conn.execute(f"DELETE FROM market_skill_groups WHERE member IN ({marks}) "
+                     f"OR canonical IN ({marks})", names + names)
+        now = time.time()
+        for n in names[1:]:
+            conn.execute("INSERT INTO market_skill_groups(member,canonical,score,tier,created_at) "
+                         "VALUES(?,?,?,?,?)", (n, canonical, 1.0, tier, now))
+        conn.commit()
+    return {"canonical": canonical, "members": names[1:], "tier": tier}
+
+
+def unmerge(name: str) -> dict:
+    with accounts._conn() as conn:  # noqa: SLF001
+        cur = conn.execute("DELETE FROM market_skill_groups WHERE member=? OR canonical=?",
+                           (name, name))
+        conn.commit()
+    return {"removed": cur.rowcount}
+
+
+def _load_rows(cols: str = "name,title,description,category,source,source_ref,installs") -> list[dict]:
+    with accounts._conn() as conn:  # noqa: SLF001
+        return [dict(r) for r in conn.execute(f"SELECT {cols} FROM market_skills").fetchall()]
+
+
+def _clusters(rows: list[dict], hit) -> dict[int, list[int]]:
+    parent = list(range(len(rows)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for i in range(len(rows)):
+        for j in range(i + 1, len(rows)):
+            if hit(rows[i], rows[j]):
+                union(i, j)
+    out: dict[int, list[int]] = {}
+    for i in range(len(rows)):
+        out.setdefault(find(i), []).append(i)
+    return out
+
+
+def auto_merge_duplicates() -> dict:
+    """A 档：规范化名称相同 / 描述几乎一致 / 同一来源目录重复登记。
+
+    只认这三条——它们各自都足以说明"这是同一件东西"。相似度聚类不在此列：
+    把 alphafold/brenada/clinvar 合成一条会直接毁掉能力。
+    """
+    rows = _load_rows()
+    same_norm = {}
+
+    def hit(a: dict, b: dict) -> bool:
+        if _norm_name(a["name"]) and _norm_name(a["name"]) == _norm_name(b["name"]):
+            return True
+        if _sim(a["description"], b["description"]) >= 0.95:
+            return True
+        ra, rb = (a.get("source_ref") or "").strip(), (b.get("source_ref") or "").strip()
+        return bool(ra and rb and ra == rb)
+
+    for i, r in enumerate(rows):
+        same_norm.setdefault(_norm_name(r["name"]), []).append(i)
+    merged = []
+    for group in _clusters(rows, hit).values():
+        if len(group) < 2:
+            continue
+        members = [rows[i] for i in group]
+        canon = _pick_canonical(members)
+        others = [m["name"] for m in members if m["name"] != canon]
+        try:
+            merge_group(canon, others, tier="auto")
+        except ValueError:
+            continue
+        merged.append({"canonical": canon, "members": others})
+    return {"groups": len(merged),
+            "members": sum(len(m["members"]) for m in merged),
+            "merged": merged}
+
+
+def propose_groups(limit: int = 60) -> list[dict]:
+    """B 档提案：以某个实现为中心，只收与它高度相近的同分类技能。
+
+    为什么不做传递聚类：A≈B、B≈C 不代表 A≈C。实测传递一遍会把
+    alphafold / brenda / clinvar 串成一组（都同属数据库类），那种提案
+    没人敢点。星形分组保证组内每一项都与代表项相近，人工确认时只需看一个判断。
+    """
+    rows = _load_rows()
+    taken = set(group_map()) | set(group_map().values())
+    pool = [r for r in rows if r["name"] not in taken]
+
+    def close(a: dict, b: dict) -> bool:
+        if a["category"] != b["category"]:
+            return False
+        # 名称里必须有共同的实义词。数据库/训练类技能的简介是同一套模板
+        # （"Query X database…"/"Train with …"），只比文字会把 fda/geo/gwas/kegg
+        # 全串到 ena 下面；这一类"同模板不同对象"必须靠名字里的实体区分。
+        ta = {w for w in re.findall(r"[a-z0-9]+", _norm_name(a["name"]))
+              if len(w) > 2 and w not in _GENERIC_TOKENS}
+        tb = {w for w in re.findall(r"[a-z0-9]+", _norm_name(b["name"]))
+              if len(w) > 2 and w not in _GENERIC_TOKENS}
+        if not (ta & tb):
+            return False
+        return (_sim(a["title"], b["title"], 120) >= 0.8
+                or _sim(a["description"], b["description"]) >= 0.9)
+
+    # 代表项优先官方、安装多、名字短
+    pool.sort(key=lambda r: (0 if (r.get("source") or "") in ("builtin", "openscience") else 1,
+                             -int(r.get("installs") or 0), len(r["name"])))
+    used: set[str] = set()
+    out = []
+    for a in pool:
+        if a["name"] in used:
+            continue
+        members = [b for b in pool
+                   if b["name"] not in used and b["name"] != a["name"] and close(a, b)]
+        if not members:
+            continue
+        used.add(a["name"])
+        used.update(m["name"] for m in members)
+        out.append({
+            "canonical": a["name"],
+            "canonical_title": a["title"] or a["name"],
+            "category": a["category"],
+            "members": [{"name": m["name"], "title": m["title"] or m["name"],
+                         "description": (m["description"] or "")[:80]} for m in members],
+        })
+    out.sort(key=lambda g: -len(g["members"]))
+    return out[:max(1, int(limit))]
+
+
+def variants_of(name: str) -> list[dict]:
+    """某个代表项下被合并的相近实现。列表与详情共用这一个口径。"""
+    with accounts._conn() as conn:  # noqa: SLF001
+        rows = [dict(r) for r in conn.execute(
+            "SELECT g.member, s.title, s.description FROM market_skill_groups g "
+            "LEFT JOIN market_skills s ON s.name=g.member "
+            "WHERE g.canonical=? ORDER BY g.member", (name,)).fetchall()]
+    return [{"name": r["member"], "title": r["title"] or r["member"],
+             "description": (r["description"] or "")[:80]} for r in rows]
+
+
+def canonical_of(name: str) -> str:
+    """这个技能属于哪个合并组。不是成员返回空串。"""
+    with accounts._conn() as conn:  # noqa: SLF001
+        row = conn.execute("SELECT canonical FROM market_skill_groups WHERE member=?",
+                           (name,)).fetchone()
+    return row["canonical"] if row else ""
+
+
 def get(name: str) -> dict | None:
     with accounts._conn() as conn:  # noqa: SLF001
         row = conn.execute("SELECT * FROM market_skills WHERE name=?", (name,)).fetchone()
@@ -514,6 +840,8 @@ def get(name: str) -> dict | None:
     d = dict(row)
     d["installed_dir"] = str(SKILLS_DIR / d["name"])
     d["present"] = md_path(d["name"]) is not None
+    if not (d.get("description") or "").strip():
+        d["description"] = summary_for(d["name"])
     return d
 
 
@@ -557,8 +885,31 @@ def list_skills(q: str = "", category: str = "", discipline: str = "",
         rows = [r for r in rows
                 if r["status"] in ("approved", "installed")
                 or int(r["submitted_by"] or 0) == int(user_id or 0)]
+    # 合并组折叠：列表只留 canonical，其余作为 variants 挂在它下面。
+    # 只折叠"canonical 也在本次结果里"的组——否则用户会看到成员被藏起来、
+    # 而代表它的那张卡又因为筛选/权限没出现，等于技能凭空消失。
+    gmap = group_map()
+    if gmap:
+        by_name = {r["name"]: r for r in rows}
+        kept = []
+        for r in rows:
+            canon = gmap.get(r["name"])
+            if canon and canon != r["name"] and canon in by_name:
+                continue
+            kept.append(r)
+        for r in kept:
+            variants = [{"name": m, "title": (by_name[m].get("title") or m)}
+                        for m, c in gmap.items() if c == r["name"] and m in by_name]
+            if variants:
+                r["variants"] = variants
+        rows = kept
     for r in rows:
         r["present"] = md_path(r["name"]) is not None
+        # 简介兜底：历史条目（早期同步/上传）description 常为空，卡面上
+        # 就是一片空白。这里按 SKILL.md 现取一次并缓存，不改库也能先显示；
+        # 真正写回由 backfill_summaries() 做。
+        if not (r.get("description") or "").strip():
+            r["description"] = summary_for(r["name"])
     cats: dict[str, int] = {}
     for r in rows:
         cats[r["category"]] = cats.get(r["category"], 0) + 1
@@ -1056,7 +1407,11 @@ def sync_all_from_disk() -> dict:
             updated += 1
         else:
             added += 1
-    return {"scanned": len(rows), "added": added, "updated": updated}
+    # 扫盘只带来"扫描器抽到的"简介；抽不到的条目在这里按 SKILL.md 补一次，
+    # 免得市场里出现"有标题、没简介"的卡片。
+    back = backfill_summaries()
+    return {"scanned": len(rows), "added": added, "updated": updated,
+            "summaries_filled": back.get("filled", 0)}
 
 
 def sync_builtin() -> int:

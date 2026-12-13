@@ -28,10 +28,10 @@ const CHAT_TABS = [
  * 中医药原来是一条独立能力线（侧栏「中医药工作台」），要经过
  * 「侧栏 → 5 个页签 → 某一层场景卡」三层才点到具体工具。改成工具后一步到位。 */
 const CHAT_TOOLS = [
-  ['#/figures', '科研作图', '把结果画成投稿图（48 个模板）'],
+  ['#/figures', '数据作图', '把结果画成投稿图（48 个模板）'],
   ['#/stats', '临床统计', '基线表、检验、回归、生存（84 法）'],
   ['#/ml', '机器学习', '四步向导 + 进阶分析'],
-  ['#/planner', '方法推荐', '按数据类型推荐方法并一键运行'],
+  ['#/projects?mode=method', '研究方案 · 方法推荐', '按数据类型推荐方法并一键运行'],
   ['#/compute', '算力与选型', '配 AutoDL、估显存与机时、给镜像与依赖组合'],
 ];
 const CHAT_TOOLS_SPECIALTY = [
@@ -322,7 +322,7 @@ const RAD_STEPS = [
   { cn: '自监督预训练（可选）', desc: '无标注图块先训编码器，样本量小时比从头训稳；已有预训练权重可跳过',
     state: 'local', href: '#/gap/g1', label: '去预训练' },
   { cn: '影像预处理与特征提取', desc: 'DICOM → 重采样 / ROI / 组学特征，批量跑保留子目录',
-    state: 'local', href: '#/tools', label: '去处理' },
+    state: 'local', href: '#/market?sec=batch', label: '去处理' },
   { n: 2, cn: '影像-机制关联', desc: '影像特征 × 基因表达（FDR）+ 机制轴评分',
     state: 'local', href: '#/rad-mech', label: '去关联' },
   { n: 3, cn: '通路与免疫解读', desc: '关联基因做 GO/KEGG 富集，把「一堆基因」变成「几条通路」',
@@ -1297,7 +1297,7 @@ async function wbPollFig(family, jobId) {
   if (k && k.status === 'running') { k.status = 'timeout'; wbRenderFigOut(); }
 }
 
-/* 预填交接：沿用科研作图页已有的 handoff 通道（站内 sessionStorage），
+/* 预填交接：沿用数据作图页已有的 handoff 通道（站内 sessionStorage），
  * 多带一个 fills —— 那边按「示例数据」的同一套逻辑回填字段。 */
 function wbHandoffFig(chart) {
   const f = (WB.figs && WB.figs.figures || []).find((x) => x.chart === chart);

@@ -1,6 +1,7 @@
 const { loadPage, waitFor } = require('./_page');
 (async () => {
-  const { doc, sleep } = await loadPage(process.argv[2], '#/tools');
+  // 科研工具页已并入技能市场：分析工具在 #/market?sec=analysis
+  const { doc, sleep } = await loadPage(process.argv[2], '#/market?sec=analysis');
   await waitFor(doc, '.tool-card', sleep, 240);
   await sleep(1500);
   const want = ['CFD 数值校核', '结合自由能解读'];

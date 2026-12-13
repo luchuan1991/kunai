@@ -127,7 +127,7 @@ def detect(text: str, user: dict = Depends(optional_user)):
     u = int(user.get("id") or 0)
     prof = feed.get_profile(u) if u else None
     kws = prof["keywords"] if prof else []
-    det = fs.detect_tags(text, kws)
+    det = fs.detect_tags(text, kws, user_id=u)
     items = []
     if u and det["tags"]:
         items = fs.push_for_tags(u, det["tags"], source="chat")

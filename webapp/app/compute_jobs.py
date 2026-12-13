@@ -43,6 +43,7 @@ JOBS_FILE = Path(os.environ.get("KUNAI_COMPUTE_JOBS") or (VAR / "compute" / "job
 MAX_INLINE_MB = 200
 
 _LOCK = threading.Lock()
+GPU_UNIT_YUAN = 2.0
 
 
 # ---------------------------------------------------------------------------
@@ -389,42 +390,83 @@ def _update(job_id: str, **fields: Any) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # 三、提交
 # ---------------------------------------------------------------------------
+def reserve_gpu(uid: int, units: float) -> str:
+    """全额预扣并保存批次，余额不足时整笔回滚。"""
+    from . import accounts, rewards
+
+    ref = uuid.uuid4().hex
+    with accounts._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("CREATE TABLE IF NOT EXISTS gpu_holds (ref TEXT PRIMARY KEY,"
+                     " user_id INTEGER, debits TEXT, actual REAL, short REAL)")
+        debits = rewards.debit_grants(conn, uid, "gpu", units)
+        if sum(taken for _, taken in debits) + 1e-9 < units:
+            raise ValueError(f"GPU 额度不足，需要预留 {units:.3f}，请缩短任务时限或联系管理员")
+        conn.execute("INSERT INTO gpu_holds(ref,user_id,debits) VALUES(?,?,?)",
+                     (ref, uid, json.dumps(debits)))
+    return ref
+
+
+def settle_hold(ref: str, actual: float) -> tuple[float, float]:
+    """按原批次退回余额，重复结算返回首次结果。"""
+    from . import accounts, rewards
+
+    with accounts._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT * FROM gpu_holds WHERE ref=?", (ref,)).fetchone()
+        if row["actual"] is not None:
+            return row["actual"], row["short"]
+        debits = json.loads(row["debits"])
+        diff = round(sum(taken for _, taken in debits) - actual, 3)
+        short = 0.0
+        if diff > 0:
+            rewards.release_grants(conn, debits, diff)
+        elif diff < 0:
+            extra = rewards.debit_grants(conn, row["user_id"], "gpu", -diff)
+            short = round(-diff - sum(taken for _, taken in extra), 3)
+        conn.execute("UPDATE gpu_holds SET actual=?,short=? WHERE ref=?", (actual, short, ref))
+        return actual, short
+
+
 def _settle_gpu(job_id: str, elapsed_s: float) -> None:
-    """任务结束后按实际时长结算 GPU 小时：多退少补，只结算一次。
-
-    预扣是按 timeout 上限估的，实际往往只用三分之一。不退的话用户会
-    觉得"额度莫名其妙没了"；不退还会让人宁可缩短 timeout 也不愿多给余量，
-    结果任务频繁超时。所以这里必须退。
-
-    ``settled`` 标记防重入：子进程正常结束和异常分支都会调到这里。
-    """
+    """优先使用供应商上报成本，旧任务按原先的预扣方式结算。"""
     job = get_job(job_id) or {}
     if job.get("settled") or job.get("dry_run"):
         return
     uid = int(job.get("user_id") or 0)
-    reserved = float(job.get("reserved_h") or 0.0)
+    reserved = float(job.get("reserved_h") or 0)
     if not uid or reserved <= 0:
         _update(job_id, settled=True)
         return
-    actual = max(0.02, round(float(elapsed_s) / 3600.0, 3))
-    diff = round(reserved - actual, 3)
+    rate = float(job.get("gpu_rate_yuan") or GPU_UNIT_YUAN)
+    cost = float(job.get("cost_yuan") or 0) or elapsed_s * rate / 3600
+    actual = round(cost / GPU_UNIT_YUAN, 3) if job.get("where") == "cloud" else 0.0
+    short = 0.0
     try:
-        from . import rewards
-
-        if diff > 0:
-            rewards.refund(uid, "gpu", diff, note=f"任务 {job_id} 结算退还")
-        elif diff < 0:
-            rewards.consume(uid, "gpu", -diff, note=f"任务 {job_id} 超时补扣")
-    except Exception as exc:      # noqa: BLE001 结算失败不能影响任务状态
+        if job.get("gpu_hold"):
+            actual, short = settle_hold(job["gpu_hold"], actual)
+        else:
+            from . import rewards
+            actual = max(0.02, round(elapsed_s / 3600, 3))
+            if reserved > actual:
+                rewards.refund(uid, "gpu", reserved - actual)
+            elif actual > reserved:
+                short = round(actual - reserved - rewards.consume(uid, "gpu", actual - reserved), 3)
+    except Exception as exc:
         _update(job_id, settle_error=f"{type(exc).__name__}: {exc}")
         return
-    _update(job_id, settled=True, gpu_hours_actual=actual, gpu_hours_refund=diff)
+    diff = round(reserved - actual, 3)
+    _update(job_id, settled=True, gpu_units_actual=actual, gpu_units_refund=max(0, diff),
+            gpu_hours_actual=actual, gpu_hours_refund=diff, gpu_units_short=short,
+            settle_error="实际 GPU 成本超过预留且剩余额度不足" if short > 0 else "")
 
 
 def submit(template_key: str, *, file_path: Path, params: dict[str, Any] | None = None,
            extra_user_id: int = 0, reserved_h: float = 0.0,
+           gpu_rate_yuan: float = 0, gpu_hold: str = "", approved_gpu: str | None = None,
            profile: dict[str, Any] | None = None, dry_run: bool = False,
-           timeout: int = 3600, inline: bool = False) -> dict[str, Any]:
+           timeout: int = 3600, inline: bool = False,
+           node_id: int = 0) -> dict[str, Any]:
     """提交一个任务。``dry_run`` 只算路由与费用，不开卡。
 
     正常路径起独立子进程，用 :func:`get_job` 轮询；``inline=True`` 则在当前进程
@@ -451,9 +493,23 @@ def submit(template_key: str, *, file_path: Path, params: dict[str, Any] | None 
     if problems:
         raise ValueError("模板契约检查未通过：" + "；".join(problems))
 
+    # 指定了用户自己的节点（AutoDL 实例 SSH）时，开卡前的一切平台侧预检都跳过：
+    # 机器不是我们租的，余额、GPU 小时额度都不该拦这次执行。
+    node = None
+    if node_id:
+        from . import gpu_nodes
+
+        node = gpu_nodes.get(int(node_id))
+        if not node:
+            raise ValueError("指定的 GPU 节点不存在（可能已被删除）")
+        if not gpu_nodes.can_view(node, int(extra_user_id or 0), False):
+            raise ValueError("这个 GPU 节点不属于你")
+        if not node.get("secret_enc"):
+            raise ValueError("这个节点没有保存凭据，先在「GPU 节点」里重新填写")
+
     # 开卡前的最低门槛：余额必须 > 0。不预检的话，用户点「运行」后要等几十秒
     # 才收到「余额不足」——那正是「无感」要消灭的体验。
-    if tpl["need_gpu"] and not dry_run:
+    if tpl["need_gpu"] and not dry_run and node is None and approved_gpu != "":
         bal = provider_balance()
         if bal is not None and bal <= 0:
             raise ValueError(
@@ -486,7 +542,15 @@ def submit(template_key: str, *, file_path: Path, params: dict[str, Any] | None 
         # reserved_h 是提交时预扣的 GPU 小时，结束时按实际 elapsed 多退少补。
         "user_id": int(extra_user_id or 0),
         "reserved_h": float(reserved_h or 0.0),
+        "gpu_rate_yuan": float(gpu_rate_yuan or 0.0),
+        "gpu_hold": gpu_hold,
+        "approved_gpu": approved_gpu,
+        "profile": profile or {},
         "settled": False,
+        # 用户自己的 GPU 节点：0 表示走平台 AutoDL。只存展示字段，凭据留在 gpu_nodes。
+        "node_id": int(node_id or 0),
+        "node_name": (node or {}).get("name") or "",
+        "node_host": (node or {}).get("host") or "",
     }
     with _LOCK:
         data = _read()
@@ -494,7 +558,8 @@ def submit(template_key: str, *, file_path: Path, params: dict[str, Any] | None 
         _write(data)
 
     if dry_run:
-        decision = _plan(template_key, profile)
+        decision = ({"where": "ssh", "provider": node["name"], "cost_yuan": 0.0}
+                    if node else _plan(template_key, profile))
         _update(job_id, status="planned", **decision)
         return get_job(job_id) or job
 
@@ -521,10 +586,49 @@ def submit(template_key: str, *, file_path: Path, params: dict[str, Any] | None 
     # worker 的 stdout/stderr 落到独立日志：出问题时至少能看到 traceback，
     # 而不是"状态卡在 running，什么都没说"。
     log_path = JOBS_FILE.parent / f"worker-{job_id}.log"
-    with open(log_path, "ab") as lf:
-        subprocess.Popen([sys.executable, "-m", "app.compute_worker", job_id],
-                         stdout=lf, stderr=subprocess.STDOUT, **kwargs)
+    try:
+        with open(log_path, "ab") as lf:
+            subprocess.Popen([sys.executable, "-m", "app.compute_worker", job_id],
+                             stdout=lf, stderr=subprocess.STDOUT, **kwargs)
+    except OSError as exc:
+        _update(job_id, status="failed", settled=True, error=str(exc))
+        raise
     return job
+
+
+def _run_on_node(job: dict[str, Any], job_id: str, path: Path, py: str,
+                 t0: float) -> int:
+    """在用户自己的 GPU 节点上执行：传脚本与数据，取回 ``outputs/``。
+
+    与平台租用路径的差别只在"机器是谁的"：产物格式、metrics.json 的解析、
+    状态字段全部一致。所以失败时的排错方式也一样——先看 log_tail。
+    """
+    from . import gpu_nodes
+
+    row = gpu_nodes.get(int(job.get("node_id") or 0))
+    if not row:
+        raise RuntimeError("指定的 GPU 节点已不存在（可能被删除）")
+    runner = gpu_nodes.runner_for(row)
+    base = (row.get("workdir") or "~/kunai/jobs").rstrip("/") or "~/kunai/jobs"
+    remote = f"{base}/{job_id}"
+    res = runner.run(to_bash(py), files={path.name: path.read_bytes()},
+                     workdir=remote, timeout=int(job.get("timeout") or 3600))
+    files = res.files or {}
+    metrics = None
+    raw = files.get("metrics.json")
+    if raw:
+        try:
+            metrics = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            metrics = None
+    elapsed = round(time.time() - t0, 1)
+    _update(job_id, status="done" if res.ok else "failed", where="ssh",
+            provider=row.get("name") or row["host"], cost_yuan=0.0,
+            elapsed_s=elapsed, log_tail=(res.log or "")[-8000:], metrics=metrics,
+            outputs=sorted(files.keys()),
+            error="" if res.ok else (res.log or "")[-400:])
+    _settle_gpu(job_id, elapsed)
+    return 0 if res.ok else 1
 
 
 def provider_balance() -> float | None:
@@ -567,8 +671,17 @@ def _plan(template_key: str, profile: dict[str, Any] | None) -> dict[str, Any]:
                                         gpu_hours=float(prof.get("gpu_hours") or 1),
                                         name=tpl["key"])
               if tpl["need_gpu"] else m["TaskProfile"].cpu_task(tpl["key"]))
+        if template_key == "image_classification" and not available and not hw.has_gpu:
+            return {"where": "local", "provider": "", "gpu": "", "cost_yuan": 0.0,
+                    "reason": "当前使用本机 CPU 验证影像分类流程", "warnings": [], "cpu_only": True}
         d = m["decide"](tp, hw, available, m["RoutePolicy"]())
-        return {"where": d.where, "provider": d.provider, "cost_yuan": d.est_cost_yuan,
+        from medcompute.autodl import GPU_SPECS
+
+        spec = GPU_SPECS.get(d.gpu) if d.provider == "autodl" else None
+        rate = next((c["price"] for c in compute_service._CARDS if c["spec"] == spec), 0.0)
+        estimated = round(rate * d.est_minutes / 60, 2) if rate else d.est_cost_yuan
+        return {"where": d.where, "provider": d.provider, "gpu": d.gpu,
+                "gpu_rate_yuan": rate, "cost_yuan": estimated,
                 "reason": d.reason, "warnings": d.warnings}
     except Exception as exc:  # noqa: BLE001 - 规划失败也要给出原因，不能空着
         return {"where": "unroutable", "provider": "", "cost_yuan": 0.0,
@@ -600,15 +713,27 @@ def run_job(job_id: str) -> int:
         tp = (m["TaskProfile"].gpu_task(vram_gb=float(profile.get("vram_gb") or 12),
                                         gpu_hours=float(profile.get("gpu_hours") or 1),
                                         name=tpl["key"])
-              if tpl["need_gpu"] else m["TaskProfile"].cpu_task(tpl["key"]))
+              if tpl["need_gpu"] and not profile.get("cpu_only") else m["TaskProfile"].cpu_task(tpl["key"]))
 
         path = Path(job.get("data_path") or job["data"])
         py = render(job["template"], job.get("params"), data_name=path.name)
         script = to_bash(py)
 
+        if int(job.get("node_id") or 0):
+            return _run_on_node(job, job_id, path, py, t0)
+
         runner = m["TaskRunner"]()
-        res = runner.run(script, files={path.name: path.read_bytes()},
-                         profile=tp, timeout=int(job.get("timeout") or 3600))
+        approved = job.get("approved_gpu") or ""
+        limit = float(job.get("gpu_rate_yuan") or 0)
+        if approved and (not job.get("gpu_hold") or not 0 < limit <= GPU_UNIT_YUAN):
+            raise ValueError("缺少有效的 GPU 预留记录或单价")
+        files = {path.name: path.read_bytes()}
+        if not approved:
+            files["job.py"] = py.encode("utf-8")
+            script = "python job.py"
+        res = runner.run(script, files=files,
+                         profile=tp, timeout=int(job.get("timeout") or 3600),
+                         approved_gpu=approved, price_limit=limit if approved else None)
 
         metrics = None
         raw = (res.files or {}).get("metrics.json")

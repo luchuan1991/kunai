@@ -125,7 +125,7 @@ function jPaintList() {
   if (!rows.length) {
     host.innerHTML = '<div class="jb-empty"><b>' + (JobsUI.rows.length ? '没有符合筛选条件的记录' : '还没有运行记录')
       + '</b><p>' + (JobsUI.rows.length ? '换个筛选或清空搜索。'
-        : '在科研工作台交一个任务，或在科研工具里运行一次，记录会出现在这里。') + '</p>'
+        : '在科研工作台交一个任务，或在技能市场的分析工具里运行一次，记录会出现在这里。') + '</p>'
       + (JobsUI.rows.length ? '' : '<a class="btn primary" href="#/studio">去科研工作台</a>') + '</div>';
     return;
   }
@@ -148,7 +148,7 @@ function jPaint() {
 Pages.jobs = async function (view) {
   setTitle('运行记录', '<a href="#/">科研工作台</a> / 5 · 产出与归档 / 运行记录', 'jobs');
   view.innerHTML = '<div class="jb">'
-    + '<p class="jb-lead">智能体任务和科研工具的每一次运行都留在这里，带输入、产物和耗时。点任一条回到当时的结果。</p>'
+    + '<p class="jb-lead">智能体任务和工具的每一次运行都留在这里，带输入、产物和耗时。点任一条回到当时的结果。</p>'
     + '<div class="jb-kpis" id="jb-kpi"></div>'
     + '<div class="jb-bar"><div class="jb-kinds" id="jb-kinds" role="group" aria-label="记录类型">'
     + [['all', '全部'], ['agent', '智能体任务'], ['tool', '工具运行']].map(([k, n]) =>

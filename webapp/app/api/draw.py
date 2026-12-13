@@ -26,7 +26,8 @@ import io
 import urllib.error
 import urllib.request
 
-from fastapi import APIRouter, File, HTTPException, Response, UploadFile
+from ..auth_dep import public_user
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 
 from .. import llm_config
 from pydantic import BaseModel
@@ -603,7 +604,7 @@ def chat_status() -> dict[str, Any]:
 
 
 @router.post("/chat")
-def draw_chat(req: DrawChatReq) -> dict[str, Any]:
+def draw_chat(req: DrawChatReq, user: dict = Depends(public_user)) -> dict[str, Any]:
     """对话 → 场景增量。非流式：一次拿回完整 JSON，便于严格校验 ops。"""
     base = (llm_config.effective("base_url") or "https://api.kakouai.top/v1").rstrip("/")
     key = llm_config.effective("api_key")
@@ -628,8 +629,9 @@ def draw_chat(req: DrawChatReq) -> dict[str, Any]:
                                 headers={"Content-Type": "application/json",
                                          "Authorization": f"Bearer {key}"})
     try:
-        with urllib.request.urlopen(rq, timeout=60) as resp:
-            raw = json.loads(resp.read().decode("utf-8", "replace"))
+        from .. import llm_costing
+        raw = llm_costing.request_json(rq, user_id=int(user.get("id") or 0),
+                                       model=model, max_tokens=1400, timeout=60)
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "replace")[:300]
         return {"ok": False, "error": f"HTTP {e.code}", "hint": detail}

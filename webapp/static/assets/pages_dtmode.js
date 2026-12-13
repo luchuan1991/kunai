@@ -5,7 +5,7 @@
  * 和配体描述符是真算的——这些先有价值，标签等数据到位再补。
  */
 Pages.dtmode = function (view) {
-  setTitle('药物靶点作用模式', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 药物靶点作用模式', 'tools');
+  setTitle('药物靶点作用模式', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 药物靶点作用模式', 'tools');
 
   const S = { pairs: [{ smiles: '', sequence: '' }], man: null, res: null, busy: false };
 
@@ -14,7 +14,7 @@ Pages.dtmode = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">药物靶点作用模式</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地校验 + 特征计算</span></div>'
-    + '    <button class="btn sm ghost" id="dt-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="dt-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    输入若干「化合物 SMILES + 靶蛋白序列」对。'
@@ -95,7 +95,7 @@ Pages.dtmode = function (view) {
     S.pairs.push({ smiles: '', sequence: '' });
     paintPairs();
   };
-  $('#dt-back').onclick = () => { location.hash = '#/tools'; };
+  $('#dt-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   const fmt = (v) => (v === null || v === undefined ? '—'
     : (typeof v === 'number' ? String(+v.toFixed(3)) : String(v)));

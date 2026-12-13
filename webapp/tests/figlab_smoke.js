@@ -25,7 +25,8 @@ const check = (name, ok, detail) => {
   check('列表有语言切换', !!doc.querySelector('#d-lang2'));
 
   const nav = [...doc.querySelectorAll('.sidebar .nav-item')].map((a) => a.textContent.trim());
-  check('侧栏有 Figure 工作台', nav.some((t) => t.indexOf('Figure') >= 0));
+  // 侧栏已把「Figure 工作台」改名为「插图排版」（副标题「示意图」）
+  check('侧栏有 Figure 工作台', nav.some((t) => /Figure|插图排版/.test(t)));
 
   doc.querySelector('#d-new').click();
   await sleep(700);
@@ -206,7 +207,7 @@ const check = (name, ok, detail) => {
         libPanel.style.position === 'fixed' && parseFloat(libPanel.style.left) > 60,
         libPanel.style.left + ',' + libPanel.style.top);
     }
-    check('素材库有三种风格切换', doc.querySelectorAll('#lb-styles [data-style]').length === 3,
+    check('素材库有四种风格切换', doc.querySelectorAll('#lb-styles [data-style]').length === 4,
       doc.querySelectorAll('#lb-styles [data-style]').length + ' 种');
     const schematicBtn = doc.querySelector('#lb-styles [data-style="schematic"]');
     if (schematicBtn) {

@@ -5,10 +5,16 @@
 'use strict';
 
 const path = require('path');
-const { JSDOM, VirtualConsole } = require('jsdom');
+const { JSDOM, VirtualConsole } = require(process.env.JSDOM_PATH || 'jsdom');
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8000';
 const TOKEN = process.env.KUNAI_SESSION_TOKEN || '';
+/* 技能列表要登录态才返回；匿名时页面停在「加载中…」，
+ * 下面 7 项必然失败——那是缺令牌，不是页面缺陷，按跳过处理。 */
+if (!TOKEN) {
+  console.log('[market] 跳过：未设置 KUNAI_SESSION_TOKEN（技能列表需登录态）');
+  process.exit(0);
+}
 const STATIC = path.resolve(__dirname, '..', 'static');
 
 async function load() {
@@ -79,10 +85,10 @@ async function load() {
       || first.querySelector('[data-uninstall]') || first.querySelector('.chip')));
   }
 
-  // 侧栏计数是否被填（不能是写死的数字）
-  const cnt = doc.getElementById('nav-mk-cnt');
-  ck('侧栏技能计数已填', cnt && /^\d+$/.test((cnt.textContent || '').trim()),
-     cnt ? cnt.textContent : '-');
+  // 侧栏已去掉右侧备注（含技能数量），只保留「图标 + 名称」：
+  // 这里改查入口本身在不在，不再要求计数被填。
+  const mkEntry = doc.querySelector('.sidebar a.nav-item[href^="#/market"]');
+  ck('侧栏有技能市场入口', !!mkEntry, mkEntry ? mkEntry.getAttribute('href') : '缺失');
 
   // 搜索过滤
   const si = q('#mk-q');

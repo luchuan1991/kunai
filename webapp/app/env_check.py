@@ -223,7 +223,7 @@ def _check_execution_switch() -> dict[str, str]:
 
 #: R 侧核心包（缺任何一个都会让对应的统计入口回退 Python）
 _R_PACKAGES = ("survey", "mice", "cmprsk", "WeightIt", "lavaan", "lme4",
-               "lmerTest", "glmnet", "metafor")
+               "lmerTest", "glmnet", "metafor", "dcurves")
 
 
 def _check_r() -> dict[str, str]:

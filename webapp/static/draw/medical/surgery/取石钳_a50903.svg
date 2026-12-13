@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="100" height="120" role="img" aria-label="取石钳">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="取石钳">
   <title>取石钳 · 手术器械</title>
   <desc>Figure 工作台矢量素材：取石钳，分类 手术器械。可编辑线稿，用于科研示意图。</desc>
-  <rect x="1" y="1" width="98" height="96" rx="10" fill="#F8FAFD" stroke="#D7E1EE" stroke-width="1.2"/>
-  <g transform="translate(0,6)" fill="none" stroke="#233249" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="#233249" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M14 30 L74 76 M14 76 L74 30"/><circle cx="84" cy="22" r="8"/><circle cx="84" cy="84" r="8"/>
   </g>
-  <text x="50" y="112" text-anchor="middle" font-family="Microsoft YaHei,SimHei,Arial,sans-serif" font-size="10" fill="#233249">取石钳</text>
 </svg>

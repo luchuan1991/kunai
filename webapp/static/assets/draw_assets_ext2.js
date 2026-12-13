@@ -1,4 +1,4 @@
-/* Figure 工作台扩展素材包 2：通路主题 + 细分目录 + Biomoji
+/* 插图排版扩展素材包 2：通路主题 + 细分目录 + Biomoji
  * 与 draw_assets.js / draw_assets_ext.js 使用同一套 .s / .f 矢量约定。
  */
 'use strict';

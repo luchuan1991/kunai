@@ -4,35 +4,44 @@
  * 工具是目录进目录出，方案是多阶段（data/train/eval）+ 参数队列 + 指标汇总。
  */
 
-/* ============================ 影像工具 ============================ */
-Pages.tools = function (view) {
-  setTitle('科研工具', '<a href="#/">概览</a> / 科研工具', 'tools');
+/* ============================ 科研工具（技能市场分区） ============================
+ * 科研工具页已并入技能市场：本函数只负责在市场里渲染三个分区之一，不再是独立页面。
+ *   analysis = 分析工具（平台内可运行）+ 能力线卡片墙
+ *   batch    = 批处理工具（影像/数据，目录进目录出）
+ *   online   = 在线平台（外链官网，可自定义添加）
+ * 原来的「本地数据库」三张卡已挪到数据集页（#/datasets?sec=local）。 */
+Pages.tools = function (view, sec) {
+  sec = ['analysis', 'batch', 'online'].includes(sec) ? sec : 'analysis';
   const state = { cat: '__all__', kw: '', catalog: null, job: null, timer: null };
+  const HEAD = {
+    analysis: '平台内可直接运行的分析。本机能算的点「立即开始」进入工具页；'
+      + '需要云端引擎的会写明是否已接入。下方是按任务分组的全部能力线。',
+    batch: '影像与数据批处理：格式转化 / 预处理 / 数据生成 / 病理 / 脱敏，目录进目录出，保留子目录结构。',
+    online: '在线平台与科研软件（SangerBox、CiteXs、Zotero 等），点卡片直达官网。可以添加自己常用的站点。',
+  };
 
   view.innerHTML = ''
     + '<div class="card tight"><div class="row spread" style="gap:12px">'
-    + '  <div class="sub">分两类：<b>在线平台与科研软件</b>（SangerBox、CiteXs、Zotero 等，外链官网）'
-    + '与<b>影像工具</b>（格式转化 / 预处理 / 数据生成 / 病理 / 脱敏，目录进目录出，保留子目录结构）。</div>'
+    + '  <div class="sub">' + HEAD[sec] + '</div>'
     + '  <div class="row" style="gap:8px;flex:0 0 auto">'
-    + '    <input class="search" id="tool-search" placeholder="搜工具或软件…">'
-    + '    <button class="btn sm" id="link-add">＋ 添加外链</button>'
+    + '    <input class="search" id="tool-search" placeholder="'
+    + (sec === 'online' ? '搜平台或软件…' : '搜工具…') + '">'
+    + (sec === 'online' ? '    <button class="btn sm" id="link-add">＋ 添加外链</button>' : '')
     + '  </div>'
-    + '</div><div class="tabs" id="tool-tabs" style="margin-top:10px"></div></div>'
+    + '</div>'
+    + (sec === 'batch' ? '<div class="tabs" id="tool-tabs" style="margin-top:10px"></div>' : '')
+    + '</div>'
     + '<div id="tool-list"></div>'
     + '<div id="tool-run"></div>'
-    // 能力线卡片墙：把原来侧栏「按数据类型」的 17 条入口做成一屏可扫的卡片。
-    // 放在下面而不是上面，是因为下面的搜索与分类是「找具体工具」的入口，
-    // 卡片墙是「先看有什么」的入口——进来先看全景，再往下找具体的。
-    + '<div id="cap-wall"></div>';
+    // 能力线卡片墙：放在分析工具下面。上面是「找具体工具」，卡片墙是「先看有什么」。
+    + (sec === 'analysis' ? '<div id="cap-wall"></div>' : '');
 
   const paintTabs = () => {
+    const host = $('#tool-tabs');
+    if (!host) return;
     const cats = (state.catalog && state.catalog.categories) || [];
     const total = (state.catalog && state.catalog.total) || 0;
-    const swTotal = (state.catalog && state.catalog.software_total) || 0;
-    const anTotal = (state.catalog && state.catalog.analyses_total) || 0;
-    $('#tool-tabs').innerHTML = [{ key: '__all__', cn: '全部', n: total + swTotal + anTotal },
-      { key: 'software', cn: '工具与平台', n: swTotal },
-      { key: 'analysis', cn: '分析工具', n: anTotal }]
+    host.innerHTML = [{ key: '__all__', cn: '全部', n: total }]
       .concat(cats.map((c) => ({ key: c.key, cn: c.cn, n: c.tools.length })))
       .map((c) => '<button class="tab' + (c.key === state.cat ? ' on' : '')
         + '" data-c="' + esc(c.key) + '">' + esc(c.cn) + '<i>' + c.n + '</i></button>').join('');
@@ -102,35 +111,6 @@ Pages.tools = function (view) {
         + '</div>').join('') + '</div></div>';
   };
 
-  // 本地数据库：中药属性库与病案、方剂，都是离线资产，不联网也能查
-  const dbSection = (kw) => {
-    const cards = [
-      { k: 'herb', t: '中药属性库', d: '275 味中药的属性表：药性、药味、归经、功能类别与主治功能，可搜索与导出',
-        b: '275 味 · SQLite' },
-      { k: 'cases', t: '本地病案库', d: '50,978 条医案全文：按疾病 / 证候 / 药味检索，点开看全文，可导出医案表',
-        b: '50,978 例 · SQLite' },
-      { k: 'fdb', t: '方剂检索与挖掘', d: '方剂检索 / 自拟方分析 / 主治预测 / 配伍统计 / 组方模拟 / 药理解析',
-        b: '83,662 首方' },
-    ].filter((x) => !kw || (x.t + x.d).toLowerCase().includes(kw));
-    if (!cards.length) return '';
-    return '<div class="tool-sec"><div class="tool-sec-h"><b>本地数据库</b>'
-      + '<span class="sub">' + cards.length + ' 项 · 离线可用</span></div><div class="tool-grid">'
-      + cards.map((x) => ''
-        + '<div class="tool-card db">'
-        + '<div class="tc-h"><span class="tc-ico an-ico">'
-        + '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
-        + ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
-        + '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/>'
-        + '<path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>'
-        + '<b>' + x.t + '</b></div>'
-        + '<div class="tc-d clamp2">' + x.d + '</div>'
-        + '<div class="tc-dep"><span class="badge">' + x.b + '</span></div>'
-        + '<div class="tc-f"><a class="lnk-go" href="#/'
-          + ({ fdb: 'formula-db', cases: 'cases' }[x.k] || 'database') + '">进入 →</a></div>'
-        + '</div>').join('')
-      + '</div></div>';
-  };
-
   // 科研软件：只有官网链接，没有参数表单。卡片结构与影像工具保持一致，
   // 但按钮换成外链 —— 谁也不希望在"工具"页点进去发现要装一个 exe。
   const swSection = (kw) => {
@@ -180,12 +160,11 @@ Pages.tools = function (view) {
           + (t.ready ? '' : ' disabled') + '>新的工具调用</button></div>'
           + '</div>').join('') + '</div></div>';
     }).join('');
-    const an = (state.cat === '__all__' || state.cat === 'analysis') ? anSection(kw) : '';
-    const db = (state.cat === '__all__' || state.cat === 'analysis') ? dbSection(kw) : '';
-    const sw = (state.cat === '__all__' || state.cat === 'software') ? swSection(kw) : '';
-    const img = (state.cat === 'software' || state.cat === 'analysis') ? '' : html;
-    $('#tool-list').innerHTML = (db + an + sw + img)
-      || '<div class="empty">没有匹配的工具或软件</div>';
+    const out = sec === 'analysis' ? anSection(kw)
+      : sec === 'online' ? swSection(kw) : html;
+    const host = $('#tool-list');
+    if (!host) return;
+    host.innerHTML = out || '<div class="empty">没有匹配的工具或软件</div>';
   };
 
   const findTool = (id) => {
@@ -317,7 +296,8 @@ Pages.tools = function (view) {
     box.innerHTML = html;
   };
 
-  $('#tool-tabs').addEventListener('click', (e) => {
+  // 分类页签只在批处理分区存在，其余分区没有这个节点
+  if ($('#tool-tabs')) $('#tool-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-c]');
     if (!b) return;
     state.cat = b.dataset.c;
@@ -503,7 +483,8 @@ Pages.tools = function (view) {
 
   mountLinkModal();
   // 页面每次进入都会重建头部按钮，所以事件绑在外层，指向同一个弹窗
-  $('#link-add').onclick = () => $('#link-modal').__open();
+  // 「添加外链」只在在线平台分区有
+  if ($('#link-add')) $('#link-add').onclick = () => $('#link-modal').__open();
   $('#tool-list').addEventListener('click', (e) => {
     // 教程由 TCMSP 官方提供，指向其模块页而不是自建页面，避免教程过期后对不上
     const tut = e.target.closest('[data-tut]');
@@ -545,22 +526,25 @@ Pages.tools = function (view) {
   });
 
   reload();
-  paintCapWall();
+  if (sec === 'analysis') paintCapWall();
 };
 
 /* ============================ 研究方案 ============================ */
 /* 研究方案模板：全部面向 SCI 论文产出，拆成「阶段 + 关键参数 + 该用哪件工具 + 目标文章/主图/报告规范」。
  * 模板只搭骨架，不给默认参数值 —— 参数在各自的方案里按数据改，避免「看着能跑、一跑全是默认值」。
  * 每个模板建方案时会把「方案说明.md」一起写进方案目录，阶段清单不会只活在这个页面上。 */
+/* 分类按「研究类型」而不是按数据来源：
+ * 旧分类里预测模型挂在「多组学与 AI」、TCMSP 挂在「口腔与中药转化」，按名字找不到。
+ * 按数据类型选方法的入口在同页「按数据推荐方法」页签（原 #/planner）。 */
 const PROJECT_CATS = [
   { key: 'all', cn: '全部' },
-  { key: 'omics', cn: '多组学与 AI' },
-  { key: 'imaging', cn: '影像与大模型' },
-  { key: 'causal', cn: '因果与准实验' },
-  { key: 'ai', cn: 'AI 工作流与方法学' },
-  { key: 'eval', cn: '模型评估与治理' },
-  { key: 'biomech', cn: '三维重建与生物力学' },
-  { key: 'dental', cn: '口腔与中药转化' },
+  { key: 'pred', cn: '预测与诊断模型' },
+  { key: 'imaging', cn: '医学影像与组学' },
+  { key: 'causal', cn: '因果推断' },
+  { key: 'omics', cn: '组学与网络分析' },
+  { key: 'eval', cn: 'AI 评估与治理' },
+  { key: 'tcm', cn: '中医药' },
+  { key: 'biomech', cn: '生物力学与仿真' },
 ];
 
 const PROJECT_TPL = [
@@ -599,7 +583,7 @@ const PROJECT_TPL = [
     source: '《虚拟细胞全景解读》第 3—8 章',
   },
   {
-    id: 'ai_clinical', cat: 'omics', title: 'AI 辅助临床科研闭环',
+    id: 'ai_clinical', cat: 'pred', title: 'AI 辅助临床科研闭环',
     desc: '从一个临床问题到一篇能投的稿：数据清洗 → 建模 → 统计与图 → 写作。LLM 只做语言与代码辅助，不参与造数、不替代统计判断。',
     steps: [
       '问题与数据：回顾性队列，先做去标识与 IRB 备案',
@@ -610,8 +594,8 @@ const PROJECT_TPL = [
       '写作与投稿：LLM 辅助结构与语言，人工核对每条结论与文献',
     ],
     params: ['EPV ≥ 10', '缺失 < 20% 或做多重插补', '交叉验证 5–10 折', '报告 TRIPOD+AI', 'LLM 输出逐条人工核对'],
-    tools: [{ t: '临床统计', h: '#/stats' }, { t: '科研作图', h: '#/figures' },
-      { t: 'Figure 工作台', h: '#/figlab' }, { t: '论文复现', h: '#/papers' }],
+    tools: [{ t: '临床统计', h: '#/stats' }, { t: '数据作图', h: '#/figures' },
+      { t: '插图排版', h: '#/figlab' }, { t: '论文复现', h: '#/papers' }],
     deliverable: '可复现分析脚本 + 图表 + 稿件与投稿材料',
     source: '《医学人工智能与 ChatGPT 临床科研应用》第 3—16 章',
   },
@@ -630,13 +614,13 @@ const PROJECT_TPL = [
     ],
     params: ['层厚重采样至 ≤1 mm 各向同性', '按患者（不是按切片）划分', '分割 Dice ≥ 0.85 才算可交付',
       'AUC 报 95% CI', '外部中心 ≥ 1 家', 'CLAIM 清单 40 项', '增强只用训练集统计量'],
-    tools: [{ t: '影像批处理', h: '#/tools' }, { t: '临床统计', h: '#/stats' },
-      { t: '科研作图', h: '#/figures' }],
+    tools: [{ t: '影像批处理', h: '#/market?sec=batch' }, { t: '临床统计', h: '#/stats' },
+      { t: '数据作图', h: '#/figures' }],
     deliverable: '数据划分表 + 模型卡（含 Dice/AUC 与 CI）+ 失败案例分析 + 可复现脚本',
     source: '《医学图像智能分析与 AI 智能问诊》第 3—8 章',
   },
   {
-    id: 'llm_clinic', cat: 'imaging', title: '医疗大模型问诊的临床评估研究',
+    id: 'llm_clinic', cat: 'eval', title: '医疗大模型问诊的临床评估研究',
     desc: '不写“我们搭了一个平台”，而是回答它在真实病例上到底准不准、安不安全：用前瞻或回顾队列，把准确性、完整性、幻觉率、转人工率做成可比较的终点。',
     steps: [
       '研究设计：前瞻或回顾队列，明确纳入病例与金标准',
@@ -705,7 +689,7 @@ const PROJECT_TPL = [
     ],
     params: ['勾画 ICC ≥ 0.75', '特征数/样本数 < 1:10', '外部验证 ≥ 1 家', 'AUC 报 95% CI 与校准',
       '机制关联需 FDR 校正', '按 CLAIM 40 项逐条核对'],
-    tools: [{ t: '影像-机制关联', h: '#/rad-mech' }, { t: '影像批处理', h: '#/tools' },
+    tools: [{ t: '影像-机制关联', h: '#/rad-mech' }, { t: '影像批处理', h: '#/market?sec=batch' },
       { t: '单细胞分析', h: '#/scrna' }],
     deliverable: '特征稳定性报告 + 模型与校准曲线 + 影像-机制关联图 + CLAIM 核对表',
     source: '《影像组学+生物机制深度研究指南》第一、二、四篇',
@@ -747,7 +731,7 @@ const PROJECT_TPL = [
     source: '《孟德尔随机化研究及其在临床医学应用》第三、五、六章',
   },
   {
-    id: 'pred_model', cat: 'omics', title: '临床预测模型构建与验证（TRIPOD+AI）',
+    id: 'pred_model', cat: 'pred', title: '临床预测模型构建与验证（TRIPOD+AI）',
     desc: '从变量筛选到校准曲线：模型能不能用，取决于「外部验证 + 校准 + 决策曲线」，而不是训练集上的那个 AUC。',
     steps: [
       '明确预测时点、目标人群与结局定义（避免用未来信息）',
@@ -760,13 +744,13 @@ const PROJECT_TPL = [
     ],
     params: ['EPV ≥ 10', '缺失 < 20% 或做多重插补', '5–10 折分层交叉验证', '外部验证 ≥ 1 家',
       '必须报校准斜率与截距', 'TRIPOD+AI 27 条', '避免在测试集上做特征选择'],
-    tools: [{ t: '临床统计', h: '#/stats' }, { t: '科研作图', h: '#/figures' },
+    tools: [{ t: '临床统计', h: '#/stats' }, { t: '数据作图', h: '#/figures' },
       { t: '因果效应估计', h: '#/causal' }],
     deliverable: '变量与流程说明 + 模型卡（AUC/校准/DCA）+ 外部验证结果 + TRIPOD+AI 核对表',
     source: '《2026_AI 赋能临床科研：机器学习深度学习实战指南》中篇',
   },
   {
-    id: 'tcmsp_pharm', cat: 'dental', title: '中医药系统药理学（TCMSP 9.01 路线）',
+    id: 'tcmsp_pharm', cat: 'tcm', title: '中医药系统药理学（TCMSP 9.01 路线）',
     desc: '从成分到通路的标准链路，重点在「筛得干净、说得克制」：OB/DL 只是初筛，靶点与通路要按证据强度分级表述。',
     steps: [
       '确定复方/单味药，检索成分并去重（TCMSP + 文献补充）',
@@ -786,7 +770,7 @@ const PROJECT_TPL = [
     source: '《TCMSP 9.01 中医药系统药理学大模型技术白皮书》第四、八章',
   },
   {
-    id: 'auto_research', cat: 'ai', title: 'AI Agent 辅助科研的可复现性对照研究',
+    id: 'auto_research', cat: 'eval', title: 'AI Agent 辅助科研的可复现性对照研究',
     desc: '不是演示“AI 能跑流程”，而是把人工流程与 Agent 流程放在同一批数据上对照：时间、错误率、可复现性、人工卡点次数各自差多少，写成可发表的方法学论文。',
     steps: [
       '研究问题：Agent 辅助能否在不降低正确率的前提下缩短分析周期',
@@ -800,7 +784,7 @@ const PROJECT_TPL = [
     ],
     params: ['同一批数据、同一分析目标', '至少 10 个可独立评分任务', '配对比较，报 95%CI',
       '数字错误逐项回原始数据核对', '换机器重跑验证可复现', '不得无人值守投稿', '人工终审每个结论'],
-    tools: [{ t: '科研工作台', h: '#/assistant' }, { t: 'Figure 工作台', h: '#/figlab' },
+    tools: [{ t: '科研工作台', h: '#/assistant' }, { t: '插图排版', h: '#/figlab' },
       { t: '运行记录', h: '#/jobs' }],
     deliverable: '方法学论文：对照流程图 + 时间/错误率/复现率表 + 失败案例 + 可重跑仓库',
     source: '《AI 驱动全自动科研》第一至八章；《Claude Code 医学科研自动化工作流》',
@@ -845,7 +829,7 @@ const PROJECT_TPL = [
     source: '《基于证据理论的大模型不确定性估计》第 4 章',
   },
   {
-    id: 'prospective_validation', cat: 'eval', title: '前瞻性验证设计（含序贯监测）',
+    id: 'prospective_validation', cat: 'pred', title: '前瞻性验证设计（含序贯监测）',
     desc: '回顾性 AUC 再漂亮，也要在前瞻队列里验一次。样本量、序贯边界与报告清单必须在开题时定死，'
       + '而不是边做边改 —— 改一次就是一次新的研究。',
     steps: [
@@ -879,12 +863,12 @@ const PROJECT_TPL = [
     params: ['每组 ≥ 50 例且阳性 ≥ 10', '|ΔTPR| ≥ 0.10 必须解释', '报告 bootstrap 95%CI',
       '写明 Kleinberg 不可能性', '去偏后需独立队列复核', '分组变量可能是代理变量'],
     tools: [{ t: '模型公平性体检', h: '#/fairness' }, { t: '临床统计', h: '#/stats' },
-      { t: '科研作图', h: '#/figures' }],
+      { t: '数据作图', h: '#/figures' }],
     deliverable: '分组指标表 + 差距森林图 + 提示清单 + 去偏方案与代价评估',
     source: '《最新 AI 技术全景图谱》第 12 节；Nature Medicine 2025（PMID 40195448）',
   },
   {
-    id: 'symptom_network', cat: 'causal', title: '症状网络与虚拟扰动（干预优先级）',
+    id: 'symptom_network', cat: 'omics', title: '症状网络与虚拟扰动（干预优先级）',
     desc: '不预设因果，先把症状之间「互相维持」的关系估成网络，再用反事实扰动排出先干预哪一个 ——'
       + '中心性高不等于动了有用，这两件事必须分开说。',
     steps: [
@@ -899,7 +883,7 @@ const PROJECT_TPL = [
     params: ['样本 ≥ 300 才谈稳定网络', '症状 8–20 个', 'bootstrap ≥ 1000 次、CS 系数 > 0.25',
       '扰动单位 = 该节点自主激活 |τ|+1', '结论限定在模型内，不外推为临床效应'],
     tools: [{ t: '症状网络虚拟扰动', h: '#/net' }, { t: '临床统计', h: '#/stats' },
-      { t: '科研作图', h: '#/figures' }],
+      { t: '数据作图', h: '#/figures' }],
     deliverable: '网络图 + 中心性表 + 扰动排序 + 序贯干预顺序 + 稳定性检验',
     source: '《症状网络虚拟扰动的方法学框架与应用前景》；《最新 AI 技术全景图谱》第 8 节',
   },
@@ -917,7 +901,7 @@ const PROJECT_TPL = [
     ],
     params: ['层厚 ≤ 1 mm', '骨 E≈20,700 MPa / ν=0.3', '软骨 E=10.5 MPa / ν=0.45',
       '灰度赋材 ρ=−13.4+1017·GV', '四面体单元 ≥ 30 万自由度', '至少 3 套网格做无关性'],
-    tools: [{ t: '影像批处理', h: '#/tools' }],
+    tools: [{ t: '影像批处理', h: '#/market?sec=batch' }],
     deliverable: '三维模型 + 网格质量报告 + 应力云图 + 参数表（可复现）',
     source: '《医学三维图像重建与有限元仿真分析》第 4—9 章；《生物力学及医学三维建模应用》',
   },
@@ -935,7 +919,7 @@ const PROJECT_TPL = [
     ],
     params: ['入口波形按患者心率', '出口分流按面积/阻力', 'GCI < 5%', '周期 3–5 个取稳定段',
       '低 WSS 阈值 ≈ 0.4 Pa', '时间步 ≤ 1 ms'],
-    tools: [{ t: 'CFD 数值校核', h: '#/cfd' }, { t: '影像批处理', h: '#/tools' }],
+    tools: [{ t: 'CFD 数值校核', h: '#/cfd' }, { t: '影像批处理', h: '#/market?sec=batch' }],
     deliverable: '网格与边界条件清单 + WSS/OSI 云图 + 网格无关性证据',
     source: '《医学流体力学与血流动力学仿真模拟教程》第 1—6 章',
   },
@@ -952,12 +936,12 @@ const PROJECT_TPL = [
     ],
     params: ['骨分区 10 组以上', '接触摩擦 0.2–0.4', '预紧力按临床拧紧力矩', '至少 3 种工况 × 3 组设计',
       '疲劳用 S-N 曲线', '位移阈值 < 150 µm（微动）'],
-    tools: [{ t: '影像批处理', h: '#/tools' }],
+    tools: [{ t: '影像批处理', h: '#/market?sec=batch' }],
     deliverable: '对比组应力/位移表 + 失效模式判定 + 推荐术式',
     source: '《医学三维图像重建与有限元仿真分析》第 8 章；《生物力学及医学三维建模应用》',
   },
   {
-    id: 'dental_bio', cat: 'dental', title: '数字化口腔：修复 / 种植生物力学',
+    id: 'dental_bio', cat: 'biomech', title: '数字化口腔：修复 / 种植生物力学',
     desc: '口扫与 CBCT 配准后的咬合力分布：冠桥、种植体的应力与疲劳该怎么建模，精度怎么验。',
     steps: [
       '数据采集：口内扫描 / CBCT / 模型扫描',
@@ -969,12 +953,12 @@ const PROJECT_TPL = [
     ],
     params: ['口扫精度 ≤ 50 µm', '配准误差记录到 µm', '咬合载荷 100–300 N',
       '氧化锆 E≈210 GPa', '粘接层 50–100 µm', '骨结合按完全/部分骨结合两套假设'],
-    tools: [{ t: '科研作图', h: '#/figures' }],
+    tools: [{ t: '数据作图', h: '#/figures' }],
     deliverable: '配准误差报告 + 应力云图 + 精度与力学双证据',
     source: '《数字化口腔临床科研——从三维建模到生物力学分析》第 2—9 章',
   },
   {
-    id: 'tcm_perturb', cat: 'dental', title: '中药扰动—组学连接图谱',
+    id: 'tcm_perturb', cat: 'tcm', title: '中药扰动—组学连接图谱',
     desc: '有中药干预前后的转录组谱，想找「哪些成分/复方的扰动模式与逆转疾病状态最像」，再落到靶点与通路。',
     steps: ['扰动谱整理（处理 vs 对照）', '差异特征与签名', '相似性检索与排序', '靶点/通路富集', '关键成分实验验证'],
     params: ['每组 ≥ 3 生物学重复', '效应量门槛 |log2FC| ≥ 1', 'FDR < 0.05', '连通性打分负相关为逆转'],
@@ -1131,37 +1115,77 @@ function solQuestion(p) {
   return '由模板创建，未记录具体研究问题。';
 }
 
-Pages.projects = function (view) {
+/* 研究方案页有两个入口页签，对应两种起点：
+ *  - 按研究类型：已经知道要做哪类研究，从模板建方案；
+ *  - 按数据推荐方法：只知道手上是什么数据，规则推荐方法再一键运行（原 #/planner「方法推荐」）。
+ * 两者产出都是「一条能执行的研究路线」，分成两个侧栏入口时用户得先猜该点哪个。 */
+const RP_MODES = [
+  { k: 'tpl', cn: '按研究类型', d: '知道要做哪类研究，挑一个模板建方案' },
+  { k: 'method', cn: '按数据推荐方法', d: '只知道手上是什么数据，先让规则推荐方法' },
+];
+
+/* 页面顶部的流程。前两步在本页做，后四步是方案页（#/project/<id>）的四个页签，
+ * 名字与页签一致：建完方案点进去，用户认得出是同一条路。
+ * 后四步写在「建方案」按钮下面，不做成第二条阶段条（外壳顶部已有五阶段流程条）。 */
+const RP_FLOW_NEXT = ['数据分发', '参数队列', '指标汇总', '论文生成'];
+const RP_MINE_LIMIT = 8;  // 我的方案默认显示条数；本机有 40 多个方案，全铺开会把页面拉得很长
+
+/* 版式：顶部流程 → 起点切换 → 模板库（类型栏 | 模板列表 | 详情）→ 我的方案。
+ * 原来模板和已建方案混在一张四列表里：已建方案也显示「建方案」按钮，
+ * SCI 产出挤在窄列里折成圆形，分不清哪一行是模板、哪一行是自己建过的。
+ * 现在两者分区；模板用「列表 + 详情」，一次只展开一个。 */
+Pages.projects = function (view, query) {
   setTitle('研究方案', '<a href="#/">概览</a> / 研究方案', 'projects');
+  const mode0 = (query && query.get && query.get('mode')) === 'method' ? 'method' : 'tpl';
+  let selId = PROJECT_TPL[0].id;
   view.innerHTML = ''
     + '<div class="rp-page">'
-    + '<div id="rp-slides"></div>'
-    + '<section class="rp-sec">'
-    + '  <div class="rp-h"><b>研究方案与模板</b>'
-    + '    <span>' + PROJECT_TPL.length + ' 个模板 · 全部面向 SCI 论文产出 · 与已有方案同一张表</span>'
-    + '    <button class="btn rp-act" id="proj-new">创建解决方案</button></div>'
-    + '  <div class="tabs" id="pt-tabs" style="margin-bottom:10px">'
-    + PROJECT_CATS.map((c) => '<button class="tab' + (c.key === 'all' ? ' on' : '')
-      + '" data-cat="' + c.key + '">' + esc(c.cn) + '<i>' + (c.key === 'all' ? PROJECT_TPL.length
-      : PROJECT_TPL.filter((t) => t.cat === c.key).length) + '</i></button>').join('')
-    + '  </div>'
-    + '  <div class="rp-tablewrap"><table class="grid"><thead><tr>'
-    // 四列：名称 / 使用问题 / SCI 产出 / 建方案
-    // 原来这里是「模板」+ 一个「我的方案」分隔行 + 第二张表，
-    // 两张表列名还不一样（第二张叫「已建方案」），读起来像两个不相干的东西。
-    + '    <th style="width:270px">名称</th><th>使用问题</th>'
-    + '    <th style="width:250px">SCI 产出</th><th style="width:200px">建方案</th>'
-    + '  </tr></thead>'
-    // 模板在前、已建方案在后。
-    // 曾尝试把已建方案放前面（"回来是看进度的"），实测本机 44 个方案
-    // 把模板整片挤出首屏，想新建方案的人一个模板都看不到 —— 主次反了。
-    // 新建是这个页面的主动作，模板必须先可见。
-    + '  <tbody id="pt-list"></tbody>'
-    + '  <tbody id="proj-body"></tbody></table></div>'
-    + '</section></div>';
+    /* 起点与导览同处一行：先把「你在哪一步」说清楚，再给两种起点。
+     * 不另做一条流程条 —— 外壳顶部已经有五阶段流程条，
+     * 页面里再摆一条并列的阶段条，两条都像"总进度"，用户不知道该信哪条。
+     * 建完之后的四步放在详情区「建方案」按钮下方，说在真正要动手的地方。 */
+    + '<div class="rp-start">'
+    + '<div class="rp-mode" id="rp-modes" role="tablist" aria-label="从哪开始">'
+    + RP_MODES.map((m) => '<button class="rp-mb' + (m.k === mode0 ? ' on' : '')
+      + '" data-mode="' + m.k + '" role="tab" aria-selected="' + (m.k === mode0) + '">'
+      + '<b>' + esc(m.cn) + '</b><small>' + esc(m.d) + '</small></button>').join('')
+    + '</div>'
+    + '<details class="rp-guide"><summary>怎么写一个研究问题</summary>'
+    + '<div id="rp-slides"></div></details>'
+    + '</div>'
+    + '<section class="rp-pane" id="rp-method-sec"' + (mode0 === 'method' ? '' : ' hidden') + '>'
+    + '  <div id="rp-method"></div></section>'
 
-  $('#proj-body').innerHTML = '<tr><td colspan="4" class="empty">读取方案列表…</td></tr>';
-  paintRpSlides();
+    + '<section class="rp-lib" id="rp-tpl-sec"' + (mode0 === 'tpl' ? '' : ' hidden') + '>'
+    + '<aside class="rp-cats" id="pt-tabs" aria-label="研究类型">'
+    + PROJECT_CATS.map((c) => '<button class="rp-cat' + (c.key === 'all' ? ' on' : '')
+      + '" data-cat="' + c.key + '">' + esc(c.cn)
+      + '<i>' + (c.key === 'all' ? PROJECT_TPL.length
+        : PROJECT_TPL.filter((t) => t.cat === c.key).length) + '</i></button>').join('')
+    + '</aside>'
+    + '<div class="rp-tpls" id="pt-list"></div>'
+    + '<div class="rp-detail" id="rp-detail"></div>'
+    + '</section>'
+
+    + '<section class="rp-mine">'
+    + '<div class="rp-mine-h"><b>我的方案</b><span id="mine-n"></span>'
+    + '<input class="rp-search" id="mine-q" type="search" placeholder="搜方案名或研究问题" aria-label="搜索我的方案">'
+    + '<button class="btn sm ghost" id="mine-more" hidden>显示全部</button>'
+    + '<button class="btn sm ghost" id="proj-new">新建空白方案</button></div>'
+    + '<div class="rp-mine-wrap"><table class="rp-table"><thead><tr>'
+    + '<th>方案</th><th>研究问题</th><th style="width:150px">进度</th>'
+    + '<th style="width:110px">创建</th><th style="width:96px"></th>'
+    + '</tr></thead><tbody id="proj-body"></tbody></table></div>'
+    + '</section>'
+    + '</div>';
+
+  $('#proj-body').innerHTML = '<tr><td colspan="5" class="rp-empty">读取方案列表…</td></tr>';
+  /* 四步引导默认收起（它占了首屏一半，而多数人是回来找方案的）。
+   * 第一次展开时才渲染：slide 里有插图与键盘监听，不收着就不该先付这份开销。 */
+  const guide = view.querySelector('.rp-guide');
+  guide.ontoggle = () => {
+    if (guide.open && !$('#rp-slides').childElementCount) paintRpSlides();
+  };
 
   /* 模板卡：分类筛选后重绘；卡片里同时给出阶段、参数口径、工具与出处 */
   const catCn = (k) => (PROJECT_CATS.find((c) => c.key === k) || {}).cn || '';
@@ -1181,104 +1205,142 @@ Pages.projects = function (view) {
         }),
       });
       const d = await api('/api/research');
-      paint(d.projects || []);
+      paintMine(d.projects || []);
       toast('已按「' + tpl.title + '」建方案：' + name);
       location.hash = '#/project/' + encodeURIComponent(name);
     } catch (e) { toast(e.message, true); }
   };
 
-  /* 模板用紧凑表格：一屏能看到更多，详情点行展开。
-   * 卡片把 5–8 条步骤全铺开，24 个模板读起来太长。 */
-  const paintTpl = () => {
-    const list = PROJECT_TPL.filter((t) => ptCat === 'all' || t.cat === ptCat);
-    $('#pt-list').innerHTML = list.map((t) => {
+  /* 模板库：左边挑类型，中间选模板，右边看详情再建方案。
+   * 一次只展开一个模板的阶段与参数 —— 24 个模板全铺开要滚三四屏，
+   * 而且用户挑模板时看的是「这类研究要做什么」，不是全部 160 个步骤。 */
+  const curTpl = () => PROJECT_TPL.find((t) => t.id === selId) || PROJECT_TPL[0];
+  const tplList = () => PROJECT_TPL.filter((t) => ptCat === 'all' || t.cat === ptCat);
+
+  const paintList = () => {
+    $('#pt-list').innerHTML = tplList().map((t) => {
       const sci = PROJECT_SCI[t.id];
-      return '<tr class="rp-tplrow" data-tplrow="' + t.id + '">'
-        + '<td><b>' + esc(t.title) + '</b><div class="rp-sub">' + esc(catCn(t.cat)) + '</div></td>'
-        + '<td class="rp-clip">' + esc(t.desc) + '</td>'
-        + '<td>' + (sci ? '<span class="rp-sci-chip">' + esc(sci.type) + '</span>'
-          + '<div class="rp-sub">' + esc(sci.rep) + '</div>' : '—') + '</td>'
-        + '<td><button class="btn sm" data-tpl="' + t.id + '">建方案</button></td></tr>'
-        + '<tr class="rp-detailrow" hidden><td colspan="4"><div class="rp-detail">'
-        + '<div class="rp-detail-cols">'
-        + '<div><b>阶段</b><ol>' + t.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol></div>'
-        + '<div><b>关键参数</b><div class="pt-params">' + t.params.map((x) =>
-          '<span class="pt-chip">' + esc(x) + '</span>').join('') + '</div>'
-        + '<b style="margin-top:10px">工具</b><div class="pt-tools">' + t.tools.map((x) =>
-          '<a href="' + x.h + '">' + esc(x.t) + ' ↗</a>').join('') + '</div>'
-        + '<div class="pt-src" style="margin-top:10px">' + esc(t.source) + '</div></div></div>'
-        + '<div class="rp-detail-f"><button class="btn sm primary" data-tpl="' + t.id + '">照此建方案</button></div>'
-        + '</div></td></tr>';
+      return '<button class="rp-tpl' + (t.id === selId ? ' on' : '') + '" data-tpl="' + t.id + '">'
+        + '<span class="rp-tpl-t">' + esc(t.title) + '</span>'
+        + '<span class="rp-tpl-d">' + esc(catCn(t.cat)) + ' · ' + t.steps.length + ' 步'
+        + (sci ? ' · ' + esc(sci.rep) : '') + '</span></button>';
     }).join('');
   };
+
+  const paintDetail = () => {
+    const t = curTpl();
+    const sci = PROJECT_SCI[t.id] || {};
+    $('#rp-detail').innerHTML = ''
+      + '<div class="rp-d-cat">' + esc(catCn(t.cat)) + '</div>'
+      + '<h2 class="rp-d-t">' + esc(t.title) + '</h2>'
+      + '<p class="rp-d-d">' + esc(t.desc) + '</p>'
+      + '<div class="rp-d-sci">'
+      + '<div><span>目标文章</span><b>' + esc(sci.type || '按目标期刊') + '</b></div>'
+      + '<div><span>主图 / 主表</span><b>' + esc(sci.fig || '—') + '</b></div>'
+      + '<div><span>报告规范</span><b>' + esc(sci.rep || '—') + '</b></div>'
+      + '</div>'
+      + '<h3 class="rp-d-h">阶段</h3>'
+      + '<ol class="rp-d-steps">' + t.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>'
+      + '<h3 class="rp-d-h">关键参数与口径</h3>'
+      + '<div class="rp-d-params">' + t.params.map((x) =>
+        '<span>' + esc(x) + '</span>').join('') + '</div>'
+      + '<h3 class="rp-d-h">用到的工具</h3>'
+      + '<div class="rp-d-tools">' + t.tools.map((x) =>
+        '<a href="' + x.h + '">' + esc(x.t) + '</a>').join('') + '</div>'
+      + '<div class="rp-d-out"><span>交付物</span>' + esc(t.deliverable) + '</div>'
+      + '<div class="rp-d-src">出处：' + esc(t.source) + '</div>'
+      + '<div class="rp-d-f"><button class="btn primary" id="rp-create" type="button">'
+      + '用这个模板建方案</button>'
+      // 建完之后去哪：把四步写在按钮下面，用户点之前就知道下一步做什么
+      + '<div class="rp-d-next">建好后在方案页依次做：'
+      + RP_FLOW_NEXT.map((x) => '<span>' + esc(x) + '</span>').join('')
+      + '</div></div>';
+    $('#rp-create').onclick = () => createFromTpl(t);
+  };
+
   $('#pt-tabs').onclick = (e) => {
     const b = e.target.closest('button[data-cat]');
     if (!b) return;
     ptCat = b.getAttribute('data-cat');
     $$('#pt-tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    paintTpl();
+    // 换分类后原选中项可能不在列表里：选中落到新分类的第一个
+    const list = tplList();
+    if (list.length && !list.some((t) => t.id === selId)) selId = list[0].id;
+    paintList();
+    paintDetail();
   };
-  /* 事件委托：按钮和行都在重绘后存在，避免逐按钮绑定丢事件 */
   $('#pt-list').onclick = (e) => {
-    const btn = e.target.closest('[data-tpl]');
-    if (btn) {
-      e.stopPropagation();
-      const tpl = PROJECT_TPL.find((x) => x.id === btn.getAttribute('data-tpl'));
-      if (tpl) createFromTpl(tpl);
-      return;
-    }
-    const row = e.target.closest('[data-tplrow]');
-    if (!row) return;
-    const detail = row.nextElementSibling;
-    if (detail && detail.classList.contains('rp-detailrow')) detail.hidden = !detail.hidden;
+    const b = e.target.closest('button[data-tpl]');
+    if (!b) return;
+    selId = b.getAttribute('data-tpl');
+    paintList();
+    paintDetail();
   };
-  paintTpl();
+  paintList();
+  paintDetail();
 
-  /* 已建方案与模板共用一张表、同一套四列。
-   * 区别只体现在最后一列：模板给「建方案」按钮，已建方案给「打开」+「参数调优」。
-   * 不再有「我的方案」分隔行 —— 分隔行把一张表切成两半，用户得先判断
-   * 自己在看上半还是下半；用第三列的状态标签（已建 / 模板）就够区分了。 */
-  /* 已建方案与模板共用一张表、同一套四列，**视觉也保持一致**：
-   *  - 第一列：中文研究类型（不再是英文目录名）
-   *  - 第二列：使用问题（不再是"由模板创建"）
-   *  - 第三列：与模板同一套绿色 SCI 产出 chip
-   *  - 第四列：与模板同款「建方案」按钮
-   * 之前已建行用蓝「已建」chip + 两个 ghost 按钮，与上方模板行的绿色 chip / 实心按钮
-   * 视觉断层，同一张表看着像两张拼起来的。
-   * 区分靠行底色与左侧竖线，不靠换配色。
-   */
-  const paint = (list) => {
-    $('#proj-body').innerHTML = list.length ? list.map((p) => {
-      const title = solTitle(p);
-      // 已建方案对回自己的模板，取模板的 SCI 产出（文章类型 / 报告规范）
-      const tpl = PROJECT_TPL.find((t) => solTitle(p) === t.title);
-      const sci = tpl ? PROJECT_SCI[tpl.id] : null;
-      return ''
-        + '<tr class="rp-projrow">'
-        + '<td><a href="#/project/' + encodeURIComponent(p.id) + '"><b>' + esc(title)
-        + '</b></a><div class="rp-sub mono" title="' + esc(p.id) + '">'
-        + esc(p.id.length > 30 ? p.id.slice(0, 30) + '…' : p.id) + '</div></td>'
-        + '<td class="rp-clip">' + esc(solQuestion(p))
-        + '<div class="rp-sub rp-path mono" title="' + esc(p.path) + '">'
-        + esc(shortPath(p.path)) + '</div></td>'
-        // 第三列统一用绿色 SCI chip（与模板行同色），没有模板映射的老方案
-        // 显示「已建 · 待补充」——不能只写「已建方案」，那一列的表头是 SCI 产出，
-        // 写"已建"等于答非所问，用户会以为这列数据缺失。
-        + '<td>' + (sci
-          ? '<span class="rp-sci-chip">' + esc(sci.type) + '</span>'
-            + '<div class="rp-sub">' + esc(sci.rep) + '</div>'
-          : '<span class="rp-sci-chip">' + esc(solSciFallback(p).split(' · ')[0]) + '</span>'
-            + '<div class="rp-sub">' + esc(solSciFallback(p).split(' · ')[1] || '按目标期刊')
-            + '</div>') + '</td>'
-        // 与模板同款按钮：主色「建方案」（实为打开该方案），
-        // 参数调优降为次级文字链，不抢主按钮的视觉重量
-        + '<td class="rp-act">'
-        + '<a class="btn sm" href="#/project/'
-        + encodeURIComponent(p.id) + '">建方案</a>'
-        + '<a class="rp-link" href="#/project/' + encodeURIComponent(p.id)
-        + '?tab=queue">参数调优</a></td></tr>';
-    }).join('')
-      : '';
+  /* ---------- 我的方案 ----------
+   * 和模板分开：这里是「做过的、正在做的」，主动作是打开继续，
+   * 不再是「建方案」——同一个词在一屏里表示两件事，用户会点错。 */
+  let mineAll = [];
+  let mineQ = '';
+  let mineLimit = RP_MINE_LIMIT;
+
+  /* 老方案没有模板映射时，按研究类型推断 SCI 产出（solSciFallback 的注释说明过这是推断） */
+  const sciOf = (p) => {
+    const tpl = PROJECT_TPL.find((t) => solTitle(p) === t.title);
+    if (tpl) return PROJECT_SCI[tpl.id] || { type: '按目标期刊', rep: '' };
+    const f = solSciFallback(p).split(' · ');
+    return { type: f[0], rep: f[1] || '' };
+  };
+
+  const mineRow = (p) => {
+    const href = '#/project/' + encodeURIComponent(p.id);
+    const sci = sciOf(p);
+    const prog = p.n_runs
+      ? (p.n_done + ' / ' + p.n_runs + ' 轮已完成')
+      : '还没跑过';
+    return '<tr>'
+      + '<td><a class="rp-pj" href="' + href + '">' + esc(solTitle(p)) + '</a>'
+      + '<div class="rp-pj-sci">' + esc(sci.type) + '</div></td>'
+      + '<td class="rp-pj-q">' + esc(solQuestion(p)) + '</td>'
+      + '<td><div class="rp-prog' + (p.n_runs ? ' has' : '') + '">' + esc(prog) + '</div>'
+      + '<div class="rp-pj-sci mono" title="' + esc(p.path) + '">'
+      + esc(shortPath(p.path)) + '</div></td>'
+      + '<td class="rp-pj-d">' + esc(String(p.created || '').slice(0, 10)) + '</td>'
+      + '<td class="rp-pj-go"><a href="' + href + '">打开 →</a></td></tr>';
+  };
+
+  const paintMine = (list) => {
+    mineAll = list || [];
+    const kw = mineQ.trim().toLowerCase();
+    const hit = mineAll.filter((p) => !kw
+      || solTitle(p).toLowerCase().includes(kw)
+      || String(p.id).toLowerCase().includes(kw)
+      || solQuestion(p).toLowerCase().includes(kw));
+    // 搜的时候给全量：用户在找某一项，不该再让他点「显示全部」
+    const shown = kw ? hit : hit.slice(0, mineLimit);
+    const rest = hit.length - shown.length;
+    $('#mine-n').textContent = kw
+      ? hit.length + ' 条命中'
+      : (mineAll.length ? '最近 ' + shown.length + ' / 共 ' + mineAll.length + ' 个' : '');
+    $('#mine-more').hidden = !rest;
+    $('#mine-more').textContent = '显示全部 ' + hit.length + ' 个';
+    $('#proj-body').innerHTML = shown.length
+      ? shown.map(mineRow).join('')
+      : '<tr><td colspan="5" class="rp-empty">'
+        + (kw ? '没有匹配「' + esc(mineQ.trim()) + '」的方案'
+          : '还没有方案。在上面挑一个模板，建第一个。')
+        + '</td></tr>';
+  };
+
+  $('#mine-q').oninput = (e) => {
+    mineQ = e.target.value || '';
+    paintMine(mineAll);
+  };
+  $('#mine-more').onclick = () => {
+    mineLimit = mineAll.length;
+    paintMine(mineAll);
   };
 
   $('#proj-new').onclick = async () => {
@@ -1288,13 +1350,34 @@ Pages.projects = function (view) {
     try {
       await api('/api/research', { method: 'POST', body: JSON.stringify({ name, template: tpl || null }) });
       const d = await api('/api/research');
-      paint(d.projects || []);
+      paintMine(d.projects || []);
       toast('已创建 ' + name);
     } catch (e) { toast(e.message, true); }
   };
 
-  api('/api/research').then((d) => paint(d.projects || []))
-    .catch((e) => { $('#proj-body').innerHTML = '<tr><td colspan="4" class="empty">'
+  /* 方法推荐表单只在第一次切到该页签时渲染：它会请求示例数据与画像，
+   * 按模板建方案的人不该为此多等两个请求。 */
+  let methodReady = false;
+  const showMode = (m) => {
+    $('#rp-tpl-sec').hidden = m !== 'tpl';
+    $('#rp-method-sec').hidden = m !== 'method';
+    $$('#rp-modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+    if (m === 'method' && !methodReady) {
+      methodReady = true;
+      Pages.assistant($('#rp-method'), query, { embed: true });
+    }
+  };
+  $('#rp-modes').onclick = (e) => {
+    const b = e.target.closest('button[data-mode]');
+    if (!b) return;
+    showMode(b.dataset.mode);
+    // 只改地址栏不重绘：刷新或分享链接时能回到同一个页签
+    history.replaceState(null, '', '#/projects' + (b.dataset.mode === 'method' ? '?mode=method' : ''));
+  };
+  showMode(mode0);
+
+  api('/api/research').then((d) => paintMine(d.projects || []))
+    .catch((e) => { $('#proj-body').innerHTML = '<tr><td colspan="5" class="rp-empty">'
       + esc(e.message) + '</td></tr>'; });
 };
 

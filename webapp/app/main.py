@@ -153,6 +153,16 @@ def create_app() -> FastAPI:
 
         _membership.ensure_schema()
         _user_llm.init_db()
+        # 技能简介：历史条目 description 可能为空，启动时后台补一次；
+        # 只补空值，不覆盖作者写过的简介。后台线程，不拖慢首屏。
+        from . import skill_market as _skill_market
+
+        threading.Thread(target=_skill_market.backfill_summaries, daemon=True,
+                         name="skill-summary-backfill").start()
+        # GPU 节点（用户/管理员自己登记的 SSH 机器）：表很小，启动时建完再走
+        from . import gpu_nodes as _gpu_nodes
+
+        _gpu_nodes.init_db()
         from . import avatars as _avatars
 
         _avatars.init_db()
@@ -309,6 +319,9 @@ def create_app() -> FastAPI:
     # 用户自己的大模型 Key（按用户加密存储）
     from .api.user_llm import router as user_llm_router
     app.include_router(user_llm_router)
+    # GPU 节点：用户/管理员登记自己的 AutoDL SSH 机器（凭据加密存储）
+    from .api.gpu import router as gpu_router
+    app.include_router(gpu_router)
     # 头像：12 个预设随机分配 + 用户自己上传
     from .api.avatar import router as avatar_router
     app.include_router(avatar_router)

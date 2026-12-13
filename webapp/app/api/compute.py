@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Depends
@@ -104,6 +105,9 @@ class JobRequest(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
     dry_run: bool = Field(default=False, description="只算路由与费用，不开卡")
     timeout: int = Field(default=3600, ge=60, le=86400)
+    #: >0 表示在用户自己登记的 GPU 节点上跑（自己的 AutoDL 实例），
+    #: 不占平台 GPU 小时额度、也不受 AutoDL 余额限制。
+    node_id: int = 0
 
 
 @router.get("/templates")
@@ -122,7 +126,7 @@ def get_templates() -> dict[str, Any]:
 
 @router.post("/jobs")
 def post_job(req: JobRequest, user: dict = Depends(current_user)) -> dict[str, Any]:
-    from .. import compute_jobs, rewards
+    from .. import compute_jobs, compute_source
     from ..analysis_service import _resolve_upload
 
     uid = int((user or {}).get("id") or 0)
@@ -134,43 +138,64 @@ def post_job(req: JobRequest, user: dict = Depends(current_user)) -> dict[str, A
     except HTTPException as exc:
         raise HTTPException(status_code=404, detail=str(exc.detail)) from exc
 
-    # ---- GPU 小时预扣 ----------------------------------------------------
-    # 这是多用户上线前最关键的闸：套餐里定义了 gpu_hours（Plus 10 / Pro 40 /
-    # Max 160 / Ultra 600），但原来提交任务时**一句都不校验**，任何有 token 的
-    # 用户都能把 AutoDL 账单刷爆（4090 一天约 45 元）。
-    #
-    # 做法：提交前按 timeout 估算上限（超时是任务的硬上限，估多了比估少了安全），
-    # 先一次性预扣；任务结束后按实际时长多退少补。
-    # 预扣失败（余额不足）直接 402，让用户去升级套餐 —— 不要先开卡再欠费。
-    est_hours = max(0.05, round(req.timeout / 3600.0, 3))
-    if not req.dry_run and uid:
-        ent = rewards.entitlements(uid)
-        if float(ent.get("gpu_hours") or 0) < est_hours:
-            raise HTTPException(
-                status_code=402,
-                detail=(f"GPU 额度不足：本次预计最多用 {est_hours:.2f} 小时，"
-                        f"当前剩余 {float(ent.get('gpu_hours') or 0):.2f} 小时。"
-                        "可在「账号 → 套餐」升级，或缩短任务时限。"))
-        got = rewards.consume(uid, "gpu", est_hours,
-                              note=f"任务预扣（上限 {est_hours:.2f}h）")
-        if got + 1e-6 < est_hours:
-            raise HTTPException(
-                status_code=402,
-                detail=f"GPU 额度不足：需要 {est_hours:.2f} 小时，仅扣到 {got:.2f} 小时。")
+    # 用户自己的节点：先确认可见与有凭据，再进入后面的提交。
+    # 机器不是平台租的，所以跳过 GPU 小时预扣与余额预检——那是平台成本的闸。
+    node_id = int(req.node_id or 0)
+    if node_id:
+        from .. import gpu_nodes
+
+        node = gpu_nodes.get(node_id)
+        if not node:
+            raise HTTPException(status_code=404, detail="GPU 节点不存在（可能已被删除）")
+        if not gpu_nodes.can_view(node, uid, bool((user or {}).get("is_admin"))):
+            raise HTTPException(status_code=403, detail="这个 GPU 节点不属于你")
+        if not node.get("secret_enc"):
+            raise HTTPException(status_code=400, detail="这个节点没有保存凭据，请重新填写密码或私钥")
+
+    tpl = compute_jobs.TEMPLATES.get(req.template)
+    if not tpl:
+        raise HTTPException(400, f"没有这个模板：{req.template}")
+    reserved_units = gpu_rate = 0.0
+    hold = approved = ""
+    profile = None
+    if tpl["need_gpu"] and not node_id and not req.dry_run:
+        route = compute_jobs._plan(req.template, None)
+        if route.get("where") not in ("cloud", "local"):
+            raise HTTPException(503, route.get("reason") or "当前没有可用的 GPU 运行路线")
+        if route.get("cpu_only"):
+            profile = {"cpu_only": True}
+        if route["where"] == "cloud":
+            if uid <= 0:
+                raise HTTPException(402, "平台 GPU 任务需要登录并使用有额度的账号")
+            max_hours = min(6, compute_source.MAX_GPU_HOURS)
+            if req.timeout > max_hours * 3600:
+                raise HTTPException(400, f"平台 GPU 任务单次时限最多 {max_hours:g} 小时")
+            gpu_rate = float(route.get("gpu_rate_yuan") or 0)
+            approved = route.get("gpu")
+            if (route.get("provider") != "autodl" or not approved
+                    or not 0 < gpu_rate <= compute_jobs.GPU_UNIT_YUAN):
+                raise HTTPException(402, "当前云端卡型缺少计价或超过会员限价，请使用个人 GPU 节点")
+            # 预留 50% 环境准备余量，按千分之一单位向上取整。
+            estimate = req.timeout / 3600 * gpu_rate * 1.5 / compute_jobs.GPU_UNIT_YUAN
+            reserved_units = max(0.05, math.ceil(estimate * 1000) / 1000)
+            try:
+                hold = compute_jobs.reserve_gpu(uid, reserved_units)
+            except ValueError as exc:
+                raise HTTPException(402, str(exc)) from exc
 
     try:
         job = compute_jobs.submit(req.template, file_path=path, params=req.params,
-                                  dry_run=req.dry_run, timeout=req.timeout,
-                                  extra_user_id=uid, reserved_h=est_hours)
-    except ValueError as exc:
-        # 提交失败要把预扣的额度退回去，否则用户白扣
-        if not req.dry_run and uid:
-            try:
-                rewards.refund(uid, "gpu", est_hours, note="任务提交失败退还")
-            except Exception:      # noqa: BLE001
-                pass
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": True, "job": job, "gpu_hours_reserved": est_hours if not req.dry_run else 0}
+                                  dry_run=req.dry_run, timeout=req.timeout, extra_user_id=uid,
+                                  reserved_h=reserved_units, gpu_rate_yuan=gpu_rate,
+                                  gpu_hold=hold, approved_gpu=approved, node_id=node_id, profile=profile)
+    except Exception as exc:
+        if hold:
+            compute_jobs.settle_hold(hold, 0)
+        if isinstance(exc, ValueError):
+            raise HTTPException(400, str(exc)) from exc
+        raise
+    return {"ok": True, "job": job, "gpu_units_reserved": reserved_units,
+            "gpu_hours_reserved": reserved_units}
 
 
 @router.get("/jobs")

@@ -188,6 +188,8 @@ def _run_inner(task_id: str) -> None:
     task = agent_store.get_task(task_id)
     if not task:
         return
+    if not _has_balance(task):
+        return
     ws = agent_store.workspace(task_id)
     started = time.time()
 
@@ -224,9 +226,12 @@ def _run_inner(task_id: str) -> None:
             task_id, seq, "ok", compute=2,
             output_sha=_hash(json.dumps(specs, ensure_ascii=False, sort_keys=True)),
             payload={"steps": [p["name"] for p in specs]})
-        _charge(task, 2, "任务拆解")
+        if not _charge(task, 2, "任务拆解"):
+            agent_store.set_status(task_id, "paused", _balance_exhausted_message())
+            return
 
-    base = max([s["seq"] for s in agent_store.steps(task_id)], default=-1) + 1
+    # 以本轮规划步骤为锚点，续跑时同一个计划项仍对应原来的序号。
+    base = next((s["seq"] + 1 for s in agent_store.steps(task_id) if s["kind"] == "plan"), 0)
     for i, spec in enumerate(plan["steps"]):
         if _cancel.get(task_id):
             agent_store.set_status(task_id, "paused", "用户中止")
@@ -237,7 +242,11 @@ def _run_inner(task_id: str) -> None:
         seq = base + i
         if seq <= resume_after:
             continue
-        _exec_step(task, ws, seq, spec)
+        if not _has_balance(task):
+            return
+        if not _exec_step(task, ws, seq, spec):
+            agent_store.set_status(task_id, "paused", _balance_exhausted_message())
+            return
 
     if _cancel.get(task_id):
         agent_store.set_status(task_id, "paused", "用户中止")
@@ -342,7 +351,9 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
         plan = agent_collab.build_plan(task, build_plan, mems)
         _record_plan_step(task_id, plan, f"目标：{task.get('prompt') or ''}", mems)
         agent_store.save_plan(task_id, plan)
-        _charge(task, 2, "任务拆解")
+        if not _charge(task, 2, "任务拆解"):
+            agent_store.set_status(task_id, "paused", _balance_exhausted_message())
+            return
     else:
         plan.setdefault("version", 1)
         plan.setdefault("revisions", [])
@@ -414,6 +425,8 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
                 _cancel[task_id] = True
                 break
 
+            if not _has_balance(task):
+                return
             mems = _coder_memories(task, spec)
             coder_seq = agent_store.next_seq(task_id)
             prepared, record, coder_ho = agent_collab.coder_prepare(spec, task, mems, coder_seq)
@@ -454,8 +467,8 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
 
             agent_store.finish_step(task_id, exec_seq, status, payload=payload,
                                     compute=compute, error=error)
-            _charge(task, compute, (prepared.get("name") or "执行") +
-                    ("（失败）" if status == "failed" else ""))
+            charged = _charge(task, compute, (prepared.get("name") or "执行") +
+                              ("（失败）" if status == "failed" else ""))
             spec["status"] = "done" if status == "ok" else status
             spec["seq"] = exec_seq
             spec["last_status"] = status
@@ -464,6 +477,9 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
                 handoff=agent_collab.executor_handoff(prepared, status, payload),
             )
             agent_store.save_plan(task_id, plan)
+            if not charged:
+                agent_store.set_status(task_id, "paused", _balance_exhausted_message())
+                return
 
         if not changed:
             break
@@ -482,7 +498,7 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
             traceback.print_exc()
 
 
-def _exec_step(task: dict, ws: Path, seq: int, spec: dict) -> None:
+def _exec_step(task: dict, ws: Path, seq: int, spec: dict) -> bool:
     task_id = task["id"]
     inp = _hash(json.dumps(spec, ensure_ascii=False, sort_keys=True))
     agent_store.start_step(task_id, spec["kind"], spec["name"], detail=spec.get("detail", ""),
@@ -494,24 +510,20 @@ def _exec_step(task: dict, ws: Path, seq: int, spec: dict) -> None:
                                 output_sha=_hash(json.dumps(payload, ensure_ascii=False,
                                                             default=str, sort_keys=True)),
                                 detail=f"{spec.get('detail', '')} · {time.time() - t0:.1f}s")
-        _charge(task, compute, spec["name"])
     except SkipStep as exc:
         agent_store.finish_step(task_id, seq, "skipped", payload=str(exc))
+        return True
     except Exception as exc:  # noqa: BLE001
         agent_store.finish_step(task_id, seq, "failed", error=f"{type(exc).__name__}: {exc}",
                                 payload=traceback.format_exc()[-2000:])
-        _charge(task, 1, spec["name"] + "（失败）")
+        return _charge(task, 1, spec["name"] + "（失败）")
+    return _charge(task, compute, spec["name"])
 
 
-def _charge(task: dict, compute: int, note: str) -> None:
-    """从用户算力扣，并同步累加任务消耗。
-
-    **两处必须一起动**：任务的 compute_spent 与用户余额是同一笔支出的两个视角，
-    分开写迟早对不上（测试里就抓到过一次：任务显示 28、余额只扣了 26）。
-    余额不足不中止任务——跑一半断掉比多花几算力更糟。
-    """
+def _charge(task: dict, compute: int, note: str) -> bool:
+    """记录步骤消耗，扣费不足时通知上层暂停。"""
     if compute <= 0:
-        return
+        return True
     uid = int(task.get("user_id") or 0)
     # 按用户选的模型版本加权：越强的版本每次扣得越多（见 user_model.MODEL_META）
     from . import user_model
@@ -519,14 +531,32 @@ def _charge(task: dict, compute: int, note: str) -> None:
     model = task.get("model") or user_model.get(uid)
     if model and uid > 0:
         compute = max(1, int(round(compute * user_model.factor(model))))
-    agent_store.add_compute(task["id"], compute)
-    if uid <= 0:            # 匿名本机用户不记账
-        return
+    if uid <= 0:
+        agent_store.add_compute(task["id"], compute)
+        return True
     # 先扣会员额度、再扣积分；用户用自己的大模型 Key 时不扣（见 membership.charge）
     from . import membership, user_llm
 
-    membership.charge(uid, compute, f"任务 {task['id']} · {note}", task["id"],
-                      own_key=user_llm.has_own_key(uid))
+    result = membership.charge(uid, compute, f"任务 {task['id']} · {note}", task["id"],
+                               own_key=user_llm.has_own_key(uid))
+    agent_store.add_compute(task["id"], compute)
+    return int(result.get("short") or 0) == 0
+
+
+def _has_balance(task: dict) -> bool:
+    from . import membership, user_llm
+
+    uid = int(task.get("user_id") or 0)
+    if uid <= 0 or user_llm.has_own_key(uid) or membership.balance(uid)["total"] > 0:
+        return True
+    agent_store.set_status(task["id"], "paused", membership.exhausted_message())
+    return False
+
+
+def _balance_exhausted_message() -> str:
+    from . import membership
+
+    return membership.exhausted_message()
 
 
 # ---------------------------------------------------------------------------

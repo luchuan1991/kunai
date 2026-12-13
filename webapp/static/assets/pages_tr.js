@@ -108,7 +108,7 @@ function trThumb(kind) {
 
 /* ============================ 图库页 ============================ */
 Pages.tr = function (view) {
-  setTitle('转录组分析', '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / 转录组分析', 'rna');
+  setTitle('转录组分析', '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / 转录组分析', 'rna');
   view.onclick = null;
   const items = TR_ITEMS;
 
@@ -186,7 +186,7 @@ Pages.trItem = function (view, id) {
     view.innerHTML = '<div class="empty">没有这个分析：' + esc(id) + '</div>';
     return;
   }
-  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / <a href="#/tr">转录组分析</a> / ' + esc(it.name), 'rna');
+  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / <a href="#/tr">转录组分析</a> / ' + esc(it.name), 'rna');
   // 有 tool 的条目直接渲染工具页（左图右面板），不走矩阵工作台
   if (window.OpenToolPage && OpenToolPage(view, it, function () { Pages.trItem(view, id); })) return;
   if (it.tool && Pages['tool_' + it.tool]) {

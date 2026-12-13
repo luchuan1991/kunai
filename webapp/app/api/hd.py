@@ -34,7 +34,8 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request
+from ..auth_dep import public_user
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .. import hd_kg
@@ -162,13 +163,13 @@ def graph(seed: str | None = Query(default=None, max_length=60),
 
 
 @router.post("/ask")
-def ask(req: AskRequest):
+def ask(req: AskRequest, user: dict = Depends(public_user)):
     """证据溯源问答。
 
     返回 ``triples``（每条带 source）与 ``citations``；``mode`` 三态：
     ``llm`` / ``evidence_only``（模型不可用，降级为结构化证据）/ ``no_evidence``。
     """
-    return _wrap(hd_kg.ask, req.question, req.hops, req.use_llm)
+    return _wrap(hd_kg.ask, req.question, req.hops, req.use_llm, int(user.get("id") or 0))
 
 
 # ---------------------------------------------------------------------------

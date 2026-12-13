@@ -5,7 +5,8 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8000';
 const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
 
 (async () => {
-  const { win, doc, errors, sleep } = await loadPage(BASE, '');
+  // 首页（#/）现在是科研工作台，概览挪到 #/overview；能力线分组在概览页里。
+  const { win, doc, errors, sleep } = await loadPage(BASE, '#/overview');
   await waitFor(doc, '.line-group', sleep);
   await sleep(400);
   const total = win.eval('typeof App !== "undefined" && App.catalog ? App.catalog.lines.length : 0');

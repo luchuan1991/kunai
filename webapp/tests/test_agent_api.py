@@ -122,7 +122,7 @@ def _h(admin):
 def test_me_anonymous(client):
     d = client.get("/api/account/me").json()
     assert d["ok"] and d["logged_in"] is False
-    assert len(d["plans"]) == 4, "方案卡由后端提供，前端不写死"
+    assert d["plans"] == [], "匿名门户仅展示机构合作，卡价由有效邀请提供"
 
 
 def test_register_duplicate(client, admin):
@@ -2873,7 +2873,7 @@ def test_humanizer_lint_detects_zh_tells(tmp_path):
         "其次，进行了验证；最后，对模型进行了评估。这一发现具有重要意义。"
         "综上所述，多模态融合策略展现出广阔的应用前景。\n",
         encoding="utf-8")
-    r = subprocess.run([sys.executable, str(root / "scripts" / "polish_lint.py"),
+    r = subprocess.run([sys.executable, "-X", "utf8", str(root / "scripts" / "polish_lint.py"),
                         "--target", "zh-dissertation", "--file", str(src)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert r.returncode == 0, f"lint 执行失败：{r.stderr[:300]}"

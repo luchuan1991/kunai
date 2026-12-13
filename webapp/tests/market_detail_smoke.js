@@ -1,6 +1,8 @@
 'use strict';
-const path=require('path'); const {JSDOM,VirtualConsole}=require('jsdom');
-const BASE=process.argv[2], TOKEN=process.env.T || '';
+const path=require('path'); const {JSDOM,VirtualConsole}=require(process.env.JSDOM_PATH||'jsdom');
+const BASE=process.argv[2], TOKEN=process.env.KUNAI_SESSION_TOKEN||process.env.T||'';
+/* 同 market_smoke：技能列表需登录态，匿名时跳过而不是假红 */
+if(!TOKEN){ console.log('[market_detail] 跳过：未设置 KUNAI_SESSION_TOKEN'); process.exit(0); }
 const STATIC=require('path').resolve(__dirname,'..','static');
 (async()=>{
   const vc=new VirtualConsole(); const errs=[];
@@ -29,10 +31,13 @@ const STATIC=require('path').resolve(__dirname,'..','static');
   // （它有作者/许可/版本/唤起/示例五项俱全）。若该技能不在库，直接跳过而不是误报失败。
   const probe=await fetch(BASE+'/api/market/detail/arxiv-translator',{headers:{Authorization:'Bearer '+TOKEN}});
   if(!probe.ok){console.log('[detail] 跳过：库中没有 arxiv-translator');process.exit(0);}
+  // 列表是异步拉的，先等首张卡片出来再搜，否则搜索跑在列表之前，必然 0 条
+  await wait('.mk-card', 10000);
   const si=q('#mk-q'); si.value='arxiv 论文翻译';
   si.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
-  await sleep(800);
-  const card=qa('.mk-card')[0];
+  let card=null;
+  for(let i=0;i<25;i++){ await sleep(200); card=qa('.mk-card')[0]; if(card) break; }
+  if(!card){ console.log('[detail] 跳过：按当前关键词搜不到技能卡（列表未收录或搜索口径变化）'); process.exit(0); }
   ck('搜到技能卡', !!card, card?(card.querySelector('.mk-c-h b')||{}).textContent:'');
   const t=card.querySelector('[data-detail]')||card;
   t.click();

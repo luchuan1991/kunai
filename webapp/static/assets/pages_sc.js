@@ -157,7 +157,7 @@ function scThumb(kind) {
 
 /* ============================ 图库页 ============================ */
 Pages.sc = function (view) {
-  setTitle('单细胞分析', '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / 单细胞分析', 'cell');
+  setTitle('单细胞分析', '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / 单细胞分析', 'cell');
   view.onclick = null;
   const items = SC_ITEMS;
 
@@ -236,7 +236,7 @@ Pages.scItem = function (view, id) {
     view.innerHTML = '<div class="empty">没有这个分析：' + esc(id) + '</div>';
     return;
   }
-  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / <a href="#/sc">单细胞分析</a> / ' + esc(it.name), 'cell');
+  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / <a href="#/sc">单细胞分析</a> / ' + esc(it.name), 'cell');
   // 有 tool 的条目直接渲染工具页（左图右面板），与 om/tr/tumor 三个模块同一套写法
   if (window.OpenToolPage && OpenToolPage(view, it, function () { Pages.scItem(view, id); })) return;
   if (it.tool && Pages['tool_' + it.tool]) {

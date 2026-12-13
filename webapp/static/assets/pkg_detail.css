@@ -80,3 +80,7 @@
   .pd-side { border-right: 0; border-bottom: 1px solid #e6e9f0; }
   .pd-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 合并组内的跳转（同组实现、代表项）：看起来像链接，但仍是一个按钮 */
+.pd-link { border: 0; background: transparent; padding: 0; font: inherit; color: var(--accent, #2f6bff);
+  text-decoration: underline; cursor: pointer; }

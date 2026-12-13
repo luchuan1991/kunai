@@ -15,7 +15,7 @@ import json
 import urllib.error
 import urllib.request
 
-from . import llm_config
+from . import llm_config, llm_costing
 
 DEFAULT_MODEL = "gpt-6.1-sol"
 
@@ -78,8 +78,8 @@ def chat(prompt: str, system: str = "", max_tokens: int = 1200,
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            data = json.loads(r.read().decode("utf-8"))
+        data = llm_costing.request_json(req, user_id=user_id, model=e["model"],
+                                        max_tokens=max_tokens, timeout=timeout, own_key=e["own"])
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"模型端点返回 HTTP {exc.code}") from exc
     except (urllib.error.URLError, TimeoutError) as exc:

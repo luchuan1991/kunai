@@ -24,7 +24,8 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
   const t = text(box);
   check('到期预警卡片已渲染', okCard && /即将超期的上传/.test(t), t.slice(0, 80));
 
-  const hasTable = !!box.querySelector('table');
+  // box 可能还没挂上（接口慢时），这里必须判空，否则整条脚本崩在 querySelector 上
+  const hasTable = !!(box && box.querySelector('table'));
   check('有到期项时给出明细表', hasTable || /没有上传到期/.test(t),
     hasTable ? '有表' : t.slice(0, 80));
   if (hasTable) {
@@ -43,8 +44,13 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
   check('回收站与执行日志仍在',
     !!doc.querySelector('#cl-trash') && !!doc.querySelector('#cl-history'));
 
-  // 销毁记录：与「回收站」是两回事——一个还能捞回来，一个已经没了
+  // 销毁记录：与「回收站」是两回事——一个还能捞回来，一个已经没了。
+  // 这张卡是异步拉的，先等它从「读取中…」变成正文再断言。
   await waitFor(doc, '#cl-purges h3', sleep, 40);
+  for (let i = 0; i < 40; i++) {
+    if (/不可撤销|读不到/.test(text(doc.querySelector('#cl-purges')))) break;
+    await sleep(250);
+  }
   const pg = text(doc.querySelector('#cl-purges'));
   check('销毁记录卡片已渲染', /销毁记录/.test(pg), pg.slice(0, 80));
   check('说明销毁不可撤销', /不可撤销/.test(pg));

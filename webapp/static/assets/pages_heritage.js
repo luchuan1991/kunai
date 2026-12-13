@@ -6,7 +6,7 @@
  * 数据来自本地解密库（app.heritage），全部离线，不出本机。
  */
 Pages.heritage = function (view) {
-  setTitle('中医术语库', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 中医术语库', 'tools');
+  setTitle('中医术语库', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 中医术语库', 'tools');
 
   const S = {
     tab: 'term', kind: 'syndrome', q: '', page: 1, size: 50,
@@ -25,7 +25,7 @@ Pages.heritage = function (view) {
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">中医术语库</b>'
     + '      <span class="badge" style="background:#EAF7EF;color:#14804A">本地解密 · 离线</span>'
     + '      <span class="sub" id="hz-sum"></span></div>'
-    + '    <button class="btn sm ghost" id="hz-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="hz-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="db-tabs">'
     + '    <button class="db-tab on" data-t="term"><b>术语词表</b><small>证候 / 治法 / 穴位 / 西医病名</small></button>'
@@ -35,7 +35,7 @@ Pages.heritage = function (view) {
     + '</div>'
     + '<div id="hz-body"></div>';
 
-  $('#hz-back').onclick = () => { location.hash = '#/tools'; };
+  $('#hz-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   view.querySelectorAll('.db-tab').forEach((b) => {
     b.onclick = () => {

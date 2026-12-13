@@ -34,19 +34,17 @@ def test_every_entry_has_group_and_desc(caps):
     assert not bad, f"分组或说明为空：{bad[:10]}"
 
 
-def test_stats_groups_table_covers_every_stats_command(caps):
-    """前端左树的人工分组表必须登记全部 stats 命令，否则又会出现「其他」。
+def test_stats_stages_cover_every_stats_command(caps):
+    """前端按研究顺序分组，所有 stats 命令必须归到某个阶段。
 
-    键的口径：``STATS_GROUPS`` 里写的是**命令名**（``table1`` / ``survival``）。
-    但并非所有入口都有英文命令名——``kunai_std.gaps:g13`` 这类缺口命令在
-    catalog 里的 ``name`` 就是中文标题（"前瞻性验证设计"）。旧正则只认
-    ``[A-Za-z_0-9]+``，把中文键当成"没登记"，于是报了一个假缺失。
-    这里按两种键都识别：英文命令名取 name，非英文名取中文键本身。
+    分组定义从 STATS_GROUPS 迁移为 STATS_STAGES，命令现在位于每个阶段的
+    ``names`` 字段中。解析这一事实源，避免测试继续盯着已删除的旧名称。
     """
     js = (ROOT / "webapp" / "static" / "assets" / "pages.js").read_text(encoding="utf-8")
-    block = re.search(r"const STATS_GROUPS = \[(.*?)\n\];", js, re.S)
-    assert block, "pages.js 里找不到 STATS_GROUPS"
-    listed = set(re.findall(r"'([^']+)'", block.group(1)))
+    block = re.search(r"const STATS_STAGES = \[(.*?)\n\];", js, re.S)
+    assert block, "pages.js 里找不到 STATS_STAGES"
+    listed = set(re.findall(r"names:\s*\[(.*?)\]", block.group(1), re.S))
+    listed = {name for group in listed for name in re.findall(r"'([^']+)'", group)}
     stats = {c["name"] for c in caps if c["line"] == "stats"}
     missing = sorted(stats - listed)
     assert not missing, f"这些命令没进人工分组表（左树会落到「其他」）：{missing}"

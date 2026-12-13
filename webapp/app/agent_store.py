@@ -248,13 +248,13 @@ def set_status(task_id: str, status: str, error: str = "") -> None:
     now = time.time()
     with _conn() as conn:
         if status == "running":
-            conn.execute("UPDATE tasks SET status=?, started_at=COALESCE(started_at,?)"
+            conn.execute("UPDATE tasks SET status=?, error='', started_at=COALESCE(started_at,?)"
                          " WHERE id=?", (status, now, task_id))
         elif status in ("done", "failed", "cancelled"):
             conn.execute("UPDATE tasks SET status=?, ended_at=?, error=? WHERE id=?",
                          (status, now, error, task_id))
         else:
-            conn.execute("UPDATE tasks SET status=? WHERE id=?", (status, task_id))
+            conn.execute("UPDATE tasks SET status=?, error=? WHERE id=?", (status, error, task_id))
         conn.commit()
 
 

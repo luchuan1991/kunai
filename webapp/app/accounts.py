@@ -662,19 +662,24 @@ def revoke_all(user_id: int) -> int:
 # ---------------------------------------------------------------------------
 def add_compute(user_id: int, delta: int, kind: str, note: str, ref: str = "") -> int:
     """改余额并写流水。返回新余额。扣到负数由调用方先检查（见 spend_if_enough）。"""
-    now = time.time()
     with _conn() as conn:
-        row = conn.execute("SELECT compute FROM users WHERE id=?", (user_id,)).fetchone()
-        if not row:
-            raise ValueError("用户不存在")
-        bal = max(0, int(row["compute"]) + int(delta))
-        conn.execute("UPDATE users SET compute=? WHERE id=?", (bal, user_id))
-        conn.execute(
-            "INSERT INTO ledger(user_id,kind,delta,balance_after,note,ref,created_at)"
-            " VALUES(?,?,?,?,?,?,?)",
-            (user_id, kind, int(delta), bal, note, ref, now),
-        )
-        conn.commit()
+        conn.execute("BEGIN IMMEDIATE")
+        return change_points(conn, user_id, delta, kind, note, ref)
+
+
+def change_points(conn: sqlite3.Connection, user_id: int, delta: int,
+                  kind: str, note: str, ref: str) -> int:
+    """在调用方事务里同时更新余额和流水，记录实际变动。"""
+    row = conn.execute("SELECT compute FROM users WHERE id=?", (user_id,)).fetchone()
+    if not row:
+        raise ValueError("用户不存在")
+    bal = max(0, int(row["compute"]) + int(delta))
+    conn.execute("UPDATE users SET compute=? WHERE id=?", (bal, user_id))
+    conn.execute(
+        "INSERT INTO ledger(user_id,kind,delta,balance_after,note,ref,created_at)"
+        " VALUES(?,?,?,?,?,?,?)",
+        (user_id, kind, bal - int(row["compute"]), bal, note, ref, time.time()),
+    )
     return bal
 
 

@@ -1,4 +1,4 @@
-/* Figure 工作台 · 场景内核 v2
+/* 插图排版 · 场景内核 v2
  *
  * 与 v1 的差别
  * ------------
@@ -1156,6 +1156,22 @@ const DrawCore = (function () {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sceneToSvg(scene, { background: true }));
   }
 
+  /* 模板缩略图：按内容包围盒裁，而不是整张画布。
+   * 很多模板只占画布中间一条（透析通路 666×127 放在 840×630 里），
+   * 整画布缩到 160px 宽，图形只剩一道细线，看不出是什么。
+   * 裁切框补成 4:3，和缩略图格子同比例，避免左右或上下留出大片空白。 */
+  function contentThumbSvg(scene, pad) {
+    const b = unionBox(scene.objects || []);
+    if (!b) return thumbSvg(scene);
+    const p = pad == null ? 24 : pad;
+    let w = b.w + p * 2, h = b.h + p * 2;
+    const k = 4 / 3;
+    if (w / h > k) h = w / k; else w = h * k;
+    const box = { x: b.cx - w / 2, y: b.cy - h / 2, w, h };
+    return 'data:image/svg+xml;charset=utf-8,' +
+      encodeURIComponent(sceneToSvg(scene, { background: true, box }));
+  }
+
   /* ------------------------------ 吸附 ------------------------------ */
 
   function snap(box, others, thr) {
@@ -1351,7 +1367,7 @@ const DrawCore = (function () {
       s.objects.push({ id: uid(), type: 'chart', chart: p[0], x, y: y + 20, w: 350, h: 230,
         rows: p[2], title: '', stroke: '#233249', z: 6 + i });
     });
-    tNote(s, 460, 646, '面板 A–D 可直接改数据；也可从「科研作图」把 195 种可出图模板拼进来', 11);
+    tNote(s, 460, 646, '面板 A–D 可直接改数据；也可从「数据作图」把 195 种可出图模板拼进来', 11);
     return s;
   }
 
@@ -1736,6 +1752,43 @@ const DrawCore = (function () {
     },
   ];
 
+  /* ── 模板统一配色 ──
+   * 原来 20 个模板各写各的颜色：亮蓝 #2F6BFF、荧光绿、土黄、正红、紫混在一张图里，
+   * 像 PPT 默认主题，投稿时审稿人第一眼就觉得「不是科研图」。
+   * 这里不逐个改坐标，只在 build 之后做一次颜色映射：
+   *   - 五个语义色降饱和、拉开明度差，黑白打印仍能分出层次；
+   *   - 中性灰框统一成一档，线宽统一收细；
+   *   - 文字墨色统一，不再一张图里三种黑。
+   * 用户改过的颜色不受影响：映射只在模板生成时跑一次。 */
+  const TPL_THEME = {
+    '#2f6bff': '#3A6EA5', '#1d4ed8': '#3A6EA5', '#16325e': '#24425F',
+    '#eaf0ff': '#E6EEF7', '#e8f0ff': '#E6EEF7',
+    '#1e8e3e': '#3C8D6E', '#e8f5ec': '#E3F1EA',
+    '#b98900': '#B07A2A', '#9a5b12': '#9C6A24', '#fff8e6': '#FAF1E1', '#fff4e6': '#FAF1E1',
+    '#a32d2d': '#B5484E', '#fdecec': '#F7E5E6',
+    '#6a3fd1': '#6E5AA8', '#f0eafe': '#EDE9F5',
+    '#c7d0e0': '#B9C2CE', '#8fa6c8': '#8C9BB0', '#afc0d8': '#B9C2CE',
+    '#f8fafd': '#F5F7FA', '#f4f7fc': '#F5F7FA', '#fbfcfe': '#F7F8FA', '#fcfdff': '#FAFBFC',
+    '#e3e7ef': '#E1E5EB',
+    '#2b3245': '#2A3340', '#1c2230': '#2A3340', '#262626': '#2A3340', '#4a5468': '#5A6472',
+  };
+  function themeScene(s) {
+    const map = (v) => (typeof v === 'string' && TPL_THEME[v.toLowerCase()]) || v;
+    (s.objects || []).forEach((o) => {
+      o.fill = map(o.fill);
+      o.stroke = map(o.stroke);
+      if (o.type === 'shape' && (o.width == null || o.width >= 1.4)) o.width = 1.2;
+      if (o.type === 'arrow') { o.width = Math.min(o.width || 1.6, 1.4); if (!o.stroke) o.stroke = '#2A3340'; }
+      if (o.type === 'line' && o.width > 1.6) o.width = 1.6;
+      if (o.type === 'text' && !o.stroke) o.stroke = '#2A3340';
+    });
+    return s;
+  }
+  TEMPLATES.forEach((t) => {
+    const raw = t.build;
+    t.build = function () { return themeScene(raw.apply(this, arguments)); };
+  });
+
   /* ------------------------------ 海报骨架 ------------------------------ */
 
   /* 为什么不做 Poster Builder 那套区块拖拽重排
@@ -1908,7 +1961,7 @@ const DrawCore = (function () {
 
     /* 页脚 */
     scene.objects.push({ id: uid(), type: 'text', x: W2 - m, y: H2 - 16, z: z++,
-      text: 'Created with kunai Figure studio', size: 9, stroke: '#a8b6c4', anchor: 'end' });
+      text: 'Created with kunai Figure layout', size: 9, stroke: '#a8b6c4', anchor: 'end' });
 
     /* 结果区先摆四个图位：不影响后续编辑，删掉即可 */
     if (o.withPlaceholders !== false) {
@@ -1927,7 +1980,7 @@ const DrawCore = (function () {
     return scene;
   }
 
-  return { W, H, uid, blank, clone, sceneToSvg, thumbSvg, objectMarkup, bboxOf, unionBox, snap, fxMarkup,
+  return { W, H, uid, blank, clone, sceneToSvg, thumbSvg, contentThumbSvg, objectMarkup, bboxOf, unionBox, snap, fxMarkup,
     cellRect, cellOf, makeTable, colWidths, rowHeights, cellAt, mergeFor,
     shapePath, parseSpec, buildModelScene, buildResidualScene, buildFigureCombo,
     TEMPLATES, buildPoster, POSTER_DEFAULTS, JOURNAL_PRESETS, OP_MAP };

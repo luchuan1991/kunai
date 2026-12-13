@@ -9,7 +9,7 @@
  * 直接套 0.08 等于不判。默认不评估，宁可少一项，不给假通过。
  */
 Pages.absorbed = function (view) {
-  setTitle('入血成分预测', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 入血成分', 'tools');
+  setTitle('入血成分预测', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 入血成分', 'tools');
 
   const S = { man: null, res: null, busy: false, dl: 'off', val: null };
 
@@ -18,7 +18,7 @@ Pages.absorbed = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">入血成分预测</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">blood_entry_default_v1 · 本地</span></div>'
-    + '    <button class="btn sm ghost" id="bl-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="bl-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    输入化合物 SMILES（单次最多 <b>50</b> 个），本地完成结构校验与标准化，'
@@ -78,7 +78,7 @@ Pages.absorbed = function (view) {
   };
 
   $('#bl-smi').addEventListener('input', sync);
-  $('#bl-back').onclick = () => { location.hash = '#/tools'; };
+  $('#bl-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#bl-dl').onchange = (e) => { S.dl = e.target.value; };
 
   /* ---------------------------------------------------------- 校验 */

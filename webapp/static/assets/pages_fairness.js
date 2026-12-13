@@ -6,7 +6,7 @@
 
 Pages.fairness = function (view) {
   setTitle('模型公平性体检',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 公平性体检', 'stats');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 公平性体检', 'stats');
 
   const S = { res: null, busy: false };
 
@@ -23,7 +23,7 @@ Pages.fairness = function (view) {
     + '        这里按亚组算判别、漏诊、误诊、预测一致性与校准，给出差距与 bootstrap 区间。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="fa-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="fa-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
 
@@ -178,7 +178,7 @@ Pages.fairness = function (view) {
     }
   };
 
-  $('#fa-back').onclick = () => { location.hash = '#/tools'; };
+  $('#fa-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#fa-demo').onclick = async () => {
     try {
       const d = await api('/api/tools/fairness/demo');

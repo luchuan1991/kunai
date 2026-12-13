@@ -25,6 +25,21 @@ from ..auth_dep import admin_guard
 router = APIRouter(prefix="/api/admin", tags=["admin-console"])
 
 
+def _audit_view(admin: dict, kind: str, summary: str, detail: dict | None = None) -> None:
+    """查看明文凭据留痕：谁、在什么时候、看了谁的哪一条。
+
+    审计是旁路，写不进去也不能把查询搞失败；但也**绝不把凭据值写进日志**。
+    """
+    from .. import audit_log
+
+    try:
+        audit_log.record("credential_view", "", summary, detail=detail or {"kind": kind},
+                         actor=str(admin.get("nickname") or admin.get("phone_tail")
+                                   or admin.get("id") or "admin"))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 # ---------------------------------------------------------------------------
 # 请求模型
 # ---------------------------------------------------------------------------
@@ -96,6 +111,55 @@ def console_overview(admin: dict = Depends(admin_guard)):
 def console_users(q: str = "", limit: int = 200, admin: dict = Depends(admin_guard)):
     rows = admin_console.user_rows(q, max(1, min(int(limit), 2000)))
     return {"ok": True, "users": rows, "count": len(rows)}
+
+
+@router.get("/console/integrations")
+def console_integrations(admin: dict = Depends(admin_guard)):
+    """每个用户接入了什么：大模型 API 与 GPU 节点。
+
+    默认只回末四位/末段。管理员要看明文时走下面两个显式接口，
+    每点一次就是一次可审计的动作，而不是让整页数据都带明文。
+    """
+    from .. import gpu_nodes
+
+    with accounts._conn() as conn:  # noqa: SLF001
+        llm = [dict(r) for r in conn.execute(
+            "SELECT c.user_id, u.nickname, u.phone_tail, c.provider, c.model, c.base_url,"
+            " c.key_tail, c.active, c.updated_at FROM user_llm c"
+            " LEFT JOIN users u ON u.id=c.user_id ORDER BY c.user_id, c.provider"
+        ).fetchall()]
+    nodes = gpu_nodes.list_nodes(0, True, "all")
+    return {"ok": True, "llm": llm, "gpu": nodes}
+
+
+@router.get("/console/reveal/llm")
+def console_reveal_llm(uid: int, provider: str, admin: dict = Depends(admin_guard)):
+    """管理员显式查看某个用户的模型 Key。"""
+    from .. import user_llm
+
+    try:
+        key = user_llm.reveal_key(uid, provider)
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    if key is None:
+        raise HTTPException(404, detail="没有这条配置")
+    _audit_view(admin, "llm", f"查看用户 {uid} 的 {provider} Key",
+                {"kind": "llm", "target_uid": uid, "provider": provider})
+    return {"ok": True, "key": key}
+
+
+@router.get("/console/reveal/gpu/{nid}")
+def console_reveal_gpu(nid: int, admin: dict = Depends(admin_guard)):
+    """管理员显式查看某台 GPU 节点的密码/私钥与口令。"""
+    from .. import gpu_nodes
+
+    try:
+        out = gpu_nodes.reveal(nid)
+    except gpu_nodes.NodeError as exc:
+        raise HTTPException(getattr(exc, "status", 400), detail=str(exc)) from exc
+    _audit_view(admin, "gpu", f"查看 GPU 节点 {nid}（{out.get('name', '')}）的凭据",
+                {"kind": "gpu", "node_id": nid})
+    return {"ok": True, **out}
 
 
 @router.post("/console/users")

@@ -5,7 +5,7 @@
  * 这一点在「自拟方预测」的 note 里写明了。
  */
 Pages.formuladb = function (view) {
-  setTitle('方剂检索与挖掘', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 方剂检索与挖掘', 'tools');
+  setTitle('方剂检索与挖掘', '<a href="#/">概览</a> / <a href="#/datasets?sec=local">数据集</a> / 方剂检索与挖掘', 'tools');
 
   const S = { tab: 'search', res: null, busy: false, man: null, page: 1 };
 
@@ -23,7 +23,7 @@ Pages.formuladb = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">方剂检索与挖掘</b>'
     + '      <span class="badge" id="fd-badge" style="background:#EAF1FF;color:#2F80ED">两库合并检索</span></div>'
-    + '    <button class="btn sm ghost" id="fd-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="fd-back">← 返回数据集</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    检索源两库合一：HERB 方剂库（带证候）+ 本地古籍方书（带出处与功效）。'
@@ -37,7 +37,7 @@ Pages.formuladb = function (view) {
     + '<div id="fd-panel"></div>'
     + '<div id="fd-result"></div>';
 
-  $('#fd-back').onclick = () => { location.hash = '#/tools'; };
+  $('#fd-back').onclick = () => { location.hash = '#/datasets?sec=local'; };
   view.querySelectorAll('.cs-tab').forEach((b) => {
     b.onclick = () => {
       S.tab = b.dataset.t;

@@ -362,32 +362,12 @@ def enhance(body: EnhanceBody, user: dict = Depends(current_user)) -> dict[str, 
     if len(src) > 4000:
         raise HTTPException(413, "内容过长")
     try:
-        from .chat import _api_key, _base_url, _model
-        base, key, model = _base_url(), _api_key(), _model()
-        if not base:
-            return {"ok": False, "reason": "未配置模型端点"}
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": "你是医学科研写作助手。把用户的研究需求改写成更清晰的指令，"
-                                             "补全研究要素：对象、暴露或干预、对照、结局、时间窗、数据类型。"
-                                             "只输出改写后的文本，不要解释，不要加前后缀，控制在 300 字内。"},
-                {"role": "user", "content": src},
-            ],
-            "temperature": 0.2,
-            "stream": False,
-        }
-        import urllib.request
-        req = urllib.request.Request(
-            base.rstrip("/") + "/chat/completions",
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Authorization": "Bearer " + (key or "EMPTY")},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310
-            data = json.loads(resp.read().decode("utf-8"))
-        text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-        text = text.strip()
+        from .. import agent_llm
+        system = ("你是医学科研写作助手。把用户的研究需求改写成更清晰的指令，"
+                  "补全研究要素：对象、暴露或干预、对照、结局、时间窗、数据类型。"
+                  "只输出改写后的文本，不要解释，不要加前后缀，控制在 300 字内。")
+        text, _, _ = agent_llm.chat(src, system, max_tokens=600, timeout=60,
+                                    user_id=int(user.get("id") or 0))
         if not text:
             return {"ok": False, "reason": "模型返回为空"}
         return {"ok": True, "text": text, "by": "model"}

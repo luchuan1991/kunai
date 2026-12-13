@@ -4325,44 +4325,48 @@ body.sb-hidden .main { padding-left: 26px; }
 .ov-cta.quiet:hover { border-color: #b9c2d4; background: #f8fafd; }
 .ov-cta.quiet .ov-cta-s { color: var(--muted); }
 
-.ov-body { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 16px;
-  align-items: start; }
-
-/* ---------- 路线：一张连续的单据，不是五张卡 ---------- */
-.ov-route { position: relative; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 14px; box-shadow: var(--shadow); padding: 4px 20px 4px 0; }
-.ov-stop { display: grid; grid-template-columns: 56px minmax(0, 1fr); position: relative; }
-.ov-stop + .ov-stop { border-top: 1px solid #f0f2f7; }
-.ov-stop-rail { position: relative; display: flex; justify-content: center; padding-top: 17px; }
-/* 脊线分段画：每段用本阶段的颜色，从节点下缘接到下一行节点上缘。
- * 不用整卡一条绝对定位的线，是因为各阶段行高不同，线的终点算不准，
- * 末阶段会拖出一截尾巴。 */
-.ov-stop:not(:last-child) .ov-stop-rail::after { content: ''; position: absolute;
-  left: 50%; top: 43px; bottom: -17px; width: 2px; margin-left: -1px; border-radius: 2px;
-  background: color-mix(in srgb, var(--c) 32%, transparent); }
-.ov-stop-n { position: relative; z-index: 1; width: 26px; height: 26px; border-radius: 50%;
+/* ---------- 流程板：五站一条线，横向读顺序 ---------- */
+.ov-flow { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow); padding: 18px 0 0; }
+/* 一条染色线串起五站；节点盖在线上，顺序不需要猜 */
+.ov-flow::before { content: ''; position: absolute; left: 29px; right: 29px; top: 31px;
+  height: 2px; border-radius: 2px; opacity: .3;
+  background: linear-gradient(90deg, var(--wf-hema), var(--wf-prus), var(--wf-meth),
+    var(--wf-eosin), var(--wf-curc)); }
+.ov-step { display: flex; flex-direction: column; min-width: 0; padding: 0 16px 14px; }
+.ov-step + .ov-step { border-left: 1px solid #f0f2f7; }
+.ov-step-head { height: 26px; display: flex; align-items: center; }
+.ov-step-n { position: relative; z-index: 1; width: 26px; height: 26px; border-radius: 50%;
   display: grid; place-items: center; background: var(--c); color: #fff;
   font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 4px #fff; }
-.ov-stop-main { min-width: 0; padding: 15px 0 17px; }
-.ov-stop-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
-  margin-bottom: 11px; }
-.ov-stop-name { font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: var(--c); }
-.ov-stop-hint { font-size: 12.3px; color: var(--muted); }
-.ov-stop-out { margin-left: auto; display: inline-flex; align-items: center; gap: 7px;
-  font-size: 11.8px; color: var(--muted); }
-.ov-stop-out i { font-style: normal; font-size: 10.8px; font-weight: 600; color: var(--c);
-  background: var(--w); border-radius: 4px; padding: 1px 6px; }
+  box-shadow: 0 0 0 3px #fff; }
+.ov-step-name { margin-top: 7px; font-size: 13.8px; font-weight: 700;
+  letter-spacing: -.01em; color: var(--c); }
+.ov-step-hint { margin: 2px 0 0; font-size: 11.4px; line-height: 1.55; color: var(--muted); }
+.ov-step-out { margin-top: 7px; font-size: 11.2px; line-height: 1.55; color: var(--muted); }
+.ov-step-out span { display: inline-block; margin-right: 5px; padding: 0 5px;
+  border-radius: 4px; background: var(--w); color: var(--c); font-size: 10.4px; font-weight: 600; }
+.ov-step-entries { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.ov-step .ov-entry { flex: 0 0 auto; padding: 8px 9px 9px; gap: 8px; }
+.ov-step .ov-entry-ico { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px; }
+.ov-step .ov-entry-ico .wf-ic { width: 18px; height: 18px; }
+.ov-step .ov-entry-t b { font-size: 12.6px; }
+.ov-step .ov-entry-t small { font-size: 11px; line-height: 1.5; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ov-step .ov-entry-cnt { font-size: 10.2px; padding: 0 6px; }
+/* 交接：每站底部一句「下一步」，把流程落到一次点击上 */
+.ov-step-next { display: flex; align-items: center; gap: 6px; margin-top: auto;
+  padding-top: 10px; border-top: 1px dashed #e6eaf2;
+  font-size: 11.6px; font-weight: 600; color: var(--c); }
+.ov-step-next span { font-weight: 400; color: var(--muted-2); }
+.ov-step-next:hover { text-decoration: none; filter: brightness(.9); }
 
-/* 入口用弹性排布而不是固定列：三入口阶段在中等宽度会折成 2+1，
- * 用 flex-grow 让落单的那张铺满本行，不留一格空白；只有一个入口的阶段限宽，
- * 否则一张卡横跨整屏像横幅。 */
-.ov-entries { display: flex; flex-wrap: wrap; gap: 8px; }
-.ov-stop[data-n="1"] .ov-entries { max-width: 430px; }
-.ov-entry { flex: 1 1 250px; min-width: 0;
-  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px 11px;
-  border: 1px solid var(--line); border-radius: 10px; background: #fbfcfe;
-  color: inherit; text-decoration: none; transition: border-color .15s, background .15s; }
+/* ---------- 入口卡（流程板与窄屏共用） ---------- */
+.ov-entry { min-width: 0; display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 10px;
+  background: #fbfcfe; color: inherit; text-decoration: none;
+  transition: border-color .15s, background .15s; }
 .ov-entry:hover { border-color: var(--c); background: #fff; text-decoration: none; }
 .ov-entry:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
 .ov-entry-ico { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 9px;
@@ -4379,8 +4383,9 @@ body.sb-hidden .main { padding-left: 26px; }
   font-size: 10.8px; color: var(--c); background: var(--w); border-radius: 999px;
   padding: 1px 7px; font-variant-numeric: tabular-nums; }
 
-/* ---------- 右栏：与顺序无关的两件事 ---------- */
-.ov-rail { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 10px; }
+/* ---------- 最近运行与环境：流程之后的事 ---------- */
+.ov-lower { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px;
+  align-items: start; }
 .ov-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
   padding: 13px 14px; }
 .ov-panel-h { display: flex; align-items: baseline; justify-content: space-between;
@@ -4389,20 +4394,21 @@ body.sb-hidden .main { padding-left: 26px; }
 .ov-panel-h a { font-size: 11.8px; color: var(--muted); }
 .ov-panel-h a:hover { color: var(--accent); }
 
-.ov-run { display: flex; align-items: flex-start; gap: 9px; padding: 8px 6px;
+.ov-run { display: flex; align-items: center; gap: 10px; padding: 8px 6px;
   margin: 0 -6px; border-radius: 8px; color: inherit; text-decoration: none; }
 .ov-run + .ov-run { border-top: 1px solid #f2f4f8; }
 .ov-run:hover { background: #f6f8fc; text-decoration: none; }
-.ov-run-dot { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%;
-  margin-top: 6px; background: #b9c2d4; }
+.ov-run-dot { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: #b9c2d4; }
 .ov-run-dot.ok { background: var(--ok); }
 .ov-run-dot.err { background: var(--err); }
 .ov-run-dot.run { background: var(--accent); }
 .ov-run-dot.warn { background: var(--warn); }
-.ov-run-t { min-width: 0; display: grid; gap: 1px; }
-.ov-run-t b { font-size: 12.6px; font-weight: 600; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap; }
-.ov-run-t small { font-size: 11px; color: var(--muted); }
+.ov-run-t { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.ov-run-t b { flex: 0 0 auto; font-size: 12.8px; font-weight: 600; }
+.ov-run-t small { min-width: 0; font-size: 11.2px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-run-m { flex: 0 0 auto; font-size: 11px; color: var(--muted-2);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ov-empty { margin: 0; padding: 4px 0 2px; font-size: 12px; line-height: 1.7; color: var(--muted); }
 
 .ov-env { padding: 11px 14px; }
@@ -4416,47 +4422,88 @@ body.sb-hidden .main { padding-left: 26px; }
 .ov-env .kv { margin-top: 10px; }
 .ov-env-note { margin: 10px 0 0; font-size: 11.4px; line-height: 1.65; color: var(--muted); }
 
-/* ---------- 能力线：按主题浏览的目录 ---------- */
-.ov-catalog { border-top: 1px solid var(--line-2); padding-top: 16px; }
-.ov-cat-h { display: flex; align-items: flex-end; justify-content: space-between;
-  gap: 14px; flex-wrap: wrap; }
-.ov-cat-h h3 { margin: 0 0 3px; font-size: 14px; }
-.ov-cat-h .sub { margin: 0; max-width: 620px; line-height: 1.7; }
-.ov-cat-h .pathbar { margin-top: 0; }
-.ov-catalog .line-group { margin-top: 16px; }
-.ov-catalog .line-grid { grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 8px; }
-.ov-catalog .line-card { padding: 8px 10px; background: #fff; }
-.ov-catalog .line-card b { font-size: 12.8px; }
-.ov-catalog .line-card span { font-size: 11.2px; }
+/* ---------- 能力线：按主题浏览的目录 ----------
+ * 目录不是内容主体，用索引的读法：两列分组，每组一条细线标题，
+ * 每条线一行（名称 / 说明 / 命令数），不再给每条线一张卡。
+ * 卡片的列数会随条目数在 4 / 3 / 2 之间跳，右边总留空；
+ * 索引行没有这个问题，也更容易扫。
+ */
+.ov-catalog { border-top: 1px solid var(--line-2); padding-top: 18px; }
+.ov-cat-h { display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 16px 24px; flex-wrap: wrap; }
+.ov-cat-h h3 { margin: 0; font-size: 14.5px; }
+.ov-cat-h .sub { margin: 3px 0 0; max-width: 560px; font-size: 12.2px; line-height: 1.7; }
+/* 路径条在这里只是目录的辅助行：去掉全局的虚线框与底色 */
+.ov-cat-h .pathbar { margin: 0; padding: 0; gap: 2px; background: none; border: 0; }
+.ov-cat-h .pathbar a { font-size: 12.2px; color: var(--muted); padding: 2px 4px; }
+.ov-cat-h .pathbar a:hover { color: var(--accent); background: none; }
+.ov-cat-h .pathbar .arw { color: var(--line-2); }
 
-/* 唯一的进场动效：五个阶段自上而下依次落位 */
-@keyframes ov-stop-in { from { opacity: 0; transform: translateY(5px); }
+/* 两列目录；每组不跨列断开，条目少的分组自然跟在后面 */
+.ov-catalog #ov-lines { columns: 2; column-gap: 44px; margin-top: 4px; }
+.ov-catalog .line-group { break-inside: avoid; margin-top: 18px; scroll-margin-top: 14px; }
+.ov-catalog .line-group-h { display: flex; align-items: baseline; gap: 8px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--line-2); }
+.ov-catalog .line-group-h b { font-size: 13.2px; font-weight: 700; }
+.ov-catalog .line-group-h .sub { margin-left: auto; font-size: 11px;
+  color: var(--muted-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ov-catalog .line-group-note { margin: 6px 0 2px; font-size: 11.8px;
+  line-height: 1.65; color: var(--muted); }
+.ov-catalog .line-grid { display: block; }
+/* 名称列给固定宽度：说明从左对齐，扫读时不必逐行找起点 */
+.ov-catalog .line-card { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: baseline; gap: 10px;
+  padding: 7px 5px; margin: 0 -5px; border: 0; border-radius: 6px;
+  border-top: 1px solid #f1f3f8; background: none; }
+.ov-catalog .line-grid .line-card:first-child { border-top: 0; }
+.ov-catalog .line-card:hover { background: #f6f8fc; text-decoration: none; }
+.ov-catalog .line-card b { display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12.8px; font-weight: 650; white-space: nowrap; }
+.ov-catalog .line-card b .ic { color: var(--muted-2); }
+.ov-catalog .line-card:hover b { color: var(--accent); }
+.ov-catalog .line-card .lc-d { min-width: 0; font-size: 11.4px;
+  color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-catalog .line-card .lc-n { font-style: normal; font-size: 10.8px;
+  color: var(--muted-2); font-variant-numeric: tabular-nums; }
+@media (max-width: 1200px) { .ov-catalog #ov-lines { columns: 1; } }
+@media (max-width: 560px) {
+  .ov-catalog .line-card { grid-template-columns: minmax(0, 1fr) auto; }
+  .ov-catalog .line-card .lc-d { display: none; }
+}
+
+/* 唯一的进场动效：五个阶段依次落位 */
+@keyframes ov-step-in { from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: none; } }
-.ov-stop { animation: ov-stop-in .38s cubic-bezier(.2,.7,.3,1) both;
+.ov-step { animation: ov-step-in .38s cubic-bezier(.2,.7,.3,1) both;
   animation-delay: calc(var(--i) * 65ms); }
 
-@media (max-width: 1180px) {
-  .ov-body { grid-template-columns: 1fr; }
-  .ov-rail { position: static; display: grid; grid-template-columns: 1fr 1fr; }
+/* 五列放不下时回到纵向：节点仍在最前，顺序不变 */
+@media (max-width: 1100px) {
+  .ov-flow { grid-template-columns: 1fr; padding: 6px 0; }
+  .ov-flow::before { display: none; }
+  /* 纵向时节点移到左侧槽位，阶段名与入口同一列对齐，不再单独占一行 */
+  .ov-step { position: relative; padding: 14px 18px 14px 54px; }
+  .ov-step + .ov-step { border-left: 0; border-top: 1px solid #f0f2f7; }
+  .ov-step-head { position: absolute; left: 18px; top: 14px; height: 26px; }
+  .ov-step-name { margin-top: 0; font-size: 14px; }
+  .ov-step-entries { flex-direction: row; flex-wrap: wrap; }
+  .ov-step .ov-entry { flex: 1 1 260px; }
+  .ov-step-next { margin-top: 12px; }
 }
 @media (max-width: 900px) {
+  .ov-lower { grid-template-columns: 1fr; }
   .ov-head { align-items: flex-start; }
   .ov-head-r { width: 100%; }
   .ov-cta { flex: 1; min-width: 0; }
 }
 @media (max-width: 720px) {
-  .ov-rail { grid-template-columns: 1fr; }
   .ov-head-r { flex-direction: column; }
-  .ov-route { padding-right: 14px; }
-  .ov-stop { grid-template-columns: 42px minmax(0, 1fr); }
-  /* 产出换到下一行：窄屏下与阶段名挤一行会把两者都压成两三个字 */
-  .ov-stop-out { margin-left: 0; flex-basis: 100%; }
-  .ov-entry { flex-basis: 100%; }
-  .ov-stop[data-n="1"] .ov-entries { max-width: none; }
+  .ov-step .ov-entry { flex-basis: 100%; }
+  .ov-run-t small { display: none; }
   .ov-cat-h { align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ov-stop { animation: none; }
+  .ov-step { animation: none; }
   .ov-entry, .ov-cta { transition: none; }
 }
 

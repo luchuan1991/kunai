@@ -229,7 +229,8 @@ def _step_structure(task_id: str, ws: Path, ctx: dict) -> tuple[Any, int]:
     methods = lp.extract_methods(text)
     ctx["methods"] = methods
     # 有模型时补一份"研究设计/数据/评价指标"的结构化结果；无模型用规则版
-    if agent_llm.status().get("ready") and len(text) > 400:
+    uid = int((agent_store.get_task(task_id) or {}).get("user_id") or 0)
+    if agent_llm.status(uid).get("ready") and len(text) > 400:
         prompt = (
             "你是医学论文方法学分析助手。只依据下面的文本作答，不补充外部知识。"
             "输出 JSON，字段：design（研究设计）、data（数据来源与样本量）、"
@@ -237,7 +238,7 @@ def _step_structure(task_id: str, ws: Path, ctx: dict) -> tuple[Any, int]:
             "metrics（评价指标）、repro_needs（复现所需的最小信息清单）。"
             "字段缺失就填 null，不要编造。\n\n文本：\n" + text[:8000])
         try:
-            out, ti, to = agent_llm.chat(prompt, max_tokens=900)
+            out, ti, to = agent_llm.chat(prompt, max_tokens=900, user_id=uid)
             start, end = out.find("{"), out.rfind("}")
             if start >= 0 and end > start:
                 methods["llm"] = json.loads(out[start:end + 1])

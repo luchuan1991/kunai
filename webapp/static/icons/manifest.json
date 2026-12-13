@@ -1,0 +1,112 @@
+{
+ "version": 1,
+ "categories": [
+  {
+   "id": "cell",
+   "name": "细胞与组织",
+   "color": "#2C6FB5",
+   "icons": [
+    {
+     "id": "cell",
+     "name": "细胞",
+     "en": "Cell",
+     "kw": [
+      "cell",
+      "细胞"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lab",
+   "name": "实验器材",
+   "color": "#6B7280",
+   "icons": [
+    {
+     "id": "pcr_tube",
+     "name": "PCR 管",
+     "en": "PCR tube",
+     "kw": [
+      "pcr",
+      "tube",
+      "PCR 管",
+      "离心管",
+      "扩增"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dl",
+   "name": "深度学习算子",
+   "color": "#C2454D",
+   "icons": [
+    {
+     "id": "conv",
+     "name": "卷积",
+     "en": "Convolution",
+     "kw": [
+      "conv",
+      "convolution",
+      "卷积",
+      "卷积核"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "flow",
+   "name": "研究流程",
+   "color": "#8B6BB1",
+   "icons": [
+    {
+     "id": "pipeline",
+     "name": "流程",
+     "en": "Pipeline",
+     "kw": [
+      "pipeline",
+      "workflow",
+      "流程",
+      "管线"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tcm",
+   "name": "中医图示",
+   "color": "#B8860B",
+   "icons": [
+    {
+     "id": "pulse_diagnosis",
+     "name": "脉诊",
+     "en": "Pulse diagnosis",
+     "kw": [
+      "pulse",
+      "脉诊",
+      "切诊",
+      "寸关尺"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "renal",
+   "name": "肾脏与透析",
+   "color": "#2A7F8E",
+   "icons": [
+    {
+     "id": "nephron",
+     "name": "肾单位",
+     "en": "Nephron",
+     "kw": [
+      "nephron",
+      "肾单位",
+      "肾小球",
+      "髓袢"
+     ]
+    }
+   ]
+  }
+ ]
+}

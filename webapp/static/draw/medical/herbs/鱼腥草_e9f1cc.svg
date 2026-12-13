@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="100" height="120" role="img" aria-label="鱼腥草">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="鱼腥草">
   <title>鱼腥草 · 清热药</title>
   <desc>Figure 工作台矢量素材：鱼腥草，分类 清热药。可编辑线稿，用于科研示意图。</desc>
-  <rect x="1" y="1" width="98" height="96" rx="10" fill="#F8FAFD" stroke="#D7E1EE" stroke-width="1.2"/>
-  <g transform="translate(0,6)" fill="none" stroke="#233249" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="#233249" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M22 68 L36 32 L62 24 L82 52 L70 80 L34 84 Z"/><path d="M36 32 L52 56 L82 52 M52 56 L34 84 M52 56 L70 80"/>
   </g>
-  <text x="50" y="112" text-anchor="middle" font-family="Microsoft YaHei,SimHei,Arial,sans-serif" font-size="10" fill="#233249">鱼腥草</text>
 </svg>

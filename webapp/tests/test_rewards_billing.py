@@ -85,20 +85,17 @@ def _new_user(client, phone):
 # ---------------------------------------------------------------------------
 # 订阅：四档 + 月付/年付
 # ---------------------------------------------------------------------------
-def test_plans_four_tiers(client):
-    d = client.get("/api/billing/plans").json()
-    codes = [x["plan"]["code"] for x in d["plans"]]
-    assert codes == ["plus", "pro", "max", "ultra"], "四档顺序固定，UI 不排序"
+def test_card_catalog_is_admin_only(client, admin):
+    assert client.get("/api/billing/plans").json()["plans"] == []
+    assert TestClient(create_app()).get("/api/membership/cards").status_code in (401, 403)
+    cards = client.get("/api/membership/cards", headers=_h(admin)).json()["cards"]
+    assert [c["code"] for c in cards] == ["month", "quarter", "year"]
+    assert [c["days"] for c in cards] == [30, 90, 365]
 
 
-def test_year_cycle_is_cheaper_per_month(client):
-    """年付必须比月付折合每月更便宜——否则切换按钮就是骗人的。"""
-    d = client.get("/api/billing/plans").json()
-    for row in d["plans"]:
-        m, y = row["month"], row["year"]
-        assert y["amount"] == pytest.approx(m["amount"] * 12 * 0.6, rel=1e-6)
-        assert y["monthly_effective"] < m["amount"]
-        assert y["saved_pct"] == 40
+def test_year_cycle_is_cheaper_per_month(client, admin):
+    month, quarter, year = client.get("/api/membership/cards", headers=_h(admin)).json()["cards"]
+    assert year["price"] / 12 < quarter["price"] / 3 < month["price"]
 
 
 def test_quote_rejects_unknown_plan(client):
@@ -113,25 +110,21 @@ def test_order_requires_login(client):
 
 
 def test_order_and_pay_grants_quota(client, admin):
-    """下单 → 核销 → GPU 与模型额度到账，且套餐被写入。"""
-    from app import billing
+    """管理员收款开卡，仅当前期和赠送生效，订单不能重复核销。"""
+    from app import billing, membership, rewards
 
-    before = client.get("/api/rewards/quota", headers=_h(admin)).json()["entitlements"]
-    o = client.post("/api/billing/orders", json={"plan": "pro", "cycle": "year"},
-                    headers=_h(admin)).json()["order"]
-    assert o["amount"] == billing.quote("pro", "year")["amount"], "金额必须由后端算"
-
-    paid = client.post(f"/api/billing/orders/{o['id']}/pay", json={"channel": "wechat"},
-                       headers=_h(admin)).json()
-    assert paid["ok"]
-    ent = paid["entitlements"]
-    # 年付 12 个月额度一次发满
-    assert ent["gpu_hours"] >= before["gpu_hours"] + 40 * 12
-    assert ent["model_calls"] >= before["model_calls"] + 10000 * 12
-    assert accounts.get_user(admin["user"]["id"])["plan"] == "pro"
-
-    # 重复核销必须被拒：否则一个人点两次就能拿到双倍额度
-    again = client.post(f"/api/billing/orders/{o['id']}/pay", json={}, headers=_h(admin))
+    uid = _new_user(client, "13900002999")["user"]["id"]
+    result = client.post(f"/api/membership/users/{uid}/card", json={"card": "year"},
+                         headers=_h(admin)).json()["result"]
+    order = billing.list_orders(uid)[0]
+    card = membership.CARDS["year"]
+    assert order["order_no"] == result["order_no"] and order["amount"] == card["price"]
+    assert order["status"] == "paid" and result["plan"] == card["plan"]
+    ent = rewards.entitlements(uid)
+    assert ent["gpu_hours"] == card["per_period"]["gpu"] + card["bonus"]["gpu"]
+    assert ent["model_calls"] == card["per_period"]["model"]
+    assert result["balance"]["member_upcoming"] == 11 * card["per_period"]["member"]
+    again = client.post(f"/api/billing/orders/{order['id']}/pay", json={}, headers=_h(admin))
     assert again.status_code == 400
 
 
@@ -302,6 +295,8 @@ def test_me_summary_shape(client, admin):
 
 
 def test_admin_overview(client, admin):
+    from app import membership
+    membership.recharge(admin["user"]["id"], 100, admin["user"]["id"], paid=1)
     d = client.get("/api/billing/admin/overview", headers=_h(admin)).json()
     assert d["ok"]
     assert d["revenue"]["paid_amount"] > 0, "前面有已支付订单"

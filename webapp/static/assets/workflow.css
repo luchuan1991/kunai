@@ -122,34 +122,46 @@ body.on-studio .shell .topbar { padding-bottom: 8px; margin-bottom: 8px; }
 .wf-handoff .wf-ic { width: 14px; height: 14px; }
 .wf-handoff .wf-ic-fill { fill: #fff; }
 
-/* ---------- 概览：五阶段 ---------- */
-.ov-stage[data-tone] { border-top: 3px solid var(--c); }
-.ov-stage[data-tone] .ov-stage-h b { color: var(--c); display: inline-flex; align-items: center; gap: 8px; }
-.ov-stage[data-tone] .ov-verb { background: var(--w); color: var(--c); }
-.ov-stage[data-tone] .ov-card:hover { border-color: var(--c);
-  box-shadow: 0 3px 14px color-mix(in srgb, var(--c) 14%, transparent); }
-.ov-stage[data-tone] .ov-card b .wf-ic { width: 18px; height: 18px; }
-.ov-ico { width: 40px; height: 40px; border-radius: 11px; display: flex; align-items: center;
-  justify-content: center; background: var(--w, #eef2f8); margin-bottom: 4px; }
-.ov-ico .wf-ic-fill { fill: #fff; }
-.ov-stage[data-tone] .ov-card:hover .ov-ico { background: var(--c); }
-.ov-stage[data-tone] .ov-card:hover .ov-ico .wf-ic-line { color: #fff; }
-.ov-stage[data-tone] .ov-card:hover .ov-ico .wf-ic-fill { fill: rgba(255,255,255,.22); }
-.ov-out { font-size: 11.5px; color: var(--muted-2, #8b94a5); margin-left: auto; }
-.ov-out b { color: var(--c); font-weight: 600; }
+/* ---------- 概览 ----------
+ * 版式规则在 style.css 的「概览」段。阶段色不用在这里再声明：
+ * [data-tone] 已经给了 --c / --w，概览的节点、阶段名与脊线直接消费它们。
+ * 旧的 .ov-stage / .ov-card 卡片墙选择器已随版式重做删除。 */
 
-/* ---------- 工作台 ---------- */
-.st-mode-b { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; }
-.st-mode-b > .wf-ic { grid-row: span 2; width: 22px; height: 22px; }
-.st-mode-b.on { border-color: var(--wf-ink); background: var(--wf-ink-w); color: var(--wf-ink); }
-.st-chip-link { gap: 7px; }
-.st-chip-link .wf-ic { width: 16px; height: 16px; }
-.st-chip-link[data-tone]:hover { border-color: var(--c); color: var(--c); background: var(--w); }
+/* ---------- 工作台外壳 ----------
+ * 版式在 studio.css；这里只保留折叠态与折叠按钮：折叠后侧栏收到 52px，只留展开按钮。
+ * （模式切换与能力卡的旧规则已随首屏重做删除，避免两份样式互相覆盖。） */
 .studio .st-side.collapsed { width: 52px; flex-basis: 52px; padding: 12px 8px; overflow: hidden; }
-.studio .st-side.collapsed > :not(.st-side-tg) { display: none; }
-.st-side-tg { align-self: flex-end; border: 0; background: transparent; color: #7a8494;
-  width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; }
+.studio .st-side.collapsed > :not(.st-side-hd) { display: none; }
+.studio .st-side.collapsed .st-side-hd { justify-content: center; }
+.studio .st-side.collapsed .st-side-hd-t { display: none; }
+.st-side-tg { border: 0; background: transparent; color: #7a8494; width: 26px; height: 26px;
+  flex: 0 0 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; }
 .st-side-tg:hover { background: #eef2f9; color: var(--wf-ink); }
+
+/* ---------- 工作台流程脊 ----------
+ * 五个阶段竖排：编号着色、脊线渐变、每行带产物。
+ * 与首屏输入区并排，作用是让「接下来会发生什么」一直可见。 */
+.wf-rail { list-style: none; margin: 0; padding: 0; position: relative; display: grid; gap: 1px; }
+.wf-rail::before { content: ''; position: absolute; left: 14px; top: 20px; bottom: 20px;
+  width: 2px; border-radius: 2px; opacity: .3;
+  background: linear-gradient(180deg, var(--wf-hema), var(--wf-prus), var(--wf-meth),
+  var(--wf-eosin), var(--wf-curc)); }
+.wf-rail-i { position: relative; }
+.wf-rail-a { display: grid; grid-template-columns: 29px 1fr 14px; align-items: center; gap: 10px;
+  padding: 7px 8px 7px 0; border-radius: 9px; color: inherit; text-decoration: none; }
+.wf-rail-a:hover { background: #f6f8fc; text-decoration: none; }
+.wf-rail-a:hover .wf-rail-t b { text-decoration: underline; text-underline-offset: 2px; }
+.wf-rail-n { width: 29px; height: 29px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-size: 11.5px; font-weight: 700; color: var(--c); background: var(--w);
+  box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px color-mix(in srgb, var(--c) 20%, transparent);
+  font-variant-numeric: tabular-nums; }
+.wf-rail-t { display: grid; gap: 1px; min-width: 0; }
+.wf-rail-t b { font-size: 12.8px; font-weight: 650; color: var(--c); }
+.wf-rail-t small { font-size: 11px; color: #7a8494; line-height: 1.45; }
+.wf-rail-x { font-size: 15px; color: #c2c9d4; text-align: right; }
+.wf-rail-a:hover .wf-rail-x { color: var(--c); }
+@media (prefers-reduced-motion: reduce) { .wf-rail-a { transition: none; } }
 
 @media (max-width: 900px) {
   .wf-hero { grid-template-columns: repeat(5, minmax(84px, 1fr)); overflow-x: auto; }
@@ -158,3 +170,15 @@ body.on-studio .shell .topbar { padding-bottom: 8px; margin-bottom: 8px; }
   .wf-move { width: 100%; justify-content: flex-end; }
   .sidebar .nav-title .nav-step { display: none; }
 }
+
+/* ---------- 侧栏收紧 ----------
+ * 去掉右侧备注后，行高与分组间距一并压紧：目标是五步 + 扩展全部一屏放下，
+ * 不再需要滚动才能看到「产出与归档」。 */
+.sidebar .nav-scroll { padding: 2px 10px 14px; }
+.sidebar .nav-item { padding: 7px 10px; font-size: 13.2px; line-height: 1.4; border-radius: 8px; }
+.sidebar .nav-item .ico { width: 16px; height: 16px; }
+.sidebar .nav-sec + .nav-sec { margin-top: 18px; }
+.sidebar .nav-sec .nav-item { margin-bottom: 2px; }
+.sidebar .nav-sec:first-child .nav-title { padding-top: 6px; }
+.sidebar .nav-title { font-size: 11px; padding: 0 10px 6px; }
+.sidebar .nav-item.primary { margin-bottom: 2px; }

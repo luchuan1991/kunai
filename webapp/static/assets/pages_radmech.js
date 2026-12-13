@@ -6,7 +6,7 @@
 
 Pages.radMech = function (view) {
   setTitle('影像组学 ↔ 生物机制',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 影像-机制关联', 'radiomics');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 影像-机制关联', 'radiomics');
 
   const S = { rad: '', expr: '', res: null, busy: false };
 
@@ -24,7 +24,7 @@ Pages.radMech = function (view) {
     + '        最后给出「哪个影像特征最像哪条通路」—— 这就是能写进讨论的那一句，但它仍是相关。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="rm-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="rm-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
 
@@ -183,7 +183,7 @@ Pages.radMech = function (view) {
     + '</div></details></div>';
 
   /* 绑定 */
-  $('#rm-back').onclick = () => { location.hash = '#/tools'; };
+  $('#rm-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   ['rm-rad', 'rm-exp'].forEach((id) => {
     $('#' + id).oninput = readPair;
   });

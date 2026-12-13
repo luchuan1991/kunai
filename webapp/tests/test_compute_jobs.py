@@ -12,7 +12,6 @@
 """
 from __future__ import annotations
 
-import shutil
 import sys
 from pathlib import Path
 
@@ -129,7 +128,6 @@ def test_oversize_file_is_rejected_with_reason(tmp_path, monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 # 四、真跑一次（本机 CPU，唯一能自证的路径）
 # ---------------------------------------------------------------------------
-@pytest.mark.skipif(not shutil.which("bash"), reason="没有 bash（Git Bash / WSL），跳过真执行")
 def test_tabular_job_runs_end_to_end(tmp_path) -> None:
     """本机有 sklearn 无 torch：所以只有这一条是真验证过的执行链。"""
     import time

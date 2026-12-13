@@ -10,9 +10,10 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
 const CASES = {
   ml: {
     stages: ['队列与数据划分', '特征筛选（只在训练集）', '建模与调参', '验证与评价',
-      '可解释与稳健性', '报告与归档'],
+      '可解释与稳健性', '报告与归档', '联邦与多中心外推'],
+    // 最后一条命令在目录里的显示名是中文（g5_fed 的 name），不是 id
     cmds: ['split', 'features', 'uni_roc', 'train', 'grid', 'evaluate', 'compare',
-      'explain', 'fusion'],
+      'explain', 'fusion', '联邦学习（单机多进程）'],
     checks: 6,
     scopes: false,
   },

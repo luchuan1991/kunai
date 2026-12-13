@@ -8,7 +8,7 @@
  */
 
 Pages.netPerturb = function (view) {
-  setTitle('症状网络虚拟扰动', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 症状网络虚拟扰动', 'tools');
+  setTitle('症状网络虚拟扰动', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 症状网络虚拟扰动', 'tools');
 
   const S = {
     man: null,
@@ -37,7 +37,7 @@ Pages.netPerturb = function (view) {
     + '        统一按「阈值扰动 → 重新求平衡 → 比较总负荷」推演。用于在真实干预之前先做假设筛选。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="np-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="np-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
 
@@ -386,7 +386,7 @@ Pages.netPerturb = function (view) {
     + '  </div></details></div>';
 
   /* ---------------- 绑定 ---------------- */
-  $('#np-back').onclick = () => { location.hash = '#/tools'; };
+  $('#np-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#np-demo').onclick = () => {
     if (!S.man) return;
     setNet({ nodes: S.man.example.nodes, weights: S.man.example.weights });

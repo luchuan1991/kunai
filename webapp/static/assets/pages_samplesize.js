@@ -6,7 +6,7 @@
 
 Pages.sampleSize = function (view) {
   setTitle('样本量与把握度',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 样本量与把握度', 'stats');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 样本量与把握度', 'stats');
 
   const S = { design: 'means2', mode: 'n', res: null, busy: false };
 
@@ -24,7 +24,7 @@ Pages.sampleSize = function (view) {
     + '        公式一律按零假设下的方差写，避免把 n 低估 20%–40%。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="smp-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="smp-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
     + '<div class="tabs" id="smp-tabs" style="margin-top:12px">'
@@ -178,7 +178,7 @@ Pages.sampleSize = function (view) {
     }
   };
 
-  $('#smp-back').onclick = () => { location.hash = '#/tools'; };
+  $('#smp-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#smp-tabs').onclick = (e) => {
     const b = e.target.closest('button[data-d]');
     if (!b) return;

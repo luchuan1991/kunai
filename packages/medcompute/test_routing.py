@@ -80,7 +80,7 @@ class FakeRegistry(ProviderRegistry):
         super().__init__()
         self._instances = providers
 
-    def build(self, config: dict) -> list[ComputeProvider]:
+    def build(self, config: dict, errors: list[str] | None = None) -> list[ComputeProvider]:
         return [p for name, p in self._instances.items() if name in config]
 
 
@@ -182,6 +182,31 @@ def test_cloud_falls_back_on_channel_error():
     res = runner.run("python train.py", profile=TaskProfile.gpu_task(24, 1.0))
     assert res.ok and res.attempts == ["compshare", "autodl"], res.attempts
     print(f"✓ 通道不可用自动换家：{res.attempts}")
+
+
+def test_reserved_route_cannot_switch_provider_or_gpu():
+    from medcompute.provider import check_hourly_rate
+
+    provider = FakeProvider()
+    provider.name = "autodl"
+    runner = TaskRunner(config=cfg_with(["autodl"]), hardware=hw(),
+                        registry=FakeRegistry({"autodl": provider}))
+    for approved in ("", "H800"):
+        try:
+            runner.run("python train.py", profile=TaskProfile.gpu_task(24),
+                       approved_gpu=approved, price_limit=1.28)
+        except ComputeError as exc:
+            assert exc.kind == ErrorKind.QUOTA
+        else:
+            raise AssertionError("未审批卡型应在创建实例前被拦截")
+    assert not provider.calls
+    for price in (0, 1.29, float("nan")):
+        try:
+            check_hourly_rate(price, 1.28)
+        except ComputeError as exc:
+            assert exc.kind == ErrorKind.QUOTA
+        else:
+            raise AssertionError("未知或超额报价必须停止执行")
 
 
 def test_phi_files_scrubbed_before_upload():

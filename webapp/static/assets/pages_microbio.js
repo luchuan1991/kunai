@@ -1,6 +1,6 @@
 /* 微生物生信：图库（按分析目的选）→ 工作台（载表、设参、出图/出表）
  *
- * 与前端的其它页面共用 core.js 的 api/toast 与「科研作图」的卡片样式，
+ * 与前端的其它页面共用 core.js 的 api/toast 与「数据作图」的卡片样式，
  * 但计算全部在浏览器里完成（mb_engine.js），不经过后端任务队列：
  * OTU 表通常只有几十个样本 × 几百个特征，PCoA 与 999 次置换在 100 ms 量级，
  * 传文件、排队、装 R 反而更慢。
@@ -184,7 +184,7 @@ function mbThumb(kind, seed) {
 
 /* ============================ 图库页 ============================ */
 Pages.microbiome = function (view) {
-  setTitle('微生物生信', '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / 微生物生信', 'omics');
+  setTitle('微生物生信', '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / 微生物生信', 'omics');
   view.onclick = null;
   const items = MB_ITEMS;
   const cats = MB_CATS;
@@ -274,7 +274,7 @@ Pages.microbiomeItem = function (view, id) {
     view.innerHTML = '<div class="empty">没有这个分析：' + esc(id) + '</div>';
     return;
   }
-  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / <a href="#/microbiome">微生物生信</a> / ' + esc(it.name), 'omics');
+  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / <a href="#/microbiome">微生物生信</a> / ' + esc(it.name), 'omics');
   /* 有 tool 的条目交给独立工具页（左图右四页签），与 sc / tr / om 三个模块同一套写法 */
   if (window.OpenToolPage && OpenToolPage(view, it, function () { Pages.microbiomeItem(view, id); })) return;
   if (it.tool && Pages['tool_' + it.tool]) {

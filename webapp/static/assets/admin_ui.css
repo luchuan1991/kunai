@@ -2,7 +2,7 @@
  * 沿用 workflow.css 的墨蓝 --wf-ink 作主色，和侧栏、账户面板一致。 */
 
 /* ---------- 概况 ---------- */
-#adm-kpi.adm-kpi-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+#adm-kpi.adm-kpi-row { grid-template-columns: repeat(auto-fit, minmax(152px, 1fr)); gap: 12px; }
 .adm2-kpi { display: grid; gap: 4px; padding: 14px 16px; background: #fff;
   border: 1px solid var(--line, #e6e9f0); border-radius: 12px; }
 .adm2-kpi span { font-size: 12px; color: var(--muted, #6b7484); }

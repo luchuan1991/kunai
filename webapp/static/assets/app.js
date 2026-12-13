@@ -88,7 +88,7 @@ async function route() {
 async function routeInner() {
   if (!App.catalog && App.ready) await App.ready;   // 首次加载可能还在等目录
   const { seg, query } = parseHash();
-  /* Figure 工作台那套矢量素材按需加载：首屏不再背一兆的示意图库 */
+  /* 插图排版那套矢量素材按需加载：首屏不再背一兆的示意图库 */
   if (window.EnsureRoute) await EnsureRoute(seg[0] || '');
   const view = $('#view');
   if (App.runner) { App.runner.destroy(); App.runner = null; }
@@ -128,7 +128,7 @@ async function routeInner() {
     Pages.home(view);
     return;
   }
-  // 「出版图表」线已并入科研作图：这条判断必须在通用 line 分支之前，
+  // 「出版图表」线已并入数据作图：这条判断必须在通用 line 分支之前，
   // 否则永远轮不到它（第一次就写成在后面，实测旧链接仍落在旧页面）。
   if (head === 'line' && seg[1] === 'viz') { location.replace('#/figures/commands'); return; }
   if (head === 'line' && seg[1]) {
@@ -144,11 +144,11 @@ async function routeInner() {
   }
   if (head === 'run' && seg[1]) { markNav(null); Pages.run(view, seg[1], query); return; }
   if (head === 'papers') { markNav('papers'); Pages.papers(view); return; }
-  if (head === 'datasets') { markNav('datasets'); Pages.datasets(view); return; }
+  if (head === 'datasets') { markNav('datasets'); Pages.datasets(view, query.get('sec')); return; }
   if (head === 'figures') { markNav('figures'); Pages.figures(view, seg[1] || null); return; }
   // 血液透析知识库：图谱 / 证据问答 / 选题与初稿 / 入库
   if (head === 'hd') { markNav('hd'); Pages.hd(view); return; }
-  // Figure 工作台：多画布 + 矢量示意图编辑器。#/figlab 列表，#/figlab/e/<id> 编辑
+  // 插图排版：多画布 + 矢量示意图编辑器。#/figlab 列表，#/figlab/e/<id> 编辑
   if (head === 'figlab') { markNav('figlab'); Pages.figlab(view, seg[1] || null, seg[2] || null); return; }
   // 症状网络虚拟扰动：六类扰动（敲除/敲降/剂量/边/组合/序贯）的本地推演。#/net
   if (head === 'net') { markNav(null); Pages.netPerturb(view); return; }
@@ -253,9 +253,9 @@ async function routeInner() {
     setTimeout(() => { if (window.sOpenAccount) window.sOpenAccount(); }, 60);
     return;
   }
-  // 文献助手 / 综述助手 / 机制图 已并入「科研工具」的外链卡片，旧链接重定向过去
+  // 文献助手 / 综述助手 / 机制图 已并入技能市场「在线平台」的外链卡片，旧链接重定向过去
   if (head === 'literature' || head === 'review') {
-    location.replace('#/tools'); return;
+    location.replace('#/market?sec=online'); return;
   }
   if (head === 'ppi') { markNav(null); Pages.ppi(view); return; }
   if (head === 'enrich') { markNav(null); Pages.enrich(view); return; }
@@ -275,15 +275,22 @@ async function routeInner() {
   if (head === 'virtual-ko') { markNav(null); Pages.vko(view); return; }
   if (head === 'formula-db') { markNav(null); Pages.formuladb(view); return; }
   if (head === 'cases') { markNav(null); Pages.caseslib(view); return; }
-  if (head === 'tools') { markNav(null); Pages.tools(view); return; }
-  if (head === 'projects') { markNav(null); Pages.projects(view); return; }
+  // 科研工具页已并入技能市场：旧书签 #/tools 落到「分析工具」分区
+  if (head === 'tools') { location.replace('#/market?sec=analysis'); return; }
+  if (head === 'projects') { markNav(null); Pages.projects(view, query); return; }
   if (head === 'project' && seg[1]) {
     markNav(null); Pages.project(view, seg[1], query); return;
   }
   // 已合并：旧的 #/assistant 落到工作台（不再单独渲染 Pages.chat）
   if (head === 'assistant') { location.replace('#/studio'); return; }
-  // 原「研究助手」（规则推荐 → 一键运行）保留为独立入口，从 AI 助手的「工具选择」进
-  if (head === 'planner') { markNav(null); Pages.assistant(view, query); return; }
+  // 原「方法推荐」（规则推荐 → 一键运行）已并入研究方案页的「按数据推荐方法」页签。
+  // 旧书签 #/planner?kind=imaging 带着参数跳过去，不 404。
+  if (head === 'planner') {
+    const q = new URLSearchParams(query);
+    q.set('mode', 'method');
+    location.replace('#/projects?' + q.toString());
+    return;
+  }
   // 代码浏览与缺口复现不再是导航入口：前者直接看文件夹，后者属于开发自检。
   // 保留路由以免旧链接 404，但页面上不露出。
   if (head === 'gaps') { markNav(null); Pages.gaps(view); return; }
@@ -298,6 +305,8 @@ async function routeInner() {
   // 中医药已拆成科研工具（见 /api/tcm/tools）。这一页只保留能力地图与登记表，
   // 侧栏不再有入口，旧书签仍可用。
   if (head === 'compute') { markNav(null); Pages.compute(view); return; }
+  // GPU 节点：用户/管理员登记自己的 AutoDL 实例 SSH（凭据加密存储）
+  if (head === 'gpu') { markNav('gpu'); Pages.gpu(view); return; }
   if (head === 'tcm') { markNav(null); Pages.tcm(view); return; }
   // 证候测量：从「中医药工作台第五个页签」提为独立工具页，工具卡直接跳这里
   if (head === 'syndrome') {
@@ -484,7 +493,7 @@ async function boot() {
         + '。首次启动需要导出一遍命令签名，稍等几秒后刷新。</div>';
     }
     try { App.gaps = await api('/api/gaps/catalog'); } catch (e) { App.gaps = { gaps: [] }; }
-    // 图库目录顺带预热一次：医生点「科研作图」时不该再等一次导出
+    // 图库目录顺带预热一次：医生点「数据作图」时不该再等一次导出
     try {
       FigState.catalog = await api('/api/charts/catalog');
       const c = $('#nav-fig-count');

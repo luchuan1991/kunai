@@ -6,7 +6,7 @@
 
 Pages.cfdNum = function (view) {
   setTitle('CFD 数值校核',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / CFD 数值校核', 'fluids');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / CFD 数值校核', 'fluids');
 
   const S = { mode: 'gci', res: null, busy: false, grids: [] };
 
@@ -23,7 +23,7 @@ Pages.cfdNum = function (view) {
     + '        网格无关性（GCI + Richardson 外推）、边界层首层高度（y+）、以及流场降阶（POD 能量谱 / DMD 频率与增长率）。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="cf-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="cf-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
     + '<div class="tabs" id="cf-tabs" style="margin-top:12px">'
@@ -408,7 +408,7 @@ Pages.cfdNum = function (view) {
     }
   };
 
-  $('#cf-back').onclick = () => { location.hash = '#/tools'; };
+  $('#cf-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#cf-tabs').onclick = (e) => {
     const b = e.target.closest('button[data-m]');
     if (!b) return;

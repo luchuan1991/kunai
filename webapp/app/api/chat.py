@@ -34,7 +34,7 @@ from ..auth_dep import admin_guard, current_user
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import llm_config, llm_providers, llm_recommend
+from .. import llm_config, llm_costing, llm_providers, llm_recommend
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
@@ -442,7 +442,8 @@ def _sse(payload: dict) -> str:
     return "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
 
 
-def _iter_completion(payload: dict, base: str | None = None, key: str | None = None) -> Iterator[bytes]:
+def _iter_completion(payload: dict, base: str | None = None, key: str | None = None,
+                     reservation: dict | None = None) -> Iterator[bytes]:
     """向 OpenAI 兼容端点请求流式补全，逐块转成前端 SSE。
 
     任何错误都以 ``{"error": ...}`` 事件结束，而不是抛 500 ——
@@ -451,9 +452,10 @@ def _iter_completion(payload: dict, base: str | None = None, key: str | None = N
     """
     url = f"{(base or _base_url()).rstrip('/')}/chat/completions"
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key or _api_key()}"}
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key if key is not None else _api_key()}"}
     t0 = time.time()
     chars = 0
+    input_tokens = output_tokens = None
     try:
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         with urllib.request.urlopen(req, timeout=180) as resp:  # noqa: S310
@@ -468,6 +470,10 @@ def _iter_completion(payload: dict, base: str | None = None, key: str | None = N
                     obj = json.loads(data)
                 except json.JSONDecodeError:
                     continue
+                usage = obj.get("usage") or {}
+                if usage:
+                    input_tokens = usage.get("prompt_tokens", usage.get("input_tokens"))
+                    output_tokens = usage.get("completion_tokens", usage.get("output_tokens"))
                 choices = obj.get("choices") or []
                 if not choices:
                     continue
@@ -478,11 +484,15 @@ def _iter_completion(payload: dict, base: str | None = None, key: str | None = N
                     yield _sse({"delta": piece}).encode("utf-8")
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "ignore")[:300]
+        llm_costing.cancel_call(reservation)
+        reservation = None
         yield _sse({"error": f"HTTP {exc.code}：{detail}"}).encode("utf-8")
         return
     except Exception as exc:
         yield _sse({"error": f"{type(exc).__name__}: {exc}"}).encode("utf-8")
         return
+    finally:
+        llm_costing.settle_call(reservation, input_tokens, output_tokens)
     yield _sse({"done": True, "chars": chars,
                 "elapsed": round(time.time() - t0, 1)}).encode("utf-8")
 
@@ -492,7 +502,8 @@ def _anthropic_url(base: str) -> str:
     return b + "/messages" if b.endswith("/v1") else b + "/v1/messages"
 
 
-def _iter_anthropic(payload: dict, base: str, key: str) -> Iterator[bytes]:
+def _iter_anthropic(payload: dict, base: str, key: str,
+                    reservation: dict | None = None) -> Iterator[bytes]:
     """Anthropic Messages 协议 → 本项目 SSE。
 
     三处与 OpenAI 不同，都在这里吸收掉，上层不用管：
@@ -509,6 +520,7 @@ def _iter_anthropic(payload: dict, base: str, key: str) -> Iterator[bytes]:
     }
     t0 = time.time()
     chars = 0
+    input_tokens = output_tokens = None
     try:
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         with urllib.request.urlopen(req, timeout=180) as resp:  # noqa: S310
@@ -524,7 +536,11 @@ def _iter_anthropic(payload: dict, base: str, key: str) -> Iterator[bytes]:
                 except json.JSONDecodeError:
                     continue
                 et = obj.get("type")
-                if et == "content_block_delta":
+                if et == "message_start":
+                    input_tokens = ((obj.get("message") or {}).get("usage") or {}).get("input_tokens")
+                elif et == "message_delta":
+                    output_tokens = (obj.get("usage") or {}).get("output_tokens")
+                elif et == "content_block_delta":
                     piece = (obj.get("delta") or {}).get("text") or ""
                     if piece:
                         chars += len(piece)
@@ -542,11 +558,15 @@ def _iter_anthropic(payload: dict, base: str, key: str) -> Iterator[bytes]:
             hint = "（x-api-key 无效）"
         elif exc.code == 529:
             hint = "（服务端过载，稍后重试）"
+        llm_costing.cancel_call(reservation)
+        reservation = None
         yield _sse({"error": f"HTTP {exc.code}{hint}：{detail}"}).encode("utf-8")
         return
     except Exception as exc:
         yield _sse({"error": f"{type(exc).__name__}: {exc}"}).encode("utf-8")
         return
+    finally:
+        llm_costing.settle_call(reservation, input_tokens, output_tokens)
     yield _sse({"done": True, "chars": chars,
                 "elapsed": round(time.time() - t0, 1)}).encode("utf-8")
 
@@ -558,7 +578,13 @@ def stream(body: ChatBody, user: dict = Depends(current_user)):
     uid0 = int(user.get("id") or 0)
     own = user_llm.active_config(uid0) if not body.api_key else None
     base = (body.base_url or (own and own["base_url"]) or _base_url()).rstrip("/")
-    key = body.api_key or (own and own["key"]) or _api_key()
+    if body.base_url and not body.api_key and base != ((own and own["base_url"]) or _base_url()).rstrip("/"):
+        if not llm_costing.is_loopback(base):
+            raise HTTPException(400, "自定义远程地址需要提供自己的模型 Key")
+        key = "EMPTY"
+        own = None
+    else:
+        key = body.api_key or (own and own["key"]) or _api_key()
     proto = (body.protocol or (own and own["protocol"]) or "openai").strip().lower()
 
     model = body.model or (own and own["model"]) or (user_model.get(uid0) if uid0 else "") or _model()
@@ -598,6 +624,14 @@ def stream(body: ChatBody, user: dict = Depends(current_user)):
         msgs[-1] = {"role": "user", "content": parts}
 
     temp = max(0.0, min(1.0, body.temperature))
+    try:
+        reservation = llm_costing.reserve_call(
+            uid0, model, base, own_key=bool(body.api_key or own),
+            input_bytes=len(json.dumps(msgs, ensure_ascii=False).encode("utf-8")),
+            max_output_tokens=4096, has_images=bool(images),
+        )
+    except llm_costing.LLMUsageLimit as exc:
+        raise HTTPException(status_code=402, detail=str(exc)) from exc
 
     if proto == "anthropic":
         # system 提到顶层；图片转 base64 块；max_tokens 在迭代器里补默认值
@@ -623,14 +657,14 @@ def stream(body: ChatBody, user: dict = Depends(current_user)):
                 a_msgs.append({"role": m["role"], "content": c})
         payload = {"model": model, "system": system, "messages": a_msgs,
                    "max_tokens": 4096, "temperature": temp, "stream": True}
-        return StreamingResponse(_iter_anthropic(payload, base, key), media_type="text/event-stream",
+        return StreamingResponse(_iter_anthropic(payload, base, key, reservation), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
-    payload = {
-        "model": model, "messages": msgs, "stream": True,
-        "temperature": temp,
-    }
-    return StreamingResponse(_iter_completion(payload, base, key), media_type="text/event-stream",
+    payload = {"model": model, "messages": msgs, "stream": True,
+               "temperature": temp}
+    if reservation:
+        payload.update({"max_tokens": 4096, "stream_options": {"include_usage": True}})
+    return StreamingResponse(_iter_completion(payload, base, key, reservation), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 

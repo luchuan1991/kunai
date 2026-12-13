@@ -2,7 +2,7 @@
 
 /* ────────────────────────── GO / KEGG 富集 ────────────────────────── */
 Pages.enrich = function (view) {
-  setTitle('GO / KEGG 富集分析', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 富集分析', 'tools');
+  setTitle('GO / KEGG 富集分析', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 富集分析', 'tools');
   const S = { kind: 'kegg', ready: false, res: null, busy: false };
 
   view.innerHTML = ''
@@ -10,7 +10,7 @@ Pages.enrich = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">GO / KEGG 富集分析</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地计算</span></div>'
-    + '    <button class="btn sm ghost" id="en-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="en-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    输入基因符号（每行一个或用逗号分隔），做<b>超几何检验 + Benjamini-Hochberg 校正</b>。'
@@ -63,7 +63,7 @@ Pages.enrich = function (view) {
     };
   });
   $('#en-genes').addEventListener('input', sync);
-  $('#en-back').onclick = () => { location.hash = '#/tools'; };
+  $('#en-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   const paintStatus = (m) => {
     const st = m.status || {};

@@ -5,7 +5,7 @@
  * 不显示就等于让人以为网络是完整的。
  */
 Pages.ppi = function (view) {
-  setTitle('蛋白互作网络', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / PPI', 'tools');
+  setTitle('蛋白互作网络', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / PPI', 'tools');
 
   const S = { mode: 'ppi', level: 'medium', top: 100, rows: [], res: null, busy: false };
 
@@ -14,7 +14,7 @@ Pages.ppi = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">蛋白互作网络（PPI）</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">STRING v12 本地分析</span></div>'
-    + '    <button class="btn sm ghost" id="pp-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="pp-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    上传基因表（含 <b>gene</b> 列），按 STRING 的 combined score 筛互作边，'
@@ -124,7 +124,7 @@ Pages.ppi = function (view) {
     if (show) ta.focus();
     ta.addEventListener('input', () => loadText(ta.value, ''));
   };
-  $('#pp-back').onclick = () => { location.hash = '#/tools'; };
+  $('#pp-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   const paintResult = (r) => {
     const figs = r.figures || {};

@@ -163,14 +163,14 @@ def svg_doc(name: str, category: str, kind: str, filename: str) -> str:
     art = art_variant(seed, kind)
     label = esc(name)
     cat = esc(category)
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="100" height="120" role="img" aria-label="{label}">
+    # 不画底框、不写文字标签：素材库格子自己有框和名字，插进画布后底框会盖住别的对象，
+    # 烤死的文字也改不了字号和语言。透明底 + 100×100，和内置线稿图标同一套尺寸。
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="{label}">
   <title>{label} · {cat}</title>
   <desc>Figure 工作台矢量素材：{label}，分类 {cat}。可编辑线稿，用于科研示意图。</desc>
-  <rect x="1" y="1" width="98" height="96" rx="10" fill="{PAPER}" stroke="#D7E1EE" stroke-width="1.2"/>
-  <g transform="translate(0,6)" fill="none" stroke="{INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="{INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     {art}
   </g>
-  <text x="50" y="112" text-anchor="middle" font-family="Microsoft YaHei,SimHei,Arial,sans-serif" font-size="10" fill="{INK}">{label}</text>
 </svg>
 '''
 

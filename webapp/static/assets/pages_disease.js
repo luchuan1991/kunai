@@ -8,7 +8,7 @@
  * Open Targets 的 overall association score 而不是「预测概率」。
  */
 Pages.disease = function (view) {
-  setTitle('疾病-靶点预测', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 疾病-靶点', 'tools');
+  setTitle('疾病-靶点预测', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 疾病-靶点', 'tools');
 
   const S = {
     tab: 'dt', limit: 1000, picked: [], taPicked: [],
@@ -27,7 +27,7 @@ Pages.disease = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">疾病-靶点预测</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">Open Targets v4 本地分析</span></div>'
-    + '    <button class="btn sm ghost" id="dz-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="dz-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    疾病名先做标准化：中文经内置词典转英文，再按同义词扩展命中 Open Targets 的标准实体'
@@ -42,7 +42,7 @@ Pages.disease = function (view) {
     + '<div id="dz-panel"></div>'
     + '<div id="dz-result"></div>';
 
-  $('#dz-back').onclick = () => { location.hash = '#/tools'; };
+  $('#dz-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   view.querySelectorAll('.dz-tab').forEach((b) => {
     b.onclick = () => {
       S.tab = b.dataset.t;

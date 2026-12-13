@@ -75,11 +75,13 @@ class ComputeJob:
         data_centers: list[str] | None = None,
         start_timeout: int = 120,
         fallbacks: tuple[str, ...] | list[str] | None = None,
+        price_limit: float | None = None,
     ):
         self.client = client
         self.gpu_spec = gpu_spec
         self.start_timeout = start_timeout
-        self.fallbacks = tuple(fallbacks) if fallbacks else self.FALLBACK_SPECS
+        self.price_limit = price_limit
+        self.fallbacks = () if price_limit is not None else tuple(fallbacks or self.FALLBACK_SPECS)
         self.gpu_used = gpu_spec      # 实际用上的卡型（可能因无货而变）
         self.image = image
         self.disk_gb = disk_gb
@@ -125,7 +127,9 @@ class ComputeJob:
             info = self.client.snapshot(self._inst)
             self._jupyter = self._norm_domain(info["jupyter_domain"])
             self._token = info["jupyter_token"]
-            price = info.get("price_yuan_per_hour", 0.0)
+            from .provider import check_hourly_rate
+            price = float(info.get("price_yuan_per_hour") or 0)
+            check_hourly_rate(price, self.price_limit)
             self._wait_jupyter()
 
             self._upload(script=script, files=files or {})

@@ -20,8 +20,10 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -154,12 +156,64 @@ def classify(url: str) -> tuple[str, str, str]:
 # ---------------------------------------------------------------------------
 # 抓取
 # ---------------------------------------------------------------------------
+def check_url(url: str) -> tuple[bool, str]:
+    """SSRF 防线：只允许公网的 http/https，且解析出的每个 IP 都必须是公网地址。
+
+    为什么必须做：用户粘进来的链接是外部输入，``http://127.0.0.1:8011/api/...``
+    或 ``http://169.254.169.254/latest/meta-data/`` 会让服务端自己替攻击者发请求，
+    拿到内网接口与云主机元数据（也就是凭据）。这里按**解析后的 IP**判断，
+    而不是按主机名——``localhost``、自定义域名、十六进制 IP 都能绕过字符串匹配。
+    """
+    try:
+        u = urllib.parse.urlparse(url)
+    except ValueError:
+        return False, "链接格式不正确"
+    if u.scheme not in ("http", "https"):
+        return False, "只抓取 http/https 链接"
+    host = (u.hostname or "").strip().lower()
+    if not host:
+        return False, "链接缺少主机名"
+    try:
+        infos = socket.getaddrinfo(host, u.port or (443 if u.scheme == "https" else 80),
+                                   proto=socket.IPPROTO_TCP)
+    except socket.gaierror:
+        return False, "域名解析失败"
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            return False, "地址无法识别"
+        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+                or ip.is_multicast or ip.is_unspecified):
+            return False, "该地址指向内网或保留网段，已拒绝抓取"
+    return True, ""
+
+
+class _GuardedRedirect(urllib.request.HTTPRedirectHandler):
+    """重定向也要过一遍 check_url：公网 URL 302 到 169.254.169.254 是经典绕过。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        ok, why = check_url(newurl)
+        if not ok:
+            raise urllib.error.URLError(f"重定向被拒绝：{why}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+#: opener 上挂 HTTPSHandler 传 SSL 上下文：``OpenerDirector.open()`` 没有 context 参数，
+#: 写成 ``_OPENER.open(req, context=...)`` 会抛 TypeError，表现为"抓取总是失败"。
+_OPENER = urllib.request.build_opener(
+    urllib.request.HTTPSHandler(context=_ssl_ctx()), _GuardedRedirect)
+
+
 def fetch(url: str, max_bytes: int = MAX_BYTES) -> tuple[bytes | None, str]:
     """取内容。返回 (bytes, error)。错误一律转成人话，不抛给上层。"""
+    ok, why = check_url(url)
+    if not ok:
+        return None, why
     req = urllib.request.Request(url, headers={"User-Agent": _UA,
                                                "Accept": "text/html,application/pdf,*/*"})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx()) as r:
+        with _OPENER.open(req, timeout=TIMEOUT) as r:
             return r.read(max_bytes), ""
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):

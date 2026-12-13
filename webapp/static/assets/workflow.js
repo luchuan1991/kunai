@@ -186,15 +186,12 @@ function wfPaintNav() {
     + esc(st.cn) + '</div>'
     + st.items.map((it) => {
       const id = it.adminOnly ? ' id="nav-admin" hidden' : '';
-      const cntId = it.cntKey === 'figures' ? ' id="nav-fig-count"'
-        : it.cntId ? ' id="' + it.cntId + '"' : '';
-      const cnt = it.cnt || it.cntId || it.cntKey
-        ? '<span class="cnt"' + cntId + '>' + esc(it.cnt || '') + '</span>' : '';
+      /* 右侧备注（每日 / 目录 / 106 法 / 358 张 / 社区 / AI）已去掉：侧栏只留「图标 + 名称」。
+       * 计数回填的调用方（app.js 的 loadBoot、notify_bell.js）都判了空，节点不在就静默跳过。 */
       return '<a class="nav-item' + (it.primary ? ' primary' : '') + '"' + id
         + ' href="' + it.href + '"' + (it.line ? ' data-line="' + it.line + '"' : '')
         + ' data-tone="' + st.tone + '">'
-        + '<span class="ico">' + wfIcon(it.ico, 18) + '</span>' + esc(it.name)
-        + (it.primary ? '<span class="tag">AI</span>' : cnt) + '</a>';
+        + '<span class="ico">' + wfIcon(it.ico, 18) + '</span>' + esc(it.name) + '</a>';
     }).join('')
     + '</div>').join('');
 }
@@ -261,16 +258,28 @@ function wfHeroDiagram() {
     + '</div>';
 }
 
+/* 工作台上的流程脊：五个阶段竖排，每行带编号、阶段名与产物。
+ * 首屏原先用横向五连图，窄屏会被裁、产物说明也只放得下一行；
+ * 竖排既能放全产物，又能和工作台输入区并排成「左边写、右边看流程」的版式。 */
+function wfStageRail() {
+  return '<ol class="wf-rail" aria-label="kunai 会依次完成的五个阶段">'
+    + WF_FLOW().map((st) => ''
+      + '<li class="wf-rail-i" data-tone="' + st.tone + '">'
+      + '<a class="wf-rail-a" href="' + st.items[0].href + '">'
+      + '<span class="wf-rail-n">' + st.n + '</span>'
+      + '<span class="wf-rail-t"><b>' + esc(st.cn) + '</b>'
+      + '<small>' + esc(st.out || '') + '</small></span>'
+      + '<span class="wf-rail-x" aria-hidden="true">›</span>'
+      + '</a></li>').join('')
+    + '</ol>';
+}
+
 /* 挂在 KWF 而不是 WF：tool_wgcna.js 的 WGCNA 引擎已占用全局 WF。 */
 window.KWF = { STAGES: WF_STAGES, icon: wfIcon, locate: wfLocate, paintNav: wfPaintNav,
-  flowBar: wfFlowBar, mountBar: wfMountBar, crumb: wfCrumb, hero: wfHeroDiagram };
+  flowBar: wfFlowBar, mountBar: wfMountBar, crumb: wfCrumb, hero: wfHeroDiagram,
+  stageRail: wfStageRail };
 
 /* 脚本在 body 末尾同步加载，DOM 已就绪：立刻画侧栏，
  * 这样 boot() 里 loadNavUser（#nav-admin）与 paintMarketCount（#nav-mk-cnt）都能找到节点。 */
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wfPaintNav);
-else wfPaintNav();
-
-/* 脚本在 body 末尾、app.js 之前加载：此时 #nav-scroll 已在 DOM 里。
- * 必须在 app.js 的 boot() 之前画好，loadNavUser 要找 #nav-admin，markNav 要找 .nav-item。 */
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wfPaintNav);
 else wfPaintNav();

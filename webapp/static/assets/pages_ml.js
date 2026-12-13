@@ -6,7 +6,7 @@
  * 特征个数决定模型是否可行。全平铺成一张表单，医生会先填模型再发现数据不匹配。
  * 这里把四步拆开，每步只问当前必须先定的事，并在第 2 步直接给 EPV 提示。
  *
- * 与科研作图页的关系：共用上传接口与任务轮询，但状态独立 —— 作图是"一张图出图"，
+ * 与数据作图页的关系：共用上传接口与任务轮询，但状态独立 —— 作图是"一张图出图"，
  * 建模是"一个队列多产物"，混在一个状态对象里会互相覆盖。
  */
 'use strict';
@@ -43,7 +43,7 @@ function mlModelList() {
 
 
 Pages.ml = function (view, step) {
-  setTitle('机器学习', '<a href="#/">概览</a> / <a href="#/figures">科研作图</a> / 机器学习', 'wizard');
+  setTitle('机器学习', '<a href="#/">概览</a> / <a href="#/figures">数据作图</a> / 机器学习', 'wizard');
   view.onclick = null;
   if (step) MLState.step = Math.min(4, Math.max(1, parseInt(step, 10) || 1));
   // 直接访问 #/ml/3 且还没有数据时退回第一步：否则会显示"结局：；特征 0 个"，

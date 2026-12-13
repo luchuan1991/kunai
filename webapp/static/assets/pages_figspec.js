@@ -6,7 +6,7 @@
 
 Pages.figSpec = function (view) {
   setTitle('投稿图表体检',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 图表体检', 'figures');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 图表体检', 'figures');
 
   const S = { journal: 'nature', column: 'single', colors: [], pal: null, aud: null, busy: false };
 
@@ -23,7 +23,7 @@ Pages.figSpec = function (view) {
     + '        以及<b>这两条线色盲读者分不分得开</b>。图片文件的 dpi/像素批量体检在「投稿交付」线里，不重复。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="fs-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="fs-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
 
@@ -154,7 +154,7 @@ Pages.figSpec = function (view) {
     } catch (e) { toast(e.message, true); }
   };
 
-  $('#fs-back').onclick = () => { location.hash = '#/tools'; };
+  $('#fs-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#fs-run').onclick = async () => {
     if (S.busy) return;
     S.busy = true;

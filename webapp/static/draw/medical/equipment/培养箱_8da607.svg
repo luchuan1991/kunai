@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="100" height="120" role="img" aria-label="培养箱">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="培养箱">
   <title>培养箱 · 医院装备</title>
   <desc>Figure 工作台矢量素材：培养箱，分类 医院装备。可编辑线稿，用于科研示意图。</desc>
-  <rect x="1" y="1" width="98" height="96" rx="10" fill="#F8FAFD" stroke="#D7E1EE" stroke-width="1.2"/>
-  <g transform="translate(0,6)" fill="none" stroke="#233249" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="#233249" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <rect x="18" y="26" width="64" height="54" rx="6"/><path d="M28 40 H72 M28 54 H60 M28 68 H52"/><circle cx="74" cy="74" r="4"/>
   </g>
-  <text x="50" y="112" text-anchor="middle" font-family="Microsoft YaHei,SimHei,Arial,sans-serif" font-size="10" fill="#233249">培养箱</text>
 </svg>

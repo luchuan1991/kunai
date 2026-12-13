@@ -8,7 +8,7 @@
  * （否则「续名医类案」这类书名会被算成病名，实测污染 2,800 多条）。
  */
 Pages.caseslib = function (view) {
-  setTitle('本地病案库', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 本地病案库', 'tools');
+  setTitle('本地病案库', '<a href="#/">概览</a> / <a href="#/datasets?sec=local">数据集</a> / 本地病案库', 'tools');
 
   const S = {
     q: '', disease: '', syndrome: '', herb: '', min: 0,
@@ -20,7 +20,7 @@ Pages.caseslib = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">本地病案库</b>'
     + '      <span class="badge" id="cl-badge" style="background:#ECFDF5;color:#047857">读取中…</span></div>'
-    + '    <button class="btn sm ghost" id="cl-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="cl-back">← 返回数据集</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:9px;line-height:1.8">'
     + '    来源 <b>data/tcm/病案2026-2总.xlsx</b>（Sheet1），导入后落在 webapp/var/db/local.db 的 cases 表。'
@@ -45,7 +45,7 @@ Pages.caseslib = function (view) {
     + '<div id="cl-detail"></div>'
     + '<div id="cl-list"></div>';
 
-  $('#cl-back').onclick = () => { location.hash = '#/tools'; };
+  $('#cl-back').onclick = () => { location.hash = '#/datasets?sec=local'; };
 
   const qs = () => {
     const p = new URLSearchParams({

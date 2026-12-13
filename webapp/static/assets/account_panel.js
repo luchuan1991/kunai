@@ -34,7 +34,7 @@
 
   const TABS = [['quota', '额度与会员'], ['invite', '邀请'], ['profile', '资料与安全']];
   let currentTab = 'quota';
-  const KIND = { member: '会员额度', compute: '积分', gpu: 'GPU 小时', model: '大模型调用' };
+  const KIND = { member: '会员额度', compute: '积分', gpu: 'GPU 额度（¥2/小时折算）', model: '大模型调用' };
 
   async function fetchAll() {
     const [sum, mb, acc] = await Promise.all([
@@ -68,7 +68,7 @@
     const t = [
       ['会员额度', num(b && b.member), b && b.member_period_end ? '本期至 ' + day(b.member_period_end) : '当期有效'],
       ['积分', num(b && b.points), '永久有效'],
-      ['GPU 时长', (ent.gpu_hours || 0) + ' 小时', ent.gpu_until ? '至 ' + day(ent.gpu_until) : '未分配'],
+      ['GPU 额度', ent.gpu_hours || 0, ent.gpu_until ? '按 ¥2/小时折算 · 至 ' + day(ent.gpu_until) : '按 ¥2/小时折算 · 未分配'],
       ['会员到期', until || '—', b && b.member_upcoming ? '后续期次 ' + num(b.member_upcoming) : '续费加微信 ' + esc((b && b.admin_wechat) || 'tcmenglish')],
     ];
     const empty = b && b.total <= 0;

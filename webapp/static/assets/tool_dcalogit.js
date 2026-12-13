@@ -1,4 +1,4 @@
-/* DCA 曲线（logistic 建模版，科研作图卡片）
+/* DCA 曲线（logistic 建模版，数据作图卡片）
  *
  * 首列结局 0/1 + 若干特征 → 自动拟合 1~k 个 logistic 模型 → 各模型的净获益曲线 + All / None。
  */

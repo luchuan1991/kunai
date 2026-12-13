@@ -1,4 +1,4 @@
-/* 科研作图卡片：二次回归分析矩阵
+/* 数据作图卡片：二次回归分析矩阵
  *
  * 数据：第 1 列样本标签，第 2/3 列两个因变量，第 4 列起为各自变量。
  * 每个自变量一格：实心圆/空心圆=两个因变量，三角=两者比值；二次拟合并给 R²、p。
@@ -46,7 +46,7 @@
   }
 
   Pages.tool_quadfit = function (view, chart) {
-    setTitle('二次回归分析矩阵', '<a href="#/">概览</a> / <a href="#/figures">科研作图</a> / 二次回归分析矩阵', 'figures');
+    setTitle('二次回归分析矩阵', '<a href="#/">概览</a> / <a href="#/figures">数据作图</a> / 二次回归分析矩阵', 'figures');
     view.innerHTML = ''
       + '<div class="card tight qf-head"><div class="row spread" style="gap:16px">'
       + '  <div><b style="font-size:14px">二次回归分析矩阵</b>'

@@ -40,6 +40,16 @@ function paintOverview() {
     { k: '净收入', v: fmtMoney(rev.net_amount), s: '已退 ' + fmtMoney(rev.refund_amount) },
     { k: '智能体消耗', v: fmtBig(o.compute_spent), s: '任务 ' + (o.tasks || 0) + ' 个' },
   ];
+  const usage = AdmState.modelUsage;
+  if (usage) {
+    const budget = usage.month_budget_yuan;
+    cards.push({
+      k: '本月模型成本（含估算）',
+      v: fmtMoney(usage.month_spent_yuan),
+      s: budget ? '已预留 ' + fmtMoney(usage.month_reserved_yuan) + ' · 预算 ' + fmtMoney(budget) : '月预算未配置',
+      warn: !budget || usage.month_spent_yuan + usage.month_reserved_yuan >= budget,
+    });
+  }
   const host = $('#adm-kpi');
   if (!host) return;
   host.innerHTML = cards.map((c) => '<div class="adm2-kpi' + (c.warn ? ' warn' : '') + '">'
@@ -88,7 +98,7 @@ function paintDrawer(d) {
   const use = d.usage || {};
   const ent = d.entitlements || {};
   const row = (AdmState.rows || []).find((r) => r.id === u.id) || {};
-  const KIND = { member: '会员额度', compute: '积分', gpu: 'GPU 小时', model: '大模型调用' };
+  const KIND = { member: '会员额度', compute: '积分', gpu: 'GPU额度（¥2/小时）', model: '大模型调用' };
 
   const grants = (d.grants || []).filter((x) => !x.expired).slice(0, 14).map((x) => '<div class="adm-li">'
     + '<div><b>' + (KIND[x.kind] || x.kind) + ' ' + fmtBig(x.amount) + '</b>'
@@ -119,6 +129,7 @@ function paintDrawer(d) {
   }).join('') || '<div class="adm-empty">还没有收款记录</div>';
 
   const off = u.status === 'disabled';
+  const cards = d.cards || [];
   g.innerHTML = '<div class="adm-drawer-mask" id="adm-mask"></div>'
     + '<aside class="adm-drawer-card adm2-drawer" role="dialog" aria-modal="true" aria-label="用户详情">'
     + '<header class="adm2-dh">' + admAvatar(row.avatar || u.avatar, u.nickname, 48)
@@ -131,13 +142,14 @@ function paintDrawer(d) {
     + '<div class="adm2-stats" id="adm-mb-stats">'
     + '<div><span>会员额度</span><b>' + fmtBig(row.member || 0) + '</b></div>'
     + '<div><span>积分</span><b>' + fmtBig(row.points != null ? row.points : u.compute) + '</b></div>'
-    + '<div><span>GPU 时长</span><b>' + (ent.gpu_hours || 0) + ' h</b></div>'
+    + '<div><span>GPU 额度</span><b>' + (ent.gpu_hours || 0) + '</b></div>'
     + '<div><span>累计消耗</span><b>' + fmtBig(use.compute_spent || 0) + '</b></div></div>'
 
     + '<section class="adm2-sec"><h4><em>1</em>开卡 / 续费</h4>'
-    + '<div class="adm2-cards">' + [['month', '月卡', 99, 30], ['quarter', '季卡', 269, 90], ['year', '年卡', 899, 365]]
-      .map(([k, n, p, dd], i) => '<label class="adm2-card"><input type="radio" name="adm-card" value="' + k + '"'
-        + (i === 0 ? ' checked' : '') + '><b>' + n + '</b><span>¥' + p + ' · ' + dd + ' 天</span></label>').join('')
+    + '<div class="adm2-cards">' + cards
+      .map((card, i) => '<label class="adm2-card"><input type="radio" name="adm-card" value="' + esc(card.code) + '"'
+        + (i === 0 ? ' checked' : '') + '><b>' + esc(card.name) + '</b><span>' + fmtMoney(card.price)
+        + ' · ' + Number(card.days) + ' 天</span></label>').join('')
     + '</div><div class="adm-form"><input id="adm-card-paid" type="number" min="0" step="0.01" placeholder="实收金额（不填按标价）">'
     + '<input id="adm-card-note" placeholder="备注，如 微信收款"><button class="btn primary" id="adm-card-go">开通</button></div>'
     + '<p class="adm-hint">已有卡时从当前到期日往后接，不覆盖剩余天数。</p></section>'
@@ -151,8 +163,8 @@ function paintDrawer(d) {
     + '<button class="btn" id="adm-adj-go">调整</button></div></details></section>'
 
     + '<section class="adm2-sec"><h4><em>3</em>发卡种邀请链接</h4><div class="adm-form">'
-    + '<select id="adm-inv-card"><option value="month">月卡</option><option value="quarter">季卡</option>'
-    + '<option value="year">年卡</option></select><button class="btn" id="adm-inv-go">生成并复制</button>'
+    + '<select id="adm-inv-card">' + cards.map((card) => '<option value="' + esc(card.code) + '">'
+      + esc(card.name) + '</option>').join('') + '</select><button class="btn" id="adm-inv-go">生成并复制</button>'
     + '<input id="adm-inv-link" readonly placeholder="链接会显示在这里"></div>'
     + '<p class="adm-hint">对方打开链接能看到三种卡的价格和你的微信，付款后回来这里开卡。</p></section>'
 

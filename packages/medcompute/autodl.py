@@ -20,7 +20,7 @@ from typing import Any
 
 import requests
 
-from .provider import REGISTRY, ComputeError, ComputeProvider, ErrorKind
+from .provider import REGISTRY, ComputeError, ComputeProvider, ErrorKind, check_hourly_rate
 
 DEFAULT_BASE = "https://api.autodl.com"
 
@@ -345,6 +345,7 @@ class AutoDLProvider(ComputeProvider):
             image=spec.image or self.image,
             gpu_count=spec.count,
             disk_gb=spec.disk_gb if spec.disk_gb > 100 else 0,
+            price_limit=spec.price_limit,
             name=spec.name,
             start_command=f"sleep {int(spec.max_hours * 3600)}",
         )
@@ -374,12 +375,14 @@ class AutoDLProvider(ComputeProvider):
                 image=spec.image or self.image,
                 gpu_count=max(int(spec.count or 1), 1),
                 disk_gb=spec.disk_gb if spec.disk_gb > 100 else 0,
+            price_limit=spec.price_limit,
                 name=spec.name,
                 # 保活：SSH 通道不需要守候脚本，只要实例别在中途关机
                 start_command=f"sleep {int(timeout) + 900}")
             self.client.wait_running(inst, timeout=180)
             info = self.client.snapshot(inst)
             price = float(info.get("price_yuan_per_hour") or 0.0)
+            check_hourly_rate(price, spec.price_limit)
 
             runner = ssh_runner.from_instance(info)
             ok, msg = runner.ready()
@@ -482,6 +485,7 @@ class AutoDLProvider(ComputeProvider):
             gpu_spec=spec.gpu,
             image=spec.image or self.image,
             disk_gb=spec.disk_gb if spec.disk_gb > 100 else 0,
+            price_limit=spec.price_limit,
         )
         try:
             res = job.run(script, files or {}, timeout=timeout)

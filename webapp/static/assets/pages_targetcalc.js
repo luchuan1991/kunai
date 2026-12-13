@@ -5,7 +5,7 @@
  * 阈值语义相同（≥4 高优先、3.5–4 推荐），但含义不同，不能当模型分引用。
  */
 Pages.targetcalc = function (view) {
-  setTitle('靶点计算', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 靶点计算', 'tools');
+  setTitle('靶点计算', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 靶点计算', 'tools');
 
   const S = { res: null, busy: false, man: null };
 
@@ -14,7 +14,7 @@ Pages.targetcalc = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">靶点计算</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">ChEMBL 配体证据 · 本地聚合</span></div>'
-    + '    <button class="btn sm ghost" id="tc-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="tc-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    输入活性成分 SMILES（≤50），用 ChEMBL 做相似性检索，取相似化合物的 pChEMBL 活性，'
@@ -53,7 +53,7 @@ Pages.targetcalc = function (view) {
       : (n ? '每个分子 2 次 ChEMBL 查询，结果缓存 30 天' : '');
   };
   $('#tc-smi').addEventListener('input', sync);
-  $('#tc-back').onclick = () => { location.hash = '#/tools'; };
+  $('#tc-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   $('#tc-val').onclick = async () => {
     const smis = parseSmi();

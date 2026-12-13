@@ -96,6 +96,37 @@ def sync_from_disk(admin: dict = Depends(admin_guard)):
     return {"ok": True, **r}
 
 
+class MergeReq(BaseModel):
+    canonical: str
+    members: list[str] = Field(default_factory=list)
+
+
+@router.get("/admin/groups")
+def skill_groups(admin: dict = Depends(admin_guard)):
+    """合并现状 + B 档提案。提案只读，不写库。"""
+    return {"ok": True, "groups": mk.groups_view(), "proposals": mk.propose_groups()}
+
+
+@router.post("/admin/groups/auto")
+def skill_groups_auto(admin: dict = Depends(admin_guard)):
+    """A 档：规范化名称相同 / 简介几乎一致 / 同来源目录——只认这三条。"""
+    return {"ok": True, **mk.auto_merge_duplicates()}
+
+
+@router.post("/admin/groups/merge")
+def skill_groups_merge(req: MergeReq, admin: dict = Depends(admin_guard)):
+    try:
+        out = mk.merge_group(req.canonical, req.members, tier="manual")
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    return {"ok": True, **out}
+
+
+@router.post("/admin/groups/unmerge")
+def skill_groups_unmerge(name: str, admin: dict = Depends(admin_guard)):
+    return {"ok": True, **mk.unmerge(name)}
+
+
 @router.get("/stats")
 def market_stats(user: dict = Depends(current_user)):
     return {"ok": True, **mk.stats()}
@@ -124,6 +155,10 @@ def detail(name: str, user: dict = Depends(current_user)):
         raise HTTPException(404, "技能不存在")
     rec["installed"] = name in mk.installed_by(uid)
     rec["mine"] = int(rec["submitted_by"] or 0) == uid
+    # 合并组：代表项带上全部成员，成员带上自己属于哪一组。
+    # 用户点开详情要能知道"还有别的实现"，而不是以为市场里只剩一个。
+    rec["variants"] = mk.variants_of(name)
+    rec["canonical"] = mk.canonical_of(name)
     # 用 md_path 而不是拼 SKILLS_DIR：OpenScience 那批技能在
     # packages/medllm/skills/<分类>/<name>/ 下，拼老路径永远读不到正文。
     md = mk.md_path(name)

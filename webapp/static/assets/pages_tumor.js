@@ -137,7 +137,7 @@ function tbThumb(kind) {
 
 /* ============================ 图库页 ============================ */
 Pages.tumor = function (view) {
-  setTitle('肿瘤生信', '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / 肿瘤生信', 'pathology');
+  setTitle('肿瘤生信', '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / 肿瘤生信', 'pathology');
   view.onclick = null;
   const items = TB_ITEMS;
 
@@ -214,7 +214,7 @@ Pages.tumorItem = function (view, id) {
     view.innerHTML = '<div class="empty">没有这个分析：' + esc(id) + '</div>';
     return;
   }
-  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / <a href="#/tumor">肿瘤生信</a> / ' + esc(it.name), 'pathology');
+  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / <a href="#/tumor">肿瘤生信</a> / ' + esc(it.name), 'pathology');
   // 有 tool 的条目直接渲染工具页（左图右面板），不走 MAF 工作台
   if (window.OpenToolPage && OpenToolPage(view, it, function () { Pages.tumorItem(view, id); })) return;
   if (it.tool && Pages['tool_' + it.tool]) {

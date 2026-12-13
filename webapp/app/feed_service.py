@@ -170,7 +170,7 @@ DOMAIN_LEXICON = [
 
 
 def detect_tags(text: str, user_keywords: list[str] | None = None,
-                use_llm: bool = True) -> dict[str, Any]:
+                use_llm: bool = True, user_id: int = 0) -> dict[str, Any]:
     """从对话里识别研究标签。
 
     返回 {tags, source, confidence}。
@@ -197,7 +197,7 @@ def detect_tags(text: str, user_keywords: list[str] | None = None,
         return {"tags": (merged or hit_lex)[:3], "source": "lexicon",
                 "confidence": "medium" if len(hit_lex) > 1 else "low"}
 
-    if not use_llm or not agent_llm.status().get("ready"):
+    if not use_llm or not agent_llm.status(user_id).get("ready"):
         return {"tags": [], "source": "none", "confidence": "none"}
 
     # 模型只在**候选集**里挑，不允许自由生成：自由生成 = 噪声推送
@@ -206,7 +206,7 @@ def detect_tags(text: str, user_keywords: list[str] | None = None,
               "没有相关就输出 []。不要输出候选以外的词。\n"
               f"候选：{json.dumps(cands, ensure_ascii=False)}\n\n对话：{body[:1200]}")
     try:
-        out, _, _ = agent_llm.chat(prompt, max_tokens=200)
+        out, _, _ = agent_llm.chat(prompt, max_tokens=200, user_id=user_id)
         s, e = out.find("["), out.rfind("]")
         picked = json.loads(out[s:e + 1]) if s >= 0 and e > s else []
         picked = [p for p in picked if p in cands][:3]

@@ -8,7 +8,7 @@
 
 Pages.uncertainty = function (view) {
   setTitle('LLM 不确定性与证据融合',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 不确定性与证据融合', 'llm');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 不确定性与证据融合', 'llm');
 
   const S = { mode: 'fuse', busy: false };
 
@@ -26,7 +26,7 @@ Pages.uncertainty = function (view) {
     + '        检验概率是否校准，并用共形预测给出有覆盖率保证的预测集。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="un-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="un-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
     + '<div class="tabs" id="un-tabs" style="margin-top:12px">'
@@ -269,7 +269,7 @@ Pages.uncertainty = function (view) {
     }
   };
 
-  $('#un-back').onclick = () => { location.hash = '#/tools'; };
+  $('#un-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#un-tabs').onclick = (e) => {
     const b = e.target.closest('button[data-m]');
     if (!b) return;

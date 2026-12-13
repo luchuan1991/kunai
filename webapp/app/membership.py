@@ -96,11 +96,14 @@ def _ledger_note(conn, user_id: int, kind: str, delta: int, note: str, ref: str)
 
 def card_until(user_id: int) -> float:
     """当前会员卡的到期时间（所有开卡期次里最晚的一个），没有卡返回 0。"""
-    now = time.time()
-    with accounts._conn() as conn:  # noqa: SLF001
-        row = conn.execute(
-            "SELECT MAX(expires_at) m FROM grants WHERE user_id=? AND kind='member'"
-            " AND ref LIKE 'card:%' AND expires_at>?", (user_id, now)).fetchone()
+    with accounts._conn() as conn:
+        return _card_until(conn, user_id, time.time())
+
+
+def _card_until(conn, user_id: int, now: float) -> float:
+    row = conn.execute(
+        "SELECT MAX(expires_at) m FROM grants WHERE user_id=? AND kind='member'"
+        " AND ref LIKE 'card:%' AND expires_at>?", (user_id, now)).fetchone()
     return float(row["m"] or 0)
 
 
@@ -169,18 +172,18 @@ def charge(user_id: int, amount: int, note: str, ref: str = "", own_key: bool = 
     amount = max(0, int(amount))
     if user_id <= 0 or amount == 0 or own_key:
         return {"member": 0, "points": 0, "short": 0, "skipped": own_key}
-    took_m = int(round(rewards.consume(user_id, "member", amount, note)))
-    if took_m:
-        with accounts._conn() as conn:  # noqa: SLF001
+    with accounts._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        user = conn.execute("SELECT compute FROM users WHERE id=?", (user_id,)).fetchone()
+        if not user:
+            raise ValueError("用户不存在")
+        debits = rewards.debit_grants(conn, user_id, "member", amount)
+        took_m = int(round(sum(value for _, value in debits)))
+        if took_m:
             _ledger_note(conn, user_id, "spend_member", -took_m, f"会员额度 · {note}", ref)
-            conn.commit()
-    rest = amount - took_m
-    took_p = 0
-    if rest > 0:
-        pts = int(accounts.get_user(user_id)["compute"])
-        took_p = min(pts, rest)
+        took_p = min(user["compute"], amount - took_m)
         if took_p:
-            accounts.add_compute(user_id, -took_p, "spend", f"积分 · {note}", ref)
+            accounts.change_points(conn, user_id, -took_p, "spend", f"积分 · {note}", ref)
     return {"member": took_m, "points": took_p, "short": amount - took_m - took_p}
 
 
@@ -215,26 +218,23 @@ def open_card(user_id: int, card: str, admin_id: int, paid: float | None = None,
     price = float(c["price"] if paid is None else paid)
     if price < 0:
         raise ValueError("实收金额不能为负")
-    now = time.time()
-    start = max(now, card_until(user_id))
-    with accounts._conn() as conn:  # noqa: SLF001
-        order_no = _order(conn, user_id, f"card_{card}", card, c["periods"], price, "offline")
-        conn.commit()
-    ref = f"card:{card}:{order_no}"
-    tag = f"{c['name']}（订单 {order_no}）"
     total_days = c["days"]
-    for i, (d0, d1) in enumerate(period_bounds(card)):
-        at = start + d0 * DAY
-        for kind, amt in c["per_period"].items():
+    with accounts._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        now = time.time()
+        start = max(now, _card_until(conn, user_id, now))
+        order_no = _order(conn, user_id, f"card_{card}", card, c["periods"], price, "offline")
+        ref = f"card:{card}:{order_no}"
+        tag = f"{c['name']}（订单 {order_no}）"
+        for i, (d0, d1) in enumerate(period_bounds(card), 1):
+            for kind, amt in c["per_period"].items():
+                if amt:
+                    rewards.insert_grant(conn, user_id, kind, amt, start + d0 * DAY,
+                                         start + d1 * DAY, f"{tag} 第 {i}/{c['periods']} 期", admin_id, ref)
+        for kind, amt in c["bonus"].items():
             if amt:
-                rewards.add_grant(user_id, kind, amt, days=d1 - d0, starts_at=at,
-                                  note=f"{tag} 第 {i + 1}/{c['periods']} 期", granted_by=admin_id,
-                                  ref=ref)
-    for kind, amt in c["bonus"].items():
-        if amt:
-            rewards.add_grant(user_id, kind, amt, days=total_days, starts_at=start,
-                              note=f"{tag} 赠送", granted_by=admin_id, ref=ref)
-    with accounts._conn() as conn:  # noqa: SLF001
+                rewards.insert_grant(conn, user_id, kind, amt, start, start + total_days * DAY,
+                                     f"{tag} 赠送", admin_id, ref)
         _ledger_note(conn, user_id, "card", 0,
                      f"开通{c['name']} ¥{price:g}" + (f"（{note}）" if note else "")
                      + f" · admin#{admin_id}", ref)
@@ -255,11 +255,9 @@ def recharge(user_id: int, points: int, admin_id: int, paid: float = 0, note: st
         raise ValueError("用户不存在")
     with accounts._conn() as conn:  # noqa: SLF001
         order_no = _order(conn, user_id, "points", "points", 0, float(paid or 0), "offline")
-        conn.commit()
-    bal = accounts.add_compute(user_id, points, "recharge",
-                               f"管理员充值 {points} 积分" + (f" ¥{paid:g}" if paid else "")
-                               + (f"（{note}）" if note else "") + f" · admin#{admin_id}",
-                               f"order:{order_no}")
+        description = (f"管理员充值 {points} 积分" + (f" ¥{paid:g}" if paid else "")
+                       + (f"（{note}）" if note else "") + f" · admin#{admin_id}")
+        bal = accounts.change_points(conn, user_id, points, "recharge", description, f"order:{order_no}")
     _notify(user_id, "积分已到账", f"管理员为你充值了 {points} 积分，当前积分 {bal}。")
     return {"order_no": order_no, "points": points, "balance": balance(user_id)}
 

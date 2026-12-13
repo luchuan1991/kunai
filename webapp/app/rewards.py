@@ -233,17 +233,20 @@ def add_grant(user_id: int, kind: str, amount: float, days: int = 30,
     now = starts_at or time.time()
     expires = 0.0 if (kind == "compute" and days <= 0) else now + max(1, days) * 86400
     with accounts._conn() as conn:  # noqa: SLF001
-        cur = conn.execute(
-            "INSERT INTO grants(user_id,kind,amount,used,starts_at,expires_at,note,"
-            "granted_by,ref,created_at) VALUES(?,?,?,0,?,?,?,?,?,?)",
-            (user_id, kind, float(amount), now, expires, note, int(granted_by), ref, time.time()))
-        conn.commit()
-        gid = int(cur.lastrowid)
-    if kind == "compute":
-        # 算力是余额，同时记一笔流水，便于"余额从哪来"可追溯
-        accounts.add_compute(user_id, int(amount), "grant", note or "管理员发放",
-                             ref or f"grant:{gid}")
+        gid = insert_grant(conn, user_id, kind, amount, now, expires, note, granted_by, ref)
+        if kind == "compute":
+            accounts.change_points(conn, user_id, int(amount), "grant",
+                                   note or "管理员发放", ref or f"grant:{gid}")
     return {"id": gid, "kind": kind, "amount": amount, "expires_at": expires, "note": note}
+
+
+def insert_grant(conn: sqlite3.Connection, user_id: int, kind: str, amount: float,
+                 now: float, expires: float, note: str, granted_by: int, ref: str) -> int:
+    cur = conn.execute(
+        "INSERT INTO grants(user_id,kind,amount,used,starts_at,expires_at,note,"
+        "granted_by,ref,created_at) VALUES(?,?,?,0,?,?,?,?,?,?)",
+        (user_id, kind, float(amount), now, expires, note, int(granted_by), ref, time.time()))
+    return int(cur.lastrowid)
 
 
 def list_grants(user_id: int, include_expired: bool = False) -> list[dict]:
@@ -281,31 +284,41 @@ def entitlements(user_id: int) -> dict:
     }
 
 
-def consume(user_id: int, kind: str, amount: float, note: str = "") -> float:
-    """按"最晚过期优先"扣减额度（先到期的先花，别让它白白过期）。
+def debit_grants(conn: sqlite3.Connection, user_id: int, kind: str,
+                 amount: float) -> list[tuple[int, float]]:
+    """在调用方的写事务中按到期顺序扣减，保留原批次供结算时退回。"""
+    now = time.time()
+    rows = conn.execute(
+        "SELECT id, amount-used AS available FROM grants WHERE user_id=? AND kind=?"
+        " AND used<amount AND starts_at<=? AND (expires_at=0 OR expires_at>?)"
+        " ORDER BY expires_at=0, expires_at, id", (user_id, kind, now, now))
+    debits = []
+    for row in rows:
+        if amount <= 0:
+            break
+        take = min(row["available"], amount)
+        conn.execute("UPDATE grants SET used=used+? WHERE id=?", (take, row["id"]))
+        debits.append((row["id"], take))
+        amount -= take
+    return debits
 
-    返回实际扣到的数量；不够时扣完为止（不报错——任务已经开始，中断更糟），
-    调用方可用返回值判断是否超额。
-    """
-    want = float(amount)
-    got = 0.0
-    with accounts._conn() as conn:  # noqa: SLF001
-        rows = conn.execute(
-            "SELECT id, amount, used, expires_at FROM grants WHERE user_id=? AND kind=?"
-            " AND starts_at<=? AND (expires_at=0 OR expires_at>?) ORDER BY"
-            " CASE WHEN expires_at=0 THEN 1 ELSE 0 END, expires_at, id",
-            (user_id, kind, time.time(), time.time())).fetchall()
-        for r in rows:
-            if got >= want:
-                break
-            left = float(r["amount"]) - float(r["used"])
-            if left <= 0:
-                continue
-            take = min(left, want - got)
-            conn.execute("UPDATE grants SET used=used+? WHERE id=?", (take, r["id"]))
-            got += take
-        conn.commit()
-    return round(got, 3)
+
+def release_grants(conn: sqlite3.Connection, debits: list, amount: float) -> None:
+    for grant_id, taken in reversed(debits):
+        if amount <= 0:
+            break
+        give = min(amount, taken)
+        conn.execute("UPDATE grants SET used=MAX(0,used-?) WHERE id=?"
+                     " AND (expires_at=0 OR expires_at>?)", (give, grant_id, time.time()))
+        amount -= give
+
+
+def consume(user_id: int, kind: str, amount: float, note: str = "") -> float:
+    """先用即将到期的额度，返回实际扣到的数量。"""
+    with accounts._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        debits = debit_grants(conn, user_id, kind, amount)
+        return round(sum(value for _, value in debits), 3)
 
 
 def refund(user_id: int, kind: str, amount: float, note: str = "") -> float:

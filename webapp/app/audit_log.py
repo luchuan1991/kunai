@@ -41,6 +41,8 @@ EVENTS = {
     "model_select": "模型比选",
     "verify": "来源核对",
     "purge": "数据销毁",
+    # 管理员在后台点开明文凭据：不记值，只记「谁看了谁的那一条」
+    "credential_view": "凭据查看",
 }
 
 #: 每条事件允许出现在 detail 里的字段（白名单，防止有人顺手把整行数据塞进来）
@@ -49,6 +51,7 @@ _DETAIL_KEYS = {
     "task", "run_id", "plan_id", "mode", "filled", "verdict", "source_id",
     "include_warn", "filename", "n_features", "n_events",
     "reason", "batch", "n_entries",
+    "provider", "target_uid", "node_id", "kind", "target",
 }
 
 

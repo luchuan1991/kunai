@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kunai 图标预览</title>
+<style>
+  :root { --ink: #1c2a3a; --muted: #6b7484; --line: #e3e7ee; --bg: #f6f7f9; --card: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink); background: var(--bg); }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px;
+    align-items: center; padding: 12px 20px; background: #fff; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0 12px 0 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { font: inherit; border: 0; background: #fff; padding: 5px 12px; cursor: pointer; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: #fff; }
+  input[type=search] { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; width: 220px; }
+  label.tg { display: inline-flex; gap: 5px; align-items: center; color: var(--muted); cursor: pointer; }
+  .grow { flex: 1; }
+  main { padding: 18px 20px 40px; }
+  section { margin-bottom: 22px; }
+  section h2 { display: flex; align-items: center; gap: 10px; font-size: 13px; margin: 0 0 10px; }
+  section h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--c); }
+  section h2 small { color: var(--muted); font-weight: 400; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+  .cell { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 6px 10px;
+    display: grid; justify-items: center; gap: 6px; color: var(--c); }
+  .cell .ic { display: flex; align-items: flex-end; gap: 10px; }
+  .cell svg { width: 48px; height: 48px; display: block; }
+  .sizes .cell svg.s24 { width: 24px; height: 24px; }
+  .sizes .cell svg.s32 { width: 32px; height: 32px; }
+  .cell svg.s24, .cell svg.s32 { display: none; }
+  .sizes .cell svg.s24, .sizes .cell svg.s32 { display: block; }
+  .cell b { font: 11px ui-monospace, Consolas, monospace; color: var(--ink); }
+  .cell span { font-size: 11px; color: var(--muted); }
+  body.mono .cell { color: var(--ink); }
+  body.dark { --ink: #e8edf3; --muted: #9aa5b4; --line: #2c3746; --bg: #121a24; --card: #1a2431; }
+  body.dark header { background: #1a2431; }
+  body.dark .seg button { background: #1a2431; }
+  body.dark .seg button.on { background: #e8edf3; color: #121a24; }
+  body.dark input[type=search] { background: #121a24; color: var(--ink); }
+  .empty { color: var(--muted); padding: 30px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>kunai 图标预览</h1>
+  <div class="seg" id="skin">
+    <button data-s="line" class="on">线稿</button><button data-s="tint">淡彩示意</button><button data-s="bold">高对比</button>
+  </div>
+  <input type="search" id="q" placeholder="过滤：id / 中文 / 关键词">
+  <span class="grow"></span>
+  <label class="tg"><input type="checkbox" id="sz"> 尺寸检验 24/32/48</label>
+  <label class="tg"><input type="checkbox" id="mono"> 单色</label>
+  <label class="tg"><input type="checkbox" id="dk"> 深色底</label>
+</header>
+<main id="main"></main>
+<script>
+const DATA = /*DATA*/null;
+const st = { skin: 'line', q: '' };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function paint() {
+  const q = st.q.toLowerCase();
+  let html = '';
+  DATA.categories.forEach((c) => {
+    const items = c.icons.filter((i) => !q || [i.id, i.name, i.en].concat(i.kw || []).join(' ').toLowerCase().includes(q));
+    if (!items.length) return;
+    html += '<section style="--c:' + c.color + '"><h2>' + esc(c.name) + ' <small>' + c.id + ' · ' + items.length + '</small></h2><div class="grid">' +
+      items.map((i) => {
+        const svg = DATA.svg[i.id][st.skin];
+        return '<div class="cell" title="' + esc(i.en) + '"><div class="ic">' +
+          svg.replace('<svg ', '<svg class="s24" ') + svg.replace('<svg ', '<svg class="s32" ') + svg +
+          '</div><b>' + esc(i.id) + '</b><span>' + esc(i.name) + '</span></div>';
+      }).join('') + '</div></section>';
+  });
+  document.getElementById('main').innerHTML = html || '<div class="empty">没有匹配的图标</div>';
+}
+document.getElementById('skin').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  st.skin = b.dataset.s;
+  document.querySelectorAll('#skin button').forEach((x) => x.classList.toggle('on', x === b));
+  paint();
+};
+document.getElementById('q').oninput = (e) => { st.q = e.target.value.trim(); paint(); };
+document.getElementById('sz').onchange = (e) => document.body.classList.toggle('sizes', e.target.checked);
+document.getElementById('mono').onchange = (e) => document.body.classList.toggle('mono', e.target.checked);
+document.getElementById('dk').onchange = (e) => document.body.classList.toggle('dark', e.target.checked);
+paint();
+</script>
+</body>
+</html>

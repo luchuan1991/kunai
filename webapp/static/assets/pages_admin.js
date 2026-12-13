@@ -23,6 +23,7 @@ const AdmState = {
   tab: 'users',     // users | orders | push | audit
   orders: [],
   audit: [],
+  integrations: null,
   busy: false,
 };
 
@@ -154,14 +155,22 @@ function paintUsers() {
  * 提交成功后不刷新整页，只把用户列表拉一遍——管理员刚建完号，最想看的是
  * "这个人有没有出现在列表里、套餐对不对"。整页重绘会丢掉他刚输的筛选词。
  */
-function paintNewUserForm() {
+async function paintNewUserForm() {
   const host = $('#adm-newuser-form');
   if (!host) return;
   if (!host.hidden) { host.hidden = true; host.innerHTML = ''; return; }
 
-  // 只有月卡 / 季卡 / 年卡三种，区别就是会员额度不同；不开卡就是免费用户。
-  const CARDS = [['', '不开卡'], ['month', '月卡 · ¥99 · 30 天'], ['quarter', '季卡 · ¥269 · 90 天'],
-    ['year', '年卡 · ¥899 · 365 天']];
+  let cards;
+  try {
+    const response = await admApi('/api/membership/cards');
+    cards = response.cards || [];
+  } catch (e) {
+    host.hidden = true;
+    toast('读取会员卡目录失败：' + e.message, true);
+    return;
+  }
+  const cardOptions = [['', '不开卡'], ...cards.map((c) => [c.code,
+    `${c.name} · ¥${c.price} · ${c.days} 天`])];
 
   host.innerHTML = `
     <div class="adm-create">
@@ -176,20 +185,20 @@ function paintNewUserForm() {
         <label>初始密码<input id="nu-pwd" type="password" placeholder="至少 6 位，请转告本人"></label>
         <label>会员卡
           <select id="nu-card">
-            ${CARDS.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}
+            ${cardOptions.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}
           </select>
         </label>
         <label>赠送积分
           <input id="nu-compute" type="number" min="0" step="1000" value="0" placeholder="如 30000">
         </label>
-        <label>GPU 小时
+        <label>GPU 额度
           <input id="nu-gpu" type="number" min="0" step="1" value="0">
         </label>
         <label>积分有效期（天）
           <input id="nu-days" type="number" min="0" step="1" value="30">
         </label>
       </div>
-      <p class="adm-hint" id="nu-tip">开卡后会员额度按期发放：月卡 5 万/期、季卡 5 万/期、年卡 5 万/期，过期作废。积分永久有效。</p>
+      <p class="adm-hint" id="nu-tip">开卡后会员额度按期发放：过期作废。积分永久有效。</p>
       <div class="adm-create-act">
         <button class="btn primary" id="nu-submit">创建账号</button>
         <button class="btn ghost" id="nu-cancel">取消</button>
@@ -204,7 +213,7 @@ function paintNewUserForm() {
       const tip = $('#nu-tip');
       if (!tip) return;
       tip.textContent = cardSel.value
-        ? { month: '月卡 30 天', quarter: '季卡 90 天', year: '年卡 365 天' }[cardSel.value]
+        ? cardSel.selectedOptions[0].text
           + '：会员额度按期发放，用完再充值积分。'
         : '不开卡：只有手动赠送的积分可用。';
     };
@@ -224,11 +233,11 @@ function paintNewUserForm() {
     const compute = Number($('#nu-compute').value || 0);
     const gpu = Number($('#nu-gpu').value || 0);
     const days = Number($('#nu-days').value || 0);
-    const cardName = (CARDS.find(([k]) => k === card) || ['', '不开卡'])[1];
+    const cardName = (cardOptions.find(([k]) => k === card) || ['', '不开卡'])[1];
 
     if (!confirm(`确认创建账号？\n\n`
       + `身份：${phone || email}\n会员卡：${cardName}\n`
-      + `赠送：${fmtBig(compute)} 积分 · ${gpu} GPU 小时（${days || '永久'}）\n\n`
+      + `赠送：${fmtBig(compute)} 积分 · ${gpu} GPU 额度（${days || '永久'}）\n\n`
       + `密码请转告本人，创建后不会再显示。`)) return;
 
     btn.disabled = true;
@@ -269,7 +278,10 @@ function paintNewUserForm() {
 /* ---------------- 用户详情抽屉 ---------------- */
 async function openUser(uid) {
   try {
-    const d = await admApi('/api/admin/console/users/' + uid);
+    const [d, cardResult] = await Promise.all([
+      admApi('/api/admin/console/users/' + uid), admApi('/api/membership/cards'),
+    ]);
+    d.cards = cardResult.cards || [];
     AdmState.detail = d;
     paintDrawer(d);
   } catch (e) {
@@ -293,7 +305,7 @@ function paintDrawer(d) {
     ['任务数', (use.tasks || 0) + (use.tasks_failed ? `（失败 ${use.tasks_failed}）` : '')],
     ['步骤数', use.steps || 0],
     ['产出文件', use.artifacts || 0],
-    ['GPU 小时', (ent.gpu_hours || 0) + ' h'],
+    ['GPU 额度', (ent.gpu_hours || 0) + ' h'],
     ['模型调用', fmtBig(ent.model_calls || 0)],
     ['已付金额', fmtMoney(use.paid_amount || (d.orders_summary || {}).paid_amount)],
     ['注册时间', fmtWhen(u.created_at)],
@@ -346,9 +358,7 @@ function paintDrawer(d) {
       <h4>会员与积分 <small id="adm-mb-sum">读取中…</small></h4>
       <div class="adm-form">
         <select id="adm-card">
-          <option value="month">月卡 · ¥99 · 30 天</option>
-          <option value="quarter">季卡 · ¥269 · 90 天</option>
-          <option value="year">年卡 · ¥899 · 365 天</option>
+          ${(d.cards || []).map((card) => `<option value="${esc(card.code)}">${esc(card.name)} · ${fmtMoney(card.price)} · ${Number(card.days)} 天</option>`).join('')}
         </select>
         <input id="adm-card-paid" type="number" min="0" step="0.01" placeholder="实收金额（不填按标价）" />
         <input id="adm-card-note" placeholder="备注，如：微信收款" />
@@ -367,9 +377,7 @@ function paintDrawer(d) {
       </div>
       <div class="adm-form">
         <select id="adm-inv-card">
-          <option value="month">月卡邀请</option>
-          <option value="quarter">季卡邀请</option>
-          <option value="year">年卡邀请</option>
+          ${(d.cards || []).map((card) => `<option value="${esc(card.code)}">${esc(card.name)}邀请</option>`).join('')}
         </select>
         <button class="btn ghost" id="adm-inv-go">生成邀请链接</button>
         <input id="adm-inv-link" readonly placeholder="生成后在这里复制" />
@@ -383,7 +391,7 @@ function paintDrawer(d) {
       <div class="adm-form">
         <select id="adm-kind">
           <option value="compute">算力</option>
-          <option value="gpu">GPU 小时</option>
+          <option value="gpu">GPU 额度</option>
           <option value="model">模型调用次数</option>
         </select>
         <input id="adm-amount" type="number" min="1" step="1" placeholder="数量" />
@@ -507,7 +515,7 @@ function paintDrawer(d) {
     const days = Number($('#adm-days').value || 0);
     const note = $('#adm-note').value.trim();
     if (!(amount > 0)) { toast('数量必须大于 0', true); return; }
-    const unit = { compute: '算力', gpu: 'GPU 小时', model: '模型调用' }[kind];
+    const unit = { compute: '算力', gpu: 'GPU 额度', model: '模型调用' }[kind];
     if (!confirm(`给 ${u.nickname} 发放 ${amount} ${unit}${days ? `（${days} 天有效）` : '（永久）'}？`)) return;
     try {
       await admApi(`/api/admin/console/users/${u.id}/grant`,
@@ -765,10 +773,12 @@ async function loadAudit() {
 /* ---------------- 装载 ---------------- */
 async function reload() {
   try {
-    const [ov, us] = await Promise.all([
+    const [ov, us, usage] = await Promise.all([
       admApi('/api/admin/console/overview'),
       admApi('/api/admin/console/users?limit=500&q=' + encodeURIComponent(AdmState.keyword)),
+      admApi('/api/membership/model-usage').catch(() => null),
     ]);
+    AdmState.modelUsage = usage;
     AdmState.overview = ov.overview;
     AdmState.revenue = ov.revenue;
     AdmState.plans = ov.plans || [];
@@ -792,7 +802,95 @@ function switchTab(tab) {
   if (tab === 'push') paintPush();
   if (tab === 'audit') loadAudit();
   if (tab === 'invoices') loadInvoices();
+  if (tab === 'integrations') loadIntegrations();
   if (tab === 'tickets' && Pages.ticketsAdminInto) Pages.ticketsAdminInto($('#adm-tickets'));
+}
+
+/* ---------------- 模型与算力：每个用户接入了什么 ----------------
+ * 只读。Key/密码只显示末段——管理员要判断的是"谁配了、通向哪、通不通"，
+ * 不是去拿明文。所以这里连复制按钮都不放。
+ */
+async function loadIntegrations() {
+  const host = $('#adm-int');
+  if (!host) return;
+  host.innerHTML = '<div class="adm-empty">读取中…</div>';
+  try {
+    AdmState.integrations = await admApi('/api/admin/console/integrations');
+    paintIntegrations();
+  } catch (e) {
+    host.innerHTML = '<div class="adm-empty err">读取失败：' + esc(e.message) + '</div>';
+  }
+}
+
+function paintIntegrations() {
+  const host = $('#adm-int');
+  if (!host) return;
+  const d = AdmState.integrations || {};
+  const llm = d.llm || [];
+  const gpu = d.gpu || [];
+  const who = (r) => (r.nickname || ('用户 ' + r.user_id))
+    + (r.phone_tail ? ' · 尾号 ' + r.phone_tail : '');
+  const llmRows = llm.length ? llm.map((r) => '<tr>'
+    + '<td>' + esc(who(r)) + '</td>'
+    + '<td>' + esc(r.provider || '—') + '</td>'
+    + '<td>' + esc(r.model || '—') + '</td>'
+    + '<td class="mono">' + esc(r.base_url || '默认地址') + '</td>'
+    + '<td>' + (r.active ? '<span class="chip ok">启用</span>' : '<span class="chip">停用</span>') + '</td>'
+    + '<td class="mono"><span data-key="' + r.user_id + '|' + esc(r.provider) + '">'
+    + (r.key_tail ? '****' + esc(r.key_tail) : '—') + '</span>'
+    + (r.key_tail ? ' <button type="button" class="btn sm ghost" data-reveal-llm="'
+      + r.user_id + '|' + esc(r.provider) + '">显示</button>' : '') + '</td>'
+    + '<td>' + fmtWhen(r.updated_at) + '</td></tr>').join('')
+    : '<tr><td colspan="7" style="color:var(--muted)">还没有用户接入自己的模型 Key。</td></tr>';
+  const gpuRows = gpu.length ? gpu.map((n) => '<tr>'
+    + '<td>' + esc(n.owner_name || '平台共享') + '</td>'
+    + '<td>' + esc(n.name || ('#' + n.id))
+    + (n.is_default ? ' <span class="chip run">默认</span>' : '') + '</td>'
+    + '<td class="mono">' + esc(n.username + '@' + n.host + ':' + n.port) + '</td>'
+    + '<td><span data-gpu="' + n.id + '">' + (n.auth === 'key' ? '私钥' : '密码') + ' '
+    + esc(n.secret_hint || '—') + (n.has_passphrase ? '，口令 ' + esc(n.passphrase_hint) : '')
+    + '</span> <button type="button" class="btn sm ghost" data-reveal-gpu="' + n.id + '">显示</button></td>'
+    + '<td>' + (n.status === 'ok' ? '<span class="chip ok">可用</span>'
+      : n.status === 'fail' ? '<span class="chip err">连接失败</span>'
+        : '<span class="chip wait">未测试</span>') + '</td>'
+    + '<td>' + fmtWhen(n.last_check_at) + '</td></tr>').join('')
+    : '<tr><td colspan="6" style="color:var(--muted)">还没有登记 GPU 节点。</td></tr>';
+  host.innerHTML = ''
+    + '<div class="card"><h3 style="margin-top:0">用户接入的大模型 API</h3>'
+    + '<p class="sub">Key 只显示末四位；这里看的是谁配了、用哪家、是否启用。</p>'
+    + '<table class="grid"><thead><tr><th>用户</th><th>服务商</th><th>模型</th><th>地址</th>'
+    + '<th>状态</th><th>Key</th><th>更新时间</th></tr></thead><tbody>' + llmRows + '</tbody></table></div>'
+    + '<div class="card" style="margin-top:14px"><h3 style="margin-top:0">GPU SSH 节点</h3>'
+    + '<p class="sub">密码/私钥只显示末段；连接状态来自该节点最近一次「测试连接」。</p>'
+    + '<table class="grid"><thead><tr><th>用户</th><th>名称</th><th>地址</th><th>凭据</th>'
+    + '<th>状态</th><th>最近测试</th></tr></thead><tbody>' + gpuRows + '</tbody></table></div>';
+  // 「显示」是显式动作：默认脱敏，点了才去取明文，而且只替换这一格
+  host.querySelectorAll('[data-reveal-llm]').forEach((b) => {
+    b.onclick = async () => {
+      const key = b.dataset.revealLlm;
+      const [uid, provider] = key.split('|');
+      try {
+        const d = await admApi('/api/admin/console/reveal/llm?uid=' + encodeURIComponent(uid)
+          + '&provider=' + encodeURIComponent(provider));
+        const sp = host.querySelector('[data-key="' + key + '"]');
+        if (sp) sp.textContent = d.key;
+        b.remove();
+      } catch (e) { b.textContent = e.message; }
+    };
+  });
+  host.querySelectorAll('[data-reveal-gpu]').forEach((b) => {
+    b.onclick = async () => {
+      try {
+        const d = await admApi('/api/admin/console/reveal/gpu/' + b.dataset.revealGpu);
+        const sp = host.querySelector('[data-gpu="' + b.dataset.revealGpu + '"]');
+        if (sp) {
+          sp.textContent = (d.auth === 'key' ? '私钥 ' : '密码 ') + (d.secret || '—')
+            + (d.passphrase ? '，口令 ' + d.passphrase : '');
+        }
+        b.remove();
+      } catch (e) { b.textContent = e.message; }
+    };
+  });
 }
 
 Pages.admin = function (view) {
@@ -807,6 +905,7 @@ Pages.admin = function (view) {
 
     <div class="adm-tabs">
       <button class="adm-tab on" data-tab="users">用户与资源</button>
+      <button class="adm-tab" data-tab="integrations">模型与算力</button>
       <button class="adm-tab" data-tab="tickets">工单处理</button>
       <button class="adm-tab" data-tab="invoices">发票</button>
       <button class="adm-tab" data-tab="orders">收款与退款</button>
@@ -825,6 +924,7 @@ Pages.admin = function (view) {
     </div>
 
     <div class="adm-panel" data-panel="tickets" hidden><div id="adm-tickets"></div></div>
+    <div class="adm-panel" data-panel="integrations" hidden><div id="adm-int" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="orders" hidden><div id="adm-orders" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="invoices" hidden><div id="adm-invoices" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="push" hidden><div id="adm-push"></div></div>

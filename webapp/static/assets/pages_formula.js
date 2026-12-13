@@ -4,7 +4,7 @@
  * TCMSP 面板里的「活性成分数」本机算不出（HERB 没有药材-成分关联表），故不设该栏。
  */
 Pages.formula = function (view) {
-  setTitle('复方君臣佐使', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 君臣佐使', 'tools');
+  setTitle('复方君臣佐使', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 君臣佐使', 'tools');
 
   const S = { res: null, busy: false, man: null };
 
@@ -13,7 +13,7 @@ Pages.formula = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">复方君臣佐使</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地规则 + HERB 方剂库</span></div>'
-    + '    <button class="btn sm ghost" id="fm-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="fm-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    输方名（HERB 收录 6743 首）取组成，或直接贴药味（一行一味，可带剂量）。'
@@ -41,7 +41,7 @@ Pages.formula = function (view) {
     + '</div>'
     + '<div id="fm-result"></div>';
 
-  $('#fm-back').onclick = () => { location.hash = '#/tools'; };
+  $('#fm-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   let timer = null;
   $('#fm-name').oninput = () => {

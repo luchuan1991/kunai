@@ -4,7 +4,7 @@
  * 算法差异写在页面里，不藏在代码注释里：聚类是 KMeans 不是 Leiden，降维是 TruncatedSVD 不是 Scanpy 的 PCA。
  */
 Pages.scrna = function (view) {
-  setTitle('单细胞分析', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 单细胞', 'tools');
+  setTitle('单细胞分析', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 单细胞', 'tools');
 
   const S = { tab: 'run', man: null, res: null, busy: false, labels: {} };
 
@@ -13,7 +13,7 @@ Pages.scrna = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">单细胞分析</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地执行 · sklearn + umap-learn</span></div>'
-    + '    <button class="btn sm ghost" id="scn-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="scn-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    加载 10x 三件套或 h5ad，做质控、归一化、高变基因、PCA、UMAP、聚类与标记基因，'
@@ -27,7 +27,7 @@ Pages.scrna = function (view) {
     + '</div>'
     + '<div id="scn-body"></div>';
 
-  $('#scn-back').onclick = () => { location.hash = '#/tools'; };
+  $('#scn-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   view.querySelectorAll('.cs-tab').forEach((b) => {
     b.onclick = () => {
       S.tab = b.dataset.t;

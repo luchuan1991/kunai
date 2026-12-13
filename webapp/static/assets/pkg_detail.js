@@ -51,6 +51,15 @@
         + (k === '唤起' ? '<code>' + esc(v) + '</code>' : esc(v)) + '</dd></div>').join('') + '</dl>'
       + (examples.length ? '<h4>示例任务 <small>点一下复制</small></h4><div class="pd-ex">'
         + examples.map((t) => '<button type="button" data-ex="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>' : '')
+      // 合并组：同组还有哪些实现。合并只收成一张卡，实现本身都还在——
+      // 不列出来，用户会以为市场里只有一个版本，想换实现也找不到入口。
+      + (s.variants && s.variants.length ? '<h4>同组的相近实现 <small>共 ' + s.variants.length
+        + ' 个，点击切换</small></h4><div class="pd-ex">'
+        + s.variants.map((v) => '<button type="button" data-var="' + esc(v.name) + '">'
+          + esc(v.title || v.name) + '</button>').join('') + '</div>' : '')
+      + (s.canonical ? '<p class="pd-note">这条属于合并组，代表项是 '
+        + '<button type="button" class="pd-link" data-var="' + esc(s.canonical) + '">'
+        + esc(s.canonical) + '</button>。</p>' : '')
       + '<h4>SKILL.md</h4>'
       + (md ? '<pre class="pd-md">' + esc(md.slice(0, 6000)) + (md.length > 6000 ? '\n…' : '') + '</pre>'
         : '<p class="pd-empty">这个技能包只有元数据，没有正文说明。</p>')
@@ -137,6 +146,10 @@
             try { await navigator.clipboard.writeText(b.dataset.ex); say('已复制示例任务'); }
             catch (e) { say('复制失败，请手动选中', true); }
           };
+        });
+        // 同组实现之间直接切换，不关弹窗重新找一遍
+        body.querySelectorAll('[data-var]').forEach((b) => {
+          b.onclick = () => { const n = b.dataset.var; close(); open(n, o); };
         });
       } else {
         body.innerHTML = code(files[i]);

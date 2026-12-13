@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -34,6 +35,31 @@ from pathlib import Path
 ALLOWED_CMDS = {"ls", "cat", "head", "tail", "wc", "grep", "find", "pwd", "echo",
                 "python", "python3", "python.exe", "Rscript", "xelatex", "pdflatex",
                 "latexmk", "bibtex", "makeindex", "pandoc", "git", "unzip", "zip"}
+
+#: 传给沙箱子进程的环境变量白名单。**不做白名单、直接继承 os.environ，等于把
+#: 服务端的 KUNAI_* 密钥、数据库路径、会话密钥交给任务里的代码。**
+#: 名字里带这些词的变量一律不传（即便调用方用 policy.env 塞进来）。
+ENV_ALLOW = {
+    "PATH", "PATHEXT", "COMSPEC", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE",
+    "TEMP", "TMP", "LANG", "LC_ALL", "LC_CTYPE", "TZ",
+    "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH",
+    "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS", "OS",
+}
+_ENV_DENY = re.compile(
+    r"(KUNAI_|SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|COOKIE|SESSION|DATABASE|DSN)",
+    re.I)
+
+
+def safe_env(extra: dict | None = None) -> dict[str, str]:
+    """按白名单构造子进程环境。额外变量同样要过一遍敏感词过滤。"""
+    env = {k: v for k, v in os.environ.items()
+           if k in ENV_ALLOW and not _ENV_DENY.search(k)}
+    for k, v in (extra or {}).items():
+        key = str(k)
+        if _ENV_DENY.search(key):
+            continue
+        env[key] = str(v)
+    return env
 
 #: TeX 常见安装位置（TeX Live / MiKTeX）。为什么要有这个表：
 #: TeX Live 安装器改的是**注册表的用户 PATH**，已经跑着的进程（含当前 shell、
@@ -130,9 +156,12 @@ class SandboxDriver:
                 Path(exe).stem.lower() not in {c.lower() for c in ALLOWED_CMDS}:
             raise SandboxError(f"命令 {exe} 不在白名单内，已拒绝执行")
         work = (Path(cwd) if cwd else self.workspace).resolve()
-        if not str(work).startswith(str(self.workspace)):
+        # 必须按路径边界判断，不能用 startswith：workspace 是 /w/abc 时，
+        # /w/abc-evil 也能通过前缀检查，等于把整台机器的邻目录都放进了沙箱。
+        if work != self.workspace and not work.is_relative_to(self.workspace):
             raise SandboxError("cwd 越出任务工作区，已拒绝")
         work.mkdir(parents=True, exist_ok=True)
+        self._guard_args(argv, work)
         pol = policy or SandboxPolicy()
         pol.timeout = min(int(timeout or pol.timeout), pol.timeout)
         t0 = time.time()
@@ -143,6 +172,30 @@ class SandboxDriver:
         res.seconds = round(time.time() - t0, 2)
         res.backend = self.backend
         return res
+
+    def _guard_args(self, argv: list[str], work: Path) -> None:
+        """参数里不许出现工作区之外的绝对路径。
+
+        为什么命令白名单还不够：``git`` 在白名单里，而 ``git -C D:/kunai/kunai
+        checkout -- .`` 能直接把平台源码改回去。同理 ``cat C:/Users/x/.ssh/id_rsa``。
+        这里做的是**参数级**拦截：只看"像一个指向外面的路径"的参数，不做语义解析。
+
+        这不是内核级边界（脚本内部仍可用绝对路径），真正对外部署要靠 Docker 只读挂载；
+        但它挡住了最容易被顺手指令误伤/利用的一类写法。
+        """
+        for token in argv[1:]:
+            if not token or token.startswith("-"):
+                continue
+            cand = token.split("=", 1)[-1] if token.startswith("--") else token
+            try:
+                p = Path(cand)
+                if not p.is_absolute():
+                    continue
+                rp = p.resolve()
+            except (OSError, ValueError):
+                continue
+            if rp != work and not rp.is_relative_to(work) and not rp.is_relative_to(self.workspace):
+                raise SandboxError(f"参数指向任务工作区之外，已拒绝：{cand[:120]}")
 
     def _resolve_exe(self, argv: list[str]) -> list[str]:
         """把裸命令名解析成可执行文件绝对路径。
@@ -208,9 +261,12 @@ class LocalSubprocessSandbox(SandboxDriver):
         return os.pathsep.join(out)
 
     def _execute(self, argv, cwd, policy) -> RunResult:
-        env = dict(os.environ)
-        env.update({"MPLBACKEND": "Agg", "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1",
-                    "HOME": str(cwd), "TMPDIR": str(cwd / ".tmp")})
+        # 白名单环境，而不是 os.environ 全量继承：任务里的代码不应看到
+        # KUNAI_* 密钥、数据库路径与会话 secret。
+        env = safe_env({
+            "MPLBACKEND": "Agg", "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1",
+            "HOME": str(cwd), "USERPROFILE": str(cwd), "TMPDIR": str(cwd / ".tmp"),
+        })
         # TeX 装好后注册表 PATH 变了、当前进程还看不到 → 显式补上，
         # 否则"编译 PDF"永远跳过（这是本机实测踩到的，不是理论问题）
         tex = find_tex_bin()
@@ -230,7 +286,8 @@ class LocalSubprocessSandbox(SandboxDriver):
             env.setdefault("TEXMFCONFIG", str(mfvar))
             env.setdefault("TEXMFHOME", str(mfhome))
             env.setdefault("TEXMFDOTDIR", str(cwd))
-        env.update({str(k): str(v) for k, v in (policy.env or {}).items()})
+        env.update({str(k): str(v) for k, v in (policy.env or {}).items()
+                    if not _ENV_DENY.search(str(k))})
         (cwd / ".tmp").mkdir(exist_ok=True)
         try:
             proc = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True,
@@ -368,12 +425,25 @@ class FirecrackerSandbox(SandboxDriver):
 # 工厂
 # ---------------------------------------------------------------------------
 def make_driver(workspace: Path, kind: str | None = None) -> SandboxDriver:
-    """按 ``KUNAI_SANDBOX``（local | docker，P2 加 firecracker）构造驱动。
+    """按 ``KUNAI_SANDBOX``（auto | local | docker，P2 加 firecracker）构造驱动。
 
-    选择 docker 但不可用时**不静默降级到 local**：那会让"以为隔离了其实没有"
-    成为安全事故。改为抛错，让启动脚本明确提示装镜像。
+    默认 ``auto``：**优先 Docker**，镜像不可用时回退本地进程，并在 ``driver_status``
+    里标明用的是哪个。这不是"静默降级"——降级后的 kind 会显示为 ``local-fallback``，
+    运维一眼能看出这台机器没跑在隔离里。
+
+    显式配置 ``docker`` 但不可用时**仍然抛错**：那是"以为隔离了其实没有"，
+    不应该替人做决定。
     """
-    kind = (kind or os.getenv("KUNAI_SANDBOX", "local")).strip().lower()
+    kind = (kind or os.getenv("KUNAI_SANDBOX", "auto") or "auto").strip().lower()
+    if kind in ("auto", "default"):
+        try:
+            drv = DockerSandbox(workspace)
+            ok, _why = drv.available()
+            if ok:
+                return drv
+        except SandboxError:
+            pass
+        return LocalSubprocessSandbox(workspace)
     if kind in ("local", "subprocess", ""):
         return LocalSubprocessSandbox(workspace)
     if kind == "docker":
@@ -384,18 +454,25 @@ def make_driver(workspace: Path, kind: str | None = None) -> SandboxDriver:
         return drv
     if kind == "firecracker":
         return FirecrackerSandbox(workspace)
-    raise SandboxError(f"未知沙箱类型 {kind}（可选 local / docker）")
+    raise SandboxError(f"未知沙箱类型 {kind}（可选 auto / local / docker）")
 
 
 def driver_status() -> dict:
-    """给前端/健康检查用：当前选中哪个驱动、是否可用。"""
-    kind = (os.getenv("KUNAI_SANDBOX", "local") or "local").strip().lower()
+    """给前端/健康检查用：当前选中哪个驱动、是否可用。
+
+    ``auto`` 模式下会把"实际落到哪个驱动"写进 kind：docker / local-fallback。
+    只报配置值会让管理员以为开了隔离，实际跑的是本机进程。
+    """
+    kind = (os.getenv("KUNAI_SANDBOX", "auto") or "auto").strip().lower()
     try:
         drv = make_driver(Path(os.getcwd()), kind)
         ok, why = drv.available()
     except SandboxError as exc:
         return {"kind": kind, "available": False, "detail": str(exc)}
-    return {"kind": kind, "available": ok, "detail": why}
+    resolved = drv.backend if kind in ("auto", "default") else kind
+    if kind in ("auto", "default") and drv.backend != "docker":
+        why = f"未启用 Docker，回退本机进程：{why}"
+    return {"kind": resolved, "available": ok, "detail": why, "configured": kind}
 
 
 def _as_text(raw) -> str:

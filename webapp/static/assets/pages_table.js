@@ -33,7 +33,7 @@ function tblThumb() {
 }
 
 Pages.table = function (view) {
-  setTitle('表格处理', '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / 表格处理', 'data');
+  setTitle('表格处理', '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / 表格处理', 'data');
 
   view.innerHTML = ''
     + '<div class="card tight"><div class="row spread" style="gap:12px">'
@@ -107,7 +107,7 @@ Pages.tableItem = function (view, id) {
     view.innerHTML = '<div class="empty">没有这个工具：' + esc(id) + '</div>';
     return;
   }
-  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">科研作图</a> / '
+  setTitle(it.name, '<a href="#/">概览</a> / <a href="#/figures/omics">数据作图</a> / '
     + '<a href="#/table">表格处理</a> / ' + esc(it.name), 'data');
   if (window.OpenToolPage && OpenToolPage(view, it, function () { Pages.tableItem(view, id); })) return;
   if (it.tool && Pages['tool_' + it.tool]) {

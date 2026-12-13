@@ -5,7 +5,7 @@
  * 因为我们确实没有那 21 个模型的权重，标清楚比给个编出来的数有用。
  */
 Pages.admet = function (view) {
-  setTitle('ADME/t 参数计算', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / ADME/t', 'tools');
+  setTitle('ADME/t 参数计算', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / ADME/t', 'tools');
 
   const S = { tab: 'adme', sel: new Set(), man: null, res: null, running: false };
 
@@ -14,7 +14,7 @@ Pages.admet = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">ADME/t 参数计算</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地计算</span></div>'
-    + '    <button class="btn sm ghost" id="am-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="am-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    <b>18 项本地出值</b>：分子描述符用 RDKit 计算（TPSA、可旋转键、LogS 与 TCMSP 示例输出逐值一致），'
@@ -240,7 +240,7 @@ Pages.admet = function (view) {
     }
   };
 
-  $('#am-back').onclick = () => { location.hash = '#/tools'; };
+  $('#am-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   /* ── 初始化 ── */
   api('/api/tools/admet/fields').then((m) => {

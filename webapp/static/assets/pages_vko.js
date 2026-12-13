@@ -4,7 +4,7 @@
  * 结论只说明「网络结构因该基因被移除而重排多少」，不等于实验敲除的表达变化。
  */
 Pages.vko = function (view) {
-  setTitle('虚拟敲除', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 虚拟敲除', 'tools');
+  setTitle('虚拟敲除', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 虚拟敲除', 'tools');
 
   const S = { res: null, busy: false, man: null };
 
@@ -13,7 +13,7 @@ Pages.vko = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">虚拟敲除</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">偏相关网络 · 本地计算</span></div>'
-    + '    <button class="btn sm ghost" id="vk-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="vk-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    选一个样本与一个待敲除基因：先用高变基因建偏相关网络，把该基因从网络中删掉后重建，'
@@ -40,7 +40,7 @@ Pages.vko = function (view) {
     + '</div>'
     + '<div id="vk-result"></div>';
 
-  $('#vk-back').onclick = () => { location.hash = '#/tools'; };
+  $('#vk-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   const sync = () => {
     const g = ($('#vk-gene').value || '').trim();
     $('#vk-go').disabled = !/^[A-Za-z0-9\-.]{2,20}$/.test(g) || S.busy;

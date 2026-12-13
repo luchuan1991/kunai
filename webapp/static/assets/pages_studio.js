@@ -82,13 +82,22 @@ function sPaintShell(view) {
     + '<div class="studio">'
     + '  <aside class="st-side" id="st-side">'
     // 任务列表可折叠：全局侧栏 238px + 任务栏 250px 时主区只剩一半，撰写区被挤窄
-    + '    <button class="st-side-tg" id="st-side-tg" type="button" aria-label="折叠任务列表"'
+    + '    <div class="st-side-hd">'
+    + '      <span class="st-side-hd-t">任务</span>'
+    + '      <button class="st-side-tg" id="st-side-tg" type="button" aria-label="折叠任务列表"'
     + ' aria-expanded="true" title="折叠 / 展开任务列表">'
     + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
     + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>'
-    + '    <button class="btn primary block" id="st-new">＋ 新任务</button>'
-    + '    <div class="st-search"><input id="st-q-task" placeholder="搜索任务" ></div>'
-    + '    <div class="st-title">最近任务</div>'
+    + '    </div>'
+    + '    <button class="st-new" id="st-new" type="button">'
+    + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"'
+    + ' stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新任务</button>'
+    + '    <div class="st-search">'
+    + '<svg class="st-search-i" width="15" height="15" viewBox="0 0 24 24" fill="none"'
+    + ' stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">'
+    + '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>'
+    + '<input id="st-q-task" placeholder="搜索任务" aria-label="搜索任务"></div>'
+    + '    <div class="st-side-sec"><span>最近任务</span><i id="st-task-count"></i></div>'
     + '    <div class="st-tasks" id="st-tasks"></div>'
     // 当前任务的产物清单：像文件树一样按类型分组，点一下在右侧预览
     + '    <div class="st-files" id="st-files" hidden></div>'
@@ -96,14 +105,18 @@ function sPaintShell(view) {
     + '  </aside>'
     + '  <main class="st-main">'
     + '    <header class="st-top">'
-    + '      <button class="btn ghost sm" id="st-drawer">☰</button>'
+    + '      <button class="btn ghost sm" id="st-drawer" type="button" aria-label="打开任务列表">☰</button>'
     + '      <div class="st-top-l">'
+    + '        <span class="st-top-ico">' + (window.KWF ? KWF.icon('studio', 16) : '') + '</span>'
     + '        <b id="st-title">科研工作台</b>'
     + '        <span class="chip" id="st-state">—</span>'
     + '      </div>'
-    + '      <div class="row" style="gap:6px">'
-    + '        <button class="btn sm ghost" id="st-lab" title="技能、软件、数据库与模型（技能市场）">工具箱</button>'
-    + '        <button class="btn sm ghost" id="st-acct">账户</button>'
+    + '      <div class="st-top-r">'
+    + '        <button class="st-top-btn" id="st-lab" type="button"'
+    + ' title="技能市场：技能、分析工具、软件环境与模型">'
+    + (window.KWF ? KWF.icon('market', 15) : '') + '<span class="st-top-btn-t">技能市场</span></button>'
+    + '        <button class="st-top-btn" id="st-acct" type="button">'
+    + (window.KWF ? KWF.icon('account', 15) : '') + '<span class="st-top-btn-t">账户</span></button>'
     + '      </div>'
     + '    </header>'
     + '    <div class="st-body" id="st-body"></div>'
@@ -116,7 +129,7 @@ function sPaintShell(view) {
   $('#st-new').onclick = () => sResetCompose();
   $('#st-drawer').onclick = () => sDrawer(true);
   $('#st-mask').onclick = () => sDrawer(false);
-  $('#st-lab').onclick = () => sOpenLab();
+  $('#st-lab').onclick = () => { location.hash = '#/market'; };
   $('#st-acct').onclick = () => sOpenAccount();
   $('#st-q-task').oninput = (e) => sPaintTaskList(e.target.value.trim());
   const tg = $('#st-side-tg');
@@ -210,19 +223,23 @@ function sPaintTaskList(q) {
   const kw = (q || '').toLowerCase();
   const rows = Studio.tasks.filter((t) => !kw
     || (t.title || '').toLowerCase().includes(kw) || (t.prompt || '').toLowerCase().includes(kw));
+  const cnt = $('#st-task-count');
+  if (cnt) cnt.textContent = rows.length ? String(rows.length) : '';
   if (!rows.length) {
-    host.innerHTML = '<div class="st-empty-sm">还没有任务。上面输入一句话开始。</div>';
+    host.innerHTML = '<div class="st-empty-sm">'
+      + (kw ? '没有匹配的任务。' : '还没有任务，写一句研究目标开始。') + '</div>';
     return;
   }
   host.innerHTML = rows.map((t) => {
     const st = S_STATUS[t.status] || ['—', 'wait'];
     const active = Studio.task && Studio.task.id === t.id ? ' active' : '';
     const prog = t.steps_total ? Math.round(100 * t.steps_done / t.steps_total) : 0;
-    return '<button class="st-task' + active + '" data-id="' + t.id + '">'
-      + '<div class="st-task-t">' + sEsc(t.title) + '</div>'
-      + '<div class="st-task-m"><span class="chip ' + st[1] + '">' + st[0] + '</span>'
+    return '<button class="st-task' + active + '" data-id="' + t.id + '" title="' + sEsc(t.title) + '">'
+      + '<span class="st-task-h"><span class="st-task-dot ' + st[1] + '"></span>'
+      + '<span class="st-task-t">' + sEsc(t.title) + '</span></span>'
+      + '<span class="st-task-m"><span class="st-task-st ' + st[1] + '">' + st[0] + '</span>'
       + '<span>' + sAgo(t.created_at) + '</span>'
-      + (t.steps_total ? '<span>' + prog + '%</span>' : '') + '</div>'
+      + (t.steps_total ? '<span class="st-task-p">' + prog + '%</span>' : '') + '</span>'
       + '</button>';
   }).join('');
   host.querySelectorAll('.st-task').forEach((b) => {
@@ -243,66 +260,86 @@ function sResetCompose() {
   const body = $('#st-body');
   if (!body) return;
   const logged = Studio.me && Studio.me.logged_in;
+  /* 常用工作台 = 四条能力线。计数按能力目录实时算，不写死「106 法 / 11 项」。
+   * 版式从「一排 chip」改成「能力卡」：图标、名称、数量，色调与流程脊一一对应，
+   * 让「这是另一条进入研究的路」一眼可辨，而不是像示例提示词。 */
+  const lines = (App.catalog && App.catalog.lines) || [];
+  const quick = [
+    ['影像组学', 'radiomics', 'figures', 'eosin'],
+    ['临床统计', 'stats', 'stats', 'meth'],
+    ['机器学习', 'ml', 'tools', 'prus'],
+    ['因果推断', 'causal', 'planner', 'hema'],
+  ].map(([txt, key, ico, tone]) => {
+    const l = lines.find((x) => x.key === key);
+    const n = key === 'stats'
+      ? ((App.catalog && App.catalog.caps) || []).filter((c) => c.line === 'stats').length
+      : (l ? l.count : 0);
+    return '<a class="st-chip st-chip-link" data-tone="' + tone + '" href="#/line/' + key + '">'
+      + '<span class="st-chip-ico">' + (window.KWF ? KWF.icon(ico, 17) : '') + '</span>'
+      + '<span class="st-chip-t"><b>' + sEsc(txt) + '</b><small>'
+      + (n ? n + (key === 'stats' ? ' 种方法' : ' 项工具') : '打开工作台')
+      + '</small></span></a>';
+  }).join('');
+  const modeIco = (n) => (window.KWF ? KWF.icon(n, 18) : '');
   body.innerHTML = ''
-    + '<div class="st-compose">'
-    + '  <div class="st-hero">'
+    + '<div class="st-hub">'
+    + '  <header class="st-hub-hero st-hero">'
+    + '    <span class="st-hub-eyebrow">研究工作台</span>'
     + '    <h2>交一个研究问题，kunai 替你跑完全流程</h2>'
-    + '    <p class="sub">它会按下面五个阶段依次推进，每一步都留命令与产物，可重放审计。'
+    + '    <p class="sub">五个阶段依次推进，每一步都留下命令与产物，可重放审计。'
     + '也可以点任一阶段，自己动手做。</p>'
-    + '  </div>'
-    + (window.KWF ? KWF.hero() : '')
-    // 任务 / 对话两种模式。合并后不能丢掉"直接问一句"的能力——
-    // 但长流程任务与单轮问答的产出形态不同，硬塞进一个输入框会让用户困惑。
-    + '  <div class="st-mode" id="st-mode">'
-    + '    <button class="st-mode-b on" data-m="task" data-tone="ink">'
-    + (window.KWF ? KWF.icon('run', 22) : '') + '跑任务<span>多步骤，出产物</span></button>'
-    + '    <button class="st-mode-b" data-m="chat" data-tone="ink">'
-    + (window.KWF ? KWF.icon('chat', 22) : '') + '问一句<span>直接对话，不建任务</span></button>'
-    + '  </div>'
-    + '  <div id="st-chat-pane" hidden></div>'
-    // 快捷入口：直接跳到对应工作台，而不是把一句话填进输入框。
-    // 原来四个 chip 点了只是往 textarea 里塞示例提示词，用户还得再点「开始任务」，
-    // 而且塞进去的那句话未必是他想做的——填完还得改，比不点更麻烦。
-    // 改成入口后，点「影像组学」就进影像组学工作台，那里有现成的参数表单和示例数据。
-    + '  <div class="st-quick">'
-    + '    <span class="st-quick-lb">常用工作台</span>'
-    // 计数按能力目录实时算，不再写死「106 法 / 11 项」
-    + [['影像组学', 'radiomics', 'figures'],
-      ['临床统计', 'stats', 'stats'],
-      ['机器学习', 'ml', 'tools'],
-      ['因果推断', 'causal', 'planner']]
-      .map(([txt, key, ico]) => {
-        const lines = (App.catalog && App.catalog.lines) || [];
-        const l = lines.find((x) => x.key === key);
-        const n = key === 'stats'
-          ? ((App.catalog && App.catalog.caps) || []).filter((c) => c.line === 'stats').length
-          : (l ? l.count : 0);
-        return '<a class="st-chip st-chip-link" data-tone="meth" href="#/line/' + key + '">'
-          + (window.KWF ? KWF.icon(ico, 16) : '') + sEsc(txt)
-          + (n ? '<i>' + n + (key === 'stats' ? ' 法' : ' 项') + '</i>' : '') + '</a>';
-      }).join('')
-    + '  </div>'
-    + '  <div class="st-composer">'
-    + '    <textarea id="st-prompt" rows="4" placeholder="例如：调研 SGLT2 抑制剂延缓糖尿病肾病进展的文献，'
+    + '  </header>'
+    + '  <div class="st-hub-grid">'
+    + '    <section class="st-brief" aria-label="新建任务">'
+    + '      <div class="st-mode" id="st-mode" role="tablist" aria-label="使用方式">'
+    + '        <button class="st-mode-b on" data-m="task" type="button" role="tab" aria-selected="true">'
+    + modeIco('run') + '<span class="st-mode-t"><b>跑任务</b><small>多步骤 · 出产物</small></span></button>'
+    + '        <button class="st-mode-b" data-m="chat" type="button" role="tab" aria-selected="false">'
+    + modeIco('chat') + '<span class="st-mode-t"><b>问一句</b><small>直接对话 · 不建任务</small></span></button>'
+    + '      </div>'
+    + '      <div id="st-chat-pane" hidden></div>'
+    + '      <div class="st-composer">'
+    + '        <div class="st-composer-hd"><span>研究目标</span>'
+    + '          <small>Ctrl / ⌘ + Enter 开始 · 输入 @ 引用技能</small></div>'
+    + '        <textarea id="st-prompt" rows="5" placeholder="例如：调研 SGLT2 抑制剂延缓糖尿病肾病进展的文献，'
     + '做统计分析与图，并起草论文初稿"></textarea>'
-    + '    <div class="st-composer-bar">'
-    + '      <label class="st-opt"><input type="checkbox" id="st-collab" checked> 多角色协作</label>'
-    + '      <label class="st-opt"><input type="checkbox" id="st-confirm"> 先确认路径</label>'
-    + '      <span class="hint" id="st-model-hint"></span>'
-    + '      <button class="btn primary" id="st-go">开始任务 ↑</button>'
-    + '    </div>'
-    + '  </div>'
+    + '        <div class="st-composer-bar">'
+    + '          <div class="st-opts">'
+    + '            <label class="st-opt"><input type="checkbox" id="st-collab" checked><span>多角色协作</span></label>'
+    + '            <label class="st-opt"><input type="checkbox" id="st-confirm"><span>先确认路径</span></label>'
+    + '          </div>'
+    + '          <span class="st-bar-sep"></span>'
+    + '          <span class="hint" id="st-model-hint"></span>'
+    + '          <button class="st-go" id="st-go" type="button"><span class="st-go-t">开始任务</span>'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"'
+    + ' stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg></button>'
+    + '        </div>'
+    + '      </div>'
     + (!logged ? '<div class="st-note warn">当前未登录：任务会记在本机「匿名」名下。'
       + '<a href="/portal.html">登录</a>后才能看到自己的历史与算力。</div>' : '')
-    + '  <div class="st-recent" id="st-recent"></div>'
+    + '      <div class="st-quick">'
+    + '        <div class="st-quick-hd"><b>常用工作台</b><span>跳过拆解，直接进入</span></div>'
+    + '        <div class="st-quick-grid">' + quick + '</div>'
+    + '      </div>'
+    + '    </section>'
+    + '    <aside class="st-rail" aria-label="研究流程">'
+    + '      <div class="st-rail-hd"><b>研究流程</b><small>点任一阶段进入</small></div>'
+    + (window.KWF && KWF.stageRail ? KWF.stageRail() : '')
+    + '      <div class="st-rail-foot"><span class="dot ok"></span>每一步留痕，可随时重放</div>'
+    + '    </aside>'
+    + '  </div>'
+    + '  <section class="st-recent" id="st-recent"></section>'
     + '</div>';
 
   body.querySelectorAll('.st-mode-b').forEach((b) => {
     b.onclick = () => {
-      body.querySelectorAll('.st-mode-b').forEach((x) => x.classList.toggle('on', x === b));
+      body.querySelectorAll('.st-mode-b').forEach((x) => {
+        const on = x === b;
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
       const chat = b.dataset.m === 'chat';
       const ta = $('#st-prompt');
-      const go = $('#st-go');
       const pane = $('#st-chat-pane');
       const comp = body.querySelector('.st-composer');
       if (chat) {
@@ -312,9 +349,7 @@ function sResetCompose() {
       } else {
         if (comp) comp.hidden = false;
         if (pane) pane.hidden = true;
-        if (go) go.textContent = '开始任务 ↑';
-        if (ta) ta.placeholder = '例如：调研 SGLT2 抑制剂延缓糖尿病肾病进展的文献，'
-          + '做统计分析与图，并起草论文初稿';
+        if (ta) ta.focus();
       }
     };
   });
@@ -331,6 +366,7 @@ function sResetCompose() {
   $('#st-prompt').addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') sStartTask();
   });
+  stBindMention();
   // 模型行同时是**入口**：点一下打开模型配置弹窗。
   // 这功能一直存在（pages_chat.js 的 chatShowConfig），只是工作台这行是纯文本，
   // 用户看到「模型 deepseek-flash」却点不动，以为不支持接入自有模型。
@@ -411,18 +447,84 @@ function sPaintRecent() {
   const host = $('#st-recent');
   if (!host) return;
   const rows = (Studio.tasks || []).slice(0, 3);
-  if (!rows.length) return;
-  host.innerHTML = '<div class="st-title">继续上次</div>' + rows.map((t) => {
-    const st = S_STATUS[t.status] || ['—', 'wait'];
-    return '<button class="st-recent-row" data-id="' + t.id + '">'
-      + '<span class="chip ' + st[1] + '">' + st[0] + '</span>'
-      + '<span class="t">' + sEsc(t.title) + '</span>'
-      + '<span class="m">' + sAgo(t.created_at) + '</span></button>';
-  }).join('');
+  if (!rows.length) { host.innerHTML = ''; return; }
+  // 首屏的「继续上次」是回到未完成任务的主入口：给进度条与「打开」，
+  // 不用侧栏那种压缩排版——这里空间够，值得把状态说清楚。
+  host.innerHTML = '<div class="st-recent-hd"><b>继续上次</b>'
+    + '<a href="#/jobs">全部运行记录 →</a></div>'
+    + '<div class="st-recent-list">' + rows.map((t) => {
+      const st = S_STATUS[t.status] || ['—', 'wait'];
+      const prog = t.steps_total ? Math.round(100 * t.steps_done / t.steps_total) : 0;
+      return '<button class="st-recent-row" data-id="' + t.id + '" type="button">'
+        + '<span class="chip ' + st[1] + '">' + st[0] + '</span>'
+        + '<span class="st-recent-t"><b>' + sEsc(t.title) + '</b><small>'
+        + sAgo(t.created_at)
+        + (t.steps_total ? ' · ' + t.steps_done + '/' + t.steps_total + ' 步' : '')
+        + '</small></span>'
+        + '<span class="st-recent-bar" aria-hidden="true"><i style="width:' + prog + '%"></i></span>'
+        + '<span class="st-recent-n">' + (t.steps_total ? prog + '%' : '—') + '</span>'
+        + '<span class="st-recent-go" aria-hidden="true">→</span>'
+        + '</button>';
+    }).join('') + '</div>';
   host.querySelectorAll('.st-recent-row').forEach((b) => {
     b.onclick = () => sOpenTask(b.dataset.id);
   });
 }
+
+/* @ 引用技能：输入 @ 就列出已安装技能，选中后插入 @slug。
+ * 只做"插入名字"，不改任务语义——智能体按 @slug 解析技能，与技能市场「使用」一致。
+ * 列表来自 /api/market/installed；没装过技能时给出「去技能市场」的提示，而不是空框。
+ */
+function stBindMention() {
+  const ta = $('#st-prompt');
+  if (!ta || ta.dataset.mention === '1') return;
+  ta.dataset.mention = '1';
+  const box = document.createElement('div');
+  box.className = 'st-mention';
+  box.hidden = true;
+  ta.parentNode.appendChild(box);
+  let items = null;
+  const close = () => { box.hidden = true; };
+  const load = async () => {
+    if (items) return items;
+    try {
+      const d = await api('/api/market/installed');
+      items = d.rows || [];
+    } catch (e) { items = []; }
+    return items;
+  };
+  ta.addEventListener('input', async () => {
+    const caret = ta.selectionStart;
+    const m = ta.value.slice(0, caret).match(/@([A-Za-z0-9._\-一-龥]*)$/);
+    if (!m) { close(); return; }
+    const k = m[1].toLowerCase();
+    const all = await load();
+    const list = all.filter((s) => !k || (s.name + ' ' + (s.title || '')).toLowerCase().includes(k));
+    if (!list.length) {
+      box.innerHTML = '<div class="st-mention-empty">没有匹配的已安装技能。'
+        + '<a href="#/market">去技能市场安装</a></div>';
+      box.hidden = false;
+      return;
+    }
+    box.innerHTML = list.slice(0, 8).map((s, i) => '<button type="button" data-mi="' + i + '">'
+      + '<b>' + sEsc(s.title || s.name) + '</b><span>@' + sEsc(s.name)
+      + (s.version ? ' · v' + sEsc(s.version) : '') + '</span></button>').join('');
+    box.hidden = false;
+    box.querySelectorAll('[data-mi]').forEach((b) => {
+      b.onmousedown = (e) => {
+        e.preventDefault();
+        const s = list[+b.dataset.mi];
+        const at = ta.value.slice(0, caret).replace(/@[^\s@]*$/, '@' + s.name + ' ');
+        ta.value = at + ta.value.slice(caret);
+        ta.focus();
+        ta.selectionStart = ta.selectionEnd = at.length;
+        close();
+      };
+    });
+  });
+  ta.addEventListener('blur', () => setTimeout(close, 120));
+}
+
 
 async function sStartTask() {
   const ta = $('#st-prompt');
@@ -755,7 +857,7 @@ const ART_ICON = { figure: 'figures', code: 'misc', data: 'data', tex: 'paper', 
   report: 'review', log: 'jobs', search: 'library' };
 
 /* 产物的「下一步」：把产物接到流程里的下一个阶段，而不是停在下载按钮。
- * 只给有明确去处的类型：数据 → 临床统计，图 → 科研作图 / 投稿体检，文稿 → 研究方案。 */
+ * 只给有明确去处的类型：数据 → 临床统计，图 → 数据作图 / 投稿体检，文稿 → 研究方案。 */
 const ART_NEXT = {
   data: [['stats', '拿去做统计', '#/stats', 'meth'], ['figures', '拿去作图', '#/figures', 'eosin']],
   figure: [['figures', '换模板重画', '#/figures', 'eosin'], ['figlab', '投稿前体检', '#/figspec', 'eosin']],

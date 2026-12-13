@@ -5,7 +5,7 @@
  * 结果用于同一批化合物横向比较，不当成人体实测预测。
  */
 Pages.pbpk = function (view) {
-  setTitle('PBPK 药代动力学', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / PBPK', 'tools');
+  setTitle('PBPK 药代动力学', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / PBPK', 'tools');
 
   const S = { res: null, busy: false, man: null, route: 'oral' };
 
@@ -14,7 +14,7 @@ Pages.pbpk = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">PBPK 药代动力学模拟</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">四房室 · 本地求解</span></div>'
-    + '    <button class="btn sm ghost" id="pk-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="pk-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    输入 SMILES（≤50 个），由分子量与 logP 推出 fu、Kp 与 HLM 内在清除率，'
@@ -62,7 +62,7 @@ Pages.pbpk = function (view) {
   };
 
   $('#pk-smi').addEventListener('input', sync);
-  $('#pk-back').onclick = () => { location.hash = '#/tools'; };
+  $('#pk-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#pk-route').onchange = (e) => {
     S.route = e.target.value;
     $('#pk-tinf').disabled = S.route !== 'infusion';

@@ -86,6 +86,12 @@ class InstanceSpec:
     name: str = "kunai-job"
     spot: bool = False         # 抢占式（更便宜，可能被回收）
     max_hours: float = 2.0     # 硬性超时，到点强杀防烧钱
+    price_limit: float | None = None
+
+
+def check_hourly_rate(price: float, limit: float | None) -> None:
+    if limit is not None and not 0 < price <= limit:
+        raise ComputeError("实例时价缺失或超过预留上限，已停止执行", ErrorKind.QUOTA)
 
 
 @dataclass

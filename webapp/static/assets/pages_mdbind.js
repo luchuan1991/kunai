@@ -6,7 +6,7 @@
 
 Pages.mdBind = function (view) {
   setTitle('结合自由能解读',
-    '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 结合自由能', 'molecule');
+    '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 结合自由能', 'molecule');
 
   const S = { res: null, busy: false };
 
@@ -23,7 +23,7 @@ Pages.mdBind = function (view) {
     + '        分项怎么读、<b>不确定度取哪一个</b>、以及 ΔG 换算成 Kd 时用的温标。'
     + '      </div>'
     + '    </div>'
-    + '    <button class="btn sm ghost" id="mb-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="mb-back">← 返回分析工具</button>'
     + '  </div>'
     + '</div>'
 
@@ -162,7 +162,7 @@ Pages.mdBind = function (view) {
     }
   };
 
-  $('#mb-back').onclick = () => { location.hash = '#/tools'; };
+  $('#mb-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#mb-demo').onclick = async () => {
     try {
       const d = await api('/api/tools/md-bind/demo');

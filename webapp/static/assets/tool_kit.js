@@ -634,15 +634,17 @@ const TK = (function () {
   function shell(view, cfg) {
     view.onclick = null;
     view.innerHTML = ''
-      + '<div class="tk-page">'
+      /* tkx：作图阶段统一外观（伊红主色、页签编号），样式见 style.css 末尾 */
+      + '<div class="tk-page tkx">'
       + '  <div class="tk-head">'
       + '    <div class="tk-title"><b>' + esc(cfg.title) + '</b><span class="tk-sub">' + esc(cfg.sub || '') + '</span></div>'
       + '    <div class="tk-chips" id="tk-chips"></div>'
       + '    <div class="tk-actions" id="tk-actions">'
-      + '      <button class="btn sm" data-exp="svg">SVG</button>'
-      + '      <button class="btn sm" data-exp="png">PNG</button>'
-      + '      <button class="btn sm" data-exp="pdf">PDF</button>'
-      + '      <button class="btn sm" data-exp="tiff">TIFF</button>'
+      + '      <button class="btn sm fx-wait" data-exp="svg">SVG</button>'
+      + '      <button class="btn sm fx-wait" data-exp="png">PNG</button>'
+      + '      <button class="btn sm fx-wait" data-exp="pdf">PDF</button>'
+      + '      <button class="btn sm fx-wait" data-exp="tiff">TIFF</button>'
+      + '      <a class="btn sm ghost" href="#/figures">← 图库</a>'
       + '    </div>'
       + '  </div>'
       + '  <div class="tk-body">'
@@ -655,7 +657,14 @@ const TK = (function () {
       view,
       setChips(html) { const el = document.getElementById('tk-chips'); if (el) el.innerHTML = html; },
       setStatus(t) { const el = document.getElementById('tk-status'); if (el) el.textContent = t || ''; },
-      setPlot(svg) { const el = document.getElementById('tk-plot'); if (el) el.innerHTML = svg; },
+      setPlot(svg) {
+        const el = document.getElementById('tk-plot');
+        if (!el) return;
+        el.innerHTML = svg;
+        /* 画布里有 SVG 才算「有图可导出」；表格类结果仍可点，点了会提示 */
+        const ready = !!el.querySelector('svg');
+        document.querySelectorAll('#tk-actions [data-exp]').forEach((b) => b.classList.toggle('fx-wait', !ready));
+      },
       svg() { const el = document.querySelector('#tk-plot svg'); return el ? new XMLSerializer().serializeToString(el) : ''; },
     };
 
@@ -668,7 +677,14 @@ const TK = (function () {
       /* id 不能由中文页签名派生：name.replace(/\W/g,'') 会把「数据/参数/样式」全变成空串，
        * 三个面板拿到同一个 id，点任意页签都会把三个面板一起展开。用序号即可。 */
       const id = 'tkp_' + (paneSeq++);
-      tabs.insertAdjacentHTML('beforeend', '<button class="tk-tab' + (first ? ' on' : '') + '" data-pane="' + id + '">' + esc(name) + '</button>');
+      /* 步骤编号放在 data-step 里由 CSS 画出来：不改按钮文字，
+       * 测试与各工具按 textContent === '上传数据' 找页签的写法照旧可用。
+       * 「说明 / 帮助」不是操作步骤，不编号。 */
+      const isDoc = /^(说明|帮助|使用说明|关于)$/.test(String(name).trim());
+      if (!isDoc) api._step = (api._step || 0) + 1;
+      const stepAttr = isDoc ? '' : ' data-step="' + api._step + '"';
+      tabs.insertAdjacentHTML('beforeend', '<button class="tk-tab' + (first ? ' on' : '') + '" data-pane="' + id + '"'
+        + stepAttr + '>' + esc(name) + '</button>');
       panes.insertAdjacentHTML('beforeend', '<div class="tk-pane' + (first ? ' on' : '') + '" id="' + id + '">' + bodyHtml + '</div>');
       enhance(document.getElementById(id));
       first = false;

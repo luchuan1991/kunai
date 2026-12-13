@@ -1,4 +1,4 @@
-/* 科研作图：图库（按图的用途选）→ 工作台（选数据、映射字段、出图）→ 我的图表。
+/* 数据作图：图库（按图的用途选）→ 工作台（选数据、映射字段、出图）→ 我的图表。
  *
  * 为什么单独一个文件而不是塞进 pages.js
  * ------------------------------------
@@ -37,6 +37,8 @@ const FigState = {
   view: 'gallery',        // gallery | abilities
   fav: FigStore.load('kunai.fig.fav', []),
   mine: FigStore.load('kunai.fig.mine', []),
+  // 最近打开的卡片 id（新的在前，最多 12 个）：图库顶部「最近打开」一排用
+  recent: FigStore.load('kunai.fig.recent', []),
   cat: 'all',
   kw: '',
   onlyFav: false,
@@ -2139,12 +2141,53 @@ function engineBlocked(c) {
 
 function figSelectedCat() { return FigState.cat; }
 
+/* 图库左栏的分段：按科研流程排，而不是按后端分类的注册顺序。
+ * 后端新增的分类不在这里时，图库会把它收进「其他」，不会丢。 */
+const FIG_STAGES = [
+  { t: '整理数据', ids: ['prep'] },
+  { t: '描述与比较', ids: ['basic', 'advanced'] },
+  { t: '关系与建模', ids: ['relation', 'model', 'ml', 'surv'] },
+  { t: '组学与成稿', ids: ['omics', 'flow'] },
+];
+
+const FX_SEARCH_ICO = '<svg class="fx-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none"'
+  + ' stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+  + '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>';
+
+const FIG_VIEWS = [
+  { id: 'gallery', cn: '图库' },
+  { id: 'abilities', cn: '能力清单' },
+  { id: 'commands', cn: '全部命令' },
+  { id: 'omics', cn: '组学分析' },
+];
+
+/* 四个视图共用一条页头：左边视图切换，中间放本视图的搜索或说明，右边放本视图的操作。
+ * #fig-seg / .segbtn[data-view] 保持原样，各视图的切换监听不用改。 */
+function figHeadHtml(active, mid, right) {
+  return '<div class="figbar fx-head">'
+    + '<div class="seg" id="fig-seg" role="tablist" aria-label="数据作图视图">'
+    + FIG_VIEWS.map((v) => '<button class="segbtn' + (v.id === active ? ' on' : '') + '" data-view="' + v.id
+      + '" role="tab" aria-selected="' + (v.id === active ? 'true' : 'false') + '">' + v.cn + '</button>').join('')
+    + '</div>'
+    + '<div class="fx-mid">' + (mid || '') + '</div>'
+    + '<div class="fx-right">' + (right || '') + '</div>'
+    + '</div>';
+}
+
+/* 打开一张卡就记一笔，图库顶部「最近打开」据此排 */
+function figTouchRecent(id) {
+  if (!id) return;
+  FigState.recent = [id].concat(FigState.recent.filter((x) => x !== id)).slice(0, 12);
+  FigStore.save('kunai.fig.recent', FigState.recent);
+}
+
 Pages.figures = function (view, sub) {
-  setTitle('科研作图', '<a href="#/">概览</a> / 科研作图', 'figures');
+  setTitle('数据作图', '<a href="#/">概览</a> / 数据作图', 'figures');
   view.innerHTML = '<div class="empty">载入图库…</div>';
   // 侧栏是常驻元素，用 onclick 覆盖而不是 addEventListener，否则每次进页面
   // 都会叠一层监听器，点一次卡片跳转两次。
   view.onclick = null;
+  view.onkeydown = null;
   // 视图也可由 hash 决定（#/figures/abilities），便于直接分享到某一视图
   if (sub === 'abilities') FigState.view = 'abilities';
   if (sub === 'commands') FigState.view = 'commands';
@@ -2172,41 +2215,48 @@ function renderFigGallery(view) {
   const cats = cat.cats || [];
   const charts = cat.charts || [];
 
-  view.innerHTML = ''
-    + '<div class="figbar">'
-    + '  <div class="figbar-l">'
-    + '    <div class="seg" id="fig-seg">'
-    + '      <button class="segbtn on" data-view="gallery">图库</button>'
-    + '      <button class="segbtn" data-view="abilities">能力清单</button>'
-    + '      <button class="segbtn" data-view="commands">全部命令</button>'
-    + '      <button class="segbtn" data-view="omics">组学分析</button>'
-    + '    </div>'
-    + '    <input class="search" id="fig-search" placeholder="搜图名或用途，如 箱线 / 误差线 / 富集…">'
-    + '  </div>'
-    + '  <div class="row" style="gap:8px">'
-    + '    <button class="btn sm" id="fig-onlyfav">☆ 收藏 ' + FigState.fav.length + '</button>'
-    + '    <a class="btn sm primary" href="#/figures/mine">我的图表 ' + FigState.mine.length + '</a>'
-    + '  </div>'
-    + '</div>'
+  /* 页头一条：视图切换 + 搜索 + 收藏 / 我的图表。
+   * 原来视图切换、搜索、收藏分散在两行，流程条下面再叠一行，首屏看不到卡片。 */
+  view.innerHTML = '<div class="figx">'
+    + figHeadHtml('gallery',
+      '<label class="fx-search">' + FX_SEARCH_ICO
+      + '<input class="search" id="fig-search" type="search" autocomplete="off"'
+      + ' placeholder="搜图名或用途：箱线、误差线、富集…" value="' + esc(FigState.kw) + '"></label>',
+      '<button class="btn sm" id="fig-onlyfav" aria-pressed="' + (FigState.onlyFav ? 'true' : 'false') + '">'
+      + (FigState.onlyFav ? '★ 仅收藏 ' : '☆ 收藏 ') + FigState.fav.length + '</button>'
+      + '<a class="btn sm" href="#/figures/mine">我的图表 <b>' + FigState.mine.length + '</b></a>')
     // 组学入口已独立成「组学分析」视图：图库里再放一条同样用途的入口条，
     // 会让人以为两边内容不一样
     + '<div class="figwrap">'
-    + '  <aside class="figcats" id="fig-cats"></aside>'
+    + '  <aside class="figcats" id="fig-cats" aria-label="图表分类"></aside>'
     + '  <div class="figmain" id="fig-main"></div>'
-    + '</div>';
+    + '</div></div>';
 
-  const catsHtml = [{ id: 'all', cn: '全部图表', count: charts.length }].concat(cats).map((c) =>
-    '<button class="figcat' + (FigState.cat === c.id ? ' on' : '') + '" data-cat="' + esc(c.id) + '">'
-    + '<b>' + esc(c.cn) + '</b><i>' + (c.count || 0) + '</i></button>').join('');
-  $('#fig-cats').innerHTML = catsHtml
+  /* 分类按科研流程分段：先整理数据，再描述比较、看关系、建模，最后组学与成稿。
+   * 后端新增的分类不在映射里时落到「其他」，不会凭空消失。 */
+  const catById = {};
+  cats.forEach((c) => { catById[c.id] = c; });
+  const used = new Set();
+  const groups = FIG_STAGES.map((g) => ({
+    t: g.t, items: g.ids.map((id) => catById[id]).filter(Boolean),
+  }));
+  groups.forEach((g) => g.items.forEach((c) => used.add(c.id)));
+  const rest = cats.filter((c) => !used.has(c.id));
+  if (rest.length) groups.push({ t: '其他', items: rest });
+  const catBtn = (c) => '<button class="figcat' + (FigState.cat === c.id ? ' on' : '') + '" data-cat="'
+    + esc(c.id) + '"' + (FigState.cat === c.id ? ' aria-current="true"' : '') + '>'
+    + '<b>' + esc(c.cn) + '</b><i>' + (c.count || 0) + '</i></button>';
+  $('#fig-cats').innerHTML = catBtn({ id: 'all', cn: '全部图表', count: charts.length })
+    + groups.filter((g) => g.items.length).map((g) => '<div class="fx-grp"><div class="fx-grp-t">'
+      + esc(g.t) + '</div>' + g.items.map(catBtn).join('') + '</div>').join('')
     + '<div class="figtip">'
-    + '  <b>先选图，再给数据</b>'
-    + '  <p>每张图只问 2–4 个问题（哪个是分组、哪个是数值），其余参数已按期刊惯例预置。'
-    + '每张图右侧都有「用本卡示例数据试跑」，示例表与字段映射都对得上，点了就一定出图；'
-    + '看完效果再换成自己的表。</p>'
-    + '  <p>不可运行的 5 张图已标注所需数据与替代路径，不做假入口。</p>'
+    + '  <b>三步出一张图</b>'
+    + '  <p>选图，给数据（或先用本卡示例试跑），生成后导出 SVG / PNG / PDF / TIFF，'
+    + '或点「拼版」送去插图排版。</p>'
+    + '  <p>每张图只问 2–4 个字段，其余参数按期刊惯例预置。</p>'
     + '</div>';
 
+  let paintGen = 0;
   const paint = () => {
     const kw = FigState.kw.trim().toLowerCase();
     const favSet = new Set(FigState.fav);
@@ -2222,23 +2272,43 @@ function renderFigGallery(view) {
     }
     const byCat = {};
     list.forEach((c) => { (byCat[c.cat] = byCat[c.cat] || []).push(c); });
-    const order = (FigState.cat === 'all' ? cats.map((c) => c.id) : [FigState.cat]);
+    const order = (FigState.cat === 'all' ? groups.reduce((a, g) => a.concat(g.items.map((c) => c.id)), [])
+      : [FigState.cat]);
+    /* 卡片的 cat 不在后端分类表里时（如 g3d_stack_tool 的 3d），旧版直接漏掉这张卡；
+     * 这里按出现顺序补到末尾，保证「全部图表」的张数与目录一致。 */
+    if (FigState.cat === 'all') Object.keys(byCat).forEach((k) => { if (!order.includes(k)) order.push(k); });
     const secs = order.filter((k) => byCat[k]).map((k) => ({
-      meta: cats.find((c) => c.id === k) || { cn: k, desc: '' },
+      meta: cats.find((c) => c.id === k) || { cn: '其他', desc: '未归入分类的图' },
       items: byCat[k],
     }));
+    /* 「全部图表」且没在搜索时，先给两排捷径：最近打开 + 投稿常用。
+     * 358 张卡里找上周用过的那张，比重新翻分类快得多。 */
+    if (FigState.cat === 'all' && !kw && !FigState.onlyFav) {
+      const byId = {};
+      charts.forEach((c) => { byId[c.id] = c; });
+      const recent = FigState.recent.map((id) => byId[id]).filter(Boolean).slice(0, 6);
+      const must = charts.filter((c) => c.ready && /投稿必备|高频/.test(c.badge || ''))
+        .sort((a, b) => (/投稿必备/.test(b.badge) ? 1 : 0) - (/投稿必备/.test(a.badge) ? 1 : 0))
+        .slice(0, 12);
+      if (must.length) secs.unshift({ pin: true, meta: { cn: '投稿常用', desc: '审稿人最常要的图，先从这里挑' }, items: must });
+      if (recent.length) secs.unshift({ pin: true, meta: { cn: '最近打开', desc: '本机记录' }, items: recent });
+    }
 
     /* 先把九个分区壳子铺出来，卡片再分帧填 —— 三百多张卡的缩略图都是内联 SVG，
        一次性 innerHTML 会让这一屏白等一秒多，搜索框还会跟着卡顿。 */
     const main = $('#fig-main');
-    main.innerHTML = secs.map((s, i) => '<section class="figsec">'
+    main.innerHTML = secs.map((s, i) => '<section class="figsec' + (s.pin ? ' pin' : '') + '">'
       + '<div class="figsec-h"><b>' + esc(s.meta.cn) + '</b><span class="sub">' + esc(s.meta.desc || '')
       + '</span><i>' + s.items.length + '</i></div>'
       + '<div class="figgrid" data-sec="' + i + '"></div></section>').join('');
 
     let si = 0, ci = 0;
     const CHUNK = 12;          /* 每帧最多 12 张：先看见第一屏，剩下的在空闲时间铺 */
+    /* 引擎探测回来、搜索、切分类都会重画：旧一轮的分帧循环必须停下，
+     * 否则它会按同样的 data-sec 往新网格里再填一遍，卡片成双出现。 */
+    const gen = ++paintGen;
     const step = () => {
+      if (gen !== paintGen) return;
       const t0 = performance.now();
       while (si < secs.length && performance.now() - t0 < 10) {
         const grid = main.querySelector('[data-sec="' + si + '"]');
@@ -2273,7 +2343,7 @@ function renderFigGallery(view) {
       + (noR ? '需安装 R'
         : (c.id === 'ml_workflow' ? '四步向导'
           : (c.tool ? '可运行' : (c.ready ? '可出图' : '需数据')))) + '</span>'
-      + '<button class="btn sm ghost" data-combine="' + esc(c.id) + '" title="拼入 Figure 工作台">拼版</button>'
+      + '<button class="btn sm ghost" data-combine="' + esc(c.id) + '" title="拼入 插图排版">拼版</button>'
       + '<button class="star' + (fav ? ' on' : '') + '" data-fav="' + esc(c.id) + '" title="收藏">'
       + (fav ? '★' : '☆') + '</button></div>'
       + '</div>';
@@ -2305,7 +2375,7 @@ function renderFigGallery(view) {
   const favBtn = $('#fig-onlyfav');
   favBtn.addEventListener('click', () => {
     FigState.onlyFav = !FigState.onlyFav;
-    favBtn.classList.toggle('primary', FigState.onlyFav);
+    favBtn.setAttribute('aria-pressed', FigState.onlyFav ? 'true' : 'false');
     favBtn.textContent = (FigState.onlyFav ? '★ 仅收藏' : '☆ 收藏') + ' ' + FigState.fav.length;
     paint();
   });
@@ -2347,7 +2417,7 @@ function renderFigGallery(view) {
 
 /* ============================ 全部命令（原「出版图表」线） ============================ */
 /* 这条线原来单独占一个侧栏入口，28 条命令里 17 条挤在「其他」。
- * 合并到科研作图后，图库模板与这些命令是同一批代码，分成两个入口只会让人
+ * 合并到数据作图后，图库模板与这些命令是同一批代码，分成两个入口只会让人
  * 以为图库跑的不是真命令。 */
 function renderFigCommands(view) {
   view.onclick = null;
@@ -2361,20 +2431,10 @@ function renderFigCommands(view) {
   const all = ((App.catalog && App.catalog.caps) || [])
     .filter((c) => c.line === 'viz')
     .sort((a, b) => rank(a) - rank(b));
-  view.innerHTML = ''
-    + '<div class="figbar">'
-    + '  <div class="figbar-l">'
-    + '    <div class="seg" id="fig-seg">'
-    + '      <button class="segbtn" data-view="gallery">图库</button>'
-    + '      <button class="segbtn" data-view="abilities">能力清单</button>'
-    + '      <button class="segbtn on" data-view="commands">全部命令</button>'
-    + '      <button class="segbtn" data-view="omics">组学分析</button>'
-    + '    </div>'
-    + '    <span class="sub">' + all.length + ' 条底层命令 —— 图库模板跑的就是它们；'
-    + '拼图与导出在这里直接跑</span>'
-    + '  </div>'
-    + '  <a class="btn sm ghost" href="#/line/serving">去投稿交付：清单 / 体检 / 复现包</a>'
-    + '</div>'
+  view.innerHTML = '<div class="figx">'
+    + figHeadHtml('commands',
+      '<span class="sub">' + all.length + ' 条底层命令，图库模板跑的就是它们；拼图与导出在这里直接跑</span>',
+      '<a class="btn sm" href="#/line/serving">去投稿交付</a>')
     + '<div class="figflow">'
     + '  <span class="ff-step"><b>1</b>选模板出图</span><span class="ff-arrow">→</span>'
     + '  <span class="ff-step"><b>2</b>拼图 panel</span><span class="ff-arrow">→</span>'
@@ -2382,7 +2442,7 @@ function renderFigCommands(view) {
     + '  <span class="ff-step"><b>4</b>图注与编号</span>'
     + '  <span class="sub" style="margin-left:6px">前三步在本页，第四步在「投稿交付」的产物清单里生成</span>'
     + '</div>'
-    + '<div id="fig-cmd-host"></div>';
+    + '<div id="fig-cmd-host"></div></div>';
 
   renderLineTable($('#fig-cmd-host'), 'viz', all, {
     desc: '按用途分组：基础图形 / 关系与矩阵 / 生存曲线 / 组图与导出 / 图库合集',
@@ -2397,7 +2457,7 @@ function renderFigCommands(view) {
 }
 
 /* ============================ 组学分析 ============================ */
-/* 这 5 个模块原先在侧栏占一个折叠组，和「科研作图」是两套入口 —— 但它们做的是
+/* 这 5 个模块原先在侧栏占一个折叠组，和「数据作图」是两套入口 —— 但它们做的是
  * 同一件事：载表 → 选分析 → 出图出表。合并后侧栏少一级，用户也不用先判断
  * "这次算不算作图"。模块页仍在原地址（#/microbiome 等），这里只做入口与索引。 */
 const OMICS_MODULES = [
@@ -2443,22 +2503,12 @@ function renderFigOmics(view) {
       + '<div class="omfoot">打开 <span class="omgo">→</span></div></a>';
   }).join('');
 
-  view.innerHTML = ''
-    + '<div class="figbar">'
-    + '  <div class="figbar-l">'
-    + '    <div class="seg" id="fig-seg">'
-    + '      <button class="segbtn" data-view="gallery">图库</button>'
-    + '      <button class="segbtn" data-view="abilities">能力清单</button>'
-    + '      <button class="segbtn" data-view="commands">全部命令</button>'
-    + '      <button class="segbtn on" data-view="omics">组学分析</button>'
-    + '    </div>'
-    + '  </div>'
-    + '  <a class="btn sm ghost" href="#/line/serving">去投稿交付：清单 / 体检 / 复现包</a>'
-    + '</div>'
-    + '<div class="card tight" style="margin-bottom:12px"><div class="sub">'
-    + '组学模块与图库是同一套路子：<b>载表 → 选分析 → 出图出表</b>。'
-    + '计算在浏览器里完成，数据不上传；标「需后端」的项会写明原因与替代方案。</div></div>'
-    + '<div class="omgrid">' + cards + '</div>';
+  view.innerHTML = '<div class="figx">'
+    + figHeadHtml('omics',
+      '<span class="sub">载表 → 选分析 → 出图出表。计算在浏览器里完成，数据不上传；'
+      + '标「需后端」的项写明了原因与替代方案。</span>',
+      '<a class="btn sm" href="#/line/serving">去投稿交付</a>')
+    + '<div class="omgrid">' + cards + '</div></div>';
 
   $('#fig-seg').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]');
@@ -2480,27 +2530,18 @@ async function renderFigAbilities(view) {
   }
   const d = FigState.abilities;
   const st = d.by_status || {};
-  view.innerHTML = ''
-    + '<div class="figbar">'
-    + '  <div class="figbar-l">'
-    + '    <div class="seg" id="fig-seg">'
-    + '      <button class="segbtn" data-view="gallery">图库</button>'
-    + '      <button class="segbtn on" data-view="abilities">能力清单</button>'
-    + '      <button class="segbtn" data-view="commands">全部命令</button>'
-    + '      <button class="segbtn" data-view="omics">组学分析</button>'
-    + '    </div>'
-    + '    <input class="search" id="ab-search" placeholder="搜能力，如 Boruta / 共定位 / 时间依赖 ROC">'
-    + '  </div>'
-    + '  <div class="row" style="gap:6px">'
-    + '    <span class="chip ok">可出图 ' + (st.ready || 0) + '</span>'
-    + '    <span class="chip run">需数据 ' + (st.data || 0) + '</span>'
-    + '    <span class="chip warn">待接入 ' + (st.planned || 0) + '</span>'
-    + '  </div>'
-    + '</div>'
+  view.innerHTML = '<div class="figx">'
+    + figHeadHtml('abilities',
+      '<label class="fx-search">' + FX_SEARCH_ICO
+      + '<input class="search" id="ab-search" type="search" autocomplete="off"'
+      + ' placeholder="搜能力：Boruta、共定位、时间依赖 ROC…" value="' + esc(FigState.abKw || '') + '"></label>',
+      '<span class="chip ok">可出图 ' + (st.ready || 0) + '</span>'
+      + '<span class="chip run">需数据 ' + (st.data || 0) + '</span>'
+      + '<span class="chip warn">待接入 ' + (st.planned || 0) + '</span>')
     + '<div class="card tight"><div class="sub">'
     + '「可出图」点进去填字段即可；「需数据」命令已实现，但要有 GWAS 汇总/表达矩阵/概率列这类数据，'
     + '点「去运行」直达参数表单；「待接入」写明缺什么、当前能拿什么替代 —— 不放点了必报错的入口。</div></div>'
-    + '<div id="ab-main"></div>';
+    + '<div id="ab-main"></div></div>';
 
   const paint = () => {
     const kw = (FigState.abKw || '').trim().toLowerCase();
@@ -2599,7 +2640,8 @@ Pages.figure = function (view, cid) {
     });
     return;
   }
-  setTitle(chart.name, '<a href="#/">概览</a> / <a href="#/figures">科研作图</a> / ' + esc(chart.name), 'figures');
+  setTitle(chart.name, '<a href="#/">概览</a> / <a href="#/figures">数据作图</a> / ' + esc(chart.name), 'figures');
+  figTouchRecent(chart.id);
   /* 前端工具页：同一套「左图右面板」交互，数据与算法都在浏览器里，不走后端命令 */
   if (window.OpenToolPage && OpenToolPage(view, chart, function () { Pages.figure(view, cid); })) return;
   if (chart.tool && Pages['tool_' + chart.tool]) {
@@ -2684,20 +2726,21 @@ Pages.figure = function (view, cid) {
     + '    </section>'
     + '    <aside class="tk-panel figpanel">'
     + '      <nav class="tk-tabs" id="fig-tabs">'
-    + (chart.no_data ? '' : '        <button class="tk-tab on" data-pane="fp-data">数据</button>')
-    + '        <button class="tk-tab' + (chart.no_data ? ' on' : '') + '" data-pane="fp-fields">字段</button>'
-    + '        <button class="tk-tab" data-pane="fp-style">图形设置</button>'
+    /* 页签按出图顺序编号：数据 → 字段 → 外观；「说明」不是步骤，不编号 */
+    + (chart.no_data ? '' : '        <button class="tk-tab fx-step on" data-pane="fp-data"><i>1</i>数据</button>')
+    + '        <button class="tk-tab fx-step' + (chart.no_data ? ' on' : '') + '" data-pane="fp-fields"><i>'
+    + (chart.no_data ? '1' : '2') + '</i>字段</button>'
+    + '        <button class="tk-tab fx-step" data-pane="fp-style"><i>' + (chart.no_data ? '2' : '3') + '</i>外观</button>'
     + '        <button class="tk-tab" data-pane="fp-note">说明</button>'
     + '      </nav>'
     + '      <div class="tk-panes">'
     + (chart.no_data ? ''
       : '        <div class="tk-pane on" id="fp-data"><div class="card tight"><div class="row spread">'
         + '        <b>数据</b><a class="btn sm ghost" href="#/figures">换一张图</a></div>'
-        + '        <div class="hint" style="margin:6px 0 10px">' + esc(chart.need || '上传 CSV / Excel') + '</div>'
-        + '        <div class="row" style="gap:8px">'
-        + '          <label class="btn sm primary" style="margin:0">上传数据'
-        + '            <input type="file" id="fig-file" accept=".csv,.xlsx,.xls" hidden></label>'
-        + '        </div>'
+        + '        <div class="fx-need"><span>这张图需要</span>' + esc(chart.need || 'CSV / Excel 表') + '</div>'
+        + '        <label class="fx-drop">'
+        + '          <b>上传数据</b><span>CSV / XLSX / XLS，点此选择文件</span>'
+        + '          <input type="file" id="fig-file" accept=".csv,.xlsx,.xls" hidden></label>'
         // 示例数据下拉单独占一行：和上传按钮并排时，选项文字撑开会顶出卡片边界
         + '        <div class="wfield" style="margin:8px 0 0">'
         + '          <select id="fig-demo"><option value="">用示例数据试跑…</option></select>'
@@ -2715,8 +2758,8 @@ Pages.figure = function (view, cid) {
     + '        <div id="fig-fields"></div>'
     + '      </div></div>'
     + '        <div class="tk-pane" id="fp-style"><div class="card tight">'
-    + '          <b>图形设置</b>'
-    + '          <div class="hint" style="margin:6px 0 10px">只影响这张图的外观，不改数据与统计口径。</div>'
+    + '          <b>外观</b>'
+    + '          <div class="hint" style="margin:6px 0 10px">只影响这张图的外观，不改数据与统计口径。改完重新生成。</div>'
     + '          <div class="wfield"><label>字号倍率 <span id="ffs-font-v" class="mono" style="float:right">1.0×</span></label>'
     + '            <input type="range" id="ffs-font" min="0.8" max="1.6" step="0.1" value="1" style="width:100%">'
     + '          </div>'
@@ -2750,9 +2793,11 @@ Pages.figure = function (view, cid) {
       : '')
     + '      </div>'
     + '      </div>'
-    + (chart.no_data ? '' : '      <div class="fig-foot">'
-      + '<button class="btn primary" id="fig-run">生成图表</button>'
-      + '<button class="btn sm ghost" id="fig-reset">重置</button></div>')
+    /* 按钮条对所有卡都要有：无数据的卡（拼图、导出）也要能把参数提交上去，
+     * 少了这一条它们就是点进去无法执行的死入口。 */
+    + '      <div class="fig-foot">'
+    + '<button class="btn primary" id="fig-run">生成图表</button>'
+    + '<button class="btn sm ghost" id="fig-reset">重置</button></div>'
     + '    </aside>'
     + '  </div>'
     + '</div>';
@@ -2840,9 +2885,34 @@ Pages.figure = function (view, cid) {
   const out = $('#fig-out');
   const paintOut = (html) => { out.innerHTML = html; };
 
-  paintOut('<div class="card figempty"><b>出图区</b>'
-    + '<div class="sub" style="margin-top:6px">先选数据 → 指定字段 → 点「生成图表」。'
-    + '第一次可先用本卡示例数据试跑，确认图形样式后再换自己的表。</div></div>');
+  /* 空状态直接给「用示例数据试跑」：示例表与字段映射都对得上，点一下就出图，
+   * 不用先去右侧下拉里找。本卡没有示例时按钮会提示改为上传。 */
+  const emptyHtml = '<div class="card figempty fx-empty">'
+    + '<div class="fx-empty-thumb">' + figThumbCached(chart.thumb || 'bar', chart.id.length * 13 + 5) + '</div>'
+    + '<b>还没有图</b>'
+    + '<div class="sub">' + (chart.no_data
+      ? '这张图直接用文件操作，不需要数据表：在右侧填好参数，再点「生成图表」。'
+      : '在右侧选数据、确认字段，再点「生成图表」。第一次可以先用示例数据看效果。') + '</div>'
+    + (chart.no_data ? ''
+      : '<div class="row" style="justify-content:center;margin-top:12px">'
+        + '<button class="btn primary" id="fig-trydemo">用示例数据试跑</button></div>')
+    + '</div>';
+  paintOut(emptyHtml);
+  out.addEventListener('click', (e) => {
+    if (!e.target.closest('#fig-trydemo')) return;
+    const sel = $('#fig-demo');
+    const opt = sel && sel.querySelector('optgroup option');
+    if (!opt) { toast('这张图没有内置示例，请上传自己的数据', true); return; }
+    sel.value = opt.value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    setTimeout(run, 120);
+  });
+
+  /* 出图前导出按钮置灰（仍可点，点了会提示「还没有图可导出」） */
+  const setExportReady = (on) => {
+    view.querySelectorAll('#fig-actions [data-exp]').forEach((b) => b.classList.toggle('fx-wait', !on));
+  };
+  setExportReady(false);
 
   /* ---- 字段渲染 ---- */
   function renderFields() {
@@ -3048,9 +3118,16 @@ Pages.figure = function (view, cid) {
           showFig(j, m);
         } else {
           const last = (j.lines || []).filter((l) => l.kind === 'err' || l.kind === 'error').map((l) => l.text);
+          /* 后端的 error 有时是整段 JSON（含 traceback），直接贴出来满屏都是引号和转义符；
+           * 能解析就只取里面那句 error，解析不了才原样显示。 */
+          let errMsg = j.error || '运行失败';
+          const tryParse = (s) => { try { return JSON.parse(s); } catch (e) { return null; } };
+          /* 后端这段有时带外层花括号、有时只有内部键值对（但结尾的 } 还在），几种组合都试 */
+          const p = tryParse(errMsg) || tryParse('{' + errMsg) || tryParse('{' + errMsg + '}');
+          if (p && p.error) errMsg = String(p.error);
           paintOut('<div class="card"><div class="row spread"><b>没能出图</b>'
             + '<span class="chip err">失败</span></div>'
-            + '<div class="note err" style="margin-top:10px">' + esc(j.error || '运行失败') + '</div>'
+            + '<div class="note err" style="margin-top:10px">' + esc(errMsg) + '</div>'
             + (last.length ? '<div class="hint mono" style="margin-top:8px">' + esc(last.slice(-4).join(' · ')) + '</div>' : '')
             + '<div class="row" style="margin-top:12px"><button class="btn sm" id="fig-again">改参数再试</button>'
             + '<a class="btn sm ghost" href="#/jobs">看完整日志</a></div></div>');
@@ -3092,6 +3169,7 @@ Pages.figure = function (view, cid) {
     FIG.pngUrl = url;
     FIG.name = chart.name;
     FIG.svg = '';
+    setExportReady(true);
     fetch(url.replace(/\.png(\?|$)/i, '.svg$1'))
       .then((r2) => (r2.ok ? r2.text() : ''))
       .then((txt) => {
@@ -3177,7 +3255,7 @@ Pages.figure = function (view, cid) {
     paintOut('<div class="card tight"><div class="row spread"><b>' + esc(chart.name) + '</b>'
       + '<span class="chip ok">已完成 · ' + fmtDur(j.elapsed || 0) + '</span></div>'
       + '<div class="hint" style="margin-top:6px">这张表不出图；数值可直接写进结果段，'
-      + '或拿去「科研作图」画成森林图/条形图。</div></div>' + host
+      + '或拿去「数据作图」画成森林图/条形图。</div></div>' + host
       + '<div class="card tight"><div class="row" style="gap:8px">'
       + '<a class="btn sm" href="#/jobs">运行记录</a>'
       + '<a class="btn sm ghost" href="#/figures">去画图</a></div></div>');
@@ -3298,8 +3376,12 @@ Pages.figure = function (view, cid) {
     pollFigJob(st.jobId);
   }
 
-  $('#fig-run').addEventListener('click', run);
-  $('#fig-reset').addEventListener('click', () => {
+  /* 无数据的卡（拼图、导出这类）不出底部按钮条：这里必须判空，
+   * 否则 addEventListener 抛错，后面的字段渲染整段都跑不到。 */
+  const runBtn = $('#fig-run');
+  if (runBtn) runBtn.addEventListener('click', run);
+  const resetBtn = $('#fig-reset');
+  if (resetBtn) resetBtn.addEventListener('click', () => {
     st.ref = null; st.name = ''; st.cols = []; st.rows = 0;
     const info = $('#fig-datainfo');
     if (info) info.textContent = '尚未选择数据';
@@ -3308,7 +3390,9 @@ Pages.figure = function (view, cid) {
     const sel = $('#fig-demo');
     if (sel) sel.value = '';
     renderFields();
-    paintOut('<div class="card figempty"><b>已重置</b><div class="sub">重新选数据即可。</div></div>');
+    FIG.svg = ''; FIG.pngUrl = '';
+    setExportReady(false);
+    paintOut(emptyHtml);
   });
 
   const fsEl = $('#ffs-font');

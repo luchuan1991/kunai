@@ -1,7 +1,7 @@
-/* 科研作图卡片：分组拟合曲线散点图
+/* 数据作图卡片：分组拟合曲线散点图
  *
  * 数据：X / Y / group 三列。按组着色画散点，二次多项式拟合曲线。
- * 只在这个卡片页里渲染，不进 Figure 工作台。
+ * 只在这个卡片页里渲染，不进 插图排版。
  */
 'use strict';
 
@@ -38,7 +38,7 @@
   }
 
   Pages.tool_fitscatter = function (view, chart) {
-    setTitle('分组拟合曲线散点图', '<a href="#/">概览</a> / <a href="#/figures">科研作图</a> / 分组拟合曲线散点图', 'figures');
+    setTitle('分组拟合曲线散点图', '<a href="#/">概览</a> / <a href="#/figures">数据作图</a> / 分组拟合曲线散点图', 'figures');
     view.innerHTML = ''
       + '<div class="card tight qf-head"><div class="row spread" style="gap:16px">'
       + '  <div><b style="font-size:14px">分组拟合曲线散点图</b>'

@@ -549,7 +549,7 @@ def _llm_messages(question: str, evidence: str, cites: list[dict]) -> list[dict]
             {"role": "user", "content": question}]
 
 
-def _llm(messages: list[dict], timeout: int = 45) -> tuple[str | None, str]:
+def _llm(messages: list[dict], timeout: int = 45, user_id: int = 0) -> tuple[str | None, str]:
     """调用平台已配置的 OpenAI 兼容端点。失败返回 ``(None, 原因)``，不抛。"""
     try:
         from . import llm_config
@@ -562,13 +562,14 @@ def _llm(messages: list[dict], timeout: int = 45) -> tuple[str | None, str]:
     if not base or not model:
         return None, "未配置大模型（设置 → 模型服务），已改用证据原文作答"
     body = json.dumps({"model": model, "messages": messages, "temperature": 0.2,
-                       "stream": False}, ensure_ascii=False).encode("utf-8")
+                       "stream": False, "max_tokens": 1200}, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(
         f"{base}/chat/completions", data=body, method="POST",
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-            data = json.loads(resp.read().decode("utf-8"))
+        from . import llm_costing
+        data = llm_costing.request_json(req, user_id=user_id, model=model,
+                                        max_tokens=1200, timeout=timeout)
     except urllib.error.HTTPError as exc:
         return None, f"模型返回 HTTP {exc.code}"
     except (urllib.error.URLError, TimeoutError) as exc:
@@ -595,7 +596,7 @@ def _unsupported_numbers(answer: str, evidence: str) -> list[str]:
     return sorted(set(out))
 
 
-def ask(question: str, hops: int = 1, use_llm: bool = True) -> dict:
+def ask(question: str, hops: int = 1, use_llm: bool = True, user_id: int = 0) -> dict:
     """证据溯源问答。返回的每个结论都能追到三元组与出处。"""
     q = (question or "").strip()
     if not q:
@@ -626,7 +627,7 @@ def ask(question: str, hops: int = 1, use_llm: bool = True) -> dict:
     if edges:
         evidence = _evidence_text(g, edges)
         if use_llm:
-            text, why = _llm(_llm_messages(q, evidence, cites))
+            text, why = _llm(_llm_messages(q, evidence, cites), user_id=user_id)
             if text:
                 answer, mode = text, "llm"
             else:

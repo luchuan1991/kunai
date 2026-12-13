@@ -4,7 +4,7 @@
  * 按药名 / 别名 / 拼音 / 归经 / 类别检索，点一行出完整属性，整表导出 CSV。
  */
 Pages.database = function (view) {
-  setTitle('本地数据库', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 本地数据库', 'tools');
+  setTitle('本地数据库', '<a href="#/">概览</a> / <a href="#/datasets?sec=local">数据集</a> / 本地数据库', 'tools');
 
   const S = {
     tab: 'herb', q: '', cat: '', nat: '', mer: '', page: 1, size: 30,
@@ -16,7 +16,7 @@ Pages.database = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">本地数据库</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">SQLite · 离线可用</span></div>'
-    + '    <button class="btn sm ghost" id="db-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="db-back">← 返回数据集</button>'
     + '  </div>'
     + '  <div class="db-tabs">'
     + '    <button class="db-tab on" data-t="herb"><b>中药属性库</b><small>药名 / 归经 / 类别</small></button>'
@@ -24,7 +24,7 @@ Pages.database = function (view) {
     + '</div>'
     + '<div id="db-body"></div>';
 
-  $('#db-back').onclick = () => { location.hash = '#/tools'; };
+  $('#db-back').onclick = () => { location.hash = '#/datasets?sec=local'; };
   view.querySelectorAll('.db-tab').forEach((b) => {
     b.onclick = () => {
       S.tab = b.dataset.t;

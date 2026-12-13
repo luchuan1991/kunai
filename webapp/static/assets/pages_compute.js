@@ -102,6 +102,10 @@ function cpRender(view) {
     + ' · CUDA ' + esc(hw.cuda || '—') + '</div>'
     + '<div style="margin-top:10px">' + provHtml + '</div>'
     + '<div class="note info" style="margin-top:10px">下一步：' + esc(s.next || '') + '</div>'
+    + '<div class="row spread" style="margin-top:10px;gap:10px">'
+    + '<span class="sub">已经有自己的 AutoDL 实例？把它的 SSH 登记进来，任务可直接在它上面跑，'
+    + '不占平台 GPU 额度。</span>'
+    + '<a class="btn sm" href="#/gpu">GPU 节点</a></div>'
     + '</div>'
 
     // ---- 2. 配置

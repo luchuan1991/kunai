@@ -301,6 +301,8 @@ class LocalRunner:
     # ---------------------------------------------------------------- 内部
 
     def _build_cmd(self, script: str, work: Path) -> list[str]:
+        if script == "python job.py" and (work / "job.py").is_file():
+            return [sys.executable, "job.py"]
         bash = shutil.which("bash")
         if bash:
             return [bash, "-lc", script]
@@ -308,6 +310,8 @@ class LocalRunner:
             # 没有 bash：只支持「单行、无 shell 元字符」的命令，其余明确报错
             single = script.strip()
             if "\n" not in single and not any(c in single for c in "|&;><$`"):
+                if single.startswith(("python ", "python3 ")):
+                    return [sys.executable, *shlex.split(single)[1:]]
                 return shlex.split(single, posix=False)
             raise RuntimeError(
                 "本机没有 bash（Git Bash / WSL），多行脚本无法在 Windows cmd 下安全执行。"

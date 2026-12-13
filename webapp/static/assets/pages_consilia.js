@@ -7,7 +7,7 @@
  * 剂量可以直接写在药名后面（黄芪15g），也可以单列——但单列只在整行一味药时才认。
  */
 Pages.consilia = function (view) {
-  setTitle('医案数据挖掘', '<a href="#/">概览</a> / <a href="#/tools">科研工具</a> / 医案挖掘', 'tools');
+  setTitle('医案数据挖掘', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 医案挖掘', 'tools');
 
   const S = { tab: 'stats', res: null, busy: false, man: null };
 
@@ -27,7 +27,7 @@ Pages.consilia = function (view) {
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">医案数据挖掘</b>'
     + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地计算</span></div>'
-    + '    <button class="btn sm ghost" id="cs-back">← 返回科研工具</button>'
+    + '    <button class="btn sm ghost" id="cs-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    一行一个医案，药物列用顿号 / 逗号分隔；剂量写在药名后面（黄芪15g）会自动识别。'
@@ -64,7 +64,7 @@ Pages.consilia = function (view) {
     + '</div>'
     + '<div id="cs-result"></div>';
 
-  $('#cs-back').onclick = () => { location.hash = '#/tools'; };
+  $('#cs-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   view.querySelectorAll('.cs-tab').forEach((b) => {
     b.onclick = () => {
       S.tab = b.dataset.t;

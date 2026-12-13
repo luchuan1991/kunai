@@ -345,10 +345,10 @@
     refresh();
   };
 
-  /** 三个工具箱分区的条目数，给技能市场的分区角标用。 */
-  const labCounts = async function () {
+  /** 工具箱分区的条目数，给技能市场（软件环境 / 预训练模型）与数据集页（内置数据库）的角标用。 */
+  const labCounts = async function (kinds) {
     const out = {};
-    await Promise.all(['tool', 'database', 'model'].map(async (k) => {
+    await Promise.all((kinds || ['tool', 'model']).map(async (k) => {
       try {
         const d = await api('/api/agent/catalog?kind=' + k + '&q=');
         out[k] = (d.items || []).length;
