@@ -346,7 +346,7 @@ function dDownload(name, blob) {
 /* 悬停提示只留 CSS 的 data-jstip。不要再加 title 或 aria-label：
  * Edge 会把 title 和 aria-label 都当成原生提示弹出来，与自定义黑框叠成两个。
  * 无障碍名由按钮内的可见文字/图标承担，不再重复声明。 */
-function tip(k) { const s = dEsc(T(k)); return ' data-jstip="' + s + '"'; }
+function tip(k) { const s = dEsc(T(k)); return ' data-jstip="' + s + '" aria-label="' + s + '"'; }
 /* 兜底：任何模块/旧缓存再给 [data-jstip] 元素加 title，都定期摘掉，
  * 保证浏览器最多只弹一个提示。 */
 if (typeof document !== 'undefined') {
@@ -363,8 +363,7 @@ if (typeof document !== 'undefined') {
       });
     });
     document.querySelectorAll('[data-jstip][title]').forEach((el) => el.removeAttribute('title'));
-    /* Edge 也会把 aria-label 当原生提示，和 data-jstip 一起出现两个黑框 */
-    document.querySelectorAll('[data-jstip][aria-label]').forEach((el) => el.removeAttribute('aria-label'));
+
   };
   stripTipTitles();
   setInterval(stripTipTitles, 1500);
@@ -498,10 +497,8 @@ function dWireCanvas() {
       if (!objs.length) return;
       const b = objs.length === 1 ? DrawCore.bboxOf(objs[0]) : DrawCore.unionBox(objs);
       if (!b) return;
-      const boxes = {};
-      objs.forEach((x) => { const bb = DrawCore.bboxOf(x); if (bb) boxes[x.id] = bb; });
       drag = { mode: key === 'rot' ? 'rotate' : 'resize', key, id: objs[0].id,
-        ids: objs.map((x) => x.id), boxes,
+        members: objs.map(o => ({ o, original: DrawCore.clone(o) })),
         x0: p.x, y0: p.y, b0: { x: b.x, y: b.y, w: b.w, h: b.h }, cx: b.cx, cy: b.cy };
       svg.setPointerCapture(ev.pointerId);
       ev.preventDefault();
@@ -690,7 +687,7 @@ function dWireCanvas() {
     }
 
     if (drag.mode === 'resize') {
-      if (drag.ids && drag.ids.length > 1) {
+      if (drag.members.length > 1) {
         dApplyGroupResize(drag, p, ev.shiftKey);
       } else {
         const o = DrawState.scene.objects.find((x) => x.id === drag.id);
@@ -792,6 +789,7 @@ function dWireCanvas() {
 }
 
 function dApplyMove(o, base, dx, dy) {
+  if (o.type === 'arrow') return;
   if (o.type === 'line') {
     o.x1 = base.x1 + dx; o.y1 = base.y1 + dy;
     o.x2 = base.x2 + dx; o.y2 = base.y2 + dy;
@@ -851,25 +849,30 @@ function dApplyGroupResize(drag, p, shift) {
     if (k.indexOf('n') >= 0) y = b0.y + b0.h - h;
   }
   const sx = w / (b0.w || 1), sy = h / (b0.h || 1);
-  drag.ids.forEach((id) => {
-    const o = DrawState.scene.objects.find((q) => q.id === id);
-    const bb = drag.boxes[id];
-    if (!o || !bb) return;
-    if (o.type === 'line') {
-      o.x1 = x + (o.x1 - b0.x) * sx; o.y1 = y + (o.y1 - b0.y) * sy;
-      o.x2 = x + (o.x2 - b0.x) * sx; o.y2 = y + (o.y2 - b0.y) * sy;
-      return;
-    }
-    if (o.type === 'path') {
-      o.points = (o.points || []).map((q) => [x + (q[0] - b0.x) * sx, y + (q[1] - b0.y) * sy]);
-      return;
-    }
-    o.x = x + (bb.x - b0.x) * sx;
-    o.y = y + (bb.y - b0.y) * sy;
-    o.w = Math.max(1, bb.w * sx);
-    o.h = Math.max(1, bb.h * sy);
-    if (o.type === 'text') o.size = Math.max(5, (o.size || 14) * Math.min(sx, sy));
-  });
+  for (const {o, original} of drag.members) dPlaceMember(o, original, b0, x, y, sx, sy);
+}
+
+// 拖动每一帧都以初始坐标为准。文字按自身锚点变换，连线保留节点引用。
+function dPlaceMember(o, original, bounds, x, y, sx, sy) {
+  const tx = n => x + (n - bounds.x) * sx;
+  const ty = n => y + (n - bounds.y) * sy;
+  const scale = Math.min(sx, sy);
+  if (o.type === 'line') {
+    o.x1 = tx(original.x1); o.y1 = ty(original.y1);
+    o.x2 = tx(original.x2); o.y2 = ty(original.y2);
+  } else if (o.type === 'path') {
+    o.points = original.points.map(([px, py]) => [tx(px), ty(py)]);
+  } else if (o.type === 'arrow') {
+    if (original.viaTop) o.viaTop = original.viaTop * sy;
+  } else {
+    o.x = tx(original.x);
+    o.y = ty(original.y);
+    if (original.w) o.w = Math.max(1, original.w * sx);
+    if (original.h) o.h = Math.max(1, original.h * sy);
+  }
+  if (original.size) o.size = original.size * scale;
+  if (original.width) o.width = original.width * scale;
+  if (original.radius) o.radius = original.radius * scale;
 }
 
 function dPreviewDraw(a, b) {
@@ -1428,6 +1431,7 @@ function dWireProps() {
 }
 
 function dShift(o, dx, dy) {
+  if (o.type === 'arrow') return;
   if (o.type === 'line') { o.x1 += dx; o.y1 += dy; o.x2 += dx; o.y2 += dy; return; }
   if (o.type === 'path') { o.points = o.points.map((p) => [p[0] + dx, p[1] + dy]); return; }
   o.x = (o.x || 0) + dx; o.y = (o.y || 0) + dy;
@@ -1445,14 +1449,7 @@ function dObjAction(act) {
     DrawState.sel = [];
     dCommit();
   } else if (act === 'dup') {
-    const copies = objs.map((x) => {
-      const c = DrawCore.clone(x);
-      c.id = DrawCore.uid(); c.z = dNextZ(); dShift(c, 16, 16);
-      return c;
-    });
-    DrawState.scene.objects.push(...copies);
-    DrawState.sel = copies.map((c) => c.id);
-    dCommit();
+    dDuplicate(objs);
   } else if (act === 'up') { o.z = dNextZ(); dCommit(); }
   else if (act === 'down') { o.z = Math.min(...DrawState.scene.objects.map((x) => x.z || 0)) - 1; dCommit(); }
   else if (act === 'lock') { objs.forEach((x) => { x.locked = !x.locked; }); dCommit(); }
@@ -1479,10 +1476,12 @@ function dClampNum(v, lo, hi, dft) {
 
 /* 把模型给的 ops 落到场景里。返回 {added, updated, deleted}，失败项静默跳过——
  * 一条坏 op 不该让整批改动作废，用户还能看到其余部分。 */
-function dApplyOps(ops) {
-  const c = DrawState.scene.canvas;
-  const tmp = {};
-  let base = dNextZ();
+function dApplyOps(ops, scene = DrawState.scene) {
+  const c = scene.canvas;
+  const tmp = Object.create(null);
+  const color = (value, fallback) => /^(#[0-9a-f]{6}|none)$/i.test(value) ? value : fallback;
+  const objects = scene.objects;
+  let base = objects.reduce((z, obj) => Math.max(z, obj.z || 0), 0) + 1;
   const stat = { added: 0, updated: 0, deleted: 0 };
   (ops || []).forEach((op) => {
     if (!op || typeof op !== 'object') return;
@@ -1492,9 +1491,9 @@ function dApplyOps(ops) {
         const to = tmp[op.to] || op.to;
         /* 必须两边都能在场景里找到：模型偶尔会引用不存在的 id，
          * 直接落进去会得到一条永远画不出来的箭头（from 为空时 arrowMarkup 返回空串）。 */
-        const has = (id) => DrawState.scene.objects.some((x) => x.id === id);
+        const has = (id) => objects.some((x) => x.id === id && x.type !== 'arrow');
         if (!from || !to || !has(from) || !has(to)) return;
-        DrawState.scene.objects.push({ id: DrawCore.uid(), type: 'arrow', from, to,
+        objects.push({ id: DrawCore.uid(), type: 'arrow', from, to,
           semantics: ['stimulate', 'inhibit', 'indirect', 'translocate'].indexOf(op.semantics) >= 0
             ? op.semantics : 'stimulate',
           width: 1.6, text: String(op.text || '').slice(0, 20), z: base++ });
@@ -1502,179 +1501,271 @@ function dApplyOps(ops) {
         return;
       }
       const id = DrawCore.uid();
-      if (op.type === 'text') {
-        DrawState.scene.objects.push({ id, type: 'text',
+      if (op.type === 'icon') {
+        const asset = DrawAssets.byId(op.asset);
+        if (!asset) return;
+        const size = dClampNum(op.w || op.h, 16, Math.min(c.w, c.h), 90);
+        objects.push({id, type: 'icon', asset: asset.style ? asset.id : 'aig_schematic_' + asset.id,
+          x: dClampNum(op.x, 0, c.w - size, 0), y: dClampNum(op.y, 0, c.h - size, 0),
+          w: size, h: size, z: base++});
+      } else if (op.type === 'text') {
+        objects.push({ id, type: 'text',
           x: dClampNum(op.x, 0, c.w, 60), y: dClampNum(op.y, 0, c.h, 60),
           text: String(op.text || '').slice(0, 200), size: dClampNum(op.size, 8, 48, 14),
           anchor: ['start', 'middle', 'end'].indexOf(op.anchor) >= 0 ? op.anchor : 'middle',
-          stroke: op.color || op.stroke || '#1c2230', z: base++ });
-      } else {
+          stroke: color(op.color || op.stroke, '#1c2230'), z: base++ });
+      } else if (op.type === 'shape') {
         const w = dClampNum(op.w, 40, Math.max(60, c.w * 0.7), 180);
         const h = dClampNum(op.h, 30, Math.max(40, c.h * 0.6), 80);
-        DrawState.scene.objects.push({ id, type: 'shape',
+        objects.push({ id, type: 'shape',
           shape: VALID_SHAPE.indexOf(op.shape) >= 0 ? op.shape : 'round',
           radius: 10,
           x: dClampNum(op.x, 0, c.w - w, 60), y: dClampNum(op.y, 0, c.h - h, 60),
           w, h, text: String(op.text || '').slice(0, 60),
-          fill: op.fill || '#FFFFFF', stroke: op.stroke || '#2b3245', width: 1.5,
+          fill: color(op.fill, '#FFFFFF'), stroke: color(op.stroke, '#2b3245'), width: 1.5,
           size: dClampNum(op.size, 8, 40, 14), z: base++ });
-      }
+      } else return;
       if (op.tmp) tmp[op.tmp] = id;
       stat.added += 1;
       return;
     }
     if (op.op === 'update') {
-      const o = DrawState.scene.objects.find((x) => x.id === op.id);
-      if (!o || !op.patch) return;
-      Object.keys(op.patch).forEach((k) => {
-        if (VALID_PATCH.indexOf(k) >= 0) o[k] = op.patch[k];
-      });
-      stat.updated += 1;
+      const o = objects.find(x => x.id === op.id);
+      if (!o || !op.patch || o.locked) return;
+      const ranges = { x: [0, c.w], y: [0, c.h], w: [1, c.w], h: [1, c.h],
+        size: [6, 120], opacity: [0, 1], rotate: [-360, 360], width: [.2, 32] };
+      const before = JSON.stringify(o);
+      for (const key of VALID_PATCH) {
+        const v = op.patch[key];
+        if (v == null) continue;
+        if (ranges[key]) o[key] = dClampNum(v, ...ranges[key], o[key]);
+        if (['fill', 'stroke', 'textColor', 'color'].includes(key)) {
+          const field = key === 'color' ? 'stroke' : key;
+          o[field] = color(v, o[field]);
+        }
+        if (key === 'text') o.text = String(v).slice(0, 400);
+        if (key === 'shape' && VALID_SHAPE.includes(v)) o.shape = v;
+        if (key === 'dash') o.dash = !!v;
+        if (key === 'anchor' && ['start', 'middle', 'end'].includes(v)) o.anchor = v;
+        if (key === 'semantics' && ['stimulate', 'inhibit', 'indirect', 'translocate'].includes(v)) o.semantics = v;
+      }
+      if (JSON.stringify(o) !== before) stat.updated++;
       return;
     }
     if (op.op === 'delete') {
-      const before = DrawState.scene.objects.length;
-      DrawState.scene.objects = DrawState.scene.objects.filter((x) => x.id !== op.id);
-      DrawState.scene.objects = DrawState.scene.objects.filter((x) =>
-        !(x.type === 'arrow' && (x.from === op.id || x.to === op.id)));
-      if (DrawState.scene.objects.length < before) stat.deleted += 1;
+      const index = objects.findIndex(x => x.id === op.id && !x.locked);
+      if (index < 0) return;
+      objects.splice(index, 1);
+      for (let i = objects.length - 1; i >= 0; i--) {
+        const x = objects[i];
+        if (x.type === 'arrow' && (x.from === op.id || x.to === op.id)) objects.splice(i, 1);
+      }
+      stat.deleted++;
     }
   });
-  dCommit();
+  if (scene === DrawState.scene) {
+    DrawState.sel = DrawState.sel.filter(id => objects.some(x => x.id === id));
+    dCommit();
+  }
   return stat;
+}
+
+/* 图片只在点击生成时随本条提示发给模型。 */
+function dReferenceControls() {
+  const zh = DLang === 'zh';
+  return '<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-file>' +
+    '<button type="button" class="fl-ref-btn" data-attach data-jstip="' + (zh ? '可直接粘贴截图，或拖放 PNG、JPG、WebP' : 'Paste or drop a screenshot') + '">' +
+    ic('scan', 17) + (zh ? '添加截图' : 'Screenshot') + '</button>' +
+    '<button type="button" class="fl-ref-btn" data-clear hidden><img alt="">' +
+    (zh ? '移除截图' : 'Remove') + ' ×</button>';
+}
+
+function dBindReference(host, state) {
+  const input = host.querySelector('[data-file]');
+  const add = host.querySelector('[data-attach]');
+  const clear = host.querySelector('[data-clear]');
+  const send = host.querySelector('[data-send]');
+  const render = () => {
+    add.hidden = !!state.screenshot;
+    clear.hidden = !state.screenshot;
+    const thumb = clear.querySelector('img');
+    if (state.screenshot) thumb.src = state.screenshot;
+    else thumb.removeAttribute('src');
+  };
+  const attach = async file => {
+    if (!file || state.busy || send.disabled) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 16 * 1024 * 1024) {
+      toast('请选择 16 MB 以内的 PNG、JPEG 或 WebP 截图', true);
+      return;
+    }
+    send.disabled = true;
+    try {
+      const image = await createImageBitmap(file);
+      const scale = Math.min(1, 1792 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      image.close();
+      const png = canvas.toDataURL('image/png');
+      state.screenshot = png.length < 4100000 ? png : canvas.toDataURL('image/jpeg', .83);
+      render();
+      host.querySelector('textarea').focus();
+    } catch (e) {
+      toast('截图读取失败，请换一张图片', true);
+    } finally {
+      send.disabled = false;
+    }
+  };
+  add.onclick = () => input.click();
+  input.onchange = () => { attach(input.files[0]); input.value = ''; };
+  clear.onclick = () => { state.screenshot = ''; render(); };
+  host.onpaste = ev => {
+    const file = ev.clipboardData.files[0];
+    if (file) { ev.preventDefault(); ev.stopPropagation(); attach(file); }
+  };
+  host.ondragover = ev => ev.preventDefault();
+  host.ondrop = ev => { ev.preventDefault(); ev.stopPropagation(); attach(ev.dataTransfer.files[0]); };
+  render();
+  return render;
 }
 
 function dAiPanelToggle() {
   const old = $d('#d-aipanel');
   if (old) { old.remove(); return; }
-  if (!DrawState.ai) DrawState.ai = { msgs: [], busy: false, status: null };
+  const zh = DLang === 'zh';
+  const ai = DrawState.ai;
   const panel = document.createElement('div');
   panel.id = 'd-aipanel';
   panel.className = 'd-aipanel';
   panel.innerHTML =
-    '<div class="d-aip-head"><b>✦ ' + (DLang === 'zh' ? 'AI 改图' : 'AI edit') + '</b>' +
-    '<span class="d-aip-engine" id="aip-engine">…</span>' +
-    '<button class="d-dlg-x" id="aip-x" title="' + (DLang === 'zh' ? '收起' : 'Collapse') + '">✕</button></div>' +
-    '<div class="d-aip-msgs" id="aip-msgs"></div>' +
-    '<div class="d-aip-chips">' + [
-      DLang === 'zh' ? '画一个三段的疾病进展示意' : 'Draw a 3-stage progression',
-      DLang === 'zh' ? '把选中的对象改成蓝色' : 'Make selection blue',
-      DLang === 'zh' ? '在右侧加一个对照流程' : 'Add a control flow on the right',
-      DLang === 'zh' ? '把这几个框排成一行' : 'Arrange these in a row',
-    ].map((q) => '<button data-q="' + dEsc(q) + '">' + dEsc(q) + '</button>').join('') + '</div>' +
-    '<div class="d-aip-input"><textarea id="aip-in" rows="2" placeholder="' +
-    (DLang === 'zh' ? '说一句话，例如：把这两个框用抑制箭头连起来' : 'Type an instruction…') + '"></textarea>' +
-    '<button class="btn primary" id="aip-send">' + (DLang === 'zh' ? '发送' : 'Send') + '</button></div>';
-  /* 面板钉在左栏底部（#d-aihost），不再浮在画布右下角挡图；
-   * 左栏被收起时退回浮层，免得整块消失。 */
-  const hostEl = $d('#d-aihost');
-  const bodyEl0 = $d('#d-body');
-  const leftOff = !!bodyEl0 && bodyEl0.classList.contains('no-l');
-  if (hostEl && !leftOff) {
-    hostEl.appendChild(panel);
-  } else {
+    '<div class="d-aip-head"><b>' + ic('studio', 16) + (zh ? 'AI 插图' : 'AI figure') + '</b>' +
+    '<button class="d-aip-engine" id="aip-engine" data-jstip="模型设置">…</button>' +
+    '<button class="d-dlg-x" id="aip-x" aria-label="关闭">×</button></div>' +
+    '<div class="d-aip-msgs" id="aip-msgs" aria-live="polite"></div>' +
+    '<div class="d-aip-chips">' + (zh ? ['画临床研究流程', '把选中对象改成蓝色', '按截图重绘，保留原有标签'] :
+      ['Clinical workflow', 'Make selection blue', 'Redraw the screenshot']).map(q =>
+      '<button data-q="' + dEsc(q) + '">' + dEsc(q) + '</button>').join('') + '</div>' +
+    '<div class="d-aip-input"><textarea id="aip-in" rows="3" aria-label="绘图提示词" placeholder="' +
+      (zh ? '描述所需插图或修改，可粘贴截图…' : 'Describe or paste a reference…') + '"></textarea>' +
+    '<div class="fl-send">' + dReferenceControls() + '<button class="btn primary" id="aip-send" data-send>' +
+      (zh ? '生成预览' : 'Generate') + '</button></div></div>';
+  const dock = $d('#d-aihost');
+  if (dock && !$d('#d-body').classList.contains('no-l')) dock.appendChild(panel);
+  else {
     panel.classList.add('float');
-    ($d('.dapp-mid') || document.body).appendChild(panel);   // 浮层贴在画布左上，别压到左侧导航
+    $d('.dapp-mid').appendChild(panel);
   }
+  ai.renderRef = dBindReference(panel, ai);
+  const input = $d('#aip-in');
+  input.value = ai.draft || '';
+  input.oninput = () => { ai.draft = input.value; };
   $d('#aip-x').onclick = () => panel.remove();
-  $$d('[data-q]', panel).forEach((b) => {
-    b.onclick = () => { $d('#aip-in').value = b.getAttribute('data-q'); dAiSend(); };
+  $d('#aip-engine').onclick = () => {
+    if (typeof chatShowConfig === 'function') chatShowConfig();
+  };
+  $$d('[data-q]', panel).forEach(b => {
+    b.onclick = () => { ai.draft = input.value = b.dataset.q; input.focus(); };
   });
   $d('#aip-send').onclick = dAiSend;
-  $d('#aip-in').addEventListener('keydown', (e) => {
+  input.onkeydown = e => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); dAiSend(); }
-  });
+  };
   dAiRender();
-  const inp0 = $d('#aip-in');
-  if (inp0) setTimeout(() => { try { inp0.focus(); } catch (e) { /* 忽略 */ } }, 30);
-
-  fetch('/api/draw/chat/status').then((r) => r.json()).then((st) => {
-    DrawState.ai.status = st;
-    const el = $d('#aip-engine');
-    if (el) el.textContent = st.configured ? (st.model_label || st.model || 'LLM') : (DLang === 'zh' ? '未配置 Key' : 'No API key');
-    if (!st.configured) {
-      DrawState.ai.msgs.push({ role: 'assistant', text: DLang === 'zh'
-        ? '还没有配置大模型 API Key。到平台「设置 → 大模型」里填一个 DeepSeek Key 就能用。'
-        : 'No API key configured yet.', ops: [] });
-      dAiRender();
+  input.focus();
+  fetch('/api/draw/chat/status').then(r => r.json()).then(status => {
+    const el = panel.querySelector('#aip-engine');
+    el.textContent = status.configured ? status.model_label : (zh ? '配置模型' : 'Configure');
+    el.title = el.textContent;
+    if (ai.screenshot && status.screenshot_enabled === false) {
+      el.textContent = zh ? '配置视觉模型' : 'Vision settings';
     }
-  }).catch(() => { /* 离线 */ });
+  }).catch(() => { panel.querySelector('#aip-engine').textContent = '模型设置'; });
 }
 
 function dAiRender() {
   const box = $d('#aip-msgs');
   if (!box) return;
-  const msgs = (DrawState.ai && DrawState.ai.msgs) || [];
-  if (!msgs.length) {
-    box.innerHTML = '<div class="d-aip-empty">' + (DLang === 'zh'
-      ? '告诉我要画什么，或点下面的例子。生成的图元可以直接再手改。'
-      : 'Describe what to draw. Everything stays editable.') + '</div>';
-    return;
-  }
-  box.innerHTML = msgs.map((m, i) => {
-    if (m.role === 'user') return '<div class="d-aip-u">' + dEsc(m.text) + '</div>';
-    const nOps = (m.ops || []).length;
-    return '<div class="d-aip-a">' + dEsc(m.text || '') +
-      (nOps ? '<div class="d-aip-ops">' +
-        (m.applied ? '<span class="ok">✓ ' + (DLang === 'zh' ? '已应用 ' : 'Applied ') + nOps + '</span>'
-          : '<button data-apply="' + i + '">' + (DLang === 'zh' ? '应用 ' : 'Apply ') + nOps +
-            (DLang === 'zh' ? ' 处改动' : ' changes') + '</button>') + '</div>' : '') +
+  const ai = DrawState.ai;
+  const zh = DLang === 'zh';
+  $d('#aip-send').disabled = !!ai.busy;
+  box.innerHTML = ai.msgs.map((m, i) => {
+    if (m.role === 'user') return '<div class="d-aip-u">' + (m.image ? ic('scan', 15) : '') + dEsc(m.text) + '</div>';
+    return '<div class="d-aip-a">' + dEsc(m.text) +
+      (m.preview ? '<img class="fl-ai-preview" alt="预览" src="' + m.preview + '">' : '') +
+      (m.ops?.length ? '<div class="d-aip-ops">' +
+        (m.applied ? '<span class="ok">✓ ' + (zh ? '已应用' : 'Applied') + '</span>' :
+          '<button data-apply="' + i + '">' + (zh ? '应用到画布' : 'Apply to canvas') + '</button>') + '</div>' : '') +
       (m.err ? '<div class="d-aip-err">' + dEsc(m.err) + '</div>' : '') + '</div>';
-  }).join('');
-  $$d('[data-apply]', box).forEach((b) => {
-    b.onclick = () => {
-      const m = msgs[parseInt(b.getAttribute('data-apply'), 10)];
-      if (!m) return;
-      const st = dApplyOps(m.ops);
+  }).join('') || '<div class="d-aip-empty">' + (zh ? '描述要生成的图，或选中图元后说明修改。截图需使用已配置的个人或本地视觉模型。' :
+    'Describe a figure or edit the selection. Screenshots need a personal or local vision model.') + '</div>';
+  if (ai.busy) box.insertAdjacentHTML('beforeend', '<div class="d-aip-a d-aip-wait">生成预览中…</div>');
+  $$d('[data-apply]', box).forEach(button => {
+    button.onclick = () => {
+      const m = ai.msgs[Number(button.dataset.apply)];
+      if (m.applied) return;
+      if (m.source !== JSON.stringify(DrawState.scene)) {
+        toast('画布已变更，请按最新画布重新生成预览', true);
+        return;
+      }
+      dApplyOps(m.ops);
       m.applied = true;
+      delete m.source;
       dAiRender();
-      toast((DLang === 'zh' ? '已应用：新增 ' : 'Applied: +') + st.added +
-        (DLang === 'zh' ? ' / 修改 ' : ' / ~') + st.updated +
-        (DLang === 'zh' ? ' / 删除 ' : ' / -') + st.deleted);
     };
   });
   box.scrollTop = box.scrollHeight;
 }
 
-function dAiSend() {
-  const inp = $d('#aip-in');
-  if (!inp) return;
-  const text = inp.value.trim();
-  if (!text) return;
-  if (!DrawState.ai) DrawState.ai = { msgs: [] };
-  if (DrawState.ai.busy) return;
-  DrawState.ai.msgs.push({ role: 'user', text });
-  inp.value = '';
-  DrawState.ai.busy = true;
+async function dAiSend() {
+  const ai = DrawState.ai;
+  const input = $d('#aip-in');
+  if (!input || ai.busy || $d('#aip-send').disabled) return;
+  const text = input.value.trim() || (ai.screenshot ? '按截图重绘为可编辑矢量示意图' : '');
+  if (!text) { input.focus(); return; }
+  const screenshot = ai.screenshot || '';
+  const scene = DrawState.scene;
+  const source = JSON.stringify(scene);
+  const selection = DrawState.sel.slice();
+  ai.msgs.push({ role: 'user', text, image: !!screenshot });
+  ai.busy = true;
+  ai.draft = input.value = '';
   dAiRender();
-  const box = $d('#aip-msgs');
-  if (box) box.insertAdjacentHTML('beforeend', '<div class="d-aip-a d-aip-wait" id="aip-wait">' +
-    (DLang === 'zh' ? '思考中…' : 'Thinking…') + '</div>');
-
-  const history = DrawState.ai.msgs.slice(-6).map((m) => ({ role: m.role, content: m.text }));
-  const sel = DrawState.sel.slice();
-  fetch('/api/draw/chat', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: history, scene: DrawState.scene, selection: sel }),
-  }).then((r) => r.json()).then((d) => {
-    DrawState.ai.busy = false;
-    const w = $d('#aip-wait');
-    if (w) w.remove();
-    if (!d.ok) {
-      DrawState.ai.msgs.push({ role: 'assistant', text: (DLang === 'zh' ? '调用失败：' : 'Failed: ') +
-        (d.error || ''), ops: [], err: d.hint || '' });
-    } else {
-      DrawState.ai.msgs.push({ role: 'assistant', text: d.reply || '', ops: d.ops || [],
-        engine: d.engine, note: d.note });
+  try {
+    const messages = ai.msgs.filter(m => !m.err).slice(-6).map(m => ({ role: m.role, content: m.text }));
+    const objects = scene.objects.map(({src, svg, rows, ...fields}) => fields);
+    const response = await fetch('/api/draw/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages, scene: { canvas: scene.canvas, objects }, selection, screenshot }),
+    });
+    const data = await response.json();
+    if (!data.ok) throw new Error([data.error || data.detail || '生成失败', data.hint].filter(Boolean).join(' · '));
+    const ops = data.ops || [];
+    const draft = JSON.parse(source);
+    const changes = dApplyOps(ops, draft);
+    const message = { role: 'assistant', text: data.reply || '请核对文字、数据和连接方向。' };
+    if (changes.added + changes.updated + changes.deleted) {
+      for (const previous of ai.msgs) {
+        if (previous.source) { delete previous.ops; delete previous.source; delete previous.preview; }
+      }
+      Object.assign(message, { ops, source, preview: DrawCore.thumbSvg(draft) });
+      ai.screenshot = '';
+      ai.renderRef();
     }
-    dAiRender();
-  }).catch((e) => {
-    DrawState.ai.busy = false;
-    const w = $d('#aip-wait');
-    if (w) w.remove();
-    DrawState.ai.msgs.push({ role: 'assistant', text: '网络错误', ops: [], err: String(e && e.message) });
-    dAiRender();
-  });
+    ai.msgs.push(message);
+  } catch (err) {
+    ai.msgs.push({ role: 'assistant', text: '生成失败', err: err.message });
+    if (!ai.draft) ai.draft = text;
+  } finally {
+    ai.busy = false;
+    if (ai === DrawState.ai && $d('#aip-in')) {
+      $d('#aip-in').value = ai.draft;
+      dAiRender();
+    }
+  }
 }
 
 /* ============================== 视图：标尺 / 网格 / 视图菜单 ============================== */
@@ -2048,12 +2139,25 @@ function dPaste() {
     toast(DLang === 'zh' ? '剪贴板是空的' : 'Clipboard is empty', true);
     return;
   }
+  dDuplicate(DClip.objs);
+}
+
+function dDuplicate(objects) {
   const base = dNextZ();
-  const copies = DClip.objs.map((o, i) => {
+  const ids = new Map(objects.map(o => [o.id, DrawCore.uid()]));
+  const groups = new Map();
+  const copies = objects.map((o, i) => {
     const c = DrawCore.clone(o);
-    c.id = DrawCore.uid();
+    c.id = ids.get(o.id);
     c.z = base + i;
-    delete c.group;      // 粘贴出来的不跟原件同组，否则一拖动一片
+    if (c.group) {
+      if (!groups.has(c.group)) groups.set(c.group, DrawCore.uid());
+      c.group = groups.get(c.group);
+    }
+    if (c.type === 'arrow') {
+      c.from = ids.get(c.from) || c.from;
+      c.to = ids.get(c.to) || c.to;
+    }
     dShift(c, 16, 16);   // 错开一点，否则看不出多了一个
     return c;
   });
@@ -2607,7 +2711,7 @@ function dRefreshLayers() {
     }
     if (o.type === 'table') return '▤  ' + T('table') + ' ' + (o.rows || 0) + '×' + (o.cols || 0);
     if (o.type === 'line') return '╱  ' + T('line');
-    if (o.type === 'shape') return '▢  ' + (T(o.shape) || o.shape);
+    if (o.type === 'shape') return '▢  ' + (o.text || T(o.shape) || o.shape).split('\n')[0];
     if (o.type === 'arrow') return '→  ' + T('arrow');
     if (o.type === 'bracket') return '{  ' + T('bracket');
     if (o.type === 'path') return '✎  ' + T('freehand');
@@ -3002,8 +3106,14 @@ async function dInlineImages(svgStr) {
 
 function dName() { const el = $d('#d-name'); return (el && el.value.trim()) || 'figure'; }
 
-async function dExportSvg(box) {
-  const s = await dInlineImages(DrawCore.sceneToSvg(DrawState.scene, { background: true, box }));
+async function dExportSvg(box, widthIn, transparent = false) {
+  let s = await dInlineImages(DrawCore.sceneToSvg(DrawState.scene, { transparent, box }));
+  if (widthIn) {
+    const area = box || DrawState.scene.canvas;
+    const mm = widthIn * 25.4;
+    s = s.replace(/width="[^"]+" height="[^"]+"/,
+      'width="' + mm.toFixed(3) + 'mm" height="' + (mm * area.h / area.w).toFixed(3) + 'mm"');
+  }
   dDownload(dName() + '-' + dStamp() + '.svg', new Blob([s], { type: 'image/svg+xml;charset=utf-8' }));
   toast('SVG');
 }
@@ -3071,6 +3181,17 @@ Pages.figlab = function (view, sub, id) {
 
 /* 列表页图标：线稿，跟随 currentColor。不用 emoji，emoji 在不同系统上大小和颜色都不一样。 */
 const FL_ICO = {
+  text: '<path d="M4 7V4h16v3M12 4v16M8 20h8"/>',
+  undo: '<path d="m8 5-5 5 5 5M3 10h11a6 6 0 0 1 6 6v3"/>',
+  redo: '<path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0-6 6v3"/>',
+  align: '<path d="M3 3v18M7 5h13v5H7zM7 14h8v5H7z"/>',
+  flipH: '<path d="M12 3v18M9 5 2 19h7zM15 5l7 14h-7z"/>',
+  flipV: '<path d="M3 12h18M5 9l14-7v7zM5 15l14 7v-7z"/>',
+  grey: '<circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/>',
+  group: '<path d="M3 3h11v11H3zM10 14v7h11V10h-7"/>',
+  ungroup: '<path d="M2 2h8v8H2zM14 14h8v8h-8zM15 5h4v4M5 15v4h4"/>',
+  del: '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+  upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6"/>',
   blank: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M12 9.5v5M9.5 12h5"/>',
   tpl: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/>' +
     '<rect x="4" y="13" width="16" height="7" rx="1"/>',
@@ -3096,6 +3217,21 @@ function flTplThumbs() {
   return _flThumbs;
 }
 let flCat = 'all';
+let flPending = null;
+
+function flHeroArt() {
+  const picture = (asset, x, y, size) => {
+    const a = DrawAssets.byId('aig_schematic_' + asset);
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + size / 100 + ')">' + DrawAssets.paint(a) + '</g>';
+  };
+  return '<svg class="fl-art" viewBox="0 0 410 240" aria-hidden="true">' +
+    '<path d="M66 61L201 119L336 45M201 119L328 184L392 108M328 184L281 231M66 61L24 164" fill="none" stroke="#A9BADD" stroke-width="1.8" stroke-dasharray="4 5"/>' +
+    '<g fill="#fff" stroke="#CFDAF5" stroke-width="1.4"><circle cx="201" cy="119" r="88"/>' +
+    '<circle cx="66" cy="61" r="44"/><circle cx="336" cy="45" r="40"/><circle cx="328" cy="184" r="51"/></g>' +
+    picture('cell_generic', 117, 35, 168) + picture('dna', 30, 25, 72) + picture('antibody', 306, 15, 60) +
+    picture('mitochondrion', 281, 137, 94) + '<g fill="#7199DA"><circle cx="392" cy="108" r="6"/>' +
+    '<circle cx="24" cy="164" r="5"/><circle cx="281" cy="231" r="4"/></g></svg>';
+}
 
 function renderList(view) {
   const zh = DLang === 'zh';
@@ -3127,33 +3263,33 @@ function renderList(view) {
   view.innerHTML =
   '<div class="fl-page">' +
     '<section class="fl-start" aria-labelledby="fl-start-h">' +
-      '<div class="fl-start-copy">' +
-        '<h2 id="fl-start-h">' + (zh ? '新建一张插图' : 'Start a figure') + '</h2>' +
-        '<p>' + (zh
-          ? '统计图先在「数据作图」里出好，再到这里拼版、补机制示意和标注，最后按目标期刊的栏宽与 dpi 导出。'
-          : 'Make charts in Charts first, then combine panels, add schematics and labels here, and export at the journal’s column width and dpi.') +
-        '</p>' +
-        '<button class="d-lang" id="d-lang2"' + tip('lang') + '>' + (zh ? '界面 中文 / EN' : 'UI EN / 中文') + '</button>' +
-      '</div>' +
+      '<div class="fl-hero"><div class="fl-start-copy">' +
+        '<h2 id="fl-start-h">' + (zh ? '绘制科研插图' : 'Create a scientific figure') + '</h2>' +
+        '<form id="fl-compose"><textarea rows="2" maxlength="4000" aria-label="绘图提示词" placeholder="' +
+        (zh ? '描述图的结构，或粘贴截图并说明修改要求…' : 'Describe a diagram, or paste a screenshot to redraw…') + '"></textarea>' +
+        '<div class="fl-send">' + dReferenceControls() +
+        '<button class="fl-generate" type="submit" data-send>' + ic('studio', 17) +
+        (zh ? 'AI 生成预览' : 'Generate draft') + '</button></div></form></div>' +
+        flHeroArt() + '</div>' +
       '<div class="fl-modes">' +
-        mode('d-new', 'blank', zh ? '空白画布' : 'Blank canvas',
-          zh ? '4:3，840×630，从零画示意图' : '4:3, 840×630, draw from scratch', ' is-main') +
-        mode('d-from-tpl', 'tpl', zh ? '从模板开始' : 'From a template',
-          zh ? nTpl + ' 个：流程、机制、版式、模型结构' : nTpl + ' flows, pathways, layouts, models') +
-        mode('d-combo', 'combo', zh ? '拼版统计图' : 'Combine charts',
-          zh ? '去数据作图选图，点「拼版」带过来' : 'Pick charts in Charts, then “Combine”') +
-        mode('d-new-poster', 'poster', T('newPoster'),
-          zh ? '1152×864，三栏六节骨架' : '1152×864, three columns, six sections') +
+        mode('d-new', 'blank', zh ? '空白画布' : 'Blank canvas', zh ? '自由绘制和标注' : 'Draw and annotate') +
+        mode('d-from-tpl', 'tpl', zh ? '图标与模板' : 'Asset library',
+          zh ? DrawAssets.items.length.toLocaleString() + ' 个图标 · ' + nTpl + ' 个模板' : 'Browse vectors and layouts') +
+        mode('d-combo', 'combo', zh ? '统计图拼版' : 'Combine charts', zh ? '从数据作图选图' : 'Choose charts') +
+        mode('d-new-poster', 'poster', T('newPoster'), zh ? '三栏学术海报' : 'Three-column poster') +
       '</div>' +
     '</section>' +
+    '<nav class="fl-sections"><button data-section="shelf" class="on">' + (zh ? '精选模板' : 'Templates') +
+      '</button><button data-section="mine">' + T('listTitle') + ' · ' + docs.length +
+      '</button><button class="d-lang" id="d-lang2"' + tip('lang') + '>' + (zh ? '中文 / EN' : 'EN / 中文') + '</button></nav>' +
 
     '<section class="fl-shelf" aria-labelledby="fl-shelf-h">' +
-      '<div class="fl-sec-head"><h3 id="fl-shelf-h">' + (zh ? '模板' : 'Templates') + '</h3>' +
+      '<div class="fl-sec-head"><h3 id="fl-shelf-h">' + (zh ? '按用途选择' : 'Select by purpose') + '</h3>' +
         '<div class="fl-chips" role="tablist" id="fl-chips"></div></div>' +
       '<div class="fl-tpls" id="fl-tpls"></div>' +
     '</section>' +
 
-    '<section class="fl-mine" aria-labelledby="fl-mine-h">' +
+    '<section class="fl-mine" hidden aria-labelledby="fl-mine-h">' +
       '<div class="fl-sec-head"><h3 id="fl-mine-h">' + T('listTitle') +
         (docs.length ? ' <span class="fl-n">' + docs.length + '</span>' : '') + '</h3>' +
         '<span class="fl-store">' + (zh
@@ -3172,6 +3308,30 @@ function renderList(view) {
   '</div>';
 
   const go = (d) => { location.hash = '#/figlab/e/' + d.id; };
+  const form = $d('#fl-compose');
+  const reference = {};
+  const promptField = form.querySelector('textarea');
+  dBindReference(form, reference);
+  promptField.onkeydown = ev => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') form.requestSubmit();
+  };
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const draft = promptField.value.trim();
+    if (form.querySelector('[data-send]').disabled) return;
+    if (!draft && !reference.screenshot) { promptField.focus(); return; }
+    const doc = DrawStore.create(draft.slice(0, 32) || (zh ? '截图重绘' : 'Redraw'));
+    flPending = { docId: doc.id, draft, screenshot: reference.screenshot || '' };
+    go(doc);
+  };
+  const selectSection = tab => {
+    view.dataset.figSection = tab;
+    $$d('.fl-sections [data-section]').forEach(b => b.classList.toggle('on', b.dataset.section === tab));
+    $d('.fl-shelf').hidden = tab !== 'shelf';
+    $d('.fl-mine').hidden = tab !== 'mine';
+  };
+  $$d('.fl-sections [data-section]').forEach(b => { b.onclick = () => selectSection(b.dataset.section); });
+  if (view.dataset.figSection === 'mine') selectSection('mine');
   $d('#d-new').onclick = () => go(DrawStore.create());
   const tplBtn = $d('#d-from-tpl');
   if (tplBtn) tplBtn.onclick = () => dLibraryDialog({ mode: 'newdoc', tab: 'tpl' });
@@ -3201,7 +3361,7 @@ function renderList(view) {
       return '<button type="button" class="fl-tpl" data-fltpl="' + t.id + '" title="' + dEsc(t.note || '') + '">' +
         '<span class="fl-tpl-img"><img src="' + th[t.id] + '" alt="" loading="lazy"></span>' +
         '<span class="fl-tpl-t">' + dEsc(parts[1] || parts[0]) + '</span>' +
-        '<span class="fl-tpl-c">' + dEsc(parts[1] ? parts[0] : '') + '</span></button>';
+        '<span class="fl-tpl-c">' + dEsc(t.note) + '</span></button>';
     }).join('');
   };
   paintShelf();
@@ -3243,6 +3403,9 @@ function renderList(view) {
 function renderEditor(view, docId) {
   const doc = DrawStore.get(docId);
   if (!doc) { location.hash = '#/figlab'; return; }
+  if (DrawState.docId !== docId || !DrawState.ai) {
+    DrawState.ai = { msgs: [], busy: false, draft: '', screenshot: '' };
+  }
   DrawState.docId = docId;
   DrawState.scene = DrawCore.clone(doc.scene);
   if (!DrawState.scene.canvas) DrawState.scene.canvas = { w: DrawCore.W, h: DrawCore.H, bg: '#ffffff' };
@@ -3272,10 +3435,10 @@ function renderEditor(view, docId) {
         '<div class="d-leftmain">' +
         '<div class="d-sec"><div class="d-sec-h">' + (DLang === 'zh' ? '矢量素材' : 'Vector assets') + '</div>' +
           '<div id="d-lib"></div>' +
-          '<button class="d-import" id="d-libopen">◈ ' + (DLang === 'zh' ? '图标与模板库' : 'Icons & templates') + '</button>' +
-          '<button class="d-import" id="d-tplopen">▦ ' + (DLang === 'zh'
+          '<button class="d-import" id="d-libopen">' + flIco('tpl') + (DLang === 'zh' ? '图标与模板库' : 'Icons & templates') + '</button>' +
+          '<button class="d-import" id="d-tplopen">' + flIco('combo') + (DLang === 'zh'
             ? '模板库（' + DrawCore.TEMPLATES.length + ' 个）' : 'Templates (' + DrawCore.TEMPLATES.length + ')') + '</button>' +
-          '<button class="d-import" id="d-libadd">+ ' + (DLang === 'zh' ? '导入 SVG / PNG' : 'Import SVG / PNG') + '</button>' +
+          '<button class="d-import" id="d-libadd">' + flIco('upload') + (DLang === 'zh' ? '导入 SVG / PNG' : 'Import SVG / PNG') + '</button>' +
           '<div class="d-note">' + (DLang === 'zh'
             ? '导入的素材存在本机浏览器，点一下插入画布，可任意拉伸。'
             : 'Stored in this browser. Click to insert; drag to any size.') + '</div></div>' +
@@ -3296,21 +3459,17 @@ function renderEditor(view, docId) {
       '<button class="d-handle d-handle-l" id="d-hide-l" type="button">◀</button>' +
       '<main class="dapp-mid">' +
         '<div class="dapp-tools">' +
+          '<button class="d-tool" id="d-assets"' + tip(DLang === 'zh' ? '图标与模板' : 'Library') + '>' +
+          flIco('tpl') + (DLang === 'zh' ? '素材' : 'Assets') + '</button>' +
           '<button class="d-tool" id="d-insert"' + tip('insert') + '><b>+</b> ' + T('insert') + ' ▾</button>' +
           '<button class="d-tool" id="d-ai"' + tip(DLang === 'zh' ? 'AI 改图（一句话生成或修改）' : 'AI edit') + '>✦ AI</button>' +
           '<span class="d-sep"></span>' +
-          '<button class="d-tool" id="d-tool-text"' + tip('text') + '>T</button>' +
+          '<button class="d-tool" id="d-tool-text"' + tip('text') + '>' + flIco('text') + '</button>' +
           '<span class="d-sep"></span>' +
-          '<button class="d-tool" id="d-undo"' + tip('undo') + '>↶</button>' +
-          '<button class="d-tool" id="d-redo"' + tip('redo') + '>↷</button>' +
-          '<button class="d-tool" id="d-align"' + tip('align') + '>▤</button>' +
-          '<button class="d-tool" id="d-flipH"' + tip('flipH') + '>⇋</button>' +
-          '<button class="d-tool" id="d-flipV"' + tip('flipV') + '>⇵</button>' +
-          '<button class="d-tool" id="d-grey"' + tip('grey') + '>◐</button>' +
-          '<button class="d-tool" id="d-group"' + tip('group') + '>⧉</button>' +
-          '<button class="d-tool" id="d-ungroup"' + tip('ungroup') + '>⿴</button>' +
+          ['undo', 'redo', 'align', 'flipH', 'flipV', 'grey', 'group', 'ungroup'].map(k =>
+            '<button class="d-tool" id="d-' + k + '"' + tip(k) + '>' + flIco(k) + '</button>').join('') +
           '<span class="d-sep"></span>' +
-          '<button class="d-tool danger" id="d-del"' + tip('del') + '>🗑</button>' +
+          '<button class="d-tool danger" id="d-del"' + tip('del') + '>' + flIco('del') + '</button>' +
         '</div>' +
         '<div class="dapp-stage" id="d-stage">' +
           '<div class="d-ruler d-ruler-t" id="d-ruler-t" hidden></div>' +
@@ -3364,7 +3523,15 @@ function renderEditor(view, docId) {
   '</div>';
 
   const svg = $d('#d-svg');
-  const applySize = () => { svg.setAttribute('viewBox', '0 0 ' + c.w + ' ' + c.h); dZoom(null); };
+  const applySize = () => {
+    const ratio = $d('#d-ratio');
+    ratio.value = Array.from(ratio.options).find(opt => {
+      const [w, h] = opt.value.split(':').map(Number);
+      return Math.round(c.w * h / w) === c.h;
+    })?.value || 'custom';
+    svg.setAttribute('viewBox', '0 0 ' + c.w + ' ' + c.h);
+    dZoom(null);
+  };
   applySize();
 
   $d('#d-cw').onchange = (e) => { c.w = Math.max(100, parseInt(e.target.value, 10) || c.w); applySize(); dCommit(); };
@@ -3396,7 +3563,24 @@ function renderEditor(view, docId) {
 
   $d('#d-insert').onclick = (e) => dInsertMenu(e.currentTarget);
   $d('#d-ai').onclick = dAiPanelToggle;
+  $d('#d-assets').onclick = () => dLibraryDialog({ mode: 'insert', tab: 'icons' });
   $d('#d-tool-text').onclick = dAddText;
+  const toolbar = $d('.dapp-tools', view);
+  const tooltip = document.createElement('div');
+  tooltip.className = 'fl-tooltip';
+  const hideTip = () => tooltip.remove();
+  const showTip = e => {
+    const target = e.target.closest('[data-jstip]');
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    tooltip.textContent = target.dataset.jstip;
+    view.appendChild(tooltip);
+    const left = rect.left + (rect.width - tooltip.offsetWidth) / 2;
+    tooltip.style.left = Math.max(8, Math.min(left, innerWidth - tooltip.offsetWidth - 8)) + 'px';
+    tooltip.style.top = rect.bottom + 7 + 'px';
+  };
+  for (const event of ['pointerover', 'focusin']) toolbar.addEventListener(event, showTip);
+  for (const event of ['pointerout', 'focusout', 'scroll', 'click']) toolbar.addEventListener(event, hideTip);
   $d('#d-undo').onclick = dUndo;
   $d('#d-redo').onclick = dRedo;
   $d('#d-align').onclick = (e) => dAlignMenu(e.currentTarget);
@@ -3427,6 +3611,8 @@ function renderEditor(view, docId) {
     try { return Object.assign({ l: true, r: true }, JSON.parse(localStorage.getItem(SIDE_KEY) || '{}')); }
     catch (e) { return { l: true, r: true }; }
   })();
+  if (bodyEl.clientWidth < 990) sides.r = false;
+  if (bodyEl.clientWidth < 720) sides.l = false;
   const applySides = (refit) => {
     if (!bodyEl) return;
     bodyEl.classList.toggle('no-l', !sides.l);
@@ -3443,7 +3629,9 @@ function renderEditor(view, docId) {
       br.title = sides.r ? (zh ? '收起右栏（画布更大）' : 'Hide right panel')
         : (zh ? '展开右栏' : 'Show right panel');
     }
-    try { localStorage.setItem(SIDE_KEY, JSON.stringify(sides)); } catch (e) { /* 隐私模式 */ }
+    if (bodyEl.clientWidth >= 990) {
+      try { localStorage.setItem(SIDE_KEY, JSON.stringify(sides)); } catch (e) { /* 隐私模式 */ }
+    }
     /* AI 面板跟着左栏走：左栏收起时它挪到浮层，展开时再吸回栏底 */
     const panel = $d('#d-aipanel');
     if (panel) {
@@ -3501,6 +3689,13 @@ function renderEditor(view, docId) {
   dWireCanvas();
   dWireKeys();
   dRulers();
+  if (flPending?.docId === docId) {
+    const { draft, screenshot } = flPending;
+    flPending = null;
+    Object.assign(DrawState.ai, { draft, screenshot });
+    dAiPanelToggle();
+    dAiSend();
+  }
   const stg = $d('#d-stage');
   if (stg && !stg.dataset.bound) {
     stg.dataset.bound = '1';
@@ -3750,9 +3945,7 @@ function dAlignMenu(anchor) {
   });
 }
 
-/* 导出对话框：对齐 BioRender 的 Export —— 格式 / 透明 / 尺寸 / 分辨率 / 灰阶预览。
- * PDF 目前不做：浏览器端没有可靠的 SVG→PDF 纯前端方案，硬做会得到一份字体丢失的 PDF，
- * 不如老实提示「导出 SVG 后在 Illustrator 或浏览器里另存 PDF」，交付质量更高。 */
+/* 以英寸保存实际宽度，单位切换只改显示。高度跟随画布或选区比例。 */
 function dExportDialog() {
   const c = DrawState.scene.canvas;
   const PX = 96;                       // 逻辑像素基准：1 in = 96 px
@@ -3787,19 +3980,17 @@ function dExportDialog() {
             '<option value="sel"' + (dSelObjs().length ? '' : ' disabled') + '>' +
             (DLang === 'zh' ? '仅选中对象' : 'Selection') + '</option></select>' +
           '<label class="d-fl">' + (DLang === 'zh' ? '文件类型' : 'File type') + '</label>' +
-          '<select id="dx-fmt"><option value="pdf">PDF</option><option value="png">PNG</option>' +
-          '<option value="jpg">JPG</option><option value="svg">SVG（矢量）</option></select>' +
+          '<select id="dx-fmt"><option value="svg">SVG · ' + (DLang === 'zh' ? '矢量' : 'Vector') + '</option>' +
+          '<option value="pdf">PDF · 300 DPI</option><option value="png">PNG</option><option value="jpg">JPG</option></select>' +
           '<label class="d-chk"><input id="dx-trans" type="checkbox"> ' + T('bgTransparent') + '</label>' +
           '<label class="d-fl">' + (DLang === 'zh' ? '尺寸' : 'Dimensions') + '</label>' +
           '<div class="d-dims"><input id="dx-w" type="number" step="0.1" value="' + inW + '">' +
-          '<span>×</span><input id="dx-h" type="number" step="0.1" value="' + inH + '">' +
-          '<select id="dx-unit"><option value="in">in</option><option value="cm">cm</option><option value="px">px</option></select></div>' +
+          '<span>×</span><input id="dx-h" type="number" readonly value="' + inH + '">' +
+          '<select id="dx-unit"><option value="mm">mm</option><option value="in">in</option><option value="cm">cm</option><option value="px">px</option></select></div>' +
           '<label class="d-fl">' + (DLang === 'zh' ? '分辨率' : 'Resolution') + '</label>' +
           '<select id="dx-dpi"><option value="72">72 DPI（网页）</option><option value="150">150 DPI</option>' +
           '<option value="300" selected>300 DPI（投稿）</option><option value="600">600 DPI</option></select>' +
-          '<div class="d-note" id="dx-hint">' + (DLang === 'zh'
-            ? '投稿一般要求 300 dpi 以上；线稿建议直接给 SVG，期刊排版更愿意收。'
-            : 'Most journals require ≥300 dpi; line art is best delivered as SVG.') + '</div>' +
+          '<div class="d-note" id="dx-hint"></div>' +
         '</div>' +
       '</div>' +
       '<div class="d-dlg-f"><button class="btn" id="dx-cancel">' + (DLang === 'zh' ? '取消' : 'Cancel') + '</button>' +
@@ -3827,18 +4018,11 @@ function dExportDialog() {
       return;
     }
     jNote.hidden = false;
-    const mm = j.colsMm[parseInt(jCol.value, 10) || 0];
-    jRow.hidden = !mm;   // 该刊没给栏宽（如 NEJM）就不显示栏宽下拉
-    if (mm) {
-      const wIn = mm / 25.4;
-      const unit = $d('#dx-unit').value;
-      const w = unit === 'px' ? wIn * PX : unit === 'cm' ? wIn * 2.54 : wIn;
-      $d('#dx-w').value = (Math.round(w * 100) / 100).toFixed(2);
-      /* 高度按画布比例跟着走，别让用户再算一遍 */
-      const hIn = wIn * (c.h / c.w);
-      const h = unit === 'px' ? hIn * PX : unit === 'cm' ? hIn * 2.54 : hIn;
-      $d('#dx-h').value = (Math.round(h * 100) / 100).toFixed(2);
-    }
+    Array.from(jCol.options).forEach((opt, i) => { opt.disabled = !j.colsMm[i]; });
+    if (!j.colsMm[jCol.selectedIndex]) jCol.selectedIndex = j.colsMm.findIndex(Boolean);
+    const mm = j.colsMm[jCol.selectedIndex];
+    jRow.hidden = !mm;
+    if (mm) widthIn = mm / 25.4;
     const dpiSel = $d('#dx-dpi');
     const want = String(j.dpi.color);
     if (!Array.from(dpiSel.options).some((o) => o.value === want)) {
@@ -3847,6 +4031,7 @@ function dExportDialog() {
       dpiSel.appendChild(opt);
     }
     dpiSel.value = want;
+    syncSize();
     jNote.textContent = (mm
       ? (DLang === 'zh' ? '栏宽 ' + mm + ' mm · ' : 'Width ' + mm + ' mm · ') + j.note
       : j.note) + (j.checked ? ' · ' + (DLang === 'zh' ? '已核对 ' : 'checked ') + j.checked : '');
@@ -3856,12 +4041,14 @@ function dExportDialog() {
   fmt.onchange = () => {
     const v = fmt.value;
     $d('#dx-dpi').disabled = v === 'svg' || v === 'pdf';
-    $d('#dx-w').disabled = v === 'svg';
-    $d('#dx-h').disabled = v === 'svg';
+    $d('#dx-trans').disabled = v === 'pdf' || v === 'jpg';
+    if ($d('#dx-trans').disabled) $d('#dx-trans').checked = false;
+    updatePreview();
+    syncSize();
     hint.textContent = v === 'pdf'
-      ? (DLang === 'zh' ? '按物理尺寸生成 PDF 页面（300 dpi），中文不会缺字，可直接送印或投稿。' : 'PDF at physical size, 300 dpi.')
+      ? (DLang === 'zh' ? 'PDF 使用 300 DPI 位图。保留矢量路径请选择 SVG。' : 'PDF embeds a 300 DPI image. Choose SVG for vector paths.')
       : v === 'svg'
-        ? (DLang === 'zh' ? 'SVG 是矢量，放大不失真，可再编辑。' : 'SVG is vector; scales without loss.')
+        ? (DLang === 'zh' ? '保留矢量路径与文本，导入的位图保留原分辨率。' : 'Keeps paths, text and original raster images.')
         : (DLang === 'zh' ? '按所选 DPI 计算像素宽度，长边不会被裁。' : 'Pixel size follows the chosen DPI.');
   };
 
@@ -3869,10 +4056,14 @@ function dExportDialog() {
   $d('#dx-gray').onchange = (e) => {
     $d('#dx-prev').style.filter = e.target.checked ? 'grayscale(1)' : 'none';
   };
-  $d('#dx-trans').onchange = (e) => {
-    $d('#dx-prev').style.background = e.target.checked
+  const updatePreview = () => {
+    const transparent = $d('#dx-trans').checked;
+    $d('#dx-prev').src = 'data:image/svg+xml;charset=utf-8,' +
+      encodeURIComponent(DrawCore.sceneToSvg(DrawState.scene, {box: boxOf(), transparent}));
+    $d('#dx-prev').style.background = transparent
       ? 'repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 50% / 12px 12px' : '#fff';
   };
+  $d('#dx-trans').onchange = updatePreview;
 
   const boxOf = () => {
     const sc = $d('#dx-scope');
@@ -3883,38 +4074,46 @@ function dExportDialog() {
     return null;
   };
 
-  const syncSize = () => {
-    const box = boxOf();
-    const w = box ? box.w : c.w, h = box ? box.h : c.h;
-    $d('#dx-w').value = (w / PX).toFixed(2);
-    $d('#dx-h').value = (h / PX).toFixed(2);
-    $d('#dx-size').textContent = Math.round(w) + ' × ' + Math.round(h) + ' px';
+  let widthIn = c.w / PX;
+  const unitScale = () => PX / D_UNITS[$d('#dx-unit').value];
+  const syncSize = (keepInput = false) => {
+    const area = boxOf() || c;
+    const heightIn = widthIn * area.h / area.w;
+    if (!keepInput) $d('#dx-w').value = (widthIn * unitScale()).toFixed(2);
+    $d('#dx-h').value = (heightIn * unitScale()).toFixed(2);
+    const vector = fmt.value === 'svg';
+    const factor = vector ? 25.4 : fmt.value === 'pdf' ? 300 : Number($d('#dx-dpi').value);
+    const format = v => (v * factor).toFixed(vector ? 2 : 0);
+    $d('#dx-size').textContent = format(widthIn) + ' × ' + format(heightIn) + (vector ? ' mm' : ' px');
   };
-  if ($d('#dx-scope')) $d('#dx-scope').onchange = syncSize;
-  syncSize();
+  $d('#dx-w').oninput = e => {
+    widthIn = Number(e.target.value) / unitScale();
+    if (jSel.value) { jSel.value = ''; applyJournal(); }
+    syncSize(true);
+  };
+  $d('#dx-unit').onchange = $d('#dx-dpi').onchange = () => syncSize();
+  $d('#dx-scope').onchange = () => {
+    const box = boxOf();
+    if (!jSel.value) widthIn = (box || c).w / PX;
+    updatePreview();
+    syncSize();
+  };
+  fmt.onchange();
 
   $d('#dx-go').onclick = async () => {
     const v = fmt.value;
     const box = boxOf();
-    if (v === 'pdf') {
-      const unit = $d('#dx-unit').value;
-      const wIn = unit === 'px' ? (parseFloat($d('#dx-w').value) || c.w) / PX
-        : unit === 'cm' ? (parseFloat($d('#dx-w').value) || 10) / 2.54
-          : (parseFloat($d('#dx-w').value) || c.w / PX);
-      const hIn = unit === 'px' ? (parseFloat($d('#dx-h').value) || c.h) / PX
-        : unit === 'cm' ? (parseFloat($d('#dx-h').value) || 7) / 2.54
-          : (parseFloat($d('#dx-h').value) || c.h / PX);
-      await dExportPdf(wIn, hIn, box);
-      close();
-      return;
+    const area = box || c;
+    const heightIn = widthIn * area.h / area.w;
+    const dpi = v === 'pdf' ? 300 : Number($d('#dx-dpi').value);
+    if (!(widthIn > 0) || !Number.isFinite(heightIn)) return toast('请输入有效宽度', true);
+    if (v !== 'svg' && (Math.min(widthIn, heightIn) * dpi < 1 ||
+        Math.max(widthIn, heightIn) * dpi > 32767 || widthIn * heightIn * dpi * dpi > 64000000)) {
+      return toast('像素尺寸超出渲染范围，请调整宽度或分辨率', true);
     }
-    if (v === 'svg') { await dExportSvg(box); close(); return; }
-    const unit = $d('#dx-unit').value;
-    const wIn = unit === 'px' ? (parseFloat($d('#dx-w').value) || c.w) / PX
-      : unit === 'cm' ? (parseFloat($d('#dx-w').value) || 10) / 2.54
-        : (parseFloat($d('#dx-w').value) || c.w / PX);
-    const dpi = parseInt($d('#dx-dpi').value, 10) || 300;
-    await dExportRaster(v, Math.round(wIn * dpi), $d('#dx-trans').checked, $d('#dx-gray').checked, box);
+    if (v === 'svg') await dExportSvg(box, widthIn, $d('#dx-trans').checked);
+    else if (v === 'pdf') await dExportPdf(widthIn, heightIn, box);
+    else await dExportRaster(v, Math.round(widthIn * dpi), $d('#dx-trans').checked, false, box);
     close();
   };
 }
@@ -3932,7 +4131,7 @@ function dRenderPngBlob(pxWidth, transparent, gray, box, mime) {
     img.onload = () => {
       const c = DrawState.scene.canvas;
       const bw = box ? box.w : c.w, bh = box ? box.h : c.h;
-      const k = Math.max(0.1, pxWidth / bw);
+      const k = pxWidth / bw;
       const cv = document.createElement('canvas');
       cv.width = Math.round(bw * k);
       cv.height = Math.round(bh * k);
@@ -3964,8 +4163,7 @@ async function dExportRaster(kind, pxWidth, transparent, gray, box) {
   } catch (e) { toast('Export failed: ' + e.message, true); }
 }
 
-/* 真 PDF：前端按 300 dpi 渲染成图，后端用 MuPDF 按物理尺寸包成 PDF 页面。
- * 不做 SVG→PDF 是因为服务器不保证有 cairo 与中文字体，位图 PDF 在投稿系统里最稳。 */
+/* PDF 沿用浏览器字体渲染，按 300 dpi 嵌入。 */
 async function dExportPdf(widthIn, heightIn, box) {
   try {
     const dpi = 300;
@@ -4357,7 +4555,7 @@ function dAssetSvg(a, size, fill, stroke) {
   }
   const ink = stroke || '#2b3245';
   const f = fill || '#ffffff';
-  const body = String(a.svg || '')
+  const body = DrawAssets.paint ? DrawAssets.paint(a, fill, stroke) : String(a.svg || '')
     .replace(/class="s"/g, 'fill="none" stroke="' + ink + '" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"')
     .replace(/class="f"/g, 'fill="' + f + '" stroke="' + ink + '" stroke-width="1.7" stroke-linejoin="round"');
   return '<svg viewBox="0 0 100 100" width="' + (size || 40) + '" height="' + (size || 40) + '">' + body + '</svg>';
@@ -4406,7 +4604,7 @@ function dLibraryDialog(opt) {
   mask.className = 'd-libmask';
   mask.innerHTML = '<div class="d-libpanel">' +
     '<div class="d-libhead" data-jstip="' + (DLang === 'zh' ? '按住拖动窗口' : 'Drag to move') + '">' +
-    '<b>⠿ ' + (DLang === 'zh' ? '图标与模板' : 'Icons and templates') + '</b>' +
+    '<b>' + flIco('tpl') + (DLang === 'zh' ? '图标与模板' : 'Icons and templates') + '</b>' +
     '<button class="d-dlg-x" id="lb-x">✕</button></div>' +
     '<div class="d-libsearch"><svg class="d-libmag" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="lb-q" placeholder="' +
     (DLang === 'zh' ? '搜索：细胞 线粒体 T 细胞 卷积' : 'Search icons') + '"></div>' +
@@ -4427,7 +4625,7 @@ function dLibraryDialog(opt) {
       (mode === 'insert'
         ? (DLang === 'zh' ? '点图标插入画布，可继续点多个' : 'Click to insert; panel stays open')
         : mode === 'newdoc'
-          ? (DLang === 'zh' ? '点模板直接新建一张画布' : 'Click a template to start a new canvas')
+          ? (DLang === 'zh' ? '选择图标或模板新建画布' : 'Select an icon or template to start')
           : (DLang === 'zh' ? '点图标替换选中对象' : 'Click to replace the selection')) +
     '</div></div>';
   document.body.appendChild(mask);
@@ -4485,7 +4683,7 @@ function dLibraryDialog(opt) {
     const list = searchItems('', catId);
     const out = [];
     const push = (a) => { if (a && out.length < n && out.indexOf(a) < 0) out.push(a); };
-    list.filter((a) => a.file).forEach(push);
+    list.filter(a => a.style === 'schematic').forEach(push);
     list.forEach(push);
     return out;
   };
@@ -4503,6 +4701,14 @@ function dLibraryDialog(opt) {
   };
 
   const apply = (assetId) => {
+    if (mode === 'newdoc') {
+      const s = DrawCore.blank();
+      s.objects.push({ id: DrawCore.uid(), type: 'icon', asset: assetId, x: 320, y: 215, w: 200, h: 200, z: 1 });
+      const doc = DrawStore.create(DrawAssets.byId(assetId).zh, s);
+      mask.remove();
+      location.hash = '#/figlab/e/' + doc.id;
+      return;
+    }
     const a = DrawAssets.byId(assetId);
     if (!a) return;
     if (mode === 'insert') {
@@ -4534,10 +4740,12 @@ function dLibraryDialog(opt) {
     if (!items.length) return '<div class="d-libnone">' + (DLang === 'zh' ? '没有匹配的素材' : 'Nothing found') + '</div>';
     /* 分批铺：全部风格下素材 3000+，一次插完会卡住渲染进程。
      * 先给 240 个，剩下的点「显示更多」按需追加。 */
-    const vis = items.slice(0, st.limit || 240);
+    const vis = (st.style === 'all' ? [...items].sort((a, b) =>
+      Number(b.style === 'schematic') - Number(a.style === 'schematic')) : items).slice(0, st.limit || 240);
     return '<div class="d-libgrid2">' + vis.map((a) =>
-      '<div class="d-libcell" data-asset="' + a.id + '" title="' + dEsc(a.zh + ' / ' + (a.en || '')) + '">' +
-      dAssetSvg(a, 46) + '<span>' + dEsc(a.zh) + '</span></div>').join('') + '</div>' +
+      '<button type="button" class="d-libcell" data-asset="' + a.id + '" title="' +
+      dEsc(a.zh + (a.symbol ? ' · 分类符号' : ' / ' + (a.en || ''))) + '">' +
+      dAssetSvg(a, 64) + '<span>' + dEsc(a.zh) + '</span></button>').join('') + '</div>' +
       (items.length > vis.length
         ? '<button class="d-showmore" data-libmore="1">' +
           (DLang === 'zh'
@@ -4552,6 +4760,10 @@ function dLibraryDialog(opt) {
     st.keepScroll = false;
     $$d('[data-tab]', mask).forEach((b) => b.classList.toggle('on', b.getAttribute('data-tab') === st.tab));
     /* 替换模式没有模板页签，计数元素可能不存在；不能直接写 textContent。 */
+    q('lb-styles').hidden = st.tab === 'tpl';
+    q('lb-q').placeholder = st.tab === 'tpl' ? (DLang === 'zh' ? '搜索模板、用途或模型名称' : 'Search templates') :
+      (DLang === 'zh' ? '搜索图标，例如 线粒体、肾脏、T 细胞' : 'Search icons');
+    body.classList.toggle('templates', st.tab === 'tpl');
     const niEl = q('lb-ni');
     if (niEl) niEl.textContent = searchItems('', 'all').length;
     const ntEl = q('lb-nt');
@@ -4654,18 +4866,20 @@ function dLibraryDialog(opt) {
             cx = q.x; cy = q.y;
           }
         } catch (e) { /* 用几何中心 */ }
-        const dx = cx - (tb.x + tb.w / 2), dy = cy - (tb.y + tb.h / 2);
-        objs.forEach((x) => {
-          if (x.type === 'line') { x.x1 += dx; x.x2 += dx; x.y1 += dy; x.y2 += dy; }
-          else if (x.type === 'path') x.points = (x.points || []).map((q) => [q[0] + dx, q[1] + dy]);
-          else { x.x += dx; x.y += dy; }
-        });
+        const canvas = DrawState.scene.canvas;
+        const scale = Math.min(1, (canvas.w - 20) / tb.w, (canvas.h - 20) / tb.h);
+        const w = tb.w * scale, h = tb.h * scale;
+        const x = Math.max(10, Math.min(cx - w / 2, canvas.w - w - 10));
+        const y = Math.max(10, Math.min(cy - h / 2, canvas.h - h - 10));
+        objs.forEach(o => dPlaceMember(o, o, tb, x, y, scale, scale));
       }
       const gid = 'tpl' + Date.now().toString(36);
-      objs.forEach((x) => { x.group = gid; });
+      const base = dNextZ();
+      objs.forEach((x, i) => { x.group = gid; x.z = base + i; });
       DrawState.scene.objects = DrawState.scene.objects.concat(objs);
       DrawState.sel = objs.map((x) => x.id);
       dCommit();
+      mask.remove();
       toast((DLang === 'zh' ? '已加入模板（整组可缩放）：' : 'Template added (group resizable): ') + t.zh);
     };
   };
@@ -4680,11 +4894,10 @@ function dLibraryDialog(opt) {
       (DLang === 'zh' ? '没有匹配的模板' : 'No templates') + '</div>';
     const vis = limit ? list.slice(0, limit) : list;
     return '<div class="d-tplgrid">' + vis.map((t) =>
-      '<div class="d-tplcell" data-tpl="' + t.id + '" title="' + dEsc(t.note || '') + '">' +
+      '<button type="button" class="d-tplcell" data-tpl="' + t.id + '" title="' + dEsc(t.note || '') + '">' +
       '<img src="' + (flTplThumbs()[t.id] || DrawCore.thumbSvg(t.build())) + '" alt="" loading="lazy">' +
       '<div class="d-tplmeta"><b>' + dEsc(t.zh) + '</b>' +
-      '<div class="d-tplsub">' + (t.tag ? '<em class="d-tpltag">' + dEsc(t.tag) + '</em>' : '') +
-      '<i>' + dEsc(t.note || '') + '</i></div></div></div>').join('') + '</div>';
+      '<i>' + dEsc(t.note || '') + '</i></div></button>').join('') + '</div>';
   };
 
   q('lb-x').onclick = () => mask.remove();
@@ -4702,11 +4915,12 @@ function dLibraryDialog(opt) {
     };
   });
   q('lb-q').oninput = (ev) => { st.q = ev.target.value.trim(); st.limit = 240; render(); };
-  document.addEventListener('keydown', function esc(ev) {
-    if (ev.altKey && ev.key.toLowerCase() === 'g') { ev.preventDefault(); dGrayView(!DrawState.grayView); return; }
-    if (ev.key === 'Escape') { mask.remove(); document.removeEventListener('keydown', esc); }
+  mask.addEventListener('keydown', ev => {
+    ev.stopPropagation();
+    if (ev.key === 'Escape') mask.remove();
   });
   render();
+  q('lb-q').focus({preventScroll: true});
 }
 
 /* 表格：直接插入 4×4 骨架，落点放在画布中间偏上，避免压住已有对象 */
@@ -4965,17 +5179,19 @@ function dPickImage() {  const inp = document.createElement('input');
 }
 
 function dUndo() {
-  if (!DrawState.history.length) return;
-  DrawState.future.push(JSON.stringify(DrawState.scene));
-  DrawState.scene = JSON.parse(DrawState.history.pop());
+  if (DrawState.history.length < 2) return;
+  DrawState.future.push(DrawState.history.pop());
+  DrawState.scene = JSON.parse(DrawState.history[DrawState.history.length - 1]);
   DrawState.sel = [];
   dPaint(); dRefreshProps(); dRefreshLayers(); dMarkDirty();
 }
 
 function dRedo() {
   if (!DrawState.future.length) return;
-  DrawState.history.push(JSON.stringify(DrawState.scene));
-  DrawState.scene = JSON.parse(DrawState.future.pop());
+  const next = DrawState.future.pop();
+  DrawState.history.push(next);
+  DrawState.scene = JSON.parse(next);
+  DrawState.sel = [];
   dPaint(); dRefreshProps(); dRefreshLayers(); dMarkDirty();
 }
 
@@ -4983,6 +5199,11 @@ function dWireKeys() {
   if (dWireKeys._bound) return;
   dWireKeys._bound = true;
   document.addEventListener('keydown', (ev) => {
+    const library = $d('#d-libdlg');
+    if (library) {
+      if (ev.key === 'Escape') library.remove();
+      return;
+    }
     if (!document.getElementById('d-svg')) return;
     const t = ev.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;

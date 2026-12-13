@@ -98,11 +98,9 @@ const DrawCore = (function () {
     const fill = o.fill || '#ffffff';
     /* 把 class="s"/"f" 展开成内联属性：导出的 SVG 不再依赖 <style> 与 CSS 变量，
      * 换到 Illustrator / Inkscape / 其他渲染器里颜色才不会丢。 */
-    const body = a.svg
-      .replace(/class="s"/g, 'fill="none" stroke="' + ink +
-        '" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"')
-      .replace(/class="f"/g, 'fill="' + fill + '" stroke="' + ink +
-        '" stroke-width="1.7" stroke-linejoin="round"');
+    const body = DrawAssets.paint ? DrawAssets.paint(a, o.fill, o.stroke) : a.svg
+      .replace(/class="s"/g, 'fill="none" stroke="' + ink + '" stroke-width="1.7"')
+      .replace(/class="f"/g, 'fill="' + fill + '" stroke="' + ink + '" stroke-width="1.7"');
     return '<g transform="translate(' + o.x + ',' + o.y + ') rotate(' + (o.rotate || 0) + ',' + w / 2 + ',' + h / 2 +
       ') scale(' + (w / 100) + ',' + (h / 100) + ')">' + body + '</g>';
   }
@@ -376,8 +374,13 @@ const DrawCore = (function () {
     const dash = sem === 'indirect' ? ' stroke-dasharray="6 4"' : '';
     const marker = { stimulate: 'ar-act', inhibit: 'ar-inh', indirect: 'ar-ind', translocate: 'ar-tr' }[sem] || 'ar-act';
     const ink = o.stroke || '#2b3245';
-    let s = '<path d="M' + p.a.x.toFixed(1) + ',' + p.a.y.toFixed(1) + ' L' + p.b.x.toFixed(1) + ',' +
-      p.b.y.toFixed(1) + '" fill="none" stroke="' + ink + '" stroke-width="' + (o.width || 1.6) + '"' + dash +
+    let route = 'M' + p.a.x.toFixed(1) + ',' + p.a.y.toFixed(1) + ' L' + p.b.x.toFixed(1) + ',' + p.b.y.toFixed(1);
+    if (o.viaTop) {
+      const a = bboxOf(from), b = bboxOf(to);
+      const y = Math.min(a.y, b.y) - o.viaTop;
+      route = 'M' + a.cx + ' ' + a.y + 'V' + y + 'H' + b.cx + 'V' + (b.y - 2);
+    }
+    let s = '<path d="' + route + '" fill="none" stroke="' + ink + '" stroke-width="' + (o.width || 1.6) + '"' + dash +
       ' marker-end="url(#' + marker + ')"/>';
     if (o.text) {
       s += '<text x="' + ((p.a.x + p.b.x) / 2) + '" y="' + ((p.a.y + p.b.y) / 2 - 7) +
@@ -1159,14 +1162,12 @@ const DrawCore = (function () {
   /* 模板缩略图：按内容包围盒裁，而不是整张画布。
    * 很多模板只占画布中间一条（透析通路 666×127 放在 840×630 里），
    * 整画布缩到 160px 宽，图形只剩一道细线，看不出是什么。
-   * 裁切框补成 4:3，和缩略图格子同比例，避免左右或上下留出大片空白。 */
+   * 由预览卡片负责居中和等比缩放。 */
   function contentThumbSvg(scene, pad) {
     const b = unionBox(scene.objects || []);
     if (!b) return thumbSvg(scene);
     const p = pad == null ? 24 : pad;
-    let w = b.w + p * 2, h = b.h + p * 2;
-    const k = 4 / 3;
-    if (w / h > k) h = w / k; else w = h * k;
+    const w = b.w + p * 2, h = b.h + p * 2;
     const box = { x: b.cx - w / 2, y: b.cy - h / 2, w, h };
     return 'data:image/svg+xml;charset=utf-8,' +
       encodeURIComponent(sceneToSvg(scene, { background: true, box }));
@@ -1256,11 +1257,11 @@ const DrawCore = (function () {
     ops.forEach((op, i) => {
       const map = OP_MAP[ALIAS[op.name] || op.name] || { label: op.name.toUpperCase(), fill: '#F1F5F9', ink: '#475569' };
       const row = Math.floor(i / perRow), col = i % perRow;
-      const count = Math.min(perRow, ops.length - row * perRow);
+      const count = Math.min(perRow, ops.length);
       const x0 = (W - (count * bw + (count - 1) * gap)) / 2;
-      const x = x0 + col * (bw + gap);
+      const x = x0 + (row % 2 ? perRow - 1 - col : col) * (bw + gap);
       const y = padTop + row * (bh + 74);
-      const size = outSize(hw, op);
+      const size = ['conv', 'pool'].includes(ALIAS[op.name] || op.name) ? outSize(hw, op) : null;
       if (size) hw = size;
       const node = { id: uid(), type: 'shape', shape: 'round', radius: 7, x, y, w: bw, h: bh,
         fill: map.fill, stroke: map.ink, width: 1.4, z: i * 2 + 10 };
@@ -1271,12 +1272,13 @@ const DrawCore = (function () {
         scene.objects.push({ id: uid(), type: 'text', x: x + bw / 2, y: y + bh / 2 + 12,
           z: i * 2 + 12, text: hw + '×' + hw, size: 10, stroke: map.ink });
       }
-      if (col > 0 && lastId) {
+      if (lastId) {
         scene.objects.push({ id: uid(), type: 'arrow', from: lastId, to: node.id, semantics: 'stimulate', width: 1.5, z: i * 2 + 9 });
       }
       lastId = node.id;
     });
     const rows = Math.max(1, Math.ceil(ops.length / perRow));
+    scene.canvas.h = Math.max(H, padTop + rows * (bh + 74) + 40);
     scene.objects.push({ id: uid(), type: 'text', x: W / 2, y: 36, z: 999, text: (opt && opt.title) || '模型结构', size: 15, bold: true });
     scene.objects.push({ id: uid(), type: 'text', x: W / 2, y: padTop + rows * (bh + 74) + 6, z: 999,
       text: '输入 ' + ((opt && opt.inputSize) || '—') + ' × ' + ((opt && opt.inputSize) || '—'), size: 11, stroke: '#6b7484' });
@@ -1286,508 +1288,262 @@ const DrawCore = (function () {
   /* ------------------------------ 内置模板 ------------------------------ */
 
 
-  /* ── 模板用的小工具 ─────────────────────────────────────────
-   * 15 个实例手写坐标太啰嗦，抽三个函数：框、连线、标注。
-   * 生成的都是普通对象，用户点一下就能改字改色，不是不可编辑的图。
-   */
-  function tBox(s, o) {
-    const id = uid();
-    s.objects.push({
-      id, type: 'shape', shape: o.shape || 'round', radius: o.r == null ? 10 : o.r,
-      x: o.x, y: o.y, w: o.w, h: o.h,
-      fill: o.fill || '#FFFFFF', stroke: o.stroke || '#2b3245', width: o.width || 1.5,
-      z: o.z == null ? 10 : o.z,
-    });
-    if (o.text) {
-      s.objects.push({ id: uid(), type: 'text', x: o.x + o.w / 2, y: o.y + o.h / 2,
-        text: o.text, size: o.size || 14, bold: !!o.bold,
-        stroke: o.ink || '#1c2230', z: (o.z == null ? 10 : o.z) + 1 });
-    }
-    return id;
+  /* 模板用中心坐标排版。连接线引用图元 ID，拖动或缩放后仍跟随节点。 */
+  const inks = ['#236399', '#11776F', '#8652A1', '#B35334', '#40546B'];
+  const papers = ['#DCEFFD', '#D6F3EB', '#F0E5F9', '#FFE6D6', '#EBF0F6'];
+
+  function figure(preset, height = 470) {
+    const s = blank(preset);
+    s.canvas.h = height;
+    const put = (type, attrs) => {
+      const item = { id: uid(), type, z: s.objects.length + 10, ...attrs };
+      s.objects.push(item);
+      return item.id;
+    };
+    const label = (x, y, text, size = 15, color = 4, bold = false, anchor = 'middle') =>
+      put('text', { x, y, text, size, stroke: inks[color], bold, anchor });
+    const box = (x, y, w, h, text, color = 0, opts = {}) =>
+      put('shape', { x: x - w / 2, y: y - h / 2, w, h, text, fill: papers[color], stroke: inks[color],
+        width: 1.65, shape: 'round', radius: 8, size: 16, textColor: '#152F48', ...opts });
+    const icon = (x, y, asset, size = 96) => put('icon', {
+      x: x - size / 2, y: y - size / 2, w: size, h: size, asset: 'aig_schematic_' + asset });
+    const link = (from, to, color = 4, opts = {}) =>
+      put('arrow', { from, to, semantics: 'stimulate', width: 2.1, stroke: inks[color], ...opts });
+    const chain = ids => ids.slice(1).forEach((id, i) => link(ids[i], id));
+    const rule = (x1, y1, x2, y2, color = 4, opts = {}) =>
+      put('line', { x1, y1, x2, y2, stroke: inks[color], width: 1.8, ...opts });
+    const heading = (title, note) => {
+      label(36, 34, title, 22, 4, true, 'start');
+      if (note) label(804, 35, note, 14, 4, false, 'end');
+      rule(36, 62, 804, 62, 4, { opacity: .35, width: 1.2 });
+    };
+    return { s, put, label, box, icon, link, chain, rule, heading };
   }
 
-  function tLink(s, a, b, sem, text) {
-    s.objects.push({ id: uid(), type: 'arrow', from: a, to: b,
-      semantics: sem || 'stimulate', width: 1.6, text: text || '', z: 60 });
-  }
-
-  function tNote(s, x, y, text, size, anchor) {
-    s.objects.push({ id: uid(), type: 'text', x, y, text, size: size || 12,
-      anchor: anchor || 'middle', stroke: '#4a5468', z: 70 });
-  }
-
-  /* ResNet 残差块：主干 Conv-BN-ReLU-Conv-BN，旁路上跨，末端相加。
-   * shortcut 用虚线（indirect），加法节点单独画，避免把残差画成普通串行。 */
   function buildResidualScene(opt) {
-    const o = opt || {};
-    const s = blank('resnet');
-    const y = 250, x0 = 70, bw = 118, bh = 60, gap = 28;
-    const stages = ['Conv 1×1', 'BN', 'ReLU', 'Conv 3×3', 'BN'];
-    const ids = [];
-    stages.forEach((t, i) => {
-      const x = x0 + i * (bw + gap);
-      const id = tBox(s, { x, y, w: bw, h: bh, text: t, fill: i === 3 ? '#EAF0FF' : '#F8FAFD',
-        stroke: i === 3 ? '#2F6BFF' : '#AFC0D8', size: 12, z: 20 + i });
-      ids.push(id);
-      if (i) tLink(s, ids[i - 1], id);
-    });
-    const add = tBox(s, { x: x0 + stages.length * (bw + gap) + 18, y, w: 70, h: 70,
-      text: '+', shape: 'circle', r: 0, fill: '#FFF4E6', stroke: '#B98900', size: 22, bold: true, z: 30 });
-    tLink(s, ids[ids.length - 1], add);
-    s.objects.push({ id: uid(), type: 'line', x1: x0 + bw / 2, y1: y - 96,
-      x2: x0 + stages.length * (bw + gap) + 52, y2: y - 96,
-      stroke: '#8FA6C8', width: 1.6, dash: true, curve: 'straight', z: 12 });
-    s.objects.push({ id: uid(), type: 'line', x1: x0 + bw / 2, y1: y - 96,
-      x2: x0 + bw / 2, y2: y, stroke: '#8FA6C8', width: 1.6, dash: true, curve: 'straight', z: 12 });
-    s.objects.push({ id: uid(), type: 'line', x1: x0 + stages.length * (bw + gap) + 52, y1: y - 96,
-      x2: x0 + stages.length * (bw + gap) + 52, y2: y, stroke: '#8FA6C8', width: 1.6,
-      dash: true, curve: 'straight', arrowEnd: 'arrow', z: 12 });
-    const out = tBox(s, { x: x0 + stages.length * (bw + gap) + 132, y, w: 100, h: bh,
-      text: 'ReLU', fill: '#E8F5EC', stroke: '#1E8E3E', size: 12, z: 30 });
-    tLink(s, add, out);
-    tNote(s, 420, 420, '虚线为 shortcut：F(x) + x，不是普通串联', 12);
-    tNote(s, 420, 110, o.title || 'ResNet 残差块', 18);
+    const { s, heading, label, box, link, chain } = figure('resnet', 402);
+    heading((opt && opt.title) || 'ResNet · BasicBlock', 'stride 1     /     H × W × C');
+    const x = box(72, 216, 72, 56, 'x', 4, { size: 21 });
+    const a = box(237, 216, 174, 96, '3 × 3 Conv\nBN → ReLU', 0);
+    const b = box(449, 216, 164, 96, '3 × 3 Conv\nBN', 0);
+    const sum = box(605, 216, 56, 56, '+', 1, { shape: 'ellipse', size: 28 });
+    const relu = box(741, 216, 120, 56, 'ReLU', 2);
+    chain([x, a, b, sum, relu]);
+    link(x, sum, 1, { viaTop: 100 });
+    label(338, 115, 'Identity shortcut · x', 16, 1, true);
+    label(344, 296, 'Residual mapping · F(x)', 16, 0, true);
+    label(420, 360, 'y = ReLU(F(x) + x)', 20, 4, true);
     return s;
   }
 
-  /* 整版 Figure：两行两列，每个面板都是可编辑统计图对象。
-   * 选题固定为医学 Figure 最常见的四种：组间比较、时间趋势、相关性、分布。 */
-  function buildFigureCombo() {
-    const s = blank('figure_combo');
-    const panels = [
-      ['bar', 'A · 组间比较', [['对照', 1.0], ['低剂量', 1.4], ['高剂量', 2.1]]],
-      ['line', 'B · 时间趋势', [['0w', 4.2], ['4w', 5.1], ['8w', 6.4], ['12w', 7.0]]],
-      ['scatter', 'C · 相关性', [['x', 1.2, 2.4], ['x', 2.1, 3.8], ['x', 3.4, 4.1], ['x', 4.8, 6.2]]],
-      ['box', 'D · 分布', [['对照', 1.1], ['干预', 2.3]]],
-    ];
-    panels.forEach((p, i) => {
-      const x = 55 + (i % 2) * 400, y = 60 + Math.floor(i / 2) * 290;
-      s.objects.push({ id: uid(), type: 'text', x: x + 6, y: y + 8, text: p[1], size: 14,
-        bold: true, anchor: 'start', stroke: '#233249', z: 5 });
-      s.objects.push({ id: uid(), type: 'chart', chart: p[0], x, y: y + 20, w: 350, h: 230,
-        rows: p[2], title: '', stroke: '#233249', z: 6 + i });
+  function unetScene() {
+    const { s, heading, box, label, link } = figure('unet', 636);
+    heading('U-Net · 语义分割', '原始结构    /    valid 3 × 3 convolution');
+    label(121, 88, '输入 572² × 1', 15, 0, true);
+    label(719, 88, '1 × 1 Conv → 388² × 2', 15, 1, true);
+    const enc = [], dec = [];
+    [64, 128, 256, 512].forEach((channels, i) => {
+      const y = 136 + i * 99, x = 121 + i * 49;
+      enc.push(box(x, y, 172, 58, [568, 280, 136, 64][i] + '² × ' + channels, 0, { bold: true }));
+      dec.push(box(840 - x, y, 172, 58, [388, 196, 100, 52][i] + '² × ' + channels, 1, { bold: true }));
+      link(enc[i], dec[i], 2, { semantics: 'indirect' });
+      label(420, y - 16, 'Crop ' + [392, 200, 104, 56][i] + '² · Concat', 14, 2);
+      if (i) {
+        link(enc[i - 1], enc[i], 0);
+        link(dec[i], dec[i - 1], 1);
+      }
     });
-    tNote(s, 460, 646, '面板 A–D 可直接改数据；也可从「数据作图」把 195 种可出图模板拼进来', 11);
+    const center = box(420, 530, 180, 54, '28² × 1024', 2, { bold: true });
+    link(enc[3], center, 0);
+    link(center, dec[3], 1);
+    label(138, 588, '↓  2 × 2 Max pool', 15, 0, true);
+    label(702, 588, '↑  2 × 2 Up-conv', 15, 1, true);
+    label(420, 612, '每个块含两次 3 × 3 Conv + ReLU，标注为输出空间尺寸 × 通道数', 14);
+    return s;
+  }
+
+  function cnnScene() {
+    const { s, heading, icon, box, chain, label } = figure('cnn', 414);
+    heading('CNN · 二分类', 'H × W × C');
+    const steps = [
+      ['Input', 'ml_input', '224² × 3', 'RGB'],
+      ['Conv + ReLU', 'ml_conv', '224² × 32', '3 × 3   s1   p1'],
+      ['Max pool', 'ml_pool', '112² × 32', '2 × 2   s2'],
+      ['Conv + ReLU', 'ml_conv', '112² × 64', '3 × 3   s1   p1'],
+      ['Global avg', 'ml_gap', '1² × 64', '112 × 112'],
+      ['Classifier', 'ml_fc', '2', 'FC + Softmax'],
+    ];
+    chain(steps.map(([title, asset, size, op], i) => {
+      const x = 85 + i * 134, color = [4, 0, 1, 0, 1, 2][i];
+      label(x, 108, title, 16, color, true);
+      const id = icon(x, 199, asset, i === 1 ? 101 : 86);
+      box(x, 294, 116, 48, size, color, { bold: true });
+      label(x, 355, op, 15);
+      return id;
+    }));
+    return s;
+  }
+
+  function buildFigureCombo() {
+    const { s, heading, label, put } = figure('figure_combo', 610);
+    heading('组间比较与时间趋势', '模拟数据 · 投稿前替换');
+    const panels = [
+      ['bar', '组间比较', [['A', 1.2], ['B', 2.5], ['C', 1.7]]],
+      ['line', '随访趋势', [['0 wk', 4.2], ['4 wk', 5.1], ['8 wk', 4.8], ['12 wk', 7]]],
+      ['scatter', '变量关联', [[1, 2], [2, 4], [3, 3], [4, 6], [5, 5], [6, 8], [7, 7]].map(([x, y]) => ['x', x, y])],
+      ['bar', '分层比较', [['I', 3, 5], ['II', 4, 6], ['III', 5, 3]]],
+    ];
+    panels.forEach(([chart, title, rows], i) => {
+      const x = 36 + i % 2 * 400, y = 94 + Math.floor(i / 2) * 259;
+      label(x, y, 'ABCD'[i] + '    ' + title, 17, 4, true, 'start');
+      put('chart', { chart, x, y: y + 19, w: 362, h: 208, rows, stroke: '#233249',
+        header: ['组别', '组 1', '组 2'], palette: ['#24699E', '#DF7957'] });
+    });
+    return s;
+  }
+
+  function iconSequence(title, steps, note) {
+    const { s, heading, icon, label, chain, rule } = figure('sequence', 386);
+    heading(title, note);
+    const w = 776 / steps.length;
+    chain(steps.map(([asset, name, detail], i) => {
+      const x = 32 + w * (i + .5);
+      const node = icon(x, 166, asset, Math.min(130, w * .69));
+      rule(x - 28, 252, x + 28, 252, i % 4, { width: 4 });
+      label(x, 290, name, 18, 4, true);
+      label(x, 332, detail, 15);
+      return node;
+    }));
+    return s;
+  }
+
+  function panels(title, groups, cols) {
+    const { s, heading, box, label, icon } = figure('panels', cols === 2 && groups.length > 2 ? 550 : 420);
+    heading(title);
+    const w = 788 / cols, h = (s.canvas.h - 94) / Math.ceil(groups.length / cols);
+    groups.forEach(([name, asset, detail], i) => {
+      const x = 26 + (i % cols + .5) * w, y = 80 + (Math.floor(i / cols) + .5) * h;
+      box(x, y, w - 18, h - 16, '', i, { fill: '#fff', radius: 4, width: 1.4 });
+      label(x - w / 2 + 28, y - h / 2 + 36, 'ABCD'[i] + '   ' + name, 18, i, true, 'start');
+      icon(x, y + 5, asset, Math.min(h - 116, 142));
+      label(x, y + h / 2 - 37, detail, 16);
+    });
+    return s;
+  }
+
+  function forkScene(kind) {
+    const { s, heading, box, link } = figure(kind, 458);
+    const trial = kind === 'flow_parallel', tree = kind === 'layout_hierarchy';
+    heading(trial ? '平行对照研究' : tree ? '变量类型' : '研究对象筛选', trial ? '两组平行随访' : '');
+    const top = box(420, 128, 244, 70, trial ? '随机分组' : tree ? '观测变量' : '符合纳入标准？', 4,
+      { shape: trial || tree ? 'round' : 'diamond', h: 84, y: 86 });
+    const groups = trial ? [['干预组', '结局评估'], ['对照组', '结局评估']] :
+      tree ? [['分类变量', '无序分类  /  有序分类'], ['数值变量', '离散型  /  连续型']] :
+        [['是 · 进入队列', '记录基线与随访'], ['否 · 排除', '记录排除原因']];
+    groups.forEach(([name, next], i) => {
+      const x = 212 + 416 * i;
+      const arm = box(x, 252, 246, 66, name, i, { bold: true });
+      link(top, arm, i);
+      link(arm, box(x, 382, 246, 62, next, i, { fill: '#FFF' }), i);
+    });
+    return s;
+  }
+
+  function cycleScene(model) {
+    const { s, heading, box, link, icon, label } = figure('cycle', 510);
+    heading(model ? '模型开发与迭代' : '病理反馈假说', model ? '外部验证集独立保留' : '虚线表示假设关联');
+    const titles = model ? ['模型训练', '内部验证', '评价误差', '调整超参数'] :
+      ['初始损伤', '局部炎症', '组织重塑', '持续损伤'];
+    const coords = [[420, 127], [699, 281], [420, 435], [141, 281]];
+    const nodes = coords.map(([x, y], i) => box(x, y, 186, 68, titles[i], i, { bold: true, size: 18 }));
+    nodes.forEach((id, i) => link(id, nodes[(i + 1) % 4], i,
+      model ? {} : { semantics: 'indirect' }));
+    icon(420, 281, model ? 'flow_model' : 'cell_generic', 138);
+    return s;
+  }
+
+  function timelineScene() {
+    const { s, heading, icon, rule, label, box } = figure('timeline', 376);
+    heading('随访计划', '月份');
+    rule(72, 221, 786, 221, 4, { arrowEnd: 'arrow', width: 2.4 });
+    ['基线评估', '首次随访', '复查', '结局评估'].forEach((name, i) => {
+      const x = 91 + [0, 6, 12, 24][i] * 27;
+      icon(x, 140, ['flow_patient', 'flow_sample', 'flow_assay', 'flow_report'][i], 90);
+      box(x, 221, 23, 23, '', i, { shape: 'ellipse', width: 3 });
+      label(x, 266, [0, 6, 12, 24][i] + ' 月', 18, i, true);
+      label(x, 314, name, 16);
+    });
+    return s;
+  }
+
+  function funnelScene() {
+    const { s, heading, box, link } = figure('screening', 518);
+    heading('研究对象纳入与排除', '示例人数 · 各阶段依次扣除');
+    let prev;
+    ['初筛   n = 1,200', '符合标准   n = 940', '完成随访   n = 840', '纳入分析   n = 800'].forEach((title, i) => {
+      const y = 131 + i * 105;
+      const node = box(265, y, 435 - i * 54, 58, title, i === 3 ? 1 : 0, { size: 17, bold: true });
+      if (prev) link(prev, node);
+      prev = node;
+      if (i < 3) link(node, box(675, y, 248, 58,
+        ['未达纳入标准   n = 260', '失访   n = 100', '关键数据缺失   n = 40'][i], 3, { fill: '#FFF6EF' }), 3);
+    });
+    return s;
+  }
+
+  function swimScene() {
+    const { s, heading, label, box, chain } = figure('swimlane', 472);
+    heading('研究分工与交接', '招募  →  测量  →  分析');
+    ['临床组', '检测组', '统计组'].forEach((name, i) => {
+      box(420, 143 + 119 * i, 764, 104, '', i, { stroke: 'none', radius: 3 });
+      label(97, 143 + 119 * i, name, 17, i, true);
+    });
+    chain(['入组', '采集资料', '指标检测', '质量复核', '汇总分析'].map((name, i) =>
+      box(220 + 128 * i, 143 + 119 * Math.floor(i / 2), 105, 59, name, Math.floor(i / 2), { fill: '#fff' })));
     return s;
   }
 
   const TEMPLATES = [
-    {
-      id: 'pathway_ckd', cat: 'pathway', zh: '通路图 · 透析通路失功', tag: 'Hard',
-      note: '四段主干 + 一条抑制边。抑制是 T 形端点，不是把箭头反过来。',
-      build() {
-        const s = blank('pathway');
-        const ids = [];
-        const nodes = [
-          ['cytokine', '尿毒症毒素', '#FDECEC', '#A32D2D'],
-          ['membrane', '内皮损伤', '#FFF4E6', '#9A5B12'],
-          ['tubule', '内膜增生', '#FFF4E6', '#9A5B12'],
-          ['channel', '管腔狭窄', '#E8F0FF', '#1D4ED8'],
-        ];
-        nodes.forEach((n, i) => {
-          const o = { id: uid(), type: 'icon', asset: n[0], x: 60 + i * 190, y: 96, w: 96, h: 96, z: 10 + i, fill: n[2], stroke: n[3] };
-          s.objects.push(o);
-          s.objects.push({ id: uid(), type: 'text', x: o.x + 48, y: 214, z: 20 + i, text: n[1], size: 13 });
-          ids.push(o.id);
-        });
-        for (let i = 0; i < ids.length - 1; i++) {
-          s.objects.push({ id: uid(), type: 'arrow', from: ids[i], to: ids[i + 1], semantics: 'stimulate', z: 40 + i });
-        }
-        s.objects.push({ id: uid(), type: 'arrow', from: ids[2], to: ids[1], semantics: 'inhibit', z: 60, text: '负反馈' });
-        return s;
-      },
-    },
-    {
-      id: 'cnn', cat: 'ml', zh: '模型结构 · CNN', tag: 'Normal',
-      note: '按文献常见的四段式：卷积提特征、池化降维、全局池化收尾、全连接分类。',
-      build() {
-        return buildModelScene('Input > Conv(3,64,k7,s2) > BN > ReLU > MaxPool(k3,s2) > Conv(64,128,k3,s1) > BN > ReLU > GAP > FC(128,2) > Softmax', { inputSize: 224, title: 'CNN 分类模型结构' });
-      },
-    },
-    {
-      id: 'flow_study', cat: 'flow', zh: '流程 · 临床研究路径', tag: 'Easy',
-      note: '从人群到报告的主干链。每一步都可改名，方框会跟着走。',
-      build() {
-        const s = blank('flow');
-        const steps = [['patient', '研究对象'], ['sample', '样本采集'], ['assay', '指标检测'],
-          ['model', '模型构建'], ['validate', '内外验证'], ['report', '论文报告']];
-        const bw = 300, bh = 88, gapY = 30, x0 = (W - 300) / 2;
-        const ids = [];
-        steps.forEach((st, i) => {
-          const y = 54 + i * (bh + gapY);
-          const box = { id: uid(), type: 'shape', shape: 'round', radius: 10, x: x0, y, w: bw, h: bh,
-            fill: '#F8FAFD', stroke: '#C7D0E0', width: 1.4, z: 5 + i };
-          s.objects.push(box);
-          s.objects.push({ id: uid(), type: 'text', x: x0 + 120, y: y + bh / 2, z: 6 + i, text: st[1], size: 15 });
-          s.objects.push({ id: uid(), type: 'icon', asset: st[0], x: x0 + 26, y: y + 12, w: 64, h: 64, z: 7 + i, fill: '#EAF0FF', stroke: '#2F6BFF' });
-          ids.push(box.id);
-        });
-        for (let i = 0; i < ids.length - 1; i++) {
-          s.objects.push({ id: uid(), type: 'arrow', from: ids[i], to: ids[i + 1], semantics: 'stimulate', z: 30 + i });
-        }
-        return s;
-      },
-    },
-    {
-      id: 'blank3', cat: 'layout', zh: '空白 · 三步示意', tag: 'Easy',
-      note: '三个圆角框 + 两条箭头，最常用的骨架，改字就能用。',
-      build() {
-        const s = blank('blank3');
-        const bw = 190, bh = 84, gap = 96, x0 = (W - (3 * bw + 2 * gap)) / 2;
-        const ids = [];
-        ['第一步', '第二步', '第三步'].forEach((t, i) => {
-          const x = x0 + i * (bw + gap);
-          const o = { id: uid(), type: 'shape', shape: 'round', radius: 10, x, y: 260, w: bw, h: bh,
-            fill: '#FFFFFF', stroke: '#2b3245', width: 1.6, z: 10 + i };
-          s.objects.push(o);
-          s.objects.push({ id: uid(), type: 'text', x: x + bw / 2, y: 260 + bh / 2, z: 20 + i, text: t, size: 16 });
-          ids.push(o.id);
-        });
-        for (let i = 0; i < 2; i++) {
-          s.objects.push({ id: uid(), type: 'arrow', from: ids[i], to: ids[i + 1], semantics: 'stimulate', width: 2, z: 30 + i });
-        }
-        return s;
-      },
-    },
-
-    /* ── 第 2 章：流程图类（书里的六个实例，按医学写作场景重写） ── */
-    {
-      id: 'flow_branch', cat: 'flow', zh: '流程 · 分支判定', tag: 'Normal',
-      note: '判断用菱形，两条出口各带条件标签。审稿人最先看的就是分支条件写没写清。',
-      build() {
-        const s = blank('flow');
-        const a = tBox(s, { x: 320, y: 60, w: 200, h: 64, text: '纳入受试者', fill: '#F8FAFD', stroke: '#C7D0E0' });
-        const d = tBox(s, { x: 320, y: 180, w: 200, h: 90, text: '符合入组标准？', shape: 'diamond', r: 0,
-          fill: '#FFF8E6', stroke: '#B98900' });
-        const y1 = tBox(s, { x: 90, y: 330, w: 200, h: 64, text: '进入研究组', fill: '#E8F5EC', stroke: '#1E8E3E' });
-        const n1 = tBox(s, { x: 550, y: 330, w: 200, h: 64, text: '排除并记录原因', fill: '#FDECEC', stroke: '#A32D2D' });
-        const m = tBox(s, { x: 320, y: 450, w: 200, h: 64, text: '基线数据采集', fill: '#F8FAFD', stroke: '#C7D0E0' });
-        tLink(s, a, d);
-        tLink(s, d, y1, 'stimulate', '是');
-        tLink(s, d, n1, 'stimulate', '否');
-        tLink(s, y1, m);
-        tLink(s, n1, m, 'indirect');
-        return s;
-      },
-    },
-    {
-      id: 'flow_loop', cat: 'flow', zh: '流程 · 建模迭代闭环', tag: 'Normal',
-      note: '训练—验证—改进的闭环。反馈边用虚线（间接），别画成实线箭头。',
-      build() {
-        const s = blank('flow');
-        const b1 = tBox(s, { x: 120, y: 110, w: 200, h: 70, text: '训练集建模', fill: '#EAF0FF', stroke: '#2F6BFF' });
-        const b2 = tBox(s, { x: 520, y: 110, w: 200, h: 70, text: '验证集评估', fill: '#EAF0FF', stroke: '#2F6BFF' });
-        const b3 = tBox(s, { x: 520, y: 330, w: 200, h: 70, text: '超参调整', fill: '#FFF8E6', stroke: '#B98900' });
-        const b4 = tBox(s, { x: 120, y: 330, w: 200, h: 70, text: '最终模型', fill: '#E8F5EC', stroke: '#1E8E3E' });
-        tLink(s, b1, b2);
-        tLink(s, b2, b3);
-        tLink(s, b3, b4, 'indirect');
-        s.objects.push({ id: uid(), type: 'arrow', from: b3, to: b1, semantics: 'indirect', width: 1.6, text: '迭代', z: 62 });
-        tNote(s, 420, 520, '指标未达标则回到训练，最多 3 轮', 11);
-        return s;
-      },
-    },
-    {
-      id: 'flow_timeline', cat: 'flow', zh: '流程 · 随访时间轴', tag: 'Easy',
-      note: '一条主轴 + 若干节点，纵向排。随访研究、RCT 的 Figure 1 常用。',
-      build() {
-        const s = blank('flow');
-        const pts = [[80, '基线'], [270, '6 个月'], [460, '12 个月'], [650, '24 个月']];
-        const line = { id: uid(), type: 'line', x1: 70, y1: 300, x2: 760, y2: 300,
-          stroke: '#2b3245', width: 2.4, curve: 'straight', arrowStart: 'none', arrowEnd: 'arrow', z: 5 };
-        s.objects.push(line);
-        pts.forEach((pt, i) => {
-          s.objects.push({ id: uid(), type: 'shape', shape: 'circle', x: pt[0] + 20, y: 288, w: 24, h: 24,
-            fill: '#2F6BFF', stroke: '#16325E', width: 1, z: 10 + i });
-          tNote(s, pt[0] + 32, 250, pt[1], 13);
-          tNote(s, pt[0] + 32, 340, 'n = 120', 11);
-        });
-        tNote(s, 70, 190, '随访时间点', 12, 'start');
-        return s;
-      },
-    },
-    {
-      id: 'flow_funnel', cat: 'flow', zh: '流程 · 纳入排除漏斗', tag: 'Hard',
-      note: 'CONSORT 式四层漏斗，右侧标注每层排除人数。数字改成自己的就能用。',
-      build() {
-        const s = blank('flow');
-        const rows = [
-          [0, '初筛 1 248 例', 620], [1, '符合纳入 986 例', 520],
-          [2, '资料完整 842 例', 420], [3, '最终分析 806 例', 320],
-        ];
-        const ids = [];
-        rows.forEach((r, i) => {
-          const w = r[2], x = (W - w) / 2, y = 70 + i * 130, h = 86;
-          const id = tBox(s, { x, y, w, h, text: r[1], fill: i === 3 ? '#E8F5EC' : '#F4F7FC',
-            stroke: i === 3 ? '#1E8E3E' : '#8FA6C8', shape: 'rect', r: 8, size: 15 });
-          ids.push(id);
-        });
-        /* 段间箭头：用下一段的 id 补齐 */
-        for (let i = 0; i < ids.length - 1; i++) {
-          s.objects.push({ id: uid(), type: 'arrow', from: ids[i], to: ids[i + 1],
-            semantics: 'stimulate', width: 1.6, z: 60 });
-        }
-        const reasons = ['排除 262 例：不符合标准', '排除 144 例：失访', '排除 36 例：数据缺失'];
-        reasons.forEach((r, i) => {
-          s.objects.push({ id: uid(), type: 'text', x: 760, y: 70 + i * 130 + 43, text: r,
-            size: 11, anchor: 'end', stroke: '#A32D2D', z: 71 });
-        });
-        return s;
-      },
-    },
-    {
-      id: 'flow_parallel', cat: 'flow', zh: '流程 · 双臂平行对照', tag: 'Normal',
-      note: '随机分组后两条腿并行，最后合并到结局评估。干预 vs 对照标配。',
-      build() {
-        const s = blank('flow');
-        const top = tBox(s, { x: 320, y: 60, w: 200, h: 62, text: '筛选合格 240 例', fill: '#F8FAFD', stroke: '#C7D0E0' });
-        const rand = tBox(s, { x: 330, y: 170, w: 180, h: 76, text: '随机分组', shape: 'diamond', r: 0,
-          fill: '#FFF8E6', stroke: '#B98900' });
-        const l1 = tBox(s, { x: 90, y: 300, w: 210, h: 62, text: '干预组 n=120', fill: '#EAF0FF', stroke: '#2F6BFF' });
-        const r1 = tBox(s, { x: 540, y: 300, w: 210, h: 62, text: '对照组 n=120', fill: '#F4F7FC', stroke: '#8FA6C8' });
-        const l2 = tBox(s, { x: 90, y: 410, w: 210, h: 62, text: '随访 12 个月', fill: '#EAF0FF', stroke: '#2F6BFF' });
-        const r2 = tBox(s, { x: 540, y: 410, w: 210, h: 62, text: '随访 12 个月', fill: '#F4F7FC', stroke: '#8FA6C8' });
-        const end = tBox(s, { x: 320, y: 530, w: 200, h: 60, text: '主要终点分析', fill: '#E8F5EC', stroke: '#1E8E3E' });
-        tLink(s, top, rand);
-        tLink(s, rand, l1); tLink(s, rand, r1);
-        tLink(s, l1, l2); tLink(s, r1, r2);
-        tLink(s, l2, end); tLink(s, r2, end);
-        return s;
-      },
-    },
-    {
-      id: 'flow_swimlane', cat: 'flow', zh: '流程 · 三泳道分工', tag: 'Hard',
-      note: '临床 / 检验 / 统计三条泳道。写方法学时把「谁做什么」摊开，评审最认这种图。',
-      build() {
-        const s = blank('flow');
-        const lanes = [['临床组', '#EAF0FF', '#2F6BFF'], ['检验组', '#E8F5EC', '#1E8E3E'], ['统计组', '#FFF4E6', '#B98900']];
-        lanes.forEach((ln, i) => {
-          const y = 80 + i * 170;
-          s.objects.push({ id: uid(), type: 'shape', shape: 'rect', x: 40, y, w: 760, h: 120,
-            fill: '#FCFDFF', stroke: '#E3E7EF', width: 1, z: 1 + i });
-          s.objects.push({ id: uid(), type: 'shape', shape: 'rect', x: 40, y, w: 120, h: 120,
-            fill: ln[1], stroke: ln[2], width: 1, z: 5 + i });
-          s.objects.push({ id: uid(), type: 'text', x: 100, y: y + 60, text: ln[0], size: 14, bold: true, z: 9 + i });
-        });
-        const a = tBox(s, { x: 200, y: 108, w: 170, h: 64, text: '入组与知情', fill: '#EAF0FF', stroke: '#2F6BFF', z: 20 });
-        const b = tBox(s, { x: 420, y: 108, w: 170, h: 64, text: '采血与随访', fill: '#EAF0FF', stroke: '#2F6BFF', z: 20 });
-        const c = tBox(s, { x: 420, y: 278, w: 170, h: 64, text: '生化与组学检测', fill: '#E8F5EC', stroke: '#1E8E3E', z: 20 });
-        const d = tBox(s, { x: 420, y: 448, w: 170, h: 64, text: '建模与验证', fill: '#FFF4E6', stroke: '#B98900', z: 20 });
-        tLink(s, a, b);
-        tLink(s, b, c, 'translocate', '样本');
-        tLink(s, c, d, 'translocate', '数据');
-        return s;
-      },
-    },
-
-    /* ── 第 9 章：版式与美化类（书里讲布局优化、重新着色的部分） ── */
-    {
-      id: 'layout_compare', cat: 'layout', zh: '版式 · 左右对照', tag: 'Easy',
-      note: 'A/B 两栏，中间一条分隔线。对照组与实验组的常规排法。',
-      build() {
-        const s = blank('layout');
-        s.objects.push({ id: uid(), type: 'line', x1: 420, y1: 70, x2: 420, y2: 560,
-          stroke: '#E3E7EF', width: 1.5, curve: 'straight', z: 1 });
-        tNote(s, 210, 90, 'A · 对照组', 16);
-        tNote(s, 630, 90, 'B · 干预组', 16);
-        [0, 1].forEach((k) => {
-          const x = k ? 470 : 50;
-          s.objects.push({ id: uid(), type: 'shape', shape: 'rect', x, y: 130, w: 320, h: 250,
-            fill: '#F8FAFD', stroke: '#C7D0E0', width: 1.2, z: 4 });
-          tNote(s, x + 160, 400, '（放影像或统计图）', 11);
-          tNote(s, x + 160, 470, '要点一', 13, 'start');
-          tNote(s, x + 160, 500, '要点二', 13, 'start');
-          tNote(s, x + 160, 530, '要点三', 13, 'start');
-        });
-        return s;
-      },
-    },
-    {
-      id: 'layout_3col', cat: 'layout', zh: '版式 · 三栏要点', tag: 'Easy',
-      note: '机制 / 证据 / 结论三栏。机制图画完常要配这么一条结论带。',
-      build() {
-        const s = blank('layout');
-        const cols = [['机制', '#EAF0FF', '#2F6BFF'], ['证据', '#E8F5EC', '#1E8E3E'], ['结论', '#FFF4E6', '#B98900']];
-        cols.forEach((c2, i) => {
-          const x = 50 + i * 260;
-          s.objects.push({ id: uid(), type: 'shape', shape: 'rect', x, y: 70, w: 220, h: 60,
-            fill: c2[1], stroke: c2[2], width: 1.2, z: 5 + i });
-          s.objects.push({ id: uid(), type: 'text', x: x + 110, y: 100, text: c2[0], size: 15, bold: true, z: 9 + i });
-          s.objects.push({ id: uid(), type: 'shape', shape: 'rect', x, y: 150, w: 220, h: 380,
-            fill: '#FCFDFF', stroke: '#E3E7EF', width: 1, z: 3 + i });
-          for (let k = 0; k < 4; k++) tNote(s, x + 110, 200 + k * 80, '要点 ' + (k + 1), 12);
-        });
-        return s;
-      },
-    },
-    {
-      id: 'layout_panels', cat: 'layout', zh: '版式 · 2×2 拼版', tag: 'Normal',
-      note: 'Figure 1 的四面板。每格都标了 A–D，投稿时按面板分件上传也对得上。',
-      build() {
-        const s = blank('layout');
-        const tags = ['A', 'B', 'C', 'D'];
-        for (let i = 0; i < 4; i++) {
-          const x = 50 + (i % 2) * 390, y = 70 + Math.floor(i / 2) * 280;
-          s.objects.push({ id: uid(), type: 'shape', shape: 'rect', x, y, w: 350, h: 240,
-            fill: '#F8FAFD', stroke: '#C7D0E0', width: 1.2, z: 4 + i });
-          s.objects.push({ id: uid(), type: 'text', x: x + 16, y: y + 22, text: tags[i],
-            size: 18, bold: true, anchor: 'start', z: 9 + i });
-          tNote(s, x + 175, y + 190, '（图位）', 11);
-        }
-        return s;
-      },
-    },
-    {
-      id: 'layout_ga', cat: 'layout', zh: '版式 · 图文摘要', tag: 'Normal',
-      note: '左机制、右结果、底部一句 take-home。Graphical Abstract 的通用骨架。',
-      build() {
-        const s = blank('layout');
-        s.objects.push({ id: uid(), type: 'shape', shape: 'rect', x: 40, y: 60, w: 460, h: 380,
-          fill: '#FBFCFE', stroke: '#C7D0E0', width: 1.2, z: 3 });
-        tNote(s, 270, 90, '机制示意', 14);
-        s.objects.push({ id: uid(), type: 'shape', shape: 'rect', x: 520, y: 60, w: 280, h: 380,
-          fill: '#FBFCFE', stroke: '#C7D0E0', width: 1.2, z: 3 });
-        tNote(s, 660, 90, '关键结果', 14);
-        s.objects.push({ id: uid(), type: 'shape', shape: 'round', radius: 8, x: 40, y: 470, w: 760, h: 90,
-          fill: '#EAF0FF', stroke: '#2F6BFF', width: 1.4, z: 3 });
-        tNote(s, 420, 515, '一句话结论：把最重要的那句写在这里', 15);
-        return s;
-      },
-    },
-    {
-      id: 'layout_hierarchy', cat: 'layout', zh: '版式 · 层级分类树', tag: 'Normal',
-      note: '一个根、三个分支。疾病分型、变量归类、量表结构都能套。',
-      build() {
-        const s = blank('layout');
-        const root = tBox(s, { x: 330, y: 70, w: 180, h: 60, text: '总人群', fill: '#EAF0FF', stroke: '#2F6BFF' });
-        ['A 型', 'B 型', 'C 型'].forEach((t, i) => {
-          const x = 70 + i * 250;
-          const k = tBox(s, { x, y: 220, w: 180, h: 60, text: t, fill: '#F4F7FC', stroke: '#8FA6C8' });
-          tLink(s, root, k, 'indirect');
-          for (let j = 0; j < 2; j++) {
-            const leaf = tBox(s, { x: x + 20, y: 350 + j * 90, w: 140, h: 54, text: '亚型 ' + (j + 1),
-              fill: '#FFFFFF', stroke: '#C7D0E0', size: 12 });
-            tLink(s, k, leaf, 'indirect');
-          }
-        });
-        return s;
-      },
-    },
-    {
-      id: 'layout_cycle', cat: 'layout', zh: '版式 · 病理循环', tag: 'Normal',
-      note: '四段闭环：损伤 → 炎症 → 纤维化 → 重构。用弧形箭头绕一圈，比直线链条更像「循环」。',
-      build() {
-        const s = blank('layout');
-        const c2 = { x: 420, y: 300 };
-        const nodes = [
-          [c2.x, 120, '内皮损伤'], [c2.x + 250, c2.y, '慢性炎症'],
-          [c2.x, 480, '结构重构'], [c2.x - 250, c2.y, '间质纤维化'],
-        ];
-        const ids = nodes.map((n, i) => tBox(s, { x: n[0] - 90, y: n[1] - 32, w: 180, h: 64,
-          text: n[2], fill: ['#FDECEC', '#FFF4E6', '#EAF0FF', '#F0EAFE'][i],
-          stroke: ['#A32D2D', '#B98900', '#2F6BFF', '#6A3FD1'][i] }));
-        for (let i = 0; i < 4; i++) tLink(s, ids[i], ids[(i + 1) % 4]);
-        tNote(s, c2.x, c2.y, '正反馈', 12);
-        return s;
-      },
-    },
-    {
-      id: 'pathway_signal', cat: 'pathway', zh: '通路图 · 受体信号', tag: 'Hard',
-      note: '配体—受体—激酶—核内基因，四级垂直链路。抑制边用 T 形端点，别把箭头反过来。',
-      build() {
-        const s = blank('pathway');
-        const l = tBox(s, { x: 120, y: 90, w: 160, h: 56, text: '配体', fill: '#EAF0FF', stroke: '#2F6BFF' });
-        const r = tBox(s, { x: 360, y: 90, w: 160, h: 56, text: '膜受体', fill: '#E8F5EC', stroke: '#1E8E3E' });
-        const k = tBox(s, { x: 360, y: 230, w: 160, h: 56, text: '胞内激酶', fill: '#FFF4E6', stroke: '#B98900' });
-        const n = tBox(s, { x: 360, y: 370, w: 160, h: 56, text: '转录因子入核', fill: '#F0EAFE', stroke: '#6A3FD1' });
-        const g = tBox(s, { x: 360, y: 500, w: 160, h: 56, text: '靶基因表达', fill: '#FDECEC', stroke: '#A32D2D' });
-        const inh = tBox(s, { x: 640, y: 230, w: 140, h: 56, text: '抑制剂', fill: '#F4F7FC', stroke: '#8FA6C8' });
-        tLink(s, l, r);
-        tLink(s, r, k);
-        tLink(s, k, n);
-        tLink(s, n, g);
-        tLink(s, inh, k, 'inhibit');
-        tNote(s, 120, 210, '细胞膜外', 11, 'start');
-        tNote(s, 120, 400, '细胞内', 11, 'start');
-        return s;
-      },
-    },
-    {
-      id: 'ml_unet', cat: 'ml', zh: '模型结构 · U-Net', tag: 'Hard',
-      note: '编码—解码 + skip 连接。skip 用虚线连接同层，别画成主干。',
-      build() {
-        const s = blank('ml');
-        const lv = [[120, 120, 150, 90], [220, 260, 120, 74], [300, 380, 96, 60]];
-        const left = [];
-        const right = [];
-        lv.forEach((b, i) => {
-          left.push(tBox(s, { x: b[0], y: b[1], w: b[2], h: b[3], text: 'Conv ' + (64 * (i + 1)),
-            fill: '#EAF0FF', stroke: '#2F6BFF', size: 12 }));
-          right.push(tBox(s, { x: 840 - b[0] - b[2] + 40, y: b[1], w: b[2], h: b[3], text: 'UpConv ' + (64 * (i + 1)),
-            fill: '#E8F5EC', stroke: '#1E8E3E', size: 12 }));
-        });
-        const bottom = tBox(s, { x: 350, y: 480, w: 150, h: 70, text: 'Bottleneck', fill: '#FFF4E6', stroke: '#B98900', size: 12 });
-        left.forEach((id, i) => { if (i < left.length - 1) tLink(s, id, left[i + 1]); });
-        tLink(s, left[2], bottom);
-        tLink(s, bottom, right[2]);
-        for (let i = 2; i > 0; i--) tLink(s, right[i], right[i - 1]);
-        for (let i = 0; i < 3; i++) {
-          s.objects.push({ id: uid(), type: 'line', x1: lv[i][0] + lv[i][2], y1: lv[i][1] + lv[i][3] / 2,
-            x2: 840 - lv[i][0] - lv[i][2] + 40, y2: lv[i][1] + lv[i][3] / 2,
-            stroke: '#8FA6C8', width: 1.3, curve: 'arc', dash: true, arrowEnd: 'arrow', z: 58 });
-        }
-        tNote(s, 420, 590, '虚线为 skip connection', 11);
-        return s;
-      },
-    },
-    {
-      id: 'ml_resnet', cat: 'ml', zh: '模型结构 · ResNet 残差', tag: 'Hard',
-      note: '主干 + shortcut 旁路 + 加法节点。残差连接用虚线，不与普通串联混淆。',
-      build() { return buildResidualScene(); },
-    },
-    {
-      id: 'figure_combo', cat: 'layout', zh: '整版 Figure · 四面板统计图', tag: 'Normal',
-      note: 'A–D 四个可编辑统计图：组间比较、时间趋势、相关性、分布。可与示意图拼在同一版。',
-      build() { return buildFigureCombo(); },
-    },
-  ];
-
-  /* ── 模板统一配色 ──
-   * 原来 20 个模板各写各的颜色：亮蓝 #2F6BFF、荧光绿、土黄、正红、紫混在一张图里，
-   * 像 PPT 默认主题，投稿时审稿人第一眼就觉得「不是科研图」。
-   * 这里不逐个改坐标，只在 build 之后做一次颜色映射：
-   *   - 五个语义色降饱和、拉开明度差，黑白打印仍能分出层次；
-   *   - 中性灰框统一成一档，线宽统一收细；
-   *   - 文字墨色统一，不再一张图里三种黑。
-   * 用户改过的颜色不受影响：映射只在模板生成时跑一次。 */
-  const TPL_THEME = {
-    '#2f6bff': '#3A6EA5', '#1d4ed8': '#3A6EA5', '#16325e': '#24425F',
-    '#eaf0ff': '#E6EEF7', '#e8f0ff': '#E6EEF7',
-    '#1e8e3e': '#3C8D6E', '#e8f5ec': '#E3F1EA',
-    '#b98900': '#B07A2A', '#9a5b12': '#9C6A24', '#fff8e6': '#FAF1E1', '#fff4e6': '#FAF1E1',
-    '#a32d2d': '#B5484E', '#fdecec': '#F7E5E6',
-    '#6a3fd1': '#6E5AA8', '#f0eafe': '#EDE9F5',
-    '#c7d0e0': '#B9C2CE', '#8fa6c8': '#8C9BB0', '#afc0d8': '#B9C2CE',
-    '#f8fafd': '#F5F7FA', '#f4f7fc': '#F5F7FA', '#fbfcfe': '#F7F8FA', '#fcfdff': '#FAFBFC',
-    '#e3e7ef': '#E1E5EB',
-    '#2b3245': '#2A3340', '#1c2230': '#2A3340', '#262626': '#2A3340', '#4a5468': '#5A6472',
-  };
-  function themeScene(s) {
-    const map = (v) => (typeof v === 'string' && TPL_THEME[v.toLowerCase()]) || v;
-    (s.objects || []).forEach((o) => {
-      o.fill = map(o.fill);
-      o.stroke = map(o.stroke);
-      if (o.type === 'shape' && (o.width == null || o.width >= 1.4)) o.width = 1.2;
-      if (o.type === 'arrow') { o.width = Math.min(o.width || 1.6, 1.4); if (!o.stroke) o.stroke = '#2A3340'; }
-      if (o.type === 'line' && o.width > 1.6) o.width = 1.6;
-      if (o.type === 'text' && !o.stroke) o.stroke = '#2A3340';
-    });
-    return s;
-  }
-  TEMPLATES.forEach((t) => {
-    const raw = t.build;
-    t.build = function () { return themeScene(raw.apply(this, arguments)); };
-  });
+    ['ml_unet', 'ml', '模型结构 · U-Net', '四级下采样、裁剪拼接与上采样', unetScene],
+    ['layout_ga', 'layout', '版式 · 图文摘要', '研究问题、分析方法和结局', () => panels('研究设计概览', [
+      ['研究对象', 'flow_patient', '入组人群与来源'], ['分析方法', 'flow_model', '特征提取与建模'], ['主要结果', 'flow_report', '效应量与不确定性'],
+    ], 3)],
+    ['pathway_signal', 'pathway', '通路图 · 受体信号', '从配体识别到细胞应答', () => iconSequence('受体介导的信号传递', [
+      ['x_pathwayp_ligand', '配体', '细胞外信号'], ['x_pathwayp_receptor', '受体', '识别与结合'],
+      ['x_pathwayp_kinase', '信号转导', '胞内级联'], ['nucleus', '转录调控', '细胞应答'],
+    ], '概念示意')],
+    ['flow_study', 'flow', '流程 · 临床研究路径', '人群、数据、建模、验证与报告', () => iconSequence('临床研究路径', [
+      ['flow_patient', '研究对象', '定义目标人群'], ['flow_sample', '数据采集', '记录测量信息'], ['flow_model', '统计建模', '预设分析方案'],
+      ['flow_validate', '验证', '评价稳健性'], ['flow_report', '报告', '呈现估计值'],
+    ])],
+    ['cnn', 'ml', '模型结构 · CNN', '逐层显示空间尺寸、通道和卷积参数', cnnScene],
+    ['ml_resnet', 'ml', '模型结构 · ResNet', '同维恒等捷径、逐元加法与激活', buildResidualScene],
+    ['flow_funnel', 'flow', '流程 · 纳入排除', '逐阶段显示入组与排除人数', funnelScene],
+    ['figure_combo', 'layout', '整版 Figure · 四面板统计图', '组间比较、时间趋势、相关与分层', buildFigureCombo],
+    ['flow_timeline', 'flow', '流程 · 随访时间轴', '按真实时间间距布置四次随访', timelineScene],
+    ['pathway_ckd', 'pathway', '通路图 · 透析通路失功', '从血管通路到狭窄及潜在功能障碍', () => iconSequence('动静脉内瘘失功', [
+      ['avf', '动静脉内瘘', '血流动力学改变'], ['x_celltype_endothelial', '血管壁重塑', '内膜增生'],
+      ['stenosis', '管腔狭窄', '流出受限'], ['dialyzer', '通路功能障碍', '透析血流不足'],
+    ], '可能路径 · 示意')],
+    ['flow_branch', 'flow', '流程 · 分支判定', '纳入标准与排除分支', () => forkScene('flow_branch')],
+    ['flow_loop', 'flow', '流程 · 建模迭代闭环', '训练、验证和调整参数', () => cycleScene(true)],
+    ['flow_parallel', 'flow', '流程 · 双臂平行对照', '分组、平行随访与结局评估', () => forkScene('flow_parallel')],
+    ['flow_swimlane', 'flow', '流程 · 三泳道分工', '临床、检测和统计协同', swimScene],
+    ['layout_compare', 'layout', '版式 · 左右对照', '比较两种血管形态', () => panels('血管结构对照', [
+      ['动静脉内瘘', 'avf', '吻合口与流向'], ['局部狭窄', 'stenosis', '管腔与流向'],
+    ], 2)],
+    ['layout_3col', 'layout', '版式 · 三栏要点', '机制、证据与结论', () => panels('研究证据链', [
+      ['机制', 'cell_generic', '细胞层面假说'], ['证据', 'flow_assay', '观测与测量'], ['结论', 'flow_validate', '验证与局限'],
+    ], 3)],
+    ['layout_panels', 'layout', '版式 · 2 × 2 拼版', '对齐 A–D 面板和图注', () => panels('多尺度结构', [
+      ['器官', 'kidney', '肾脏'], ['细胞', 'cell_generic', '细胞结构'], ['细胞器', 'mitochondrion', '线粒体'], ['分子', 'dna', 'DNA 双螺旋'],
+    ], 2)],
+    ['layout_hierarchy', 'layout', '版式 · 层级分类树', '上下级分类关系', () => forkScene('layout_hierarchy')],
+    ['layout_cycle', 'layout', '版式 · 病理循环', '潜在反馈关系与假设路径', () => cycleScene(false)],
+    ['blank3', 'layout', '版式 · 三步示意', '数据、处理和输出', () => iconSequence('分析流程', [
+      ['flow_sample', '输入', '数据与资料'], ['flow_model', '处理', '分析方法'], ['flow_report', '输出', '结果与图表'],
+    ])],
+  ].map(([id, cat, zh, note, build]) => ({ id, cat, zh, note, build }));
 
   /* ------------------------------ 海报骨架 ------------------------------ */
 

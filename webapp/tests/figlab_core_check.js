@@ -18,7 +18,8 @@ const ctx = {
   Date, Math, JSON,
 };
 vm.createContext(ctx);
-['draw_assets.js', 'draw_core.js'].forEach((f) => {
+['draw_core.js', 'draw_assets.js', 'draw_assets_ext.js', 'draw_assets_ext2.js',
+  'draw_assets_medical.js', 'draw_assets_ai_grid.js', 'draw_vectors.js'].forEach((f) => {
   vm.runInContext(fs.readFileSync(path.join(ASSETS, f), 'utf8'), ctx, { filename: f });
 });
 
@@ -34,6 +35,8 @@ const check = (name, ok, detail) => {
 check('素材表非空且分类齐全', A.items.length >= 40 && A.cats.length >= 5,
   A.items.length + ' 个 / ' + A.cats.length + ' 类');
 check('每个素材都有 zh/en/svg', A.items.every((a) => a.zh && a.en && a.svg));
+const vectorOnly = svg => !/<image\b|\bstroke-width="[^"]*"[^>]*\bstroke-width=|NaN|undefined/.test(svg);
+check('所有内置图标均可独立输出矢量，线宽属性唯一', A.items.every(a => vectorOnly(A.paint(a))));
 check('中文检索命中', A.search('线粒体').some((a) => a.id === 'mitochondrion'));
 check('英文检索命中', A.search('conv').some((a) => a.id === 'ml_conv'));
 check('分类过滤生效', A.search('', 'ml').every((a) => a.cat === 'ml'));
@@ -41,6 +44,8 @@ check('分类过滤生效', A.search('', 'ml').every((a) => a.cat === 'ml'));
 C.TEMPLATES.forEach((t) => {
   const s = t.build();
   const svg = C.sceneToSvg(s);
+  check('模板 ' + t.id + ' 引用完整且无位图', vectorOnly(svg) &&
+    s.objects.every(o => o.type !== 'icon' || A.byId(o.asset)));
   check('模板 ' + t.id + ' 可生成', s.objects.length >= 4 && svg.indexOf('<svg') === 0,
     s.objects.length + ' 对象 / ' + svg.length + ' 字节');
 });

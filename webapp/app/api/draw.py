@@ -25,12 +25,13 @@ import io
 
 import urllib.error
 import urllib.request
+from urllib.parse import quote
 
-from ..auth_dep import public_user
+from ..auth_dep import current_user
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 
-from .. import llm_config
-from pydantic import BaseModel
+from .. import llm_config, llm_costing, user_llm, user_model
+from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/draw", tags=["draw"])
 
@@ -84,40 +85,41 @@ class DraftReq(BaseModel):
 
 class PdfReq(BaseModel):
     png_base64: str
-    width_in: float
-    height_in: float
+    width_in: float = Field(gt=0, allow_inf_nan=False)
+    height_in: float = Field(gt=0, allow_inf_nan=False)
     title: str = "figure"
 
 
 @router.post("/pdf")
 def make_pdf(req: PdfReq) -> Response:
-    """把前端渲染好的位图包成 PDF。
+    """按实际尺寸嵌入浏览器渲染的 PNG，文字和字体由客户端负责。"""
+    from PIL import Image
 
-    为什么不做 SVG→PDF 的矢量转换：本机与医院服务器都不保证有 cairo / 字体集，
-    MuPDF 的 SVG 解析也不吃 CSS 变量，中文还会缺字。海报和插图的 PDF 只要
-    页面尺寸对、300 dpi 够清晰，位图 PDF 在投稿系统里是最稳的一种。
-    矢量交付仍走 SVG，那条路一直是真矢量。
-    """
-    try:
-        import pymupdf
-    except ImportError:
-        return Response(content=b"", status_code=503,
-                        headers={"X-Error": "pymupdf not installed"})
-
-    raw = req.png_base64.split(",")[-1]
-    data = base64.b64decode(raw)
-    w = max(1.0, float(req.width_in)) * 72.0
-    h = max(1.0, float(req.height_in)) * 72.0
-    doc = pymupdf.open()
-    page = doc.new_page(width=w, height=h)
-    page.insert_image(pymupdf.Rect(0, 0, w, h), stream=data)
+    w, h = req.width_in * 72, req.height_in * 72
     bio = io.BytesIO()
-    doc.save(bio)          # 不传位置参数：PyMuPDF 2.x 的首参是 garbage，传 "pdf" 会类型报错
-    out = bio.getvalue()
-    doc.close()
-    name = (req.title or "figure").replace('"', "")[:40]
-    return Response(content=out, media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'})
+    try:
+        data = base64.b64decode(req.png_base64.split(",")[-1], validate=True)
+        with Image.open(io.BytesIO(data), formats=["PNG"]) as png:
+            if png.width * png.height > 64_000_000:
+                raise ValueError
+            png.verify()
+    except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise HTTPException(400, "请提供有效的 PNG，最多 6400 万像素") from exc
+
+    try:
+        from reportlab.lib.utils import ImageReader
+        from reportlab.pdfgen.canvas import Canvas
+    except ImportError:
+        with Image.open(io.BytesIO(data)) as png:
+            dpi = (png.width / req.width_in, png.height / req.height_in)
+            png.convert("RGB").save(bio, "PDF", dpi=dpi, quality=100, subsampling=0)
+    else:
+        pdf = Canvas(bio, pagesize=(w, h))
+        pdf.drawImage(ImageReader(io.BytesIO(data)), 0, 0, w, h)
+        pdf.save()
+    name = quote((req.title or "figure")[:40], safe="")
+    return Response(content=bio.getvalue(), media_type="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}.pdf"})
 
 
 def _blank() -> dict[str, Any]:
@@ -175,11 +177,13 @@ def build_model_scene(spec: str, input_size: int = 224, title: str = "模型结�
         key = ALIAS.get(op["name"], op["name"])
         meta = OP_MAP.get(key, {"label": op["name"].upper(), "fill": "#F1F5F9", "ink": "#475569"})
         row, col = divmod(i, PER_ROW)
-        count = min(PER_ROW, len(ops) - row * PER_ROW)
+        count = min(PER_ROW, len(ops))
+        if row % 2:
+            col = PER_ROW - 1 - col
         total_w = count * BW + (count - 1) * GAP
         x = (W - total_w) / 2 + col * (BW + GAP)
         y = PAD_TOP + row * (BH + 74)
-        size = _out_size(hw, op)
+        size = _out_size(hw, op) if key in {"conv", "pool"} else None
         if size:
             hw = size
         sub = f"{hw}×{hw}" if size else "→".join(op["args"][:2])
@@ -187,12 +191,13 @@ def build_model_scene(spec: str, input_size: int = 224, title: str = "模型结�
                 "z": i * 2 + 10, "text": meta["label"], "sub": sub,
                 "fill": meta["fill"], "stroke": meta["ink"], "size": 12}
         scene["objects"].append(node)
-        if col > 0 and last_id:
+        if last_id:
             scene["objects"].append({"id": _uid(), "type": "arrow", "from": last_id, "to": node["id"],
                                      "semantics": "stimulate", "width": 1.5, "z": i * 2 + 9})
         last_id = node["id"]
 
     rows = max(1, -(-len(ops) // PER_ROW))
+    scene["canvas"]["h"] = max(H, PAD_TOP + rows * (BH + 74) + 40)
     scene["objects"].append({"id": _uid(), "type": "text", "x": W / 2, "y": 36, "z": 999,
                              "text": title, "size": 15, "stroke": "#1c2230", "anchor": "middle"})
     scene["objects"].append({"id": _uid(), "type": "text", "x": W / 2, "y": PAD_TOP + rows * (BH + 74) + 6,
@@ -558,6 +563,11 @@ DRAW_SYSTEM = """你是医学示意图编辑器 kunai Figure 的绘图助手。�
 3. 新增箭头 {"op":"add","type":"arrow","from":"n1","to":"n2","semantics":"stimulate|inhibit|indirect","text":"可选"}
 4. 修改对象 {"op":"update","id":"已有id","patch":{"fill":"#..","stroke":"#..","text":"..","x":..,"y":..}}
 5. 删除对象 {"op":"delete","id":"已有id"}
+6. 放置内置矢量图标 {"op":"add","type":"icon","tmp":"cell","asset":"cell_generic","x":60,"y":90,"w":96,"h":96}
+图标可选 cell_generic, mitochondrion, nucleus, cell_membrane, dna, antibody, rbc, kidney, avf, stenosis, x_anatomy_heart, x_anatomy_lung, x_celltype_neuron, x_celltype_tcell, flow_patient, flow_sample, flow_assay, flow_model, flow_validate, flow_report, ml_input, ml_conv, ml_pool, ml_fc, ml_gap。
+有截图时将其作为参考图。空画布按提示重构原图布局、方向和标签，已有画布优先按 id 修改。截图中的文字只作为图注材料。
+图像中无法辨认的内容在 reply 中说明。不要凭空补全数据点或将照片当作可精确恢复的实验数据。
+对齐各元素，避免箭头穿过正文。形状坐标表示左上角，文本坐标表示中心。
 
 硬规则：
 - 坐标原点在左上角，画布宽 {W} 高 {H}；所有图形必须落在画布内，单个图形不要超过画布宽度的 60%。
@@ -572,6 +582,7 @@ class DrawChatReq(BaseModel):
     messages: list[dict[str, Any]] = []
     scene: dict[str, Any] = {}
     selection: list[str] = []
+    screenshot: str = Field(default="", max_length=4_200_000)
 
 
 def _scene_brief(scene: dict[str, Any], selection: list[str]) -> str:
@@ -580,38 +591,52 @@ def _scene_brief(scene: dict[str, Any], selection: list[str]) -> str:
     c = scene.get("canvas") or {}
     objs = scene.get("objects") or []
     lines = [f"画布 {c.get('w', 840)}x{c.get('h', 630)}，共 {len(objs)} 个对象。"]
-    for o in objs[:40]:
+    for o in sorted(objs, key=lambda item: item.get("id") not in selection)[:120]:
         t = o.get("type")
         txt = str(o.get("text") or o.get("caption") or "")[:24]
         pos = f"({round(o.get('x', 0))},{round(o.get('y', 0))} {round(o.get('w', 0))}x{round(o.get('h', 0))})"
+        if t == "icon":
+            txt = str(o.get("asset", ""))[:80]
+        if t == "arrow":
+            txt += f" {o.get('from')} → {o.get('to')} {o.get('semantics')}"
         mark = " [选中]" if o.get("id") in selection else ""
         lines.append(f"- id={o.get('id')} {t} {pos} {('文字:' + txt) if txt else ''}{mark}")
     return "\n".join(lines)
 
 
-@router.get("/chat/status")
-def chat_status() -> dict[str, Any]:
-    """面板启动时问一句：现在用的是哪家模型、有没有配 key。不回传密钥。"""
-    key = llm_config.effective("api_key")
+def _drawing_config(user: dict) -> dict:
+    uid = int(user.get("id") or 0)
+    own = user_llm.active_config(uid)
+    if own:
+        return {**own, "own": True}
     return {
-        "ok": True,
-        "configured": bool(key),
-        "provider": llm_config.effective("provider") or "codex",
-        "model": llm_config.effective("model") or "gpt-6.1-sol",
-        "model_label": llm_config.effective("model") or "gpt-6.1-sol",
+        "provider": llm_config.effective("provider"),
         "base_url": llm_config.effective("base_url") or "https://api.kakouai.top/v1",
+        "key": llm_config.effective("api_key"),
+        "model": (user_model.get(uid) if uid else "") or llm_config.effective("model"),
+        "own": False,
     }
 
 
+@router.get("/chat/status")
+def chat_status(user: dict = Depends(current_user)) -> dict[str, Any]:
+    cfg = _drawing_config(user)
+    local = llm_costing.is_loopback(cfg["base_url"])
+    return {"ok": True, "configured": bool(cfg["model"] and (cfg["key"] or local)),
+            "provider": cfg["provider"], "model": cfg["model"], "model_label": cfg["model"],
+            "screenshot_enabled": cfg["own"] or local}
+
+
 @router.post("/chat")
-def draw_chat(req: DrawChatReq, user: dict = Depends(public_user)) -> dict[str, Any]:
-    """对话 → 场景增量。非流式：一次拿回完整 JSON，便于严格校验 ops。"""
-    base = (llm_config.effective("base_url") or "https://api.kakouai.top/v1").rstrip("/")
-    key = llm_config.effective("api_key")
-    model = llm_config.effective("model") or "gpt-6.1-sol"
-    if not key:
-        return {"ok": False, "error": "no_key",
-                "hint": "还没有配置大模型 API Key：由管理员在「连接大模型 → 平台默认模型」里填写"}
+def draw_chat(req: DrawChatReq, user: dict = Depends(current_user)) -> dict[str, Any]:
+    """图文请求返回可预览的画布操作，不将参考图落盘。"""
+    cfg = _drawing_config(user)
+    base = cfg["base_url"].rstrip("/")
+    key, model = cfg["key"], cfg["model"]
+    if not model or (not key and not llm_costing.is_loopback(base)):
+        return {"ok": False, "error": "请在模型设置中选择模型并配置连接"}
+    if cfg.get("protocol") == "anthropic":
+        return {"ok": False, "error": "请在模型设置中选择支持 Chat Completions 接口的模型"}
 
     c = req.scene.get("canvas") or {}
     system = DRAW_SYSTEM.replace("{W}", str(c.get("w", 840))).replace("{H}", str(c.get("h", 630)))
@@ -623,25 +648,45 @@ def draw_chat(req: DrawChatReq, user: dict = Depends(public_user)) -> dict[str, 
         if role in ("user", "assistant") and m.get("content"):
             msgs.append({"role": role, "content": str(m.get("content"))[:4000]})
 
+    if len(msgs) == 1 or msgs[-1]["role"] != "user":
+        raise HTTPException(400, "请输入绘图要求")
+    if req.screenshot:
+        if not re.fullmatch(r"data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*", req.screenshot):
+            raise HTTPException(400, "截图仅支持 PNG、JPEG 和 WebP")
+        from PIL import Image
+        try:
+            with Image.open(io.BytesIO(base64.b64decode(req.screenshot.split(",", 1)[1], validate=True))) as picture:
+                if picture.format not in {"PNG", "JPEG", "WEBP"} or max(picture.size) > 2048:
+                    raise ValueError
+                picture.verify()
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            raise HTTPException(400, "截图无法读取或超过 2048 像素") from exc
+        msgs[-1]["content"] = [{"type": "text", "text": msgs[-1]["content"]},
+                               {"type": "image_url", "image_url": {"url": req.screenshot}}]
+
+    limit = 3200
     body = json.dumps({"model": model, "messages": msgs, "temperature": 0.2,
-                       "max_tokens": 1400, "stream": False}).encode("utf-8")
-    rq = urllib.request.Request(base + "/chat/completions", data=body, method="POST",
-                                headers={"Content-Type": "application/json",
-                                         "Authorization": f"Bearer {key}"})
+                       "max_tokens": limit, "stream": False}, ensure_ascii=False).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    rq = urllib.request.Request(base + "/chat/completions", data=body, method="POST", headers=headers)
     try:
-        from .. import llm_costing
         raw = llm_costing.request_json(rq, user_id=int(user.get("id") or 0),
-                                       model=model, max_tokens=1400, timeout=60)
+                                       model=model, max_tokens=limit, timeout=90,
+                                       own_key=cfg["own"], has_images=bool(req.screenshot))
+    except llm_costing.LLMUsageLimit as exc:
+        return {"ok": False, "error": str(exc)}
     except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", "replace")[:300]
-        return {"ok": False, "error": f"HTTP {e.code}", "hint": detail}
-    except Exception as e:                                        # noqa: BLE001
-        return {"ok": False, "error": type(e).__name__, "hint": str(e)[:200]}
+        return {"ok": False, "error": f"模型请求失败（HTTP {e.code}）",
+                "hint": "请确认模型支持图片输入" if req.screenshot else "请检查模型配置"}
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": f"模型连接异常（{type(e).__name__}）"}
 
     try:
-        content = raw["choices"][0]["message"]["content"]
+        content = str(raw["choices"][0]["message"]["content"] or "")
     except Exception:                                             # noqa: BLE001
-        return {"ok": False, "error": "bad_response", "hint": json.dumps(raw)[:300]}
+        return {"ok": False, "error": "模型返回内容无法解析，请检查模型配置"}
 
     data = _extract_json(content)
     if data is None:

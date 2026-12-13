@@ -188,10 +188,12 @@ def cancel_call(reservation: dict[str, Any] | None) -> None:
 
 
 def request_json(req: urllib.request.Request, *, user_id: int, model: str,
-                 max_tokens: int, timeout: int, own_key: bool = False) -> dict:
+                 max_tokens: int, timeout: int, own_key: bool = False,
+                 has_images: bool = False) -> dict:
     """统一处理非流式请求。超时或上游未回传用量时保留预估成本。"""
     reservation = reserve_call(user_id, model, req.full_url, own_key=own_key,
-                               input_bytes=len(req.data or b""), max_output_tokens=max_tokens)
+                               input_bytes=len(req.data or b""), max_output_tokens=max_tokens,
+                               has_images=has_images)
     usage = {}
     try:
         with urllib.request.urlopen(req, timeout=timeout) as response:
