@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """多项式回归（分组二次拟合 + 置信带）平台卡片复现。
 
-数据：data/多项式回归.xlsx，120 行 = 3 个物种 × 40。
+数据：data/regression/多项式回归.xlsx，120 行 = 3 个物种 × 40。
     x = Phylogenetic distance，y = LRR，group = Focal species identity。
 参数：最高次方 2、相关性检测 pearson、保留 4 位有效数字。
 模型：各组独立 OLS  y = b0 + b1*x + b2*x^2，置信带为预测均值的 95% CI（t 分布、delta 法）。
@@ -17,7 +17,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from scipy import stats
 
-XLSX = "data/多项式回归.xlsx"
+XLSX = "data/regression/多项式回归.xlsx"
 OUT = Path("figures/多项式回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

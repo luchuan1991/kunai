@@ -17,7 +17,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MultipleLocator
 
-DATA = Path("D:/kunai/data/曼哈顿图.xlsx")
+DATA = Path(__file__).resolve().parents[1] / "data/omics/曼哈顿图.xlsx"
 OUT = Path("D:/kunai/output/曼哈顿图")
 STEM = "曼哈顿图"
 

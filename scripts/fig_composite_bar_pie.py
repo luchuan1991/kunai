@@ -47,7 +47,7 @@ plt.rcParams.update(
 # 卡片的 5 色序列（紫 / 绿 / 玫红 / 灰紫 / 橙），略降饱和以适配印刷
 PALETTE = ["#8B5A9E", "#3BAE72", "#D8446A", "#9A97C9", "#E9943A"]
 
-XLSX = pathlib.Path(r"D:/kunai/data/复合柱饼图.xlsx")
+XLSX = pathlib.Path(__file__).resolve().parents[1] / "data/charts/pie/复合柱饼图.xlsx"
 OUTDIR = pathlib.Path(r"D:/kunai/figures/复合柱饼图_平台复现")
 
 FIG_W, FIG_H = 7.2, 5.95  # inch

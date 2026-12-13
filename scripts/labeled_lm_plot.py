@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """标签线性回归（Nature Communications 案例）平台卡片复现。
 
-数据：data/标签线性回归.xlsx，11 行；Label A–K，x、y 各一列。
+数据：data/regression/标签线性回归.xlsx，11 行；Label A–K，x、y 各一列。
 做法：简单线性回归 y = b0 + b1·x，散点上方标注样本标签，灰色为 95% 置信带，
 左上角标注 spearman 秩相关与回归方程（保留 2 位有效数字）。
 """
@@ -16,7 +16,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-XLSX = "data/标签线性回归.xlsx"
+XLSX = "data/regression/标签线性回归.xlsx"
 OUT = Path("figures/标签线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

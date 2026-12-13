@@ -16,8 +16,8 @@ import pandas as pd
 from scipy.spatial.distance import squareform
 from scipy.cluster.hierarchy import linkage, leaves_list, cophenet
 
-DATA = Path(r"D:\kunai\data\矩形分组进化树.xlsx")
-GROUP = Path(r"D:\kunai\data\矩形分组进化树 (1).xlsx")
+DATA = Path(__file__).resolve().parents[1] / "data/microbiome/矩形分组进化树.xlsx"
+GROUP = Path(__file__).resolve().parents[1] / "data/microbiome/矩形分组进化树 (1).xlsx"
 OUT = Path(r"D:\kunai\data\矩形分组进化树_output")
 
 DIST_METHOD = "bray"

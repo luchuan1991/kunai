@@ -1,8 +1,8 @@
 """PCA（含置信椭圆）平台卡片复现。
 
-数据：data/PCA.xlsx：第 1 列 sample，其余 12 列是样本（wt1-3 / apc1-3 /
+数据：data/dimred_cluster/PCA.xlsx：第 1 列 sample，其余 12 列是样本（wt1-3 / apc1-3 /
 kras1-3 / apckras1-3），1270 行是"物质"（特征）。
-      data/PCA2.xlsx：样本 → 组名（缺 wt1，按名称前缀归入 wt，已在输出中注明）。
+      data/dimred_cluster/PCA2.xlsx：样本 → 组名（缺 wt1，按名称前缀归入 wt，已在输出中注明）。
 
 处理：按特征（1270 个物质）z 标准化 + 中心化，对 12 个样本做 PCA。
 置信椭圆：组内 2×2 协方差 + 卡方分位数，半径 = sqrt(chi2.ppf(level, 2))。
@@ -22,8 +22,8 @@ from matplotlib.patches import Ellipse
 from scipy.stats import chi2
 from sklearn.decomposition import PCA
 
-DATA = "data/PCA.xlsx"
-META = "data/PCA2.xlsx"
+DATA = "data/dimred_cluster/PCA.xlsx"
+META = "data/dimred_cluster/PCA2.xlsx"
 OUT = Path("figures/PCA置信椭圆_平台复现")
 LEVEL = 0.95
 

@@ -57,8 +57,8 @@ def layout_by_component(G, cols=None):
 
 
 def draw(edges, tag, title, note, filename, full=True):
-    gp = pd.read_excel("data/微生物组共现网络 (1).xlsx").set_index("ASV")
-    ab = pd.read_excel("data/微生物组共现网络.xlsx").set_index("ASV")
+    gp = pd.read_excel("data/microbiome/微生物组共现网络 (1).xlsx").set_index("ASV")
+    ab = pd.read_excel("data/microbiome/微生物组共现网络.xlsx").set_index("ASV")
     G = make_graph(edges)
     dropped_small = 0
     if not full:

@@ -1,6 +1,6 @@
 """GGE 双标图（which-won-where）平台卡片复现。
 
-数据：data/GGE双标图.xlsx，18 环境（行）× 9 基因型（列）。
+数据：data/regression/GGE双标图.xlsx，18 环境（行）× 9 基因型（列）。
 参数：中心化 = tester、标准化 = none、SVP = column。
 
 平台实际口径（由 58.90%/19.15% 与基因型坐标逐点反解得到）：
@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import ConvexHull
 
-XLSX = "data/GGE双标图.xlsx"
+XLSX = "data/regression/GGE双标图.xlsx"
 OUT = Path("figures/GGE双标图_平台复现")
 
 plt.rcParams.update({"font.family": "Arial", "font.size": 7.5,

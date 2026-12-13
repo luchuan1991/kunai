@@ -23,8 +23,8 @@ plt.rcParams["font.family"] = "sans-serif"
 plt.rcParams["font.sans-serif"] = ["Arial", "Helvetica", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
-WIDE = Path(r"D:/kunai/data/八组花瓣韦恩图宽数据.xlsx")
-LONG = Path(r"D:/kunai/data/八组花瓣韦恩图长数据.xlsx")
+WIDE = Path(__file__).resolve().parents[1] / "data/venn/八组花瓣韦恩图宽数据.xlsx"
+LONG = Path(__file__).resolve().parents[1] / "data/venn/八组花瓣韦恩图长数据.xlsx"
 USE_LONG = False
 OUTDIR = Path(r"D:/kunai/figures/七组花瓣韦恩图_平台复现")
 BASENAME = "花瓣韦恩图_实际四组"

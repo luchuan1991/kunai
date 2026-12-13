@@ -23,9 +23,9 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyArrowPatch
 
-DATA_SP = Path("D:/kunai/data/CCARDA.xlsx")     # 物种 / 响应
-DATA_EN = Path("D:/kunai/data/CCARDA1.xlsx")    # 环境 / 解释
-DATA_GR = Path("D:/kunai/data/CCARDA2.xlsx")    # 分组
+DATA_SP = Path(__file__).resolve().parents[1] / "data/microbiome/CCARDA.xlsx"     # 物种 / 响应
+DATA_EN = Path(__file__).resolve().parents[1] / "data/microbiome/CCARDA1.xlsx"    # 环境 / 解释
+DATA_GR = Path(__file__).resolve().parents[1] / "data/microbiome/CCARDA2.xlsx"    # 分组
 OUT = Path("D:/kunai/output/CCARDA")
 STEM = "CCARDA双序图"
 

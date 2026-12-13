@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 两组配对云雨图（每个 x 分组：半小提琴 + 两个箱线 + 两列配对散点）
-输入：data/两组配对云雨图.xlsx（Group / TissueA / TissueB）
+输入：data/charts/box_violin/两组配对云雨图.xlsx（Group / TissueA / TissueB）
 输出：figures/两组配对云雨图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -20,7 +20,7 @@ ROOT = Path(r"D:\kunai")
 OUT = ROOT / "figures" / "两组配对云雨图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "两组配对云雨图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "两组配对云雨图.xlsx")
 GROUPS = list(dict.fromkeys(df["Group"]))
 C = {"A": dict(fill="#F5E18A", edge="#E3BE3F", dot="#F0C93A"),
      "B": dict(fill="#9AC0E5", edge="#5C8FC4", dot="#4E8FCC")}

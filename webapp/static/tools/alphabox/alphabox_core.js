@@ -861,7 +861,7 @@
     return Math.abs(v) >= 1e-4 ? +v.toPrecision(6) + '' : v.toExponential(3);
   }
 
-  /* 示例数据生成不再放前端：data/α多样性展示图.xlsx → scripts/build_alphabox_demo.py */
+  /* 示例数据生成不再放前端：data/microbiome/α多样性展示图.xlsx → scripts/build_alphabox_demo.py */
 
   root.ABX = {
     METRICS: METRICS, SHAPES: SHAPES, PALETTE: PALETTE,

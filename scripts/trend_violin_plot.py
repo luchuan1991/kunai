@@ -2,7 +2,7 @@
 """
 趋势小提琴图（分面小提琴 + 中位数趋势线）—— 平台卡片复现
 ----------------------------------------------------------
-输入 data/趋势小提琴图.xlsx：name（分面）+ 5 个分组列 Head_Mac0–4，长表、允许缺失
+输入 data/charts/box_violin/趋势小提琴图.xlsx：name（分面）+ 5 个分组列 Head_Mac0–4，长表、允许缺失
 
 版式反解（1764x781 平台截图逐像素标定）：
   · 每个分面 5 个小提琴（按列顺序：褐 #D6A276、紫 #9E2CB1、蓝 #7982D8、
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "趋势小提琴图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "趋势小提琴图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "趋势小提琴图.xlsx")
 facets = list(dict.fromkeys(df["name"]))
 groups = list(df.columns[1:])
 COL = dict(zip(groups, ["#D6A276", "#9E2CB1", "#7982D8", "#F1CACF", "#91BCB6"]))

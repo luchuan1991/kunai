@@ -1,6 +1,6 @@
 """把「蜂巢小提琴图」的长表收成紧凑 JSON，供卡片示例数据用。
 
-输入 data/蜂巢小提琴图.xlsx：三列 feature / ident / expression（5620 行长表）。
+输入 data/charts/box_violin/蜂巢小提琴图.xlsx：三列 feature / ident / expression（5620 行长表）。
 输出 webapp/static/tools/beeswarm/demo_data.json：
   {"genes": [...], "groups": [...], "mat": {"ACTA2|Fibroblast": [v, v, ...], ...}}
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "data" / "蜂巢小提琴图.xlsx"
+SRC = ROOT / "data" / "charts" / "box_violin" / "蜂巢小提琴图.xlsx"
 OUT = ROOT / "webapp" / "static" / "tools" / "beeswarm" / "demo_data.json"
 
 
@@ -49,7 +49,7 @@ def main() -> int:
         mat.setdefault(g + '|' + t, []).append(v)
 
     payload = {
-        "source": "data/蜂巢小提琴图.xlsx（长表 feature/ident/expression）",
+        "source": "data/charts/box_violin/蜂巢小提琴图.xlsx（长表 feature/ident/expression）",
         "genes": genes, "groups": groups, "mat": mat,
         "n": sum(len(v) for v in mat.values()),
     }

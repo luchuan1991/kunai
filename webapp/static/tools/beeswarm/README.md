@@ -15,7 +15,7 @@
 | 长数据（默认） | 三列：基因 / 分组 / 数值（列名支持 feature·gene·symbol / ident·group·cluster·celltype / expression·value·expr）；认不出列名时按前三列顺序读，但第一行第三格必须是数字 |
 | 宽数据 | 首列分组，其余每列一个基因，一行一个观测 |
 
-允许缺失值（留空跳过）；每组至少 2 个数值才画。`data/蜂巢小提琴图.xlsx`（5620 行长表）
+允许缺失值（留空跳过）；每组至少 2 个数值才画。`data/charts/box_violin/蜂巢小提琴图.xlsx`（5620 行长表）
 压成 `demo_data.json`（27 KB），卡片打开就是这份真实数据。
 
 ## 参数
@@ -59,5 +59,5 @@
 - `webapp/static/tools/beeswarm/beeswarm_core.js` —— 解析 / log / 五种排布 / 出图 / 统计表
 - `webapp/static/tools/beeswarm/demo_data.json` —— 长表压成的示例（27 KB）
 - `webapp/static/assets/tool_beeswarm.js` —— 页面（含参数保存到 localStorage）
-- `scripts/build_beeswarm_demo.py` —— 从 `data/蜂巢小提琴图.xlsx` 生成示例
+- `scripts/build_beeswarm_demo.py` —— 从 `data/charts/box_violin/蜂巢小提琴图.xlsx` 生成示例
 - 无后端：计算全在浏览器里

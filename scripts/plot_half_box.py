@@ -33,7 +33,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
-DATA_FILE = Path(r"D:/kunai/data/半边箱线图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/box_violin/半边箱线图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/半边箱线图")
 
 METHOD = "t"                     # t（Welch）/ wilcox

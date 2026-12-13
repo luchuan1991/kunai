@@ -22,7 +22,7 @@ import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.patches import Rectangle
 
-DATA_XLSX = Path("D:/kunai/data/两组火山图.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/differential/两组火山图.xlsx"
 OUT_DIR = Path("D:/kunai/output/两组火山图")
 STEM = "两组火山图"
 

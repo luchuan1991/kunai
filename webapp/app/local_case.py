@@ -1,9 +1,9 @@
 """本地病案库与方剂库：把用户自己的两个 Excel 导进 SQLite，供各分析模块直接调用。
 
 数据来源
-- `data/病案2026-2总.xlsx`：Sheet1（ID / Title / Case），50,990 条医案全文，含主诉、辨证、
+- `data/tcm/病案2026-2总.xlsx`：Sheet1（ID / Title / Case），50,990 条医案全文，含主诉、辨证、
   治法、主方、药用、按语；
-- `data/fang 的备份.xlk`：Sheet1（ID / 名称 / 配方 / 出处 / 炮制 / 功效 / 使用方法 / 注意）。
+- `data/tcm/fang 的备份.xlk`：Sheet1（ID / 名称 / 配方 / 出处 / 炮制 / 功效 / 使用方法 / 注意）。
 
 解析口径（只做能落地的抽取，不做语义理解）
 - 疾病：优先「中医诊断：」，其次「西医诊断：」，再次标题；
@@ -24,8 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 DB = Path(__file__).resolve().parents[1] / "var" / "db" / "local.db"
-CASE_XLSX = DATA / "病案2026-2总.xlsx"
-FORMULA_XLK = DATA / "fang 的备份.xlk"
+CASE_XLSX = DATA / "tcm" / "病案2026-2总.xlsx"
+FORMULA_XLK = DATA / "tcm" / "fang 的备份.xlk"
 
 DOSE = re.compile(r"\d+(?:\.\d+)?\s*(?:g|G|克|mg|毫克|钱|两|片|枚|个|ml|毫升)?")
 SPLIT = re.compile(r"[，,、;；\s]+")

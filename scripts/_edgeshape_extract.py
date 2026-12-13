@@ -4,6 +4,7 @@
 输出 shapes_edwards.json：每个形状一个多边形（归一化：圆心为原点，中心圆半径=1）
 """
 import json
+import os
 
 import matplotlib
 
@@ -16,7 +17,8 @@ from PIL import Image
 from scipy import ndimage
 
 SRC = r"C:\Users\rd14-stu122\.workbuddy\clipboard-images\clipboard-2026-11-26T09-38-02-168Z-95ace624.png"
-OUT = r"D:/kunai/data/shapes_edwards.json"
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                   "data", "venn", "shapes_edwards.json")
 
 im = Image.open(SRC).convert("RGB")
 a = np.array(im).astype(float) / 255.0

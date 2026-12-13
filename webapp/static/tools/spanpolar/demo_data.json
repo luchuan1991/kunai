@@ -1,6 +1,6 @@
 {
  "name": "跨度图示例（Jan/Feb 各 30 天）",
- "note": "照 data/跨度图（极坐标）.xlsx 原样抄录：group/date/A/B/C 共 60 行；A→B 是扇叶的起止半径，C 是着色值（色标条 9~19 与 C 的范围一致）",
+ "note": "照 data/charts/radar_polar/跨度图（极坐标）.xlsx 原样抄录：group/date/A/B/C 共 60 行；A→B 是扇叶的起止半径，C 是着色值（色标条 9~19 与 C 的范围一致）",
  "rows": [
   [
    "group",

@@ -22,7 +22,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/叠层连线箱线图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/box_violin/叠层连线箱线图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/叠层连线箱线图")
 
 TEST = "anova"           # anova | kruskal

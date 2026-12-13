@@ -23,8 +23,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from phylo_tree import NewickParser, iter_nodes
 
 OUT = Path(r"D:\kunai\data\配对连线进化树_output")
-NW_FILE = Path(r"D:\kunai\data\配对连线进化树.xlsx")
-TB_FILE = Path(r"D:\kunai\data\配对连线进化树 (1).xlsx")
+NW_FILE = Path(__file__).resolve().parents[1] / "data/microbiome/配对连线进化树.xlsx"
+TB_FILE = Path(__file__).resolve().parents[1] / "data/microbiome/配对连线进化树 (1).xlsx"
 DIST_METHOD = "bray"
 LINKAGE_METHOD = "average"
 

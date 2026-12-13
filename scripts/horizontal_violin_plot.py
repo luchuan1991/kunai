@@ -20,7 +20,7 @@ from PIL import Image
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "横版小提琴图.xlsx"
+DATA = ROOT / "data" / "charts" / "box_violin" / "横版小提琴图.xlsx"
 OUT = ROOT / "figures" / "横版小提琴图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 

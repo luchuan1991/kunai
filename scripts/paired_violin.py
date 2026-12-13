@@ -22,7 +22,7 @@ import pandas as pd
 from scipy import stats
 from scipy.stats import gaussian_kde
 
-DATA_XLSX = Path("D:/kunai/data/配对检验小提琴图.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/group_compare/配对检验小提琴图.xlsx"
 OUT_DIR = Path("D:/kunai/output/配对检验小提琴图")
 STEM = "配对检验小提琴图"
 

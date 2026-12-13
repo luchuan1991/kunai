@@ -39,7 +39,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Wedge
 
-DATA_FILE = Path(r"D:/kunai/data/环状差异柱状图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/环状差异柱状图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/环状差异柱状图")
 
 VALUE_MODE = "RELATIVE"      # RAW / DELTA / RELATIVE

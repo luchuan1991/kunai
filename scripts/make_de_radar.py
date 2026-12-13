@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 差异表达雷达图（differential expression radar）
-数据：data/差异表达雷达图1.xlsx（表达矩阵 + log2FC/P/FDR）
-      data/差异表达雷达图.xlsx（样本-分组，无表头：CSH3→A, DPH1→A, CSK3→B）
+数据：data/differential/差异表达雷达图1.xlsx（表达矩阵 + log2FC/P/FDR）
+      data/differential/差异表达雷达图.xlsx（样本-分组，无表头：CSH3→A, DPH1→A, CSK3→B）
 输出：PNG / PDF / SVG / TIFF
 """
 import os
@@ -15,8 +15,8 @@ from matplotlib.patches import Patch
 from matplotlib.lines import Line2D
 
 OUT = r"D:/kunai"
-F_EXPR = os.path.join(OUT, "data", "差异表达雷达图1.xlsx")
-F_GRP = os.path.join(OUT, "data", "差异表达雷达图.xlsx")
+F_EXPR = os.path.join(OUT, "data", "differential", "差异表达雷达图1.xlsx")
+F_GRP = os.path.join(OUT, "data", "differential", "差异表达雷达图.xlsx")
 
 C_GROUP = {"A": "#6BA25E", "B": "#2F6B4F"}
 C_UP = "#E8912B"      # log2(fc) > 0

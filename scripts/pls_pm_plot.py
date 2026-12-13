@@ -23,8 +23,8 @@ from scipy import stats
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pls_pm_core import bootstrap_paths, block_quality, pls_pm, star  # noqa: E402
 
-DATA_XLSX = Path("D:/kunai/data/PLS-PM结构方差模型分析.xlsx")
-MODEL_XLSX = Path("D:/kunai/data/PLS-PM结构方差模型分析 (1).xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/regression/PLS-PM结构方差模型分析.xlsx"
+MODEL_XLSX = Path(__file__).resolve().parents[1] / "data/regression/PLS-PM结构方差模型分析 (1).xlsx"
 OUT_DIR = Path("D:/kunai/output/PLS-PM结构方差模型分析")
 STEM = "PLS-PM结构方程路径图"
 

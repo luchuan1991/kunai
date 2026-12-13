@@ -11,7 +11,7 @@ import numpy as np, pandas as pd, matplotlib as mpl
 import matplotlib.pyplot as plt
 from scipy import stats
 
-DATA = Path("D:/kunai/data/矩阵两组显著性折线图.xlsx")
+DATA = Path(__file__).resolve().parents[1] / "data/group_compare/矩阵两组显著性折线图.xlsx"
 OUT = Path("D:/kunai/output/矩阵两组显著性折线图"); STEM = "矩阵两组显著性折线图"
 GCOL = ["#E8955A", "#9B59C8"]
 

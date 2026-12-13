@@ -126,7 +126,7 @@ def main():
     ap.add_argument("--method", default="pearson",
                     choices=["pearson", "spearman", "kendall"])
     a = ap.parse_args()
-    draw(Path("data/鱼头相关性热图.xlsx"),
+    draw(Path("data/correlation_network/鱼头相关性热图.xlsx"),
          Path("figures/鱼头相关性热图_平台复现/鱼头相关性热图"), a.method)
     print("saved -> figures/鱼头相关性热图_平台复现/")
 

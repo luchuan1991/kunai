@@ -1,6 +1,6 @@
 """差异气泡图（气泡图 + GO 通路表）平台卡片复现。
 
-数据：data/差异气泡图_重建.csv —— 本卡片未提供原始 xlsx，表格内容与气泡位置由截图逐像素反解：
+数据：data/group_compare/差异气泡图_重建.csv —— 本卡片未提供原始 xlsx，表格内容与气泡位置由截图逐像素反解：
   · ID / Description / 分类（CC/BP/MF）直接读自右侧表格；
   · 气泡中心 (x, y) 由像素标定换算（x 轴 −0.6~0.9、y 轴 1~9，刻度像素位置回归）；
   · x = (up − down)/(up + down)，据此反解出整数上下调计数；
@@ -28,7 +28,7 @@ mpl.rcParams.update({
     "savefig.facecolor": "white",
 })
 
-CSV = "data/差异气泡图_重建.csv"
+CSV = "data/group_compare/差异气泡图_重建.csv"
 OUT = Path("figures/差异气泡图_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

@@ -43,7 +43,7 @@
 
 ## 5. 示例数据
 
-`demo.csv`：33 条通路（来自 `data/富集和弦柱图.xlsx`），P 1.22e-10 – 2.32e-3。默认取前 5 条：
+`demo.csv`：33 条通路（来自 `data/enrichment/富集和弦柱图.xlsx`），P 1.22e-10 – 2.32e-3。默认取前 5 条：
 fatty acid oxidation（9 基因）、lipid oxidation（9）、small molecule catabolic process（13）、
 monocarboxylic acid catabolic process（9）、organic acid catabolic process（11），共享基因 11 个。
 

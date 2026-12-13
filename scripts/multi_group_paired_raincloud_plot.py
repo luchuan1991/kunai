@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 多组配对云雨图（x = TissueA/TissueB，颜色 = Group，组内同行连线）
-输入：data/多组配对云雨图.xlsx（Group / TissueA / TissueB）
+输入：data/charts/box_violin/多组配对云雨图.xlsx（Group / TissueA / TissueB）
 输出：figures/多组配对云雨图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -20,7 +20,7 @@ ROOT = Path(r"D:\kunai")
 OUT = ROOT / "figures" / "多组配对云雨图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "多组配对云雨图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "多组配对云雨图.xlsx")
 GRPS = list(dict.fromkeys(df["Group"]))
 COLS = ["TissueA", "TissueB"]
 PAL = {GRPS[0]: dict(fill="#4A90D9", edge="#2C6BA8", dot="#2C6BA8"),

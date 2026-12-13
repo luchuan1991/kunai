@@ -26,8 +26,8 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 
-X_FILE = "data/O2PLS.xlsx"      # 数据一 (代谢物)
-Y_FILE = "data/O2PLS1.xlsx"     # 数据二 (蛋白)
+X_FILE = "data/dimred_cluster/O2PLS.xlsx"      # 数据一 (代谢物)
+Y_FILE = "data/dimred_cluster/O2PLS1.xlsx"     # 数据二 (蛋白)
 OUTDIR = "data/O2PLS_output"
 STEM = "O2PLS"
 

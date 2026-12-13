@@ -45,9 +45,9 @@ FS = 6.8
 
 def draw(data_dir: Path, out_base: Path, platform_labels: bool = False):
     # 平台把行序上下翻转显示（末行在最上），这里统一反转
-    left = pd.read_excel(data_dir / "互作热图.xlsx").set_index("name").iloc[::-1]
-    right = pd.read_excel(data_dir / "互作热图2.xlsx").set_index("name").iloc[::-1]
-    edges = pd.read_excel(data_dir / "互作热图1.xlsx")
+    left = pd.read_excel(data_dir / "correlation_network" / "互作热图.xlsx").set_index("name").iloc[::-1]
+    right = pd.read_excel(data_dir / "correlation_network" / "互作热图2.xlsx").set_index("name").iloc[::-1]
+    edges = pd.read_excel(data_dir / "correlation_network" / "互作热图1.xlsx")
 
     nr = left.shape[0]
     nc = left.shape[1]

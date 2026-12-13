@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import logsumexp
 
-DATA_XLSX = Path("D:/kunai/data/潜在剖面分析LPA.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/dimred_cluster/潜在剖面分析LPA.xlsx"
 OUT_DIR = Path("D:/kunai/output/潜在剖面分析LPA")
 STEM = "潜在剖面分析LPA"
 

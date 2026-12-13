@@ -26,7 +26,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from meta_3level import fit_3level, modality_table  # noqa: E402
 
-DATA_XLSX = Path("D:/kunai/data/果园图.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/charts/scatter_line/果园图.xlsx"
 OUT_DIR = Path("D:/kunai/output/果园图")
 STEM = "果园图"
 

@@ -1,7 +1,7 @@
 """箭头 PCA（biplot）平台卡片复现。
 
-数据：data/箭头PCA.xlsx：17 个基因（行）× 72 个细胞系（列）；
-      data/箭头PCA2.xlsx：细胞系 → 亚型（SCNC-N / Y / A / P）。
+数据：data/dimred_cluster/箭头PCA.xlsx：17 个基因（行）× 72 个细胞系（列）；
+      data/dimred_cluster/箭头PCA2.xlsx：细胞系 → 亚型（SCNC-N / Y / A / P）。
 处理：按基因 z 标准化后对 72 个样本做 PCA，取前两个主成分。
 箭头的变量坐标 = 载荷向量 × sqrt(特征值)，再统一放大 k 倍以便与样本点同框；
 PC2 取反号以与平台同向（主成分符号本身任意）。
@@ -18,8 +18,8 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from sklearn.decomposition import PCA
 
-DATA = "data/箭头PCA.xlsx"
-META = "data/箭头PCA2.xlsx"
+DATA = "data/dimred_cluster/箭头PCA.xlsx"
+META = "data/dimred_cluster/箭头PCA2.xlsx"
 OUT = Path("figures/箭头PCA_平台复现")
 ARROW_MAX = 2.7          # 最长箭头的长度（与平台一致）
 

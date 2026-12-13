@@ -7,7 +7,7 @@
   上三角   连续x连续 -> 相关系数文字(整体 + 分组);  连续x分类 -> 分组箱线;
            分类x分类 -> 堆叠柱
 
-数据: data/多变量关系图.xlsx (每列一个变量, 含一列分类变量作颜色分组)
+数据: data/charts/scatter_line/多变量关系图.xlsx (每列一个变量, 含一列分类变量作颜色分组)
 """
 import os
 
@@ -28,7 +28,7 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 
-XLSX = "data/多变量关系图.xlsx"
+XLSX = "data/charts/scatter_line/多变量关系图.xlsx"
 OUTDIR = "data/多变量关系图_output"
 STEM = "多变量关系图"
 

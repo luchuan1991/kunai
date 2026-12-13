@@ -19,7 +19,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-XLSX = "data/giviti校准曲线（逻辑回归）.xlsx"
+XLSX = "data/prediction_model/giviti校准曲线（逻辑回归）.xlsx"
 OUT = Path("figures/giviti校准曲线_平台复现")
 DEG = 2
 LEVELS = (0.80, 0.95)

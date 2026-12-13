@@ -22,8 +22,8 @@ import numpy as np
 import pandas as pd
 from itertools import combinations
 
-AB_XLSX = "data/adonis分析.xlsx"
-GP_XLSX = "data/adonis分析 (1).xlsx"
+AB_XLSX = "data/microbiome/adonis分析.xlsx"
+GP_XLSX = "data/microbiome/adonis分析 (1).xlsx"
 OUT = "figures/adonis"
 N_PERM = 9999
 SEED = 42

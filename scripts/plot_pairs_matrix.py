@@ -31,7 +31,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
-DATA_FILE = Path(r"D:/kunai/data/矩阵变量配对图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/scatter_line/矩阵变量配对图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/矩阵变量配对图")
 
 PALETTES = [["#D64550", "#2E5F8A"],      # 第 1 个分类变量（颜色分组）

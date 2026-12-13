@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """折线图 + 线性回归（分组）平台卡片复现。
 
-数据：data/折线图+线性回归.xlsx，20 行（A/B 各 10）× 6 个时间点（0/3/6/12/18/24）。
+数据：data/regression/折线图+线性回归.xlsx，20 行（A/B 各 10）× 6 个时间点（0/3/6/12/18/24）。
 绘制：每个样本一条细折线（缺测处断开）→ 组内回归 95% 置信带 → 组均值折线（粗线 + 圆点）。
 每组的线性回归基于全部 (时间, 值) 观测对，左上角标注方程、R² 与 P。
 """
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-XLSX = "data/折线图+线性回归.xlsx"
+XLSX = "data/regression/折线图+线性回归.xlsx"
 OUT = Path("figures/折线图线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

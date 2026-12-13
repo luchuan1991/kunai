@@ -24,7 +24,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 
-DATA_FILE = Path(r"D:/kunai/data/分组森林图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/prediction_model/分组森林图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/分组森林图")
 
 COLORS = ["#4D4D4D", "#C00000", "#F5A623"]   # A / B / C

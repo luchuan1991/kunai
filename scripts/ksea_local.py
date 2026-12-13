@@ -22,8 +22,9 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-BASE = r"D:/kunai/data/ksea"
-PX_FILE = r"D:/kunai/data/KSEA富集.xlsx"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE = os.path.join(ROOT, "data", "enrichment", "ksea")
+PX_FILE = os.path.join(ROOT, "data", "enrichment", "KSEA富集.xlsx")
 KS_FILE = os.path.join(BASE, "PSP_NetworKIN_Kinase_Substrate_Dataset_July2016.csv")
 
 # ---- 参数（对应平台面板） ----

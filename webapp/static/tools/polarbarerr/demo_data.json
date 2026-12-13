@@ -1,6 +1,6 @@
 {
  "name": "极坐标误差柱状图示例（4 组 × 4 名称，含重复观测）",
- "note": "照 data/极坐标误差柱状图.xlsx 原样抄录：group/name/value 长表 126 行，同名多行为重复观测，卡片按均值±sd（或 se）聚合",
+ "note": "照 data/charts/radar_polar/极坐标误差柱状图.xlsx 原样抄录：group/name/value 长表 126 行，同名多行为重复观测，卡片按均值±sd（或 se）聚合",
  "rows": [
   [
    "group",

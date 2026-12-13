@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """lightGBM 非线性回归 图1（散点 + 五次多项式拟合 + 底部直方图）平台卡片复现。
 
-数据：data/lightGBM非线性回归.xlsx，100 行；y 与 x1–x8（均 0–1）。
+数据：data/prediction_model/lightGBM非线性回归.xlsx，100 行；y 与 x1–x8（均 0–1）。
 图1 的横轴是 x1：对 y ~ x1 做 5 次多项式拟合，曲线加 95% 置信带，
 底部为 x1 的频次直方图（sturges 分区）。顶部标注五次多项式方程。
 """
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-XLSX = "data/lightGBM非线性回归.xlsx"
+XLSX = "data/prediction_model/lightGBM非线性回归.xlsx"
 OUT = Path("figures/lightGBM非线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

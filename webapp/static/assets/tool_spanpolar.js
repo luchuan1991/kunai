@@ -223,7 +223,7 @@ Pages.tool_spanpolar = function (view, it) {
     try {
       const d = await (await fetch('/static/tools/spanpolar/demo_data.json')).json();
       setT1(d.rows, '示例数据（Jan/Feb 各 30 天）');
-      view.querySelector('#ds-msg').innerHTML = '示例照 data/跨度图（极坐标）.xlsx 原样抄录（60 行）：'
+      view.querySelector('#ds-msg').innerHTML = '示例照 data/charts/radar_polar/跨度图（极坐标）.xlsx 原样抄录（60 行）：'
         + 'A→B 是扇叶的起止值，C 是着色值（9~19 与色标条一致）。';
       run();
     } catch (e) {

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """分位数回归（tau = 0.25 / 0.5 / 0.75）平台卡片复现。
 
-数据：data/分位数回归.xlsx，235 行；x 377–4958（2800 之后仅 2 个点，存在断层）、y 242–2033。
+数据：data/regression/分位数回归.xlsx，235 行；x 377–4958（2800 之后仅 2 个点，存在断层）、y 242–2033。
 做法：对 log(x) 做分位数回归（截图三条线在 x 增大时保持平行且增速递减，呈凹向下的曲线，
 单一线性 y~x 给不出这种形态；log 变换可复现该形态）。
 tau=0.5 用实线，0.25 / 0.75 用虚线。
@@ -17,7 +17,7 @@ import pandas as pd
 import statsmodels.formula.api as smf
 from matplotlib.ticker import FuncFormatter
 
-XLSX = "data/分位数回归.xlsx"
+XLSX = "data/regression/分位数回归.xlsx"
 OUT = Path("figures/分位数回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

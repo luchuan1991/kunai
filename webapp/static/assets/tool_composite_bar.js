@@ -265,7 +265,7 @@ Pages.tool_composite_bar = function (view, it) {
     try {
       const d = await (await fetch('/static/tools/compositebar/demo_data.json')).json();
       setT1(d.rows, '示例数据（3 时间 × 10 器官 × 4 重复）');
-      view.querySelector('#ds-msg').innerHTML = '示例照 data/复合柱状图.xlsx 原样抄录：'
+      view.querySelector('#ds-msg').innerHTML = '示例照 data/charts/bar/复合柱状图.xlsx 原样抄录：'
         + '120 行、30 个「时间+器官」格，每格 4 次重复；拼出来与截图逐项一致。';
       run();
     } catch (e) {

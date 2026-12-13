@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
-XLSX = "data/误差曲线图.xlsx"
+XLSX = "data/charts/bar/误差曲线图.xlsx"
 OUT = Path("figures/误差曲线图_平台复现")
 ALPHA = 0.5
 

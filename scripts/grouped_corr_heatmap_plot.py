@@ -50,8 +50,8 @@ FS = 5.4
 
 
 def draw(data_dir: Path, out_base: Path, draw_all_splits: bool = True):
-    mat = pd.read_excel(data_dir / "分组相关性热图.xlsx").set_index("Gene")
-    grp = pd.read_excel(data_dir / "分组相关性热图1.xlsx").set_index("Gene")
+    mat = pd.read_excel(data_dir / "correlation_network" / "分组相关性热图.xlsx").set_index("Gene")
+    grp = pd.read_excel(data_dir / "correlation_network" / "分组相关性热图1.xlsx").set_index("Gene")
     labels = list(mat.index)
     groups = [grp.loc[s, "sample_group"] for s in labels]
     n = len(labels)

@@ -2,7 +2,7 @@
 """
 多组配对云雨图（paired raincloud plot，CNS 复现图案例）
 --------------------------------------------------------
-输入 data/多组配对云雨图.xlsx：Sample / TissueA / TissueB / group
+输入 data/charts/box_violin/多组配对云雨图.xlsx：Sample / TissueA / TissueB / group
   · 每个 group 一个面板；x 轴两个类别 A、B 为配对样本
   · 每组画四件套：小提琴（云）+ 抖动散点（雨）+ 箱线 + 均值±95%CI，配对样本间连灰线
   · 顶部括号内标注配对 t 检验 p 值（平台默认 t_test、不做 log 变换）
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "多组配对云雨图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "多组配对云雨图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "多组配对云雨图.xlsx")
 cols = [c for c in df.columns if c.startswith("Tissue")]
 A, B = cols[0], cols[1]
 groups = sorted(df["group"].unique())

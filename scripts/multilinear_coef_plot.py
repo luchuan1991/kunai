@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """多元线性回归系数图 平台卡片复现。
 
-数据：data/多元线性回归.xlsx（mtcars，32 行 6 列）。
+数据：data/regression/多元线性回归.xlsx（mtcars，32 行 6 列）。
 因变量 hp；其余 5 列作自变量，先做后向逐步回归（AIC 最小），保留 mpg、cyl、drat。
 绘制横向系数图：β 点估计 + 95% CI（t 分布，df=28），右侧标注 β / t / p，
 底部标注 AIC 与 BIC（参数个数含误差方差 σ²，与平台一致）。
@@ -17,7 +17,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-XLSX = "data/多元线性回归.xlsx"
+XLSX = "data/regression/多元线性回归.xlsx"
 OUT = Path("figures/多元线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

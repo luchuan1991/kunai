@@ -19,7 +19,7 @@ import json
 import numpy as np
 import pandas as pd
 
-SRC = Path(r"D:\kunai\data\OTU抽平.xlsx")
+SRC = Path(__file__).resolve().parents[1] / "data/microbiome/OTU抽平.xlsx"
 OUT = Path(r"D:\kunai\data\OTU抽平_output")
 SEED = 20261123
 

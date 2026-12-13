@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """质心拟合图（分组质心 + 二次拟合）平台卡片复现。
 
-数据：data/质心拟合图.xlsx，1544 行 / 44 个 Event 组；x = Log(NO3)，y = Log(LogN2O)。
+数据：data/regression/质心拟合图.xlsx，1544 行 / 44 个 Event 组；x = Log(NO3)，y = Log(LogN2O)。
 做法：按 Event 计算质心（x、y 均值）及其组内标准差作为误差棒（对数尺度 ±1SD），
 对 44 个质心做二次多项式回归，绘制拟合曲线与 95% 置信带。
 坐标轴为双对数：x = 10^Log(NO3)，y = 10^Log(LogN2O)。
@@ -20,7 +20,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-XLSX = "data/质心拟合图.xlsx"
+XLSX = "data/regression/质心拟合图.xlsx"
 OUT = Path("figures/质心拟合图_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

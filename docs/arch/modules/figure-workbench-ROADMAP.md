@@ -75,7 +75,7 @@ python scripts/draw/fetch_servier_web.py --out webapp/static/draw --limit 300 --
 
 ### 1.1 ML Visuals 接入步骤（已实现，留作扩充参考）
 
-`data/机器学习绘图模板v23.pptx` 是 **dair.ai 的 ML Visuals**，130 页、MIT 许可，含 20 页「ML and Health」专章。这是目前唯一能合法商用的成套 ML 图示。
+`data/prediction_model/机器学习绘图模板v23.pptx` 是 **dair.ai 的 ML Visuals**，130 页、MIT 许可，含 20 页「ML and Health」专章。这是目前唯一能合法商用的成套 ML 图示。
 
 做法：
 

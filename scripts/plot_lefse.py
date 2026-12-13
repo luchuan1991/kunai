@@ -21,7 +21,7 @@ GROUP_COL = "Saline"
 
 
 def load():
-    meta = pd.read_excel("data/LEfSe分析 (1).xlsx").set_index("ID")
+    meta = pd.read_excel("data/microbiome/LEfSe分析 (1).xlsx").set_index("ID")
     taxa = pd.read_csv(f"{OUT}/lefse_taxa_stats.csv")
     abund = {r: pd.read_csv(f"{OUT}/abund_{r}.csv", index_col=0) for r in RANKS}
     return meta, taxa, abund
@@ -99,7 +99,7 @@ def build_tree(tax):
 
 
 def cladogram(abund, taxa, filename="Fig_lefse_cladogram", min_ab=0.0):
-    tax_tab = pd.read_excel("data/LEfSe分析 (2).xlsx").set_index("ID")
+    tax_tab = pd.read_excel("data/microbiome/LEfSe分析 (2).xlsx").set_index("ID")
     nodes = build_tree(tax_tab)
 
     # mean abundance per node, from the rank-level aggregation

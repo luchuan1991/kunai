@@ -2,7 +2,7 @@
 """
 分层网络图（root → ONTOLOGY → pathway 三圈）—— 平台卡片复现
 ------------------------------------------------------------
-输入 data/分层网络图.xlsx：root / ONTOLOGY / Pathway / DEG_Number
+输入 data/correlation_network/分层网络图.xlsx：root / ONTOLOGY / Pathway / DEG_Number
 
 版式反解（1688x831 平台截图极坐标测量）：
   · 中心 root 圆 r≈53（相对叶环 200 → 0.265），浅青 #CCF2F3；
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "分层网络图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "分层网络图.xlsx")
+df = pd.read_excel(ROOT / "data" / "correlation_network" / "分层网络图.xlsx")
 root_name = str(df["root"].iloc[0])
 
 CAT_ORDER = ["MF", "CC", "BP"]                 # 逆时针，从 92° 起

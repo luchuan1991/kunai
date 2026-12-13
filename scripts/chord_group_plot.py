@@ -181,7 +181,7 @@ def draw(edge_file: Path, group_file: Path, out_base: Path):
 
 
 def main():
-    draw(Path("data/分组弦图.xlsx"), Path("data/分组弦图1.xlsx"),
+    draw(Path("data/charts/flow/分组弦图.xlsx"), Path("data/charts/flow/分组弦图1.xlsx"),
          Path("figures/分组弦图_平台复现/分组弦图"))
     print("saved -> figures/分组弦图_平台复现/")
 

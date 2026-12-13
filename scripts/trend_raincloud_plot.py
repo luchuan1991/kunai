@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 趋势云雨图（上下两视角：纵向 / 横向 云雨图 + 组均值趋势虚线）
-输入：data/趋势云雨图.xlsx（Group / T / HSC / pDC）
+输入：data/charts/box_violin/趋势云雨图.xlsx（Group / T / HSC / pDC）
 输出：figures/趋势云雨图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -20,7 +20,7 @@ ROOT = Path(r"D:\kunai")
 OUT = ROOT / "figures" / "趋势云雨图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "趋势云雨图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "趋势云雨图.xlsx")
 CATS = ["T", "HSC", "pDC"]
 GRPS = list(dict.fromkeys(df["Group"]))
 COL = {GRPS[0]: dict(fill="#7EA6E8", edge="#4A7BC8", dot="#4A7BC8", name="T1"),

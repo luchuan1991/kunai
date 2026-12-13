@@ -61,7 +61,7 @@ const c = run(rowsBin, demo.groups, 'logit', 30, 1);
 show('逻辑回归 · 二分类结局', c);
 
 // 3) 用户给的 3 变量纯噪声数据：不应出现显著
-const ex = JSON.parse(fs.readFileSync(new URL('../data/_rmse_excel.json', import.meta.url), 'utf8'));
+const ex = JSON.parse(fs.readFileSync(new URL('../data/_scratch/_rmse_excel.json', import.meta.url), 'utf8'));
 const d = run(ex.rows, ex.groups, 'rf', 50, 60);
 show('随机森林 · 用户 Excel（纯随机，预期全 ns）', d);
 

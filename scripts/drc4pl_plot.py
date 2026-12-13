@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """剂量-反应曲线（4PL 模型，分组）平台卡片复现。
 
-数据：data/剂量-反应曲线（4PL模型）.xlsx，56 行；agonist（1e-10~3e-4）、
+数据：data/regression/剂量-反应曲线（4PL模型）.xlsx，56 行；agonist（1e-10~3e-4）、
 response（0~412）、treatment（ctr/trt）。
 模型：4PL  Y = D + (A - D) / (1 + 10^((logEC50 - x) * B))，x = log10(agonist)。
 
@@ -20,7 +20,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from scipy.optimize import curve_fit
 
-XLSX = "data/剂量-反应曲线（4PL模型）.xlsx"
+XLSX = "data/regression/剂量-反应曲线（4PL模型）.xlsx"
 OUT = Path("figures/剂量反应曲线4PL_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

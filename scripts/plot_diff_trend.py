@@ -27,7 +27,7 @@ from matplotlib.lines import Line2D
 from scipy import stats
 from scipy.interpolate import PchipInterpolator
 
-DATA_FILE = Path(r"D:/kunai/data/差异趋势图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/差异趋势图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/差异趋势图")
 STEM = "差异趋势图"
 

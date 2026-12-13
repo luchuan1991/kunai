@@ -22,7 +22,7 @@ from scipy import stats
 ROOT = Path(__file__).resolve().parents[1]
 
 # 用法：python scripts/plot_paired_link.py [数据文件] [输出子目录名] [纵轴标题]
-DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data" / "分组配对检验连线图（指数比例）.xlsx"
+DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data" / "group_compare" / "分组配对检验连线图（指数比例）.xlsx"
 if not DATA.is_absolute():
     DATA = ROOT / DATA
 OUT_NAME = sys.argv[2] if len(sys.argv) > 2 else DATA.stem

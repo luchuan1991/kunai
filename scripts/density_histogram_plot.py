@@ -2,7 +2,7 @@
 """
 密度图 + 堆叠直方图（density + stacked histogram）—— Nature/Nat Commun 复现案例
 --------------------------------------------------------------------------------
-输入 data/密度图-直方图.xlsx：5 列（A–E），每列一组，允许缺失
+输入 data/charts/box_violin/密度图-直方图.xlsx：5 列（A–E），每列一组，允许缺失
   · 上：各组核密度曲线（半透明填充 + 同色描边）
   · 下：各组频次堆叠直方图（Sturges 公式定 bin 数，按 A→E 自下而上堆叠）
   · 两图共用一条黑色虚线 = 全部数据的中位数
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "密度图-直方图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "密度图-直方图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "密度图-直方图.xlsx")
 GROUPS = list(df.columns)
 COL = dict(zip(GROUPS, ["#FA5858", "#FAAC58", "#F8D358", "#F4FA58", "#CFFA58"]))
 

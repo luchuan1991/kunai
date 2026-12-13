@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
-XLSX = "data/分类矩阵饼图.xlsx"
+XLSX = "data/charts/pie/分类矩阵饼图.xlsx"
 OUT = "figures/pie_matrix"
 plt.rcParams.update({"font.family": "Arial", "pdf.fonttype": 42, "ps.fonttype": 42})
 

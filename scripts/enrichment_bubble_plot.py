@@ -1,6 +1,6 @@
 """富集分析气泡图（RichFactor × 通路，气泡大小 = Count，颜色 = −log10 P）平台卡片复现。
 
-数据：data/富集气泡图.csv（20 条通路，自平台截图右侧数据表逐行读出；
+数据：data/enrichment/富集气泡图.csv（20 条通路，自平台截图右侧数据表逐行读出；
      通路全名取自图左纵轴标签，表格列宽不足处已按 GO 术语补全）。
 
 版式：左侧纵轴为通路名，横轴 RichFactor（0–0.35，刻度 0.05）；
@@ -28,7 +28,7 @@ mpl.rcParams.update({
     "savefig.facecolor": "white",
 })
 
-CSV = "data/富集气泡图.csv"
+CSV = "data/enrichment/富集气泡图.csv"
 OUT = Path("figures/富集气泡图_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

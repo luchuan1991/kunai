@@ -24,8 +24,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
-D1 = Path(r"D:/kunai/data/误差柱状图+带状折线图.xlsx")
-D2 = Path(r"D:/kunai/data/误差柱状图+带状折线图 (1).xlsx")
+D1 = Path(__file__).resolve().parents[1] / "data/charts/bar/误差柱状图+带状折线图.xlsx"
+D2 = Path(__file__).resolve().parents[1] / "data/charts/bar/误差柱状图+带状折线图 (1).xlsx"
 OUT = Path(r"D:/kunai/output/误差柱状图+带状折线图")
 
 ERROR = "sem"       # sem / sd / ci

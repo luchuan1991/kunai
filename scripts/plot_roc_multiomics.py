@@ -24,9 +24,9 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 
-OMICS1 = ("data/关联ROC.xlsx", "Proteins")     # 数据一
-OMICS2 = ("data/关联ROC1.xlsx", "Metabolites")  # 数据二
-GROUP_FILE = "data/关联ROC2.xlsx"
+OMICS1 = ("data/prediction_model/关联ROC.xlsx", "Proteins")     # 数据一
+OMICS2 = ("data/prediction_model/关联ROC1.xlsx", "Metabolites")  # 数据二
+GROUP_FILE = "data/prediction_model/关联ROC2.xlsx"
 
 OUTDIR = "data/关联ROC_output"
 STEM = "关联ROC"

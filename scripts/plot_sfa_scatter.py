@@ -25,7 +25,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.ticker import FuncFormatter
 
-DATA_FILE = Path(r"D:/kunai/data/随机前沿分析SFA.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/regression/随机前沿分析SFA.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/随机前沿分析SFA")
 
 # 色条自截图反解（1990 深紫 → 2004.5 品红 → 2019 橙）

@@ -1,6 +1,6 @@
 {
  "name": "极坐标堆叠柱形图示例（3 组 × 7 天）",
- "note": "照 data/堆叠柱形图（极坐标）.xlsx 原样抄录：第 1 列 group，其余 Mon~Sun 共 7 列；行合计 A19/B19/C18，最高一列 Wed=12",
+ "note": "照 data/charts/radar_polar/堆叠柱形图（极坐标）.xlsx 原样抄录：第 1 列 group，其余 Mon~Sun 共 7 列；行合计 A19/B19/C18，最高一列 Wed=12",
  "rows": [
   [
    "group",

@@ -1,6 +1,6 @@
 {
  "name": "日历饼图示例（2024-01 整月，Work / Entertainment / Sleep）",
- "note": "照 data/日历饼图.xlsx 原样抄录：首列日期（2024-01-01…），其余三列是当天各项用时",
+ "note": "照 data/charts/dynamic/日历饼图.xlsx 原样抄录：首列日期（2024-01-01…），其余三列是当天各项用时",
  "rows": [
   [
    "2024-01",

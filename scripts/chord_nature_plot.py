@@ -138,7 +138,7 @@ def draw(data: Path, out_base: Path):
 
 
 def main():
-    draw(Path("data/弦图.xlsx"), Path("figures/弦图_平台复现/弦图"))
+    draw(Path("data/charts/flow/弦图.xlsx"), Path("figures/弦图_平台复现/弦图"))
     print("saved -> figures/弦图_平台复现/")
 
 

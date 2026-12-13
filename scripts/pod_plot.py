@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 豆荚图（pod plot）：每组上下两片密度 + 组均值短竖线 + 总体均值虚线
-输入：data/豆荚图.xlsx（首列性别取前两类，其余列每列一个豆荚）
+输入：data/charts/box_violin/豆荚图.xlsx（首列性别取前两类，其余列每列一个豆荚）
 输出：figures/豆荚图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -19,7 +19,7 @@ ROOT = Path(r"D:\kunai")
 OUT = ROOT / "figures" / "豆荚图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "豆荚图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "豆荚图.xlsx")
 GCOL = df.columns[0]
 SEX = list(dict.fromkeys(df[GCOL]))[:2]              # Female / Male
 COLS = [c for c in df.columns if c != GCOL]

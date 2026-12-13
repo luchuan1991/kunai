@@ -25,7 +25,7 @@ plt.rcParams["svg.fonttype"] = "none"
 plt.rcParams["axes.unicode_minus"] = False
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "累积分布函数(cdf)对比图.xlsx"
+DATA = ROOT / "data" / "charts" / "box_violin" / "累积分布函数(cdf)对比图.xlsx"
 NAME = "累积分布函数(cdf)对比图"
 OUT_DIR = ROOT / "output" / NAME
 OUT_DIR.mkdir(parents=True, exist_ok=True)

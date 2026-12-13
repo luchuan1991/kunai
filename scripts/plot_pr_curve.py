@@ -34,7 +34,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/PR.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/prediction_model/PR.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/PR")
 
 POS_LABEL = "B"        # 阳性类

@@ -20,8 +20,8 @@ import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
 
-AB_XLSX = "data/anosim分析.xlsx"
-GP_XLSX = "data/anosim分析 (1).xlsx"
+AB_XLSX = "data/microbiome/anosim分析.xlsx"
+GP_XLSX = "data/microbiome/anosim分析 (1).xlsx"
 OUT = "figures/anosim"
 N_PERM = 9999
 SEED = 42

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """矩阵多组线性回归（3 分面 × 3 色组）平台卡片复现。
 
-数据：data/矩阵多组线性回归.xlsx，210 行；Sample（A/B/C 分面）、Condition（颜色组）、
+数据：data/regression/矩阵多组线性回归.xlsx，210 行；Sample（A/B/C 分面）、Condition（颜色组）、
 x = fheuiosnb、y = feosghnofe。
 参数：保留 4 位有效数字、R² 取调整后 R²、置信区间 0.85。
 每个分面内按 Condition 各自做简单线性回归，绘制回归线与 85% 置信带，线旁标注方程与 adj R²。
@@ -18,7 +18,7 @@ import statsmodels.api as sm
 from matplotlib.lines import Line2D
 from scipy import stats
 
-XLSX = "data/矩阵多组线性回归.xlsx"
+XLSX = "data/regression/矩阵多组线性回归.xlsx"
 OUT = Path("figures/矩阵多组线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

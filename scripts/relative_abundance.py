@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-SRC = Path(r"D:\kunai\data\相对丰度计算.xlsx")
+SRC = Path(__file__).resolve().parents[1] / "data/microbiome/相对丰度计算.xlsx"
 OUT = Path(r"D:\kunai\data\相对丰度计算_output")
 
 

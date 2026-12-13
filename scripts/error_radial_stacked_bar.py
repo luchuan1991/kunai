@@ -30,7 +30,7 @@ from scipy import stats
 
 # ---------------------------------------------------------------- 路径与开关
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "误差环状分组堆积柱状图.xlsx"
+DATA = ROOT / "data" / "charts" / "radar_polar" / "误差环状分组堆积柱状图.xlsx"
 OUT_STEM = ROOT / "误差环状分组堆积柱状图"
 OUT_TAB = ROOT / "误差环状分组堆积柱状图_统计结果.xlsx"
 

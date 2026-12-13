@@ -3,7 +3,7 @@
 多变量关系图（GGally::ggpairs 复现）
 ------------------------------------
 平台卡片：关联分析 / 多变量关系图
-数据：data/多变量关系图.xlsx（R 内置 tips 数据集，244 x 7）
+数据：data/charts/scatter_line/多变量关系图.xlsx（R 内置 tips 数据集，244 x 7）
 分组：sex（Male / Female）
 
 参数映射（对应平台"参数设置-作图规划"面板）
@@ -65,7 +65,7 @@ RIGHT_LEG, GAP = 0.74, 0.10
 
 
 def load() -> pd.DataFrame:
-    df = pd.read_excel(Path(__file__).resolve().parents[1] / "data" / "多变量关系图.xlsx")
+    df = pd.read_excel(Path(__file__).resolve().parents[1] / "data" / "charts" / "scatter_line" / "多变量关系图.xlsx")
     df = df[KEEP].copy().dropna(subset=KEEP)
     for c in CAT_COLS:
         df[c] = df[c].astype(str)

@@ -13,7 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, Patch
 
-XLSX = "data/高颜值批量矩阵饼图.xlsx"
+XLSX = "data/charts/pie/高颜值批量矩阵饼图.xlsx"
 OUT = "figures/pie_batch"
 plt.rcParams.update({"font.family": "Arial", "pdf.fonttype": 42, "ps.fonttype": 42})
 

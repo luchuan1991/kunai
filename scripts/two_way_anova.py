@@ -23,7 +23,7 @@ import pandas as pd
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
 
-DATA_FILE = Path(r"D:/kunai/data/双因素方差分析.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/双因素方差分析.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/双因素方差分析")
 
 MODELS = {

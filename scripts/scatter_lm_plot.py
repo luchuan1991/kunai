@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """线性回归散点图（分组着色 + 回归线）平台卡片复现。
 
-数据：data/线性回归散点图.xlsx，9 行；name / Group / value1（x）/ value2（y）。
+数据：data/regression/线性回归散点图.xlsx，9 行；name / Group / value1（x）/ value2（y）。
 全部点做简单线性回归，散点按 Group 着色并标注样本名，灰色为 95% 置信带，
 左上角给出回归方程与 Pearson R、p。
 """
@@ -17,7 +17,7 @@ import statsmodels.api as sm
 from matplotlib.lines import Line2D
 from scipy import stats
 
-XLSX = "data/线性回归散点图.xlsx"
+XLSX = "data/regression/线性回归散点图.xlsx"
 OUT = Path("figures/线性回归散点图_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

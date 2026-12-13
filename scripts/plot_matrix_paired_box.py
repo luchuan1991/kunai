@@ -39,7 +39,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-DATA_FILE = Path(r"D:/kunai/data/矩阵交叉配对箱线图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/box_violin/矩阵交叉配对箱线图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/矩阵交叉配对箱线图")
 
 METHOD = "t"                 # t / wilcox

@@ -22,9 +22,9 @@ import pandas as pd
 from scipy.spatial.distance import pdist, squareform
 from scipy import stats
 
-ENV_XLSX = "data/Mantel test相关性检验.xlsx"
-OTU_XLSX = "data/Mantel test相关性检验 (1).xlsx"
-GRP_XLSX = "data/Mantel test相关性检验 (2).xlsx"
+ENV_XLSX = "data/correlation_network/Mantel test相关性检验.xlsx"
+OTU_XLSX = "data/correlation_network/Mantel test相关性检验 (1).xlsx"
+GRP_XLSX = "data/correlation_network/Mantel test相关性检验 (2).xlsx"
 OUT = "figures/mantel"
 N_PERM = 9999
 SEED = 42

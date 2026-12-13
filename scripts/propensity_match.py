@@ -30,7 +30,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/倾向性匹配.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/prediction_model/倾向性匹配.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/倾向性匹配")
 
 METHOD = "glm"        # logistic / glm / lasso / ridge / randomforest

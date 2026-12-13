@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """线性回归散点图（单组，含 Spearman）平台卡片复现。
 
-数据：data/线性回归.xlsx，566 行；MSC（x）、Myeloid（y）。
+数据：data/regression/线性回归.xlsx，566 行；MSC（x）、Myeloid（y）。
 OLS 拟合直线 + 95% 置信带；顶部标注 Spearman rho、p 与 R²，线旁标注方程（4 位有效数字）。
 """
 
@@ -15,7 +15,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-XLSX = "data/线性回归.xlsx"
+XLSX = "data/regression/线性回归.xlsx"
 OUT = Path("figures/线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

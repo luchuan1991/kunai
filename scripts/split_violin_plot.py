@@ -2,7 +2,7 @@
 """
 分半小提琴图（split violin by sex）—— Nature Communications 复现案例
 --------------------------------------------------------------------
-输入 data/分半小提琴图.xlsx：首列性别（取前两个分类），其后每列一个细胞类型
+输入 data/charts/box_violin/分半小提琴图.xlsx：首列性别（取前两个分类），其后每列一个细胞类型
 
 版式反解（1752x771 平台截图逐像素标定）：
   · 每个类别一对半小提琴：左半 Female #FF4CFF、右半 Male #FFA64C，中间留 ~0.02 缝隙，
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "分半小提琴图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "分半小提琴图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "分半小提琴图.xlsx")
 sex_col = df.columns[0]
 cats = list(df.columns[1:])
 sexes = list(dict.fromkeys(df[sex_col].dropna()))[:2]      # 只取前两个分类

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 双轴箱线密度图（左轴 Y1 黄、右轴 Y2 蓝；箱线 + 蜂群散点）
-输入：data/双轴箱线密度图.xlsx（首列 Y_groups，其余为 x 分类）
+输入：data/charts/box_violin/双轴箱线密度图.xlsx（首列 Y_groups，其余为 x 分类）
 输出：figures/双轴箱线密度图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -19,7 +19,7 @@ ROOT = Path(r"D:\kunai")
 OUT = ROOT / "figures" / "双轴箱线密度图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "双轴箱线密度图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "双轴箱线密度图.xlsx")
 GCOL = df.columns[0]
 CATS = ["T", "HSC", "pDC"]                 # 平台只画前三列
 GRPS = list(dict.fromkeys(df[GCOL]))       # Y1 / Y2

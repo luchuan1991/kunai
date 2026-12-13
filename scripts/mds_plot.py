@@ -1,6 +1,6 @@
 """多维尺度 MDS（经典/度量 MDS）平台卡片复现。
 
-数据：data/多维尺度MDS.xlsx，47 个瑞士省份 × 6 个指标。
+数据：data/dimred_cluster/多维尺度MDS.xlsx，47 个瑞士省份 × 6 个指标。
 方法：经典 MDS（Torgerson，等价于 R 的 cmdscale）：B = -0.5·J·D²·J，
 取前两个特征向量的载荷 × √特征值。B 的双中心化保证坐标已中心化。
 距离：默认 euclidean；同时输出 maximum（切比雪夫）版本，因为平台图的
@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 from scipy.spatial.distance import pdist, squareform
 
-XLSX = "data/多维尺度MDS.xlsx"
+XLSX = "data/dimred_cluster/多维尺度MDS.xlsx"
 OUT = Path("figures/多维尺度MDS_平台复现")
 
 plt.rcParams.update({"font.family": "Arial", "font.size": 8,

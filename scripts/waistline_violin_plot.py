@@ -2,7 +2,7 @@
 """
 腰线小提琴图（violin + 中位线，Meta Omics+NC 复现案例）
 --------------------------------------------------------
-输入 data/腰线小提琴图.xlsx：分面名 / 二级分组（TN、HC）/ 数值
+输入 data/charts/box_violin/腰线小提琴图.xlsx：分面名 / 二级分组（TN、HC）/ 数值
   · 每个分面一个面板，2×2 排列；每个分面两组小提琴，用中位线替代箱线
   · 顶部括号标注组间检验结果：p≥0.05 写 ns，否则写 p 值
 
@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "腰线小提琴图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "腰线小提琴图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "腰线小提琴图.xlsx")
 fac_col, grp_col, val_col = df.columns[0], df.columns[1], df.columns[2]
 GROUPS = ["TN", "HC"]
 COL = {"TN": "#E3948F", "HC": "#B998B6"}

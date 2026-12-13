@@ -26,7 +26,7 @@ plt.rcParams["font.sans-serif"] = ["Arial", "Helvetica", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
 # ---------------------------------------------------------------- 参数
-XLSX = Path(r"D:/kunai/data/韦恩饼图.xlsx")
+XLSX = Path(__file__).resolve().parents[1] / "data/venn/韦恩饼图.xlsx"
 OUTDIR = Path(r"D:/kunai/figures/韦恩饼图_平台复现")
 BASENAME = "韦恩饼图_三组交集上下调"
 LFC_CUT = 1.0          # |log2FC| 阈值，改为 0 则仅按符号判定

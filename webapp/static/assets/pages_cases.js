@@ -1,4 +1,4 @@
-/* 本地病案库：50,978 条医案（data/病案2026-2总.xlsx）的浏览与检索页。
+/* 本地病案库：50,978 条医案（data/tcm/病案2026-2总.xlsx）的浏览与检索页。
  *
  * 之前这批数据只能从「医案数据挖掘」里当输入源载入，没有地方能直接翻看，
  * 所以在平台上「找不到」。这一页把它当正经数据表来用：按关键词 / 疾病 / 证候 / 药味筛，
@@ -23,7 +23,7 @@ Pages.caseslib = function (view) {
     + '    <button class="btn sm ghost" id="cl-back">← 返回科研工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:9px;line-height:1.8">'
-    + '    来源 <b>data/病案2026-2总.xlsx</b>（Sheet1），导入后落在 webapp/var/db/local.db 的 cases 表。'
+    + '    来源 <b>data/tcm/病案2026-2总.xlsx</b>（Sheet1），导入后落在 webapp/var/db/local.db 的 cases 表。'
     + '    疾病取「诊断：」、证候取「辨证：」，取不到留空，不拿标题兜底。'
     + '  </div>'
     + '  <div class="cs-kpi" id="cl-kpi" style="grid-template-columns:repeat(4,1fr);margin-top:12px"></div>'

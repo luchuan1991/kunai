@@ -1,6 +1,6 @@
 {
  "name": "矩阵柱状图示例（12 个 GP 宫格 × 组织分组）",
- "note": "GP/Gene/Weight 三列照 data/矩阵柱状图.xlsx 原样抄录（151 行）；Tissue 列是示例补充（按行序循环 Brain/Liver/Kidney/Muscle/Blood），真表请换成你自己的组织注释",
+ "note": "GP/Gene/Weight 三列照 data/charts/bar/矩阵柱状图.xlsx 原样抄录（151 行）；Tissue 列是示例补充（按行序循环 Brain/Liver/Kidney/Muscle/Blood），真表请换成你自己的组织注释",
  "rows": [
   [
    "GP",

@@ -32,7 +32,7 @@
 
 ## 示例数据
 
-取自 `data/矩阵折线图.xlsx`：A=变量（WD / Rev）、B=X（3 / 4 / 6 mo.）、C–F 四列 = 四个分组
+取自 `data/charts/scatter_line/矩阵折线图.xlsx`：A=变量（WD / Rev）、B=X（3 / 4 / 6 mo.）、C–F 四列 = 四个分组
 （Apoc1 / Apoa2 / Apoc3 / Ldlr），因此出 **4 个小图 × 每图 2 条线**。
 
 ## 导出

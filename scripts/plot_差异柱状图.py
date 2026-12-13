@@ -3,7 +3,7 @@
 差异柱状图（平台科研作图卡片复现）
 ----------------------------------
 平台卡片：统计学分析 / 差异柱状图
-数据：data/差异柱状图.xlsx（4 组 × 5 重复 × 5 个指标）
+数据：data/group_compare/差异柱状图.xlsx（4 组 × 5 重复 × 5 个指标）
 
 参数映射（对应平台"参数选择 / 图形设置"面板）
   * 差异检测     -> t_test（R t.test 默认 Welch 双侧，不等方差）
@@ -61,7 +61,7 @@ plt.rcParams.update({
 
 
 def load():
-    df = pd.read_excel(Path(__file__).resolve().parents[1] / "data" / "差异柱状图.xlsx")
+    df = pd.read_excel(Path(__file__).resolve().parents[1] / "data" / "group_compare" / "差异柱状图.xlsx")
     groups = list(pd.unique(df["group"]))
     markers = [c for c in df.columns if c != "group"]
     return df, groups, markers

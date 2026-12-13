@@ -193,7 +193,7 @@ def draw_staircase(
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default="data/相关性热图.xlsx")
+    ap.add_argument("--data", default="data/correlation_network/相关性热图.xlsx")
     ap.add_argument("--by", default="col", choices=["col", "row"])
     ap.add_argument("--method", default="spearman",
                     choices=["spearman", "pearson", "kendall"])

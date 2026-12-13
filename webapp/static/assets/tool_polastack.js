@@ -236,7 +236,7 @@ Pages.tool_polastack = function (view, it) {
     try {
       const d = await (await fetch('/static/tools/polastack/demo_data.json')).json();
       setT1(d.rows, '示例数据（3 组 × 7 天）');
-      view.querySelector('#ds-msg').innerHTML = '示例照 data/堆叠柱形图（极坐标）.xlsx 原样抄录：'
+      view.querySelector('#ds-msg').innerHTML = '示例照 data/charts/radar_polar/堆叠柱形图（极坐标）.xlsx 原样抄录：'
         + '行合计 A19/B19/C18，最高一列 Wed=12 → 轴顶 12，与截图一致。';
       run();
     } catch (e) {

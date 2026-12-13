@@ -2,7 +2,7 @@
 """
 配对云雨图（paired raincloud：半小提琴 + 箱线 + 散点 + 误差棒）—— CNS 复现图案例
 ----------------------------------------------------------------------------------
-输入 data/配对云雨图.xlsx：Sample / TissueA / TissueB（允许缺失）
+输入 data/charts/box_violin/配对云雨图.xlsx：Sample / TissueA / TissueB（允许缺失）
 
 版式反解（1749x775 平台截图逐像素标定）：
   · 每组四件套自外向内排列：半小提琴（外侧、平边朝内）→ 箱线（含须与帽）
@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "配对云雨图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "配对云雨图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "配对云雨图.xlsx")
 A, B = df.columns[1], df.columns[2]
 COL = {A: "#FF8000", B: "#FE2EF7"}
 POS = {A: 0.0, B: 1.0}

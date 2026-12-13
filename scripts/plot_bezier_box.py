@@ -24,7 +24,7 @@ import matplotlib.pyplot as plt
 from matplotlib.path import Path as MPath
 from matplotlib.patches import PathPatch
 
-DATA_FILE = Path(r"D:/kunai/data/贝塞尔曲线箱线图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/box_violin/贝塞尔曲线箱线图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/贝塞尔曲线箱线图")
 
 TEST = "t_test"          # t_test | wilcox_test

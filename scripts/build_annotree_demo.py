@@ -14,10 +14,10 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
-AB = ROOT / "data" / "β多样性注释树图.xlsx"
-HEAT = ROOT / "data" / "β多样性注释树图 (1).xlsx"
-LAB = ROOT / "data" / "β多样性注释树图 (2).xlsx"
-BAR = ROOT / "data" / "β多样性注释树图 (3).xlsx"
+AB = ROOT / "data" / "microbiome" / "β多样性注释树图.xlsx"
+HEAT = ROOT / "data" / "microbiome" / "β多样性注释树图 (1).xlsx"
+LAB = ROOT / "data" / "microbiome" / "β多样性注释树图 (2).xlsx"
+BAR = ROOT / "data" / "microbiome" / "β多样性注释树图 (3).xlsx"
 OUT = ROOT / "webapp" / "static" / "tools" / "annotree" / "demo_data.json"
 
 

@@ -30,8 +30,8 @@ plt.rcParams["svg.fonttype"] = "none"
 plt.rcParams["axes.unicode_minus"] = False
 
 ROOT = Path(__file__).resolve().parents[1]
-F_EXPR = ROOT / "data" / "分组差异图1 (2).xlsx"
-F_GROUP = ROOT / "data" / "分组差异图1 (1).xlsx"
+F_EXPR = ROOT / "data" / "group_compare" / "分组差异图1 (2).xlsx"
+F_GROUP = ROOT / "data" / "group_compare" / "分组差异图1 (1).xlsx"
 NAME = "分组差异图"
 OUT_DIR = ROOT / "output" / NAME
 OUT_DIR.mkdir(parents=True, exist_ok=True)

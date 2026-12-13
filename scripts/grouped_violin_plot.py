@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 多组小提琴图（grouped violin / dodge violin）
-输入：data/小提琴图.xlsx
+输入：data/charts/box_violin/小提琴图.xlsx
       第 1 列 = 分组（Female / Male，只取前两个），第 2 列起 = x 轴各分类
 输出：figures/小提琴图_平台复现/ 四件套
 """
@@ -22,7 +22,7 @@ OUT = ROOT / "figures" / "小提琴图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # ------------------------------------------------------------------ 数据
-df = pd.read_excel(ROOT / "data" / "小提琴图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "小提琴图.xlsx")
 grp_col = df.columns[0]
 cats = list(df.columns[1:])
 # 第 5 列在 xlsx 里被列宽截断成 "ive.T"，平台实际显示 Naive.T

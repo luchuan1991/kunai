@@ -24,7 +24,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 # ---------------------------------------------------------------- 作图参数
-DATA_FILE = Path(r"D:/kunai/data/相关性柱状图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/correlation_network/相关性柱状图.xlsx"
 OUT_DIR = Path(r"D:/kunai/data/相关性柱状图_output")
 STEM = "相关性柱状图"
 

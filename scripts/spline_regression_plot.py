@@ -14,7 +14,7 @@ import pandas as pd
 import statsmodels.api as sm
 from patsy import dmatrix
 
-XLSX = "data/样条回归.xlsx"
+XLSX = "data/regression/样条回归.xlsx"
 KNOTS = [40]
 DEGREE = 3
 PURPLE = "#9778C8"

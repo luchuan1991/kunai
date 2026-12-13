@@ -22,7 +22,7 @@ plt.rcParams["savefig.dpi"] = 300
 plt.rcParams["savefig.bbox"] = "tight"
 
 OUT = Path(r"D:\kunai\data\环形进化树_16S_output")
-NW = Path(r"D:\kunai\data\环形进化树_16S_fixed.nwk")
+NW = Path(__file__).resolve().parents[1] / "data/microbiome/环形进化树_16S_fixed.nwk"
 
 C1 = "#7FB3D5"   # 分支 1（浅蓝）
 C2 = "#8FCB6B"   # 分支 2（浅绿）

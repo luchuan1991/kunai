@@ -29,7 +29,7 @@ from matplotlib.patches import Polygon, Circle
 from matplotlib.lines import Line2D
 from matplotlib.colors import LinearSegmentedColormap, to_rgb
 
-XLSX = "data/花瓣韦恩图.xlsx"
+XLSX = "data/venn/花瓣韦恩图.xlsx"
 OUT = "figures/flower_plot"
 TH_MAIN = 10          # abundance cut-off of the main figure
 TH_SUPP = 0           # cut-off of the supplementary comparison

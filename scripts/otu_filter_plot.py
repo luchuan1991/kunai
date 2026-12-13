@@ -30,8 +30,9 @@ C_GREY = "#C9D6DF"
 C_RED = "#D9534F"
 C_SAND = "#E8B04B"
 
-DATA = Path(r"D:\kunai\data\OTU筛选_output")
-OUT = Path(r"D:\kunai\data\OTU筛选_output")
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data" / "microbiome" / "OTU筛选_output"
+OUT = ROOT / "data" / "microbiome" / "OTU筛选_output"
 THR = 1e-4
 
 tbl = pd.read_csv(DATA / "all_OTU_stat.csv")
@@ -117,7 +118,7 @@ fig.savefig(OUT / "fig1_OTU_filter_diagnosis.png")
 plt.close(fig)
 
 # ---------------- Figure 2: 样本级 reads 保留率 ----------------
-raw = pd.read_excel(r"D:\kunai\data\OTU筛选.xlsx", sheet_name=0)
+raw = pd.read_excel(ROOT / "data" / "microbiome" / "OTU筛选.xlsx", sheet_name=0)
 raw = raw.dropna(how="all")
 raw = raw[raw.iloc[:, 0].notna()]
 raw.columns = [str(c).strip() for c in raw.columns]

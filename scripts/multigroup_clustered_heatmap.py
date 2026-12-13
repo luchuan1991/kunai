@@ -24,8 +24,8 @@ from PIL import Image
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-D1 = ROOT / "data" / "多分组聚类热图.xlsx"
-D2 = ROOT / "data" / "多分组聚类热图1.xlsx"
+D1 = ROOT / "data" / "charts" / "heatmap" / "多分组聚类热图.xlsx"
+D2 = ROOT / "data" / "charts" / "heatmap" / "多分组聚类热图1.xlsx"
 OUT = ROOT / "figures" / "多分组聚类热图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 

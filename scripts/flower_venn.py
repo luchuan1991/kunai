@@ -24,7 +24,7 @@ plt.rcParams["text.color"] = "#1F2D3A"
 plt.rcParams["savefig.dpi"] = 300
 plt.rcParams["savefig.bbox"] = "tight"
 
-SRC = Path(r"D:\kunai\data\Flower韦恩图.xlsx")
+SRC = Path(__file__).resolve().parents[1] / "data/venn/Flower韦恩图.xlsx"
 OUT = Path(r"D:\kunai\data\Flower韦恩图_output")
 THRESH = 10
 

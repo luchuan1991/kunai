@@ -2,7 +2,7 @@
 """
 空心箱线小提琴图（outline violin + hollow box）—— 平台卡片复现
 --------------------------------------------------------------
-输入 data/空心箱线小提琴图.xlsx：Group(A/B) + 若干指标列（TT/PCD/MDF/SDF），允许缺失
+输入 data/charts/box_violin/空心箱线小提琴图.xlsx：Group(A/B) + 若干指标列（TT/PCD/MDF/SDF），允许缺失
 
 版式反解（1764x791 平台截图逐像素标定）：
   · 小提琴只有描边、内部留白（A #DD4AD3、B #4CC66B，线宽 1.4）；
@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "空心箱线小提琴图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "空心箱线小提琴图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "空心箱线小提琴图.xlsx")
 GROUPS = ["A", "B"]
 COL = {"A": "#DD4AD3", "B": "#4CC66B"}
 HALF_W, XPOS = 0.155, {"A": 0.25, "B": 0.75}

@@ -2,7 +2,7 @@
 """
 富集热图 (enrichment heatmap) —— 科研作图平台卡片复现
 --------------------------------------------------------
-输入 data/富集热图.xlsx：第 1 列 name（物质 ID），中间 7 列为通路（0/1），
+输入 data/enrichment/富集热图.xlsx：第 1 列 name（物质 ID），中间 7 列为通路（0/1），
 最后一列 logFC（差异倍数对数值）。
 
 版式反解（1756x878 平台截图逐像素标定）：
@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "富集热图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "富集热图.xlsx")
+df = pd.read_excel(ROOT / "data" / "enrichment" / "富集热图.xlsx")
 genes = df["name"].tolist()
 pathways = [c for c in df.columns if c not in ("name", "logFC")]
 logfc = df["logFC"].to_numpy(float)

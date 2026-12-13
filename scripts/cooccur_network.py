@@ -24,8 +24,8 @@ import pandas as pd
 import networkx as nx
 from scipy import stats
 
-AB_XLSX = "data/微生物共现网络.xlsx"
-GP_XLSX = "data/微生物共现网络 (1).xlsx"
+AB_XLSX = "data/microbiome/微生物共现网络.xlsx"
+GP_XLSX = "data/microbiome/微生物共现网络 (1).xlsx"
 OUT = "figures/network"
 R_MIN, P_STRICT, P_RELAX = 0.60, 0.001, 0.05
 

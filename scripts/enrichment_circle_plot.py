@@ -1,6 +1,6 @@
 """富集圈图（四圈：通路 ID / 背景基因数 / 上下调 / RichFactor）平台卡片复现。
 
-数据：data/富集圈图.csv —— 截圖右侧数据表逐行读出（20 行，参数“用于作图的 20 行 + 区分上下调 T”）。
+数据：data/enrichment/富集圈图.csv —— 截圖右侧数据表逐行读出（20 行，参数“用于作图的 20 行 + 区分上下调 T”）。
       ID 列被表格列宽截断，只能读到 "GO:" 后 6 位，需用原始文件补全最后一位。
 
 四圈（自外向内）：
@@ -26,7 +26,7 @@ mpl.rcParams.update({
     "savefig.facecolor": "white",
 })
 
-CSV = "data/富集圈图.csv"
+CSV = "data/enrichment/富集圈图.csv"
 OUT = Path("figures/富集圈图_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

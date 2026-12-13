@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from anova_plot import cld
 from letter_line_plot import fisher_lsd
 
-DATA = Path("D:/kunai/data/多组字母标识折线图.xlsx")
+DATA = Path(__file__).resolve().parents[1] / "data/group_compare/多组字母标识折线图.xlsx"
 OUT = Path("D:/kunai/output/多组字母标识折线图"); STEM = "多组字母标识折线图"
 COLS = ["#3A7A3A", "#E8799E", "#3FC0E0", "#E8A040", "#8B5CF6", "#26B5B5"]
 

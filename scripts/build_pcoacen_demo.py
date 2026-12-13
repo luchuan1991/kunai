@@ -12,8 +12,8 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC_AB = ROOT / "data" / "质心PCoA+PERMANOVA分析1.xlsx"
-SRC_GP = ROOT / "data" / "质心PCoA+PERMANOVA分析.xlsx"
+SRC_AB = ROOT / "data" / "microbiome" / "质心PCoA+PERMANOVA分析1.xlsx"
+SRC_GP = ROOT / "data" / "microbiome" / "质心PCoA+PERMANOVA分析.xlsx"
 OUT = ROOT / "webapp" / "static" / "tools" / "pcoacen" / "demo_data.json"
 
 

@@ -6,7 +6,7 @@
 本机没装 igraph，故明确标成 KMeans），标记基因用 Wilcoxon 秩和检验 + log2FC。
 
 输入三种：
-1. 内置 10x 数据（data/单细胞流程.zip，6 个样本，各一套 barcodes/features/matrix）；
+1. 内置 10x 数据（data/omics/单细胞流程.zip，6 个样本，各一套 barcodes/features/matrix）；
 2. 服务器上 data/ 目录里的 .h5ad（anndata 读）；
 3. 细胞 × 基因的 CSV/TSV 表达矩阵。
 
@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 CACHE = ROOT / "var" / "cache" / "scrna"
 OUT = ROOT / "var" / "output" / "scrna"
-BUILTIN = DATA / "单细胞流程.zip"
+BUILTIN = DATA / "omics" / "单细胞流程.zip"
 
 MAX_CELLS = 12000
 PALETTE = ["#E4572E", "#2F80ED", "#27AE60", "#9B51E0", "#F2C94C", "#00B8D9",

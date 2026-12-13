@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 密度散点图（2D KDE 概率等高线 50/80/95/99% + 散点）
-输入：data/密度散点图.xlsx （species / bill_length_mm / bill_depth_mm）
+输入：data/charts/box_violin/密度散点图.xlsx （species / bill_length_mm / bill_depth_mm）
 输出：figures/密度散点图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -19,7 +19,7 @@ ROOT = Path(r"D:\kunai")
 OUT = ROOT / "figures" / "密度散点图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "密度散点图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "密度散点图.xlsx")
 XCOL, YCOL, GCOL = "bill_length_mm", "bill_depth_mm", "species"
 GROUPS = list(dict.fromkeys(df[GCOL]))                     # Adelie, Gentoo, Chinstrap
 COL = {"Adelie": "#D6A276", "Gentoo": "#9E2CB1", "Chinstrap": "#7982D8"}

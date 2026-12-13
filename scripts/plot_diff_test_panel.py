@@ -12,10 +12,10 @@
   结果表另附 Tukey HSD 校正 P（BH/Tukey 双口径便于审稿备查）
 
 输入：
-  数据一（表达矩阵）：data/差异检验图_表达矩阵.csv，首列物质 ID，其余列为样本 ID
-  数据二（分组表）：  data/差异检验图.xlsx，首列样本名，次列组名
+  数据一（表达矩阵）：data/group_compare/差异检验图_表达矩阵.csv，首列物质 ID，其余列为样本 ID
+  数据二（分组表）：  data/group_compare/差异检验图.xlsx，首列样本名，次列组名
   缺矩阵文件时按分组表样本名生成固定随机种子的演示矩阵（values 与卡片示例同量级），
-  并落盘为 data/差异检验图_表达矩阵.csv，替换真实数据后重跑即可。
+  并落盘为 data/group_compare/差异检验图_表达矩阵.csv，替换真实数据后重跑即可。
 
 输出：output/差异检验图/
   多功能差异检验图.{png,pdf,svg,tif}  + 差异检验结果.xlsx / .csv
@@ -36,8 +36,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
-DATA_GROUP = Path(r"D:/kunai/data/差异检验图.xlsx")
-DATA_MATRIX = Path(r"D:/kunai/data/差异检验图_表达矩阵.csv")
+DATA_GROUP = Path(__file__).resolve().parents[1] / "data/group_compare/差异检验图.xlsx"
+DATA_MATRIX = Path(__file__).resolve().parents[1] / "data/group_compare/差异检验图_表达矩阵.csv"
 OUT_DIR = Path(r"D:/kunai/output/差异检验图")
 
 METHOD = "ANOVA"     # ANOVA / KRUSKAL

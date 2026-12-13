@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """广义估计方程（GEE）结果图 平台卡片复现。
 
-数据：data/广义估计方程（GEE）.xlsx，503 行；name 为个体编号，同一 name 的重复测量按行序编号为 times。
+数据：data/regression/广义估计方程（GEE）.xlsx，503 行；name 为个体编号，同一 name 的重复测量按行序编号为 times。
 绘制：各组各时刻的均值折线 + 误差棒（mean ± SD），左上标注 GEE 模型中分组项的 Wald P 值。
 横坐标按参数上限设为 8，只呈现 1—7 次测量（与平台演示一致；本地数据另有 9 个个体测到 8—12 次，n≤7 未绘制）。
 模型：Gaussian GEE，result ~ group + times，exchangeable 工作相关结构。
@@ -21,7 +21,7 @@ from matplotlib.lines import Line2D
 
 warnings.filterwarnings("ignore")
 
-XLSX = "data/广义估计方程（GEE）.xlsx"
+XLSX = "data/regression/广义估计方程（GEE）.xlsx"
 OUT = Path("figures/GEE分析_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

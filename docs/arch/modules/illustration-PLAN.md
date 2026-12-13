@@ -180,7 +180,7 @@ A 和 B 是功能，C 是壁垒。BioGDP 有 A 有 B 没 C，BioRender 有 A 有
 
 ### 6.2 ML Visuals：目前唯一能合法商用的成套 ML 图示
 
-`data/机器学习绘图模板v23.pptx` 已核实为 **ML Visuals（dair.ai）**，130 页，仓库 MIT 许可，README 明确「自由使用，建议署名设计者」。章节结构：
+`data/prediction_model/机器学习绘图模板v23.pptx` 已核实为 **ML Visuals（dair.ai）**，130 页，仓库 MIT 许可，README 明确「自由使用，建议署名设计者」。章节结构：
 
 | 页码 | 章节 | 可用性 |
 |---|---|---|

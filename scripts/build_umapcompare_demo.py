@@ -8,7 +8,7 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "data" / "UMAP细胞亚群比对.xlsx"
+SRC = ROOT / "data" / "omics" / "UMAP细胞亚群比对.xlsx"
 OUT = ROOT / "webapp" / "static" / "tools" / "umapcompare" / "demo_data.json"
 
 
@@ -34,7 +34,7 @@ def main() -> int:
         if g not in groups:
             groups.append(g)
         x.append(a); y.append(b); ti.append(types.index(t)); gi.append(groups.index(g))
-    payload = {"source": "data/UMAP细胞亚群比对.xlsx", "columns": head,
+    payload = {"source": "data/omics/UMAP细胞亚群比对.xlsx", "columns": head,
                "types": types, "groups": groups, "x": x, "y": y, "t": ti, "g": gi}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

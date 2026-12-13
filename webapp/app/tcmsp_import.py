@@ -21,8 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 OUT = DATA / "herb" / "mapping"
-XLS_HERB = DATA / "成分信息查询器.xlsm -new.xlsm"
-XLS_TARGET = DATA / "根据成分查找靶点的数据查询器-new.xlsm"
+XLS_HERB = DATA / "tcm" / "成分信息查询器.xlsm -new.xlsm"
+XLS_TARGET = DATA / "tcm" / "根据成分查找靶点的数据查询器-new.xlsm"
 
 
 def _rows(path: Path, sheet: str):

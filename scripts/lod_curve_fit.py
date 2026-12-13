@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import curve_fit
 
-XLSX = "data/剂量-反应曲线（LOD评定）.xlsx"
+XLSX = "data/regression/剂量-反应曲线（LOD评定）.xlsx"
 P_LOD = 0.95
 
 

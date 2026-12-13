@@ -43,7 +43,7 @@ mpl.rcParams.update({
     "savefig.facecolor": "white",
 })
 
-DATA_XLSX = Path("D:/kunai/data/矩阵差异柱状图.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/group_compare/矩阵差异柱状图.xlsx"
 OUT_DIR = Path("D:/kunai/output/矩阵差异柱状图")
 STEM = "矩阵差异柱状图"
 

@@ -35,7 +35,7 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter
 from scipy import stats
 
-DATA_FILE = Path(r"D:/kunai/data/嵌套字母柱状图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/嵌套字母柱状图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/嵌套字母柱状图")
 STEM = "嵌套字母柱状图"
 

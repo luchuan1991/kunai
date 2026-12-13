@@ -22,7 +22,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from scipy.optimize import brentq, curve_fit
 
-XLSX = "data/剂量-反应曲线（LOD评定）.xlsx"
+XLSX = "data/regression/剂量-反应曲线（LOD评定）.xlsx"
 OUT = Path("figures/剂量反应曲线LOD_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

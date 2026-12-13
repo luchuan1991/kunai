@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """差异校准曲线（两组校准曲线）平台卡片复现。
 
-数据：data/差异校准曲线.xlsx，189 行（birthwt 早产低体重数据）；分组列 = smoke（第6列）。
+数据：data/prediction_model/差异校准曲线.xlsx，189 行（birthwt 早产低体重数据）；分组列 = smoke（第6列）。
 做法：以 age/lwt/race/ptl/ht/ui/ftv 拟合 logistic 模型得到预测概率，
 按 smoke 分组、每组按预测概率 5 等分位切分，计算各区间平均预测值与实际发生率，
 误差棒为比例的 Wilson 95% 置信区间，黑色虚线为 45° 理想校准线。
@@ -17,7 +17,7 @@ import pandas as pd
 import statsmodels.api as sm
 from matplotlib.lines import Line2D
 
-XLSX = "data/差异校准曲线.xlsx"
+XLSX = "data/prediction_model/差异校准曲线.xlsx"
 OUT = Path("figures/差异校准曲线_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

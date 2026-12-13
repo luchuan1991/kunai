@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from scipy import stats
 
-DATA_FILE = Path(r"D:/kunai/data/嵌套字母柱状图（指数比例）.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/嵌套字母柱状图（指数比例）.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/嵌套字母柱状图")
 STEM = "嵌套字母柱状图_指数比例"
 

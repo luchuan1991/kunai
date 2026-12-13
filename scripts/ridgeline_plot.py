@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 山脊图（ridgeline / joyplot）：12 个月的平均气温核密度，填充色按温度映射 Spectral 色带
-输入：data/山脊图宽数据.xlsx（宽）或 data/山脊图长数据.xlsx（长）
+输入：data/charts/box_violin/山脊图宽数据.xlsx（宽）或 data/charts/box_violin/山脊图长数据.xlsx（长）
 输出：figures/山脊图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -21,7 +21,7 @@ OUT = ROOT / "figures" / "山脊图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # ------------------------------------------------------------------ 数据（宽 → 长）
-wide = pd.read_excel(ROOT / "data" / "山脊图宽数据.xlsx")
+wide = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "山脊图宽数据.xlsx")
 MONTHS = ["January", "February", "March", "April", "May", "June",
           "July", "August", "September", "October", "November", "December"]
 DATA = {m: wide[m].dropna().to_numpy(float) for m in MONTHS}

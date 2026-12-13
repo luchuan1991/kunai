@@ -2,7 +2,7 @@
 """
 表达量分布气泡图 (expression level distribution bubble plot) —— 平台卡片复现
 --------------------------------------------------------------------------
-输入 data/表达量分布气泡图.xlsx：gene / cluster / expAvg / expPercent
+输入 data/omics/表达量分布气泡图.xlsx：gene / cluster / expAvg / expPercent
   · x = 基因（字母序），y = 亚群（自下而上）
   · 气泡面积 ∝ expPercent（%），颜色 = expAvg
   · 色带 = 纯蓝 #0000FF → 洋红 #FF0C43 的线性渐变（按截图色条逐像素采样）
@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "表达量分布气泡图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "表达量分布气泡图.xlsx")
+df = pd.read_excel(ROOT / "data" / "omics" / "表达量分布气泡图.xlsx")
 genes = sorted(df["gene"].unique())
 clusters = list(dict.fromkeys(df["cluster"]))          # 保持出现顺序
 pct = df.pivot(index="cluster", columns="gene", values="expPercent") * 100

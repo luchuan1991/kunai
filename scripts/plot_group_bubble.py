@@ -24,7 +24,7 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import FixedLocator
 
 # ----------------------------------------------------------------------------- 参数
-DATA = Path(r"D:/kunai/data/分组气泡图.xlsx")
+DATA = Path(__file__).resolve().parents[1] / "data/charts/scatter_line/分组气泡图.xlsx"
 OUTDIR = Path(r"D:/kunai/outputs/分组气泡图")
 STEM = "分组气泡图"
 

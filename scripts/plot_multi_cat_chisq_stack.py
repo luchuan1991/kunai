@@ -32,7 +32,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/多重变量相关性检测堆积柱图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/correlation_network/多重变量相关性检测堆积柱图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/多重变量相关性检测堆积柱图")
 
 X_COL = 1     # X 轴分类变量所在列（1 起算，与原卡片参数一致）

@@ -17,7 +17,7 @@ import pandas as pd
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
-XLSX = "data/PCA(权重+综合得分).xlsx"
+XLSX = "data/dimred_cluster/PCA(权重+综合得分).xlsx"
 OUT = Path("figures/PCA综合得分_平台复现")
 
 plt.rcParams.update({

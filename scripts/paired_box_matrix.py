@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-DATA_XLSX = Path("D:/kunai/data/配对检验矩阵箱线图.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/group_compare/配对检验矩阵箱线图.xlsx"
 OUT_DIR = Path("D:/kunai/output/配对检验矩阵箱线图")
 STEM = "配对检验矩阵箱线图"
 

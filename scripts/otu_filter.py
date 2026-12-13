@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-SRC = Path(r"D:\kunai\data\OTU筛选.xlsx")
+SRC = Path(__file__).resolve().parents[1] / "data/microbiome/OTU筛选.xlsx"
 OUT = Path(r"D:\kunai\data\OTU筛选_output")
 MIN_MEAN_REL = 1e-4      # 0.01%
 MIN_OCC_RATIO = 0.2      # 1/5

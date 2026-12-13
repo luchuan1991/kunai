@@ -27,8 +27,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-D1 = Path(r"D:/kunai/data/带P值的线柱组合图.xlsx")
-D2 = Path(r"D:/kunai/data/带P值的线柱组合图 (1).xlsx")
+D1 = Path(__file__).resolve().parents[1] / "data/group_compare/带P值的线柱组合图.xlsx"
+D2 = Path(__file__).resolve().parents[1] / "data/group_compare/带P值的线柱组合图 (1).xlsx"
 OUT = Path(r"D:/kunai/output/带P值的线柱组合图")
 
 METHOD = "t_test"       # t_test / wilcoxon

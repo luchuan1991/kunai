@@ -30,9 +30,9 @@ ROOT = Path(__file__).resolve().parents[2]          # D:/kunai
 DATA = ROOT / "data"
 DB_DIR = Path(__file__).resolve().parents[1] / "var" / "db"
 DB_PATH = DB_DIR / "zhongyao.db"
-HERB_XLSX = DATA / "chinesemed.xlsx"
+HERB_XLSX = DATA / "tcm" / "chinesemed.xlsx"
 MATERIALS = DATA / "TCMSP中药网络药理学资料"
-RZIP = DATA / "双样本安装包.zip"
+RZIP = DATA / "misc" / "双样本安装包.zip"
 
 TEXT_EXT = {".txt", ".pl", ".r", ".tsv", ".csv", ".xls", ".log", ".xml", ".md"}
 PREVIEW_LIMIT = 60_000          # 预览最多读 60 KB，uniprot.tsv 有 20 MB，不能整个吞进来

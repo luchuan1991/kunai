@@ -1,6 +1,6 @@
 """边际 PCA（PCA + 山峦边际密度）平台卡片复现。
 
-数据：data/边际pca.xlsx，135 个样本，列为 name / PC1（23.3%）/ PC2（9.1%）/
+数据：data/dimred_cluster/边际pca.xlsx，135 个样本，列为 name / PC1（23.3%）/ PC2（9.1%）/
 Disease（C 99、H 36，决定颜色）/ Cohort（Guangzhou 89、Shenzhen 46，决定点形与线型）。
 
 版式：主图（散点 + 按 Disease 的 95% 数据椭圆）+ 顶部 PC1 边际核密度 + 右侧 PC2 边际核密度。
@@ -28,7 +28,7 @@ mpl.rcParams.update({
     "savefig.facecolor": "white",
 })
 
-XLSX = "data/边际pca.xlsx"
+XLSX = "data/dimred_cluster/边际pca.xlsx"
 OUT = Path("figures/边际PCA_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

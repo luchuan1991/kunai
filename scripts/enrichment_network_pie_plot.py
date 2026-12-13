@@ -41,9 +41,9 @@ C_EDGE = "#9C9C9C"
 CATS = ["SMC", "EC", "Other", "Per"]
 
 # ---------------------------------------------------------------- 读数据
-nodes = pd.read_excel(DATA / "富集网络饼图1.xlsx")
-edges = pd.read_excel(DATA / "富集网络饼图.xlsx")
-vals = pd.read_excel(DATA / "富集网络饼图2.xlsx")
+nodes = pd.read_excel(DATA / "enrichment" / "富集网络饼图1.xlsx")
+edges = pd.read_excel(DATA / "enrichment" / "富集网络饼图.xlsx")
+vals = pd.read_excel(DATA / "enrichment" / "富集网络饼图2.xlsx")
 piv = (vals.pivot(index="name", columns="label", values="value")
        .reindex(columns=CATS).fillna(0.0))
 

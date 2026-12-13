@@ -3,7 +3,7 @@
 火山图（平台科研作图卡片复现）
 ------------------------------
 平台卡片：转录组分析 / 火山图
-数据：data/火山图.xlsx（2000 个基因：name, log2FC, pvalue, label）
+数据：data/differential/火山图.xlsx（2000 个基因：name, log2FC, pvalue, label）
 
 参数映射（对应平台"参数设置"面板默认值）
   * 检验阈值 = 0.05（p 值）
@@ -56,7 +56,7 @@ plt.rcParams.update({
 
 
 def load():
-    df = pd.read_excel(ROOT / "data" / "火山图.xlsx")
+    df = pd.read_excel(ROOT / "data" / "differential" / "火山图.xlsx")
     df.columns = ["name", "log2FC", "pvalue", "label"]
     df = df.dropna(subset=["log2FC", "pvalue"])
     df["y"] = -np.log10(df["pvalue"].to_numpy(float))

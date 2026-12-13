@@ -16,7 +16,7 @@
         --width 680 --height 520
 
     # 4) 非甲基化矩阵（代谢组 log2 强度等）：关掉 0–1 校验，横轴改成均值差
-    python scripts/methylation_fig.py --beta data/MS.csv --generic --ref "Cured TB" --alt TB
+    python scripts/methylation_fig.py --beta data/misc/MS.csv --generic --ref "Cured TB" --alt TB
 
 产物（默认落 ``D:/kunai_data/_outputs/methylation/``）
 -----------------------------------------------------

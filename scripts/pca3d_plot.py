@@ -1,7 +1,7 @@
 """3D PCA 平台卡片复现。
 
-数据：data/3Dpca.xlsx（50 个病毒属 × 10 个样本，第一列是 name）；
-      data/3Dpca1.xlsx（样本 → color / shape 两个分组列）。
+数据：data/dimred_cluster/3Dpca.xlsx（50 个病毒属 × 10 个样本，第一列是 name）；
+      data/dimred_cluster/3Dpca1.xlsx（样本 → color / shape 两个分组列）。
 参数：归一化 = 是（按特征 z 标准化）、中心化 = 是。
 标准化前先剔除零方差特征（9 个全为 0 的属），否则除零产生 NaN。
 分组取 color 列（TCGA-ACC / TCGA-PCPG），标签沿用平台的「组字母_组内序号」。
@@ -18,8 +18,8 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from sklearn.decomposition import PCA
 
-DATA = "data/3Dpca.xlsx"
-META = "data/3Dpca1.xlsx"
+DATA = "data/dimred_cluster/3Dpca.xlsx"
+META = "data/dimred_cluster/3Dpca1.xlsx"
 OUT = Path("figures/3DPCA_平台复现")
 
 plt.rcParams.update({"font.family": "Arial", "font.size": 7.5})

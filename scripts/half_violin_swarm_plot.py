@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 半面小提琴图：左侧蜂群散点 + 右侧半面核密度 + 均值±SD 误差棒
-输入：data/半面小提琴图.xlsx（首列性别，其余列每列一个分类）
+输入：data/charts/box_violin/半面小提琴图.xlsx（首列性别，其余列每列一个分类）
 输出：figures/半面小提琴图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -20,7 +20,7 @@ ROOT = Path(r"D:\kunai")
 OUT = ROOT / "figures" / "半面小提琴图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "半面小提琴图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "半面小提琴图.xlsx")
 GCOL = df.columns[0]
 COLS = [c for c in df.columns if c != GCOL]
 LABEL = {"T": "Activated.T", "HSC": "HSC", "pDC": "pDC", "NK": "NK", "ive.T": "Naive.T"}

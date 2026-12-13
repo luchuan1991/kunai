@@ -177,7 +177,7 @@ def enrich(ids: list[str], species: str = "hsa", id_type: str = "ENSEMBL",
 
 
 def demo_ids(limit: int = 300) -> dict:
-    """示例：与 data/GO富集.xlsx 同源的一批 Ensembl ID + log2FC。"""
+    """示例：与 data/enrichment/GO富集.xlsx 同源的一批 Ensembl ID + log2FC。"""
     import csv
     p = Path(__file__).resolve().parent / "data" / "go_demo.csv"
     rows = []
@@ -193,4 +193,4 @@ def demo_ids(limit: int = 300) -> dict:
                     except ValueError:
                         pass
                 rows.append(item)
-    return {"rows": rows[:limit], "source": "data/GO富集.xlsx"}
+    return {"rows": rows[:limit], "source": "data/enrichment/GO富集.xlsx"}

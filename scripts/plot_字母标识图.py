@@ -3,7 +3,7 @@
 字母标识图（多重比较，平台卡片复现）
 --------------------------------------
 平台卡片：统计学分析 / 字母标识图
-数据：data/字母标识图.xlsx（宽数据：6 组 A~F × 22 重复）
+数据：data/group_compare/字母标识图.xlsx（宽数据：6 组 A~F × 22 重复）
 
 参数映射（对应平台"参数设置"面板默认值）
   * 数据类型       -> 宽数据
@@ -57,7 +57,7 @@ plt.rcParams.update({
 
 
 def load():
-    df = pd.read_excel(ROOT / "data" / "字母标识图.xlsx")
+    df = pd.read_excel(ROOT / "data" / "group_compare" / "字母标识图.xlsx")
     names = [str(c) for c in df.columns]
     arrays = [df[c].dropna().to_numpy(float) for c in df.columns]
     return names, arrays

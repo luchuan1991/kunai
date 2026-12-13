@@ -22,8 +22,8 @@ from sklearn.manifold import MDS
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
-AB_XLSX = "data/NMDS+PERMANOVA分析.xlsx"
-GP_XLSX = "data/NMDS+PERMANOVA分析 (1).xlsx"
+AB_XLSX = "data/microbiome/NMDS+PERMANOVA分析.xlsx"
+GP_XLSX = "data/microbiome/NMDS+PERMANOVA分析 (1).xlsx"
 OUT = "figures/nmds"
 N_PERM = 9999
 SEED = 42

@@ -24,8 +24,8 @@ import matplotlib.patheffects as pe
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyArrowPatch
 
-LONG = Path("D:/kunai/data/关键词共现图.xlsx")
-WIDE = Path("D:/kunai/data/关键词共现图1.xlsx")
+LONG = Path(__file__).resolve().parents[1] / "data/correlation_network/关键词共现图.xlsx"
+WIDE = Path(__file__).resolve().parents[1] / "data/correlation_network/关键词共现图1.xlsx"
 OUT = Path("D:/kunai/output/关键词共现图")
 STEM = "关键词共现图"
 

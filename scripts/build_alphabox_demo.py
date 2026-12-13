@@ -15,7 +15,7 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "data" / "α多样性展示图.xlsx"
+SRC = ROOT / "data" / "microbiome" / "α多样性展示图.xlsx"
 OUT = ROOT / "webapp" / "static" / "tools" / "alphabox" / "demo_data.json"
 
 KEEP = ["S.obs", "S.chao1", "S.ACE", "Shannon", "Simpson", "Pielou", "goods_coverage"]
@@ -50,7 +50,7 @@ def main() -> int:
             continue
         body.append([str(r[0]).strip()] + [num(r[idx[k]]) for k in KEEP])
 
-    payload = {"source": "data/α多样性展示图.xlsx", "header": header, "rows": body}
+    payload = {"source": "data/microbiome/α多样性展示图.xlsx", "header": header, "rows": body}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 

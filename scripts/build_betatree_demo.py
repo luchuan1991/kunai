@@ -1,7 +1,7 @@
 """把「β 多样性进化树」两张表压成示例数据。
 
-    data/多样性进化树.xlsx       OTU × 样本 丰度表
-    data/多样性进化树 (1).xlsx   样本 × 分组
+    data/microbiome/多样性进化树.xlsx       OTU × 样本 丰度表
+    data/microbiome/多样性进化树 (1).xlsx   样本 × 分组
 
 输出 webapp/static/tools/betatree/demo_data.json：
     {"otus": [...], "samples": [...], "mat": [[...]], "groups": {"A_1": "A", ...}}
@@ -15,8 +15,8 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "data" / "多样性进化树.xlsx"
-SRC_G = ROOT / "data" / "多样性进化树 (1).xlsx"
+SRC = ROOT / "data" / "microbiome" / "多样性进化树.xlsx"
+SRC_G = ROOT / "data" / "microbiome" / "多样性进化树 (1).xlsx"
 OUT = ROOT / "webapp" / "static" / "tools" / "betatree" / "demo_data.json"
 
 
@@ -49,7 +49,7 @@ def main() -> int:
                 groups[str(r[0]).strip()] = str(r[1]).strip()
 
     payload = {
-        "source": "data/多样性进化树.xlsx + 多样性进化树 (1).xlsx",
+        "source": "data/microbiome/多样性进化树.xlsx + 多样性进化树 (1).xlsx",
         "otus": otus, "samples": samples, "mat": mat, "groups": groups,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)

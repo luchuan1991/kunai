@@ -23,7 +23,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from statsmodels.nonparametric.smoothers_lowess import lowess
 
-DATA_XLSX = Path("D:/kunai/data/配对哑铃组合图.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/charts/bar/配对哑铃组合图.xlsx"
 OUT_DIR = Path("D:/kunai/output/配对哑铃组合图")
 STEM = "配对哑铃组合图"
 

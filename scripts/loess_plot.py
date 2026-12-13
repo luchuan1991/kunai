@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """LOESS 回归（两组局部加权回归）平台卡片复现。
 
-数据：data/LOESS回归.xlsx，236 行；sex(f/m)、ageYear、heightIn。
+数据：data/regression/LOESS回归.xlsx，236 行；sex(f/m)、ageYear、heightIn。
 注意：截图是 HIV / Non-HIV 的病毒载量数据（x 0–22 天、y 3–12），与本文件的
 身高-年龄数据不是同一份；此处按文件数据出图，仅沿用截图的版式（双色散点 +
 LOESS 曲线 + 置信带 + 右侧图例）。
@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
-XLSX = "data/LOESS回归.xlsx"
+XLSX = "data/regression/LOESS回归.xlsx"
 OUT = Path("figures/LOESS回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

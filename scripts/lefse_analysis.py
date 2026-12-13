@@ -25,9 +25,9 @@ import pandas as pd
 from scipy import stats
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
-ASV_XLSX = "data/LEfSe分析.xlsx"
-META_XLSX = "data/LEfSe分析 (1).xlsx"
-TAX_XLSX = "data/LEfSe分析 (2).xlsx"
+ASV_XLSX = "data/microbiome/LEfSe分析.xlsx"
+META_XLSX = "data/microbiome/LEfSe分析 (1).xlsx"
+TAX_XLSX = "data/microbiome/LEfSe分析 (2).xlsx"
 GROUP_COL = "Saline"
 OUT = "figures/lefse"
 RANKS = ["Kingdom", "Phylum", "Class", "Order", "Family", "Genus"]

@@ -26,7 +26,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/差异折线图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/差异折线图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/差异折线图")
 
 METHOD = "t_test"       # t_test / wilcoxon

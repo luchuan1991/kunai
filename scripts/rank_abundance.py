@@ -25,7 +25,7 @@ plt.rcParams["ytick.color"] = "#4A5A6A"
 plt.rcParams["savefig.dpi"] = 300
 plt.rcParams["savefig.bbox"] = "tight"
 
-SRC = Path(r"D:\kunai\data\丰富等级曲线.xlsx")
+SRC = Path(__file__).resolve().parents[1] / "data/microbiome/丰富等级曲线.xlsx"
 OUT = Path(r"D:\kunai\data\丰富等级曲线_output")
 
 COLORS = ["#D96A6A", "#4C8FC4", "#3B5C8A", "#4E9E6B", "#8E6BA8", "#E0A03C"]

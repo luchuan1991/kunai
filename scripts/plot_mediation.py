@@ -35,7 +35,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/中介效应分析.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/regression/中介效应分析.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/中介效应分析")
 
 TREAT = "treat"

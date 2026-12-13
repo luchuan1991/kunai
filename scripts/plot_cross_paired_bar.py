@@ -32,7 +32,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-DATA_FILE = Path(r"D:/kunai/data/交叉配对柱状图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/bar/交叉配对柱状图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/交叉配对柱状图")
 
 METHOD = "t"                 # t / wilcox（组内）

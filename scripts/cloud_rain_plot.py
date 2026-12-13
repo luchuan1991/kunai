@@ -24,7 +24,7 @@ from PIL import Image
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "云雨图.xlsx"
+DATA = ROOT / "data" / "charts" / "box_violin" / "云雨图.xlsx"
 OUT = ROOT / "figures" / "云雨图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 

@@ -21,7 +21,7 @@ from matplotlib.colors import ListedColormap
 from scipy.cluster.hierarchy import linkage, fcluster, dendrogram
 from scipy.spatial.distance import squareform
 
-DATA = Path("D:/kunai/data/多尺度嵌入式基因共表达网络分析（MEGENA）.xlsx")
+DATA = Path(__file__).resolve().parents[1] / "data/omics/多尺度嵌入式基因共表达网络分析（MEGENA）.xlsx"
 OUT = Path("D:/kunai/output/MEGENA")
 STEM = "MEGENA模块层次图"
 

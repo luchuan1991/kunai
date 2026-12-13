@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-DATA_XLSX = Path("D:/kunai/data/对照差异柱状图.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/group_compare/对照差异柱状图.xlsx"
 OUT_DIR = Path("D:/kunai/output/对照差异柱状图")
 STEM = "对照差异柱状图"
 

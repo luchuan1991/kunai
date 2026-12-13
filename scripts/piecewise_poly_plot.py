@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """分段多项式回归（分段独立拟合）平台卡片复现。
 
-数据：data/分段多项式回归.xlsx，182 行。
+数据：data/regression/分段多项式回归.xlsx，182 行。
 图中实际绘制：x = factorB，y = age；节点 40 与 56（三段），每段内三次多项式，
 段与段之间不施加连续性约束，故曲线在节点处断开。
 各段上方标注调整后 R² 与模型整体 F 检验 P 值（3 位有效数字）。
@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-XLSX = "data/分段多项式回归.xlsx"
+XLSX = "data/regression/分段多项式回归.xlsx"
 OUT = Path("figures/分段多项式回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """分段线性回归（单断点，连续）平台卡片复现。
 
-数据：data/分段线性回归.xlsx，200 行；age（x）、wage（y）。
+数据：data/regression/分段线性回归.xlsx，200 行；age（x）、wage（y）。
 模型：y = b0 + b1·min(x, c) + b2·max(x − c, 0)，在断点 c 处连续。
 断点由网格搜索最小化残差平方和自动确定；左上角标注两段方程。
 """
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-XLSX = "data/分段线性回归.xlsx"
+XLSX = "data/regression/分段线性回归.xlsx"
 OUT = Path("figures/分段线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

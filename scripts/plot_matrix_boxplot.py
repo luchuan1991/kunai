@@ -38,7 +38,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
-DATA_FILE = Path(r"D:/kunai/data/矩阵差异箱线图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/矩阵差异箱线图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/矩阵差异箱线图")
 
 BOX_W = 0.62

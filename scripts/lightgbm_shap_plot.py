@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """lightGBM 非线性回归 图2（SHAP 蜂群图）平台卡片复现。
 
-数据：data/lightGBM非线性回归.xlsx，100 行；y 为响应，x1–x8 为 8 个特征（均 0–1）。
+数据：data/prediction_model/lightGBM非线性回归.xlsx，100 行；y 为响应，x1–x8 为 8 个特征（均 0–1）。
 当前环境无 lightgbm（Python 3.13 无预编译包），改用同为梯度提升树的 XGBoost，
 用 pred_contrib=True 直接取 TreeSHAP 值，再按 shap.summary_plot 的蜂群算法绘制：
 每个特征一行，横轴为 SHAP 值，颜色深浅表示该特征取值高低，点沿纵轴按密度抖动。
@@ -17,7 +17,7 @@ import pandas as pd
 import xgboost as xgb
 from matplotlib.colors import LinearSegmentedColormap
 
-XLSX = "data/lightGBM非线性回归.xlsx"
+XLSX = "data/prediction_model/lightGBM非线性回归.xlsx"
 OUT = Path("figures/lightGBM非线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

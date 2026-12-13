@@ -32,7 +32,7 @@
 
 ## 4. 实测
 
-用户数据（`data/多组散点拟合曲线.xlsx`，Condition1/2/3，210 样本）：
+用户数据（`data/regression/多组散点拟合曲线.xlsx`，Condition1/2/3，210 样本）：
 
 | 组 | n | Pearson r | p | Spearman ρ | Kendall τ | BIC 选阶 | R² |
 |---|---|---|---|---|---|---|---|

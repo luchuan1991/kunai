@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.transforms import blended_transform_factory
 
-DATA_FILE = Path(r"D:/kunai/data/分组误差图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/bar/分组误差图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/分组误差图")
 
 COLORS = {"A": "#4A86C8", "B": "#FFA000", "C": "#2EAA5B"}

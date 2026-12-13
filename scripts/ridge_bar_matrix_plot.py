@@ -2,8 +2,8 @@
 """
 矩阵柱状山峦图（ridge matrix + bar panel）—— CNS 复现图案例（Nat Commun 风格）
 ------------------------------------------------------------------------------
-数据一 data/矩阵柱状山峦图.xlsx  ：Group + 8 个分面，每行一个观测的 Xβ（含缺失）
-数据二 data/矩阵柱状山峦图1.xlsx ：Group + 8 个分面，每行一个组的比例（0~1，画成左侧小柱）
+数据一 data/charts/box_violin/矩阵柱状山峦图.xlsx  ：Group + 8 个分面，每行一个观测的 Xβ（含缺失）
+数据二 data/charts/box_violin/矩阵柱状山峦图1.xlsx ：Group + 8 个分面，每行一个组的比例（0~1，画成左侧小柱）
 
 版式反解（1742x855 平台截图逐像素标定）：
   · 8 个分面等距堆叠，基线间距 73 px，最底一条基线即 x 轴线，无右/上边框。
@@ -33,8 +33,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 CLIP = (-0.80, 0.30)
 
-ridge = pd.read_excel(ROOT / "data" / "矩阵柱状山峦图.xlsx")
-bar = pd.read_excel(ROOT / "data" / "矩阵柱状山峦图1.xlsx")
+ridge = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "矩阵柱状山峦图.xlsx")
+bar = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "矩阵柱状山峦图1.xlsx")
 facets = list(ridge.columns[1:])
 groups = ["C", "H"]
 COL = {"C": "#F19C97", "H": "#A0DCDC"}

@@ -25,7 +25,7 @@
     import pandas as pd
     from kunai_std.ml.workflow import run_ml_workflow
 
-    df = pd.read_csv("data/MS.csv")
+    df = pd.read_csv("data/misc/MS.csv")
     res = run_ml_workflow(df, outcome="diagnosis",
                           features=[c for c in df.columns if c != "diagnosis"],
                           positive="TB", seed=1234)

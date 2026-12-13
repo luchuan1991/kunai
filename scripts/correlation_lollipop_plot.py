@@ -1,6 +1,6 @@
 """相关性棒棒糖图（免疫细胞与目标基因的相关性）平台卡片复现。
 
-数据：data/相关性棒棒糖图.xlsx，19 行（Cells / cor / pvalue），按 cor 由正到负排列。
+数据：data/correlation_network/相关性棒棒糖图.xlsx，19 行（Cells / cor / pvalue），按 cor 由正到负排列。
 
 编码：
   · 棍棒：从 0 到 cor，方向表示正负；
@@ -26,7 +26,7 @@ mpl.rcParams.update({
     "savefig.facecolor": "white",
 })
 
-XLSX = "data/相关性棒棒糖图.xlsx"
+XLSX = "data/correlation_network/相关性棒棒糖图.xlsx"
 OUT = Path("figures/相关性棒棒糖图_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

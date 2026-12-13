@@ -41,7 +41,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from kunai_std.stats.diagnostic import compare_auc_paired, roc_delong  # noqa: E402
 
-DATA_FILE = Path(r"D:/kunai/data/ROC.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/prediction_model/ROC.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/ROC")
 
 POS_LABEL = "B"      # 阳性类（本例 B 组表达量显著更高，按 B 为阳性 AUC 才 > 0.5）

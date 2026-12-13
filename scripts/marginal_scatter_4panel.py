@@ -1,6 +1,6 @@
 """边界散点图（四联：边际核密度 / 分组核密度 / 分组直方 / 分组箱线）平台卡片复现。
 
-数据：data/边界散点图.xlsx，67 行：group（g1 25 / g2 42）、X、Y。
+数据：data/charts/scatter_line/边界散点图.xlsx，67 行：group（g1 25 / g2 42）、X、Y。
 四联：
   A 散点 + 边际核密度（不分组建模）
   B 散点 + 边际核密度（分组叠加）
@@ -20,7 +20,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from scipy.stats import gaussian_kde
 
-XLSX = "data/边界散点图.xlsx"
+XLSX = "data/charts/scatter_line/边界散点图.xlsx"
 OUT = Path("figures/边界散点图_平台复现")
 
 plt.rcParams.update({"font.family": "Arial", "font.size": 7,

@@ -25,8 +25,8 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 
-X_FILE = "data/关联网络图1.xlsx"     # 数据一 (代谢物)
-Y_FILE = "data/关联网络图2.xlsx"     # 数据二 (蛋白)
+X_FILE = "data/correlation_network/关联网络图1.xlsx"     # 数据一 (代谢物)
+Y_FILE = "data/correlation_network/关联网络图2.xlsx"     # 数据二 (蛋白)
 OUTDIR = "data/关联网络图_output"
 STEM = "关联网络图"
 

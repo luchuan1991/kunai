@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 分布图（half-eye + box + rug）：每行 = 核密度（上）+ 箱线（中）+ 数据短线（下）
-输入：data/分布图.xlsx（每列一组，允许缺失）
+输入：data/charts/box_violin/分布图.xlsx（每列一组，允许缺失）
 输出：figures/分布图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -20,7 +20,7 @@ ROOT = Path(r"D:\kunai")
 OUT = ROOT / "figures" / "分布图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "分布图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "分布图.xlsx")
 COLS = list(df.columns)[::-1]          # 平台自上而下 E→A（表里 A 在最左）
 
 XMIN, XMAX = -60, 150

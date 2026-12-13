@@ -232,7 +232,7 @@ Pages.tool_jadestack = function (view, it) {
     try {
       const d = await (await fetch('/static/tools/jadestack/demo_data.json')).json();
       setT1(d.rows, '示例数据（5 环 × 6 列）');
-      view.querySelector('#ds-msg').innerHTML = '示例照 data/堆叠玉块图.xlsx 原样抄录（5 行 × 6 列）；'
+      view.querySelector('#ds-msg').innerHTML = '示例照 data/charts/scatter_line/堆叠玉块图.xlsx 原样抄录（5 行 × 6 列）；'
         + '截图那张画的是平台自带的 6 环示例，所以环数不同。';
       run();
     } catch (e) {

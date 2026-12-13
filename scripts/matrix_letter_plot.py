@@ -26,7 +26,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/矩阵字母标识图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/矩阵字母标识图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/矩阵字母标识图")
 METHOD = "Fishers_LSD"
 ALPHA = 0.05

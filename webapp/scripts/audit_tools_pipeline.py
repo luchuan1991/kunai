@@ -270,12 +270,12 @@ def adapters() -> list[dict]:
 
         {"id": "virtual_ko", "name": "虚拟敲除", "endpoint": "/api/tools/virtual-ko/run",
          "payload": {"sample": "sample1", "gene": "NOS2", "n_genes": 200, "n_cells": 400},
-         "dataset": "data/单细胞流程.zip（内置 6 样本）"},
+         "dataset": "data/omics/单细胞流程.zip（内置 6 样本）"},
 
         {"id": "scrna", "name": "单细胞分析", "endpoint": "/api/tools/scrna/run",
          "payload": {"source": "builtin:单细胞流程", "samples": [], "max_cells": 1500,
                      "n_clusters": 6, "n_hvg": 1000, "n_pcs": 20, "n_neighbors": 10},
-         "dataset": "data/单细胞流程.zip（内置 6 样本）"},
+         "dataset": "data/omics/单细胞流程.zip（内置 6 样本）"},
 
         {"id": "blood_absorbed", "name": "入血成分预测", "endpoint": "/api/tools/blood-entry",
          "payload": {"smiles": "\n".join(smiles), "figures": True, "dl_mode": "off"},
@@ -342,11 +342,11 @@ def adapters() -> list[dict]:
         {"id": "omics_fusion", "name": "多组学智能融合", "endpoint": "/api/tools/omics/run",
          "payload": {"task": "cluster", "blocks": _omics_blocks(), "n_clusters": 3,
                      "k": 15, "mu": 0.5, "t": 10},
-         "dataset": "data/OTU抽平.xlsx（34 样本，特征三分块作多组学）"},
+         "dataset": "data/microbiome/OTU抽平.xlsx（34 样本，特征三分块作多组学）"},
 
         {"id": "net_perturb", "name": "症状网络虚拟扰动", "endpoint": "/api/tools/net/run",
          "payload": _net_payload(),
-         "dataset": "data/富集网络图.xlsx（GO term–基因边表）"},
+         "dataset": "data/enrichment/富集网络图.xlsx（GO term–基因边表）"},
 
         {"id": "consilia", "name": "医案数据挖掘", "endpoint": "/api/tools/consilia/stats",
          "payload": {"csv": _consilia_csv(), "drug_col": "药物", "disease_col": "疾病"},
@@ -376,7 +376,7 @@ def _causal_csv() -> str:
 def _omics_blocks() -> list[dict]:
     import pandas as pd
 
-    df = pd.read_excel(DATA / "OTU抽平.xlsx")
+    df = pd.read_excel(DATA / "microbiome" / "OTU抽平.xlsx")
     df = df.set_index(df.columns[0])
     df = df.apply(pd.to_numeric, errors="coerce").fillna(0)
     # 34 个样本 × 三块特征：模拟「三个组学平台各测一批特征、样本对齐」。
@@ -394,7 +394,7 @@ def _omics_blocks() -> list[dict]:
 def _net_payload() -> dict:
     import pandas as pd
 
-    df = pd.read_excel(DATA / "富集网络图.xlsx")
+    df = pd.read_excel(DATA / "enrichment" / "富集网络图.xlsx")
     nodes = sorted({str(x) for x in df.iloc[:, 0]} | {str(x) for x in df.iloc[:, 1]})
     idx = {n: i for i, n in enumerate(nodes)}
     W = [[0.0] * len(nodes) for _ in nodes]

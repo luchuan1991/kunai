@@ -25,7 +25,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/abcd字母标识差异箱线图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/abcd字母标识差异箱线图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/abcd字母标识差异箱线图")
 
 METHOD = "ANOVA+Fishers_LSD"

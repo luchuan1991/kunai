@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """拟合曲线散点图（散点 + 平滑曲线）平台卡片复现。
 
-数据：data/拟合曲线散点图.xlsx，165 行；MSC（x）、Myeloid（y）。
+数据：data/regression/拟合曲线散点图.xlsx，165 行；MSC（x）、Myeloid（y）。
 曲线用平滑样条（UnivariateSpline，s≈70）拟合，形状为单峰：升到 x≈8 处约 3.2 后回落。
 """
 
@@ -15,7 +15,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from scipy.interpolate import UnivariateSpline
 
-XLSX = "data/拟合曲线散点图.xlsx"
+XLSX = "data/regression/拟合曲线散点图.xlsx"
 OUT = Path("figures/拟合曲线散点图_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

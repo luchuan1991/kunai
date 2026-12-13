@@ -27,9 +27,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_EXPR = Path(r"D:/kunai/data/两组检验柱状图.xlsx")
-DATA_GROUP = Path(r"D:/kunai/data/两组检验柱状图 (1).xlsx")
-DATA_COMP = Path(r"D:/kunai/data/两组检验柱状图 (2).xlsx")
+DATA_EXPR = Path(__file__).resolve().parents[1] / "data/group_compare/两组检验柱状图.xlsx"
+DATA_GROUP = Path(__file__).resolve().parents[1] / "data/group_compare/两组检验柱状图 (1).xlsx"
+DATA_COMP = Path(__file__).resolve().parents[1] / "data/group_compare/两组检验柱状图 (2).xlsx"
 OUT_DIR = Path(r"D:/kunai/output/两组检验柱状图")
 
 TEST = "t_test"      # t_test | wilcox_test

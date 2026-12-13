@@ -25,7 +25,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from matplotlib.patches import Circle, Patch, Wedge
 
-DATA_XLSX = Path("D:/kunai/data/多组环形火山图.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/differential/多组环形火山图.xlsx"
 OUT_DIR = Path("D:/kunai/output/多组环形火山图")
 STEM = "多组环形火山图"
 

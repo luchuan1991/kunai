@@ -25,7 +25,7 @@ from scipy import stats
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from anova_plot import cld  # 复用 compact letter display 实现
 
-DATA_XLSX = Path("D:/kunai/data/多组字母标识图.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/group_compare/多组字母标识图.xlsx"
 OUT_DIR = Path("D:/kunai/output/多组字母标识图")
 STEM = "多组字母标识图"
 

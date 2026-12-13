@@ -3,8 +3,8 @@
 P 值三线表（平台科研作图卡片复现）
 ----------------------------------
 平台卡片：统计学分析 / P值三线表
-输入：data/P值三线表.xlsx（主表 205×7）
-      data/P值三线表 (1).xlsx（副表：label / unit / 0 / 1 / 2）
+输入：data/group_compare/P值三线表.xlsx（主表 205×7）
+      data/group_compare/P值三线表 (1).xlsx（副表：label / unit / 0 / 1 / 2）
 
 平台统计规则（经截图逐值反推并验证）
   * 分组变量 header：0=Absent(N=115)，1=Present(N=90)
@@ -54,8 +54,8 @@ plt.rcParams.update({
 
 # ---------------------------------------------------------------- 读表
 def load():
-    main = pd.read_excel(ROOT / "data" / "P值三线表.xlsx")
-    meta_raw = pd.read_excel(ROOT / "data" / "P值三线表 (1).xlsx", header=None)
+    main = pd.read_excel(ROOT / "data" / "group_compare" / "P值三线表.xlsx")
+    meta_raw = pd.read_excel(ROOT / "data" / "group_compare" / "P值三线表 (1).xlsx", header=None)
     labels = [str(x) for x in meta_raw.iloc[0].tolist()]
     meta = meta_raw.iloc[1:].copy()
     meta.columns = labels

@@ -25,7 +25,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/配对连线散点图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/scatter_line/配对连线散点图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/配对连线散点图")
 METHOD = "paired_t"          # paired_t / wilcoxon
 

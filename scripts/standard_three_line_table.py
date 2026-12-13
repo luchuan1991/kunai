@@ -26,8 +26,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-MAIN_FILE = Path(r"D:/kunai/data/标准三线表.xlsx")
-MAP_FILE = Path(r"D:/kunai/data/标准三线表 (1).xlsx")
+MAIN_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/标准三线表.xlsx"
+MAP_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/标准三线表 (1).xlsx"
 OUT_DIR = Path(r"D:/kunai/output/标准三线表")
 
 TITLE = ""            # 表题，留空则不出

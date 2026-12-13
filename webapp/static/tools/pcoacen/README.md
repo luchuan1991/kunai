@@ -20,7 +20,7 @@
 硬约束：**整列全零的样本会被拦下**——Bray-Curtis 的分母是 Σ(a+b)，为 0 时距离是 NaN 而不是报错，
 所以必须显式拦。
 
-示例数据 = `data/质心PCoA+PERMANOVA分析1.xlsx`（50 ASV × 10 样本）+ `data/质心PCoA+PERMANOVA分析.xlsx`
+示例数据 = `data/microbiome/质心PCoA+PERMANOVA分析1.xlsx`（50 ASV × 10 样本）+ `data/microbiome/质心PCoA+PERMANOVA分析.xlsx`
 （2 组 × 5），由 `scripts/build_pcoacen_demo.py` 生成。
 
 ## 参数

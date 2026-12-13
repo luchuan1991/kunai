@@ -21,7 +21,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/事后检验.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/事后检验.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/事后检验")
 
 METHOD = "kruskal"          # anova / kruskal

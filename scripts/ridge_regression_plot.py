@@ -1,6 +1,6 @@
 """岭回归平台卡片复现：路径图 + 交叉验证曲线 + 实测/预测散点。
 
-数据：data/岭回归.xlsx，22 行 6 列（A—F），因变量取第 6 列 F，
+数据：data/regression/岭回归.xlsx，22 行 6 列（A—F），因变量取第 6 列 F，
 自变量 A—E。X 按列 z 标准化、y 中心化后求解
     min ||y - Xb||^2 + alpha * ||b||^2
 alpha = 10^log(lambda)，log(lambda) 从 -3.5 到 6.5 取 101 点，
@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
-XLSX = "data/岭回归.xlsx"
+XLSX = "data/regression/岭回归.xlsx"
 OUT = Path("figures/岭回归_平台复现")
 
 plt.rcParams.update({

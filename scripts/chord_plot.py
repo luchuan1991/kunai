@@ -18,8 +18,8 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Wedge, Rectangle
 from matplotlib.lines import Line2D
 
-D1 = Path("D:/kunai/data/关联和弦图.xlsx")    # 数据一（代谢物 Meta）
-D2 = Path("D:/kunai/data/关联和弦图1.xlsx")   # 数据二（蛋白 Prot）
+D1 = Path(__file__).resolve().parents[1] / "data/correlation_network/关联和弦图.xlsx"    # 数据一（代谢物 Meta）
+D2 = Path(__file__).resolve().parents[1] / "data/correlation_network/关联和弦图1.xlsx"   # 数据二（蛋白 Prot）
 OUT = Path("D:/kunai/output/关联和弦图")
 STEM = "关联和弦图"
 

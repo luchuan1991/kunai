@@ -55,7 +55,7 @@
 
 ## 6. 示例数据
 
-`demo.csv`（12 条通路、52 个代谢物，来自 `data/桑基气泡图.xlsx`）：
+`demo.csv`（12 条通路、52 个代谢物，来自 `data/charts/flow/桑基气泡图.xlsx`）：
 
 Glycerophospholipid metabolism（8 个）、Purine metabolism（9 个）、Arginine and proline metabolism（7 个）… Rich factor 0.57–2.40，P 0.14–0.50。
 

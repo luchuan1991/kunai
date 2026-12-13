@@ -28,7 +28,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from scipy.interpolate import UnivariateSpline
 
-DATA_FILE = Path(r"D:/kunai/data/带状误差折线图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/bar/带状误差折线图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/带状误差折线图")
 
 COL = "group"

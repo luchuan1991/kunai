@@ -35,7 +35,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/差异性检验热图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/差异性检验热图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/差异性检验热图")
 
 METHOD = "Tukeys_HSD"      # Tukeys_HSD / Student_t_test / Welch_t_test / Wilcoxon / Dunn_test / Games_Howell

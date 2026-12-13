@@ -24,7 +24,7 @@ from scipy import stats
 
 # ---------------------------------------------------------------- 路径与样式
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "正态分布检验.xlsx"
+DATA = ROOT / "data" / "group_compare" / "正态分布检验.xlsx"
 OUT = ROOT / "正态分布检验"
 
 BAR_FACE = "#D9D2A3"  # 直方图填充（平台同色系）

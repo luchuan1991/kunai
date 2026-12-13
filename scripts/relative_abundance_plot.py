@@ -24,7 +24,7 @@ plt.rcParams["savefig.dpi"] = 300
 plt.rcParams["savefig.bbox"] = "tight"
 
 OUT = Path(r"D:\kunai\data\相对丰度计算_output")
-SRC = Path(r"D:\kunai\data\相对丰度计算.xlsx")
+SRC = Path(__file__).resolve().parents[1] / "data/microbiome/相对丰度计算.xlsx"
 
 C_BLUE, C_TEAL, C_SAND = "#2C6E8F", "#2E9E7E", "#E8B04B"
 C_RED, C_GREY = "#D9534F", "#C9D6DF"

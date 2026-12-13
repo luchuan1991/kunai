@@ -1,6 +1,6 @@
 {
  "name": "风车柱状图示例（4 组）",
- "note": "照 data/风车柱状图（Circular bar plot）.xlsx 原样抄录：group/type/value，A 组 8 片叶、B 组 3 片、C/D 各 10 片",
+ "note": "照 data/charts/radar_polar/风车柱状图（Circular bar plot）.xlsx 原样抄录：group/type/value，A 组 8 片叶、B 组 3 片、C/D 各 10 片",
  "rows": [
   [
    "group",

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Meta 漏斗图（contour-enhanced funnel plot）
-数据：data/meta漏斗图.xlsx（author, year, events.e, total.e, events.c, total.c）
+数据：data/prediction_model/meta漏斗图.xlsx（author, year, events.e, total.e, events.c, total.c）
 输出：PNG / PDF / SVG / TIFF
 
 参数（改这两行即可换口径）：
@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
 OUT = r"D:/kunai"
-F = os.path.join(OUT, "data", "meta漏斗图.xlsx")
+F = os.path.join(OUT, "data", "prediction_model", "meta漏斗图.xlsx")
 
 MEASURE = "RR"
 METHOD = "Inverse"

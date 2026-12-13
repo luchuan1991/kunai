@@ -3,7 +3,7 @@
 节点为饼图: 扇区 = A/B/C 三组的平均相对丰度占比, 半径 = 物质整体含量 (面积映射).
 边: Pearson 相关系数 |r| > 阈值且 p < alpha, 橘色正相关 / 绿色负相关, 线宽 ∝ |r|.
 
-数据: data/相关性饼图.xlsx (第一列物质 ID, 其余列为样本), data/相关性饼图 (1).xlsx (样本分组)
+数据: data/correlation_network/相关性饼图.xlsx (第一列物质 ID, 其余列为样本), data/correlation_network/相关性饼图 (1).xlsx (样本分组)
 """
 import itertools
 import os
@@ -25,8 +25,8 @@ plt.rcParams.update({
     "svg.fonttype": "none",
 })
 
-XLSX = "data/相关性饼图.xlsx"
-GROUP_XLSX = "data/相关性饼图 (1).xlsx"
+XLSX = "data/correlation_network/相关性饼图.xlsx"
+GROUP_XLSX = "data/correlation_network/相关性饼图 (1).xlsx"
 OUTDIR = "data/相关性饼图_output"
 STEM = "相关性饼图"
 

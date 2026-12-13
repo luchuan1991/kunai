@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """分组线性回归（多组散点 + 各自回归线）平台卡片复现。
 
-数据：data/分组线性回归.xlsx，1192 行；观测编号 / Microbial group / pH / Richness。
+数据：data/regression/分组线性回归.xlsx，1192 行；观测编号 / Microbial group / pH / Richness。
 按 Microbial group 分组各自做简单线性回归，散点按组着色，回归线末端标注方程。
 保留 4 位有效数字。
 """
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-XLSX = "data/分组线性回归.xlsx"
+XLSX = "data/regression/分组线性回归.xlsx"
 OUT = Path("figures/分组线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

@@ -19,7 +19,7 @@ from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.lines import Line2D
 from matplotlib.cm import ScalarMappable
 
-ENV_XLSX = "data/Mantel test相关性检验.xlsx"
+ENV_XLSX = "data/correlation_network/Mantel test相关性检验.xlsx"
 OUT = "figures/mantel"
 
 plt.rcParams.update({

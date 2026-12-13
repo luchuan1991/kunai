@@ -160,7 +160,7 @@ def draw(data: Path, out_base: Path):
 
 
 def main():
-    draw(Path("data/分组刻度弦图.xlsx"),
+    draw(Path("data/charts/flow/分组刻度弦图.xlsx"),
          Path("figures/分组刻度弦图_平台复现/分组刻度弦图"))
     print("saved -> figures/分组刻度弦图_平台复现/")
 

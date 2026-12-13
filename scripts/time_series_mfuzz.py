@@ -32,7 +32,7 @@ from PIL import Image
 from scipy.spatial.distance import cdist
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "时间序列趋势分析.xlsx"
+DATA = ROOT / "data" / "charts" / "dynamic" / "时间序列趋势分析.xlsx"
 OUT_STEM = ROOT / "时间序列趋势分析"
 OUT_TAB = ROOT / "时间序列趋势分析_聚类结果.xlsx"
 

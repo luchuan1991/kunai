@@ -25,7 +25,7 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 
-XLSX = "data/相关性网络图.xlsx"
+XLSX = "data/correlation_network/相关性网络图.xlsx"
 OUTDIR = "data/相关性网络图_output"
 STEM = "相关性网络图"
 

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 多组腰线小提琴图（multi-group violin with median "waistline"）
-输入：data/多组腰线小提琴图.xlsx  （Variable / Group / rCBF Values）
+输入：data/charts/box_violin/多组腰线小提琴图.xlsx  （Variable / Group / rCBF Values）
 输出：figures/多组腰线小提琴图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -21,7 +21,7 @@ OUT = ROOT / "figures" / "多组腰线小提琴图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # ------------------------------------------------------------------ 数据
-df = pd.read_excel(ROOT / "data" / "多组腰线小提琴图.xlsx")
+df = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "多组腰线小提琴图.xlsx")
 FACETS = ["absolute ADC", "ADC of spleen", "relative ADC"]      # 平台面板顺序
 GROUPS = ["G1PNET", "IPAS", "AAA", "BBB", "CCC"]
 COL = {"G1PNET": "#D6A276", "IPAS": "#9E2CB1", "AAA": "#7982D8",

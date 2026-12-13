@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-DATA_FILE = Path(r"D:/kunai/data/分组环状箱线图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/charts/box_violin/分组环状箱线图.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/分组环状箱线图")
 STEM = "分组环状箱线图"
 

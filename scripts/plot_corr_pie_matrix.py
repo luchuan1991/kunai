@@ -11,7 +11,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch, Wedge, Circle
 
-XLSX = "data/相关性矩阵饼图.xlsx"
+XLSX = "data/correlation_network/相关性矩阵饼图.xlsx"
 OUT = "figures/corr_pie_matrix"
 plt.rcParams.update({"font.family": "Arial", "pdf.fonttype": 42, "ps.fonttype": 42})
 

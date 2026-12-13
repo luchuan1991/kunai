@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """逻辑回归三线表（单因素，含迷你森林图）平台卡片复现。
 
-数据：data/逻辑回归.xlsx，315 行；因变量 status（0/1），自变量 smoking / Age / Grade / Stage。
+数据：data/prediction_model/逻辑回归.xlsx，315 行；因变量 status（0/1），自变量 smoking / Age / Grade / Stage。
 参数：二元逻辑回归、保留 2 位小数、不筛选变量。
 做法：逐变量单独建模（单因素），分类变量以列内首个水平为参照（Grade:2, Stage:S3, smoking:no），
       OR 与 95%CI 由 Wald 法给出；表格右侧为 OR 的迷你森林图（对数轴，OR=1 参考线）。
@@ -20,7 +20,7 @@ import pandas as pd
 import statsmodels.api as sm
 from matplotlib.patches import Rectangle
 
-XLSX = "data/逻辑回归.xlsx"
+XLSX = "data/prediction_model/逻辑回归.xlsx"
 OUT = Path("figures/逻辑回归三线表_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

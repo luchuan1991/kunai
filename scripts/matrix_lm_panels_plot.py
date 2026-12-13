@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """矩阵线性回归（多数据集小面板）平台卡片复现。
 
-数据：data/矩阵线性回归.xlsx，2427 行；Datasets（12 个队列）、MSCs（x）、Myeloid cells（y）。
+数据：data/regression/矩阵线性回归.xlsx，2427 行；Datasets（12 个队列）、MSCs（x）、Myeloid cells（y）。
 每个数据集聚类内独立做简单线性回归，面板内标注 Spearman rho、p 与 R²（4 位有效数字）。
 """
 
@@ -15,7 +15,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-XLSX = "data/矩阵线性回归.xlsx"
+XLSX = "data/regression/矩阵线性回归.xlsx"
 OUT = Path("figures/矩阵线性回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

@@ -20,9 +20,9 @@ from matplotlib.patches import Rectangle
 from scipy.linalg import eigh
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA1 = ROOT / "data" / "普式分析.xlsx"
-DATA2 = ROOT / "data" / "普式分析1.xlsx"
-GROUP = ROOT / "data" / "普式分析 (2).xlsx"
+DATA1 = ROOT / "data" / "microbiome" / "普式分析.xlsx"
+DATA2 = ROOT / "data" / "microbiome" / "普式分析1.xlsx"
+GROUP = ROOT / "data" / "microbiome" / "普式分析 (2).xlsx"
 if len(sys.argv) > 1:
     DATA1 = Path(sys.argv[1]) if Path(sys.argv[1]).is_absolute() else ROOT / sys.argv[1]
     DATA2 = Path(sys.argv[2]) if Path(sys.argv[2]).is_absolute() else ROOT / sys.argv[2]

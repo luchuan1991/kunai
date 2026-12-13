@@ -21,7 +21,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 
-DATA_XLSX = Path("D:/kunai/data/火山图3.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/differential/火山图3.xlsx"
 OUT_DIR = Path("D:/kunai/output/火山图3")
 STEM = "火山图"
 

@@ -21,8 +21,8 @@ import numpy as np
 import pandas as pd
 from itertools import combinations
 
-OTU_XLSX = "data/VPA分析.xlsx"
-ENV_XLSX = "data/VPA分析(1).xlsx"
+OTU_XLSX = "data/microbiome/VPA分析.xlsx"
+ENV_XLSX = "data/microbiome/VPA分析(1).xlsx"
 OUT = "figures/vpa"
 
 # nutrient-chemistry grouping of the 12 factors

@@ -180,7 +180,7 @@ def main():
     ap.add_argument("--features", type=int, default=10)
     ap.add_argument("--group", default="Category1")
     a = ap.parse_args()
-    draw(Path("data/Circos圈图.xlsx"), Path("data/Circos圈图1.xlsx"),
+    draw(Path("data/correlation_network/Circos圈图.xlsx"), Path("data/correlation_network/Circos圈图1.xlsx"),
          Path("figures/Circos圈图_平台复现/Circos圈图"), a.features, a.group)
     print("saved -> figures/Circos圈图_平台复现/")
 

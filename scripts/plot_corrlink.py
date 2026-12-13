@@ -28,9 +28,9 @@ from matplotlib.lines import Line2D
 from matplotlib.cm import ScalarMappable
 from scipy.stats import spearmanr
 
-ENV_XLSX = "data/相关性连线热图.xlsx"
-OTU_XLSX = "data/相关性连线热图 (1).xlsx"
-FAC_XLSX = "data/相关性连线热图 (2).xlsx"
+ENV_XLSX = "data/correlation_network/相关性连线热图.xlsx"
+OTU_XLSX = "data/correlation_network/相关性连线热图 (1).xlsx"
+FAC_XLSX = "data/correlation_network/相关性连线热图 (2).xlsx"
 OUT = "figures/corrlink"
 
 plt.rcParams.update({"font.family": "Arial", "pdf.fonttype": 42, "ps.fonttype": 42})

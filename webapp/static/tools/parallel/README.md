@@ -15,7 +15,7 @@
 首列一般是组别（字符或数值），其余列均为数值维度（≥2）。数值列不能含字符；
 某样本任一维缺值会整条跳过，状态栏显示实际样本数。
 
-示例取自 `D:/kunai/data/平行坐标图.xlsx`：企鹅形态数据，species 分 Adelie / Gentoo / Chinstrap 三组，
+示例取自 `data/charts/scatter_line/平行坐标图.xlsx`：企鹅形态数据，species 分 Adelie / Gentoo / Chinstrap 三组，
 4 个数值维度（bill_length_mm、bill_depth_mm、flipper_length_mm、body_mass_g），173 条有效样本，
 见 `demo_data.json`。
 

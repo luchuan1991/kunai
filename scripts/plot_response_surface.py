@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt
 from matplotlib import cm
 
 # ---------------------------------------------------------------- 参数
-DATA_FILE = Path(r"D:/kunai/data/响应面优化.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/regression/响应面优化.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/响应面优化")
 GRID_N = 40
 ELEV, AZIM = 22, -60

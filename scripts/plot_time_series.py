@@ -21,8 +21,8 @@ from matplotlib.ticker import MultipleLocator
 from scipy import stats
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "时间序列曲线图.xlsx"
-GROUP = ROOT / "data" / "时间序列曲线图1.xlsx"
+DATA = ROOT / "data" / "charts" / "dynamic" / "时间序列曲线图.xlsx"
+GROUP = ROOT / "data" / "charts" / "dynamic" / "时间序列曲线图1.xlsx"
 OUT_DIR = ROOT / "output" / "时间序列曲线图"
 NAME = "时间序列曲线图"
 

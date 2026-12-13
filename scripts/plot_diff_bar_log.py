@@ -22,7 +22,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA_FILE = Path(r"D:/kunai/data/差异柱状图（指数比例）.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/group_compare/差异柱状图（指数比例）.xlsx"
 OUT_DIR = Path(r"D:/kunai/output/差异柱状图（指数比例）")
 
 METHOD = "t_test"        # t_test / wilcoxon

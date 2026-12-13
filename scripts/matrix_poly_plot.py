@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """矩阵多项式回归（分面二次拟合）平台卡片复现。
 
-数据：data/矩阵多项式回归.xlsx，120 行 = 4 个 plot × 30 行。
+数据：data/regression/矩阵多项式回归.xlsx，120 行 = 4 个 plot × 30 行。
     x = LRR；3 个因变量 = 3 个物种，每个分面内每种颜色一条二次曲线 + 95% 置信带。
 参数：最高次方 2、相关性检测 spearman、保留 4 位有效数字。
 
@@ -20,7 +20,7 @@ from matplotlib.ticker import FormatStrFormatter
 from PIL import Image
 from scipy import stats
 
-XLSX = "data/矩阵多项式回归.xlsx"
+XLSX = "data/regression/矩阵多项式回归.xlsx"
 OUT = Path("figures/矩阵多项式回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

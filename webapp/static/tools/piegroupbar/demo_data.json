@@ -1,6 +1,6 @@
 {
  "name": "饼状分组柱状图示例（2×2×2×2×4 = 64 格）",
- "note": "照 data/饼状分组柱状图.xlsx 原样抄录：5 个层级列（含 Rt）+ 最后一列 Death，64 行全因子",
+ "note": "照 data/charts/pie/饼状分组柱状图.xlsx 原样抄录：5 个层级列（含 Rt）+ 最后一列 Death，64 行全因子",
  "rows": [
   [
    "Booster regimen",

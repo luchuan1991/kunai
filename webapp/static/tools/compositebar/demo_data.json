@@ -1,6 +1,6 @@
 {
  "name": "复合柱状图示例（3 时间 × 10 器官 × 4 重复）",
- "note": "照 data/复合柱状图.xlsx 原样抄录：time/organ/Nmber 三列 120 行，同一 time+organ 的 4 行为重复观测，卡片按均值±sd 聚合",
+ "note": "照 data/charts/bar/复合柱状图.xlsx 原样抄录：time/organ/Nmber 三列 120 行，同一 time+organ 的 4 行为重复观测，卡片按均值±sd 聚合",
  "rows": [
   [
    "time",

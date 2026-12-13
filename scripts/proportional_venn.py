@@ -26,8 +26,8 @@ plt.rcParams["font.family"] = "sans-serif"
 plt.rcParams["font.sans-serif"] = ["Arial", "Helvetica", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
-WIDE = Path(r"D:/kunai/data/比例韦恩图（仅限2-3组数据）宽数据.xlsx")
-LONG = Path(r"D:/kunai/data/比例韦恩图（仅限2-3组数据）长数据.xlsx")
+WIDE = Path(__file__).resolve().parents[1] / "data/venn/比例韦恩图（仅限2-3组数据）宽数据.xlsx"
+LONG = Path(__file__).resolve().parents[1] / "data/venn/比例韦恩图（仅限2-3组数据）长数据.xlsx"
 USE_LONG = False
 OUTDIR = Path(r"D:/kunai/figures/比例韦恩图_平台复现")
 BASENAME = "比例韦恩图_实色版" if "--solid" in __import__("sys").argv else "比例韦恩图_面积成比例"

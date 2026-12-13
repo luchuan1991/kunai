@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """线性逻辑回归（分组曲线 + 置信带）平台卡片复现。
 
-数据：data/线性逻辑回归.xlsx，90 行；自变量 age（第2列）、分组 sex（第3列）、
+数据：data/prediction_model/线性逻辑回归.xlsx，90 行；自变量 age（第2列）、分组 sex（第3列）、
 因变量 survived（第4列）。
 做法：按 sex 分组各自拟合 logistic 回归（Binomial GLM），
 置信带为预测概率的 95% CI（delta 法，概率尺度）。
@@ -17,7 +17,7 @@ import pandas as pd
 import statsmodels.api as sm
 from matplotlib.lines import Line2D
 
-XLSX = "data/线性逻辑回归.xlsx"
+XLSX = "data/prediction_model/线性逻辑回归.xlsx"
 OUT = Path("figures/线性逻辑回归_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 环形分组云雨图（polar raincloud：箱线 + 抖动散点 + 半小提琴密度）
-输入：data/环形分组云雨图.xlsx（12 组 × 50 值）+ 环形分组云雨图1.xlsx（ID → groups）
+输入：data/charts/box_violin/环形分组云雨图.xlsx（12 组 × 50 值）+ 环形分组云雨图1.xlsx（ID → groups）
 输出：figures/环形分组云雨图_平台复现/ 四件套
 """
 from pathlib import Path
@@ -19,8 +19,8 @@ ROOT = Path(r"D:\kunai")
 OUT = ROOT / "figures" / "环形分组云雨图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-vals = pd.read_excel(ROOT / "data" / "环形分组云雨图.xlsx")
-grp = pd.read_excel(ROOT / "data" / "环形分组云雨图1.xlsx")
+vals = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "环形分组云雨图.xlsx")
+grp = pd.read_excel(ROOT / "data" / "charts" / "box_violin" / "环形分组云雨图1.xlsx")
 GMAP = dict(zip(grp["ID"], grp["groups"]))
 COLS = list(vals.columns)
 COL = {"T1": "#4F91D1", "T2": "#EDC933", "T3": "#95D9C7", "T4": "#EE7F7D"}

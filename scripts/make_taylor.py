@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 泰勒图（Taylor diagram）
-数据：data/泰勒图.xlsx（group, 观测值, 模型预测值）
+数据：data/regression/泰勒图.xlsx（group, 观测值, 模型预测值）
 
 注意：本文件各组的「观测值」不是同一序列（组均值 199.7 / 250.2 / 250.0 / 249.7），
 一张泰勒图上不存在公共 REF。因此按「标准化 = 是」出图：每组各自除以本组 REF 的标准差，
@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 OUT = r"D:/kunai"
-F = os.path.join(OUT, "data", "泰勒图.xlsx")
+F = os.path.join(OUT, "data", "regression", "泰勒图.xlsx")
 
 COLORS = ["#7B5CA8", "#3D8BF2", "#E8912B", "#57BD84", "#D9534F", "#4FBEC9"]
 C_REF = "#1A1A1A"

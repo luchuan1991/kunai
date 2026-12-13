@@ -26,8 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "差异韦恩图+富集柱状图组合图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-venn = pd.read_excel(ROOT / "data" / "差异韦恩图+富集柱状图组合图.xlsx")
-bar = pd.read_excel(ROOT / "data" / "差异韦恩图+富集柱状图组合图1.xlsx")
+venn = pd.read_excel(ROOT / "data" / "enrichment" / "差异韦恩图+富集柱状图组合图.xlsx")
+bar = pd.read_excel(ROOT / "data" / "enrichment" / "差异韦恩图+富集柱状图组合图1.xlsx")
 
 g1 = [x for x in venn.iloc[:, 0].dropna().astype(str)]
 g2 = [x for x in venn.iloc[:, 1].dropna().astype(str)]

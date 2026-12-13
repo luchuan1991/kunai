@@ -2,7 +2,7 @@
 """
 富集饼图（enrichment dot plot with pie markers）—— 平台卡片复现
 ----------------------------------------------------------------
-输入 data/富集饼图.xlsx：ID / pvalue / up_gene / down_gene
+输入 data/enrichment/富集饼图.xlsx：ID / pvalue / up_gene / down_gene
 
 版式反解（1733x783 平台截图逐像素标定）：
   · 绘图框 447x444 px，10 行、行距 44 px；只有竖向浅灰网格线（每个刻度一条），
@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "富集饼图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_excel(ROOT / "data" / "富集饼图.xlsx")
+df = pd.read_excel(ROOT / "data" / "enrichment" / "富集饼图.xlsx")
 df["neglog"] = -np.log10(df["pvalue"])
 df = df.sort_values("pvalue").reset_index(drop=True)      # 第 1 行在最下
 

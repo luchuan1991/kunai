@@ -6,7 +6,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
-XLSX = "data/甜甜圈饼图.xlsx"
+XLSX = "data/charts/pie/甜甜圈饼图.xlsx"
 OUT = "figures/donut"
 plt.rcParams.update({"font.family": "Arial", "pdf.fonttype": 42, "ps.fonttype": 42})
 

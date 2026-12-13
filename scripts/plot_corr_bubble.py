@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------------- 作图参数
-DATA_FILE = Path(r"D:/kunai/data/相关性气泡图.xlsx")
+DATA_FILE = Path(__file__).resolve().parents[1] / "data/correlation_network/相关性气泡图.xlsx"
 OUT_DIR = Path(r"D:/kunai/data/相关性气泡图_output")
 
 FIXED_COL = "disp"          # 固定列：计算其余变量与它之间的相关性

@@ -2,7 +2,7 @@
 """
 三维密度图（二维核密度估计 + 3D 曲面）—— 平台卡片复现
 --------------------------------------------------------
-输入 data/三维密度图.xlsx：x / y 两列（135 个点）
+输入 data/charts/3d/三维密度图.xlsx：x / y 两列（135 个点）
 
 版式反解（1691x479 平台截图逐像素标定）：
   · 40×40 网格上做二维高斯核密度（scipy gaussian_kde），带宽系数 0.38 时峰值 5.60，
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "figures" / "三维密度图_平台复现"
 OUT.mkdir(parents=True, exist_ok=True)
 
-d = pd.read_excel(ROOT / "data" / "三维密度图.xlsx")
+d = pd.read_excel(ROOT / "data" / "charts" / "3d" / "三维密度图.xlsx")
 X, Y = d["x"].to_numpy(float), d["y"].to_numpy(float)
 
 N = 40

@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 OUT = ROOT / "webapp" / "static" / "tools" / "immcorr" / "demo_data.json"
 
-EXPR = DATA / "细胞丰度与基因表达量的相关性热图.xlsx"
-ABUND = DATA / "细胞丰度与基因表达量的相关性热图 (1).xlsx"
-GENES = DATA / "细胞丰度与基因表达量的相关性热图 (2).xlsx"
+EXPR = DATA / "omics" / "细胞丰度与基因表达量的相关性热图.xlsx"
+ABUND = DATA / "omics" / "细胞丰度与基因表达量的相关性热图 (1).xlsx"
+GENES = DATA / "omics" / "细胞丰度与基因表达量的相关性热图 (2).xlsx"
 
 
 def num(v):

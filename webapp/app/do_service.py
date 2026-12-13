@@ -138,7 +138,7 @@ def enrich(ids: list[str], min_size: int = 5, max_size: int = 500,
 
 
 def demo_ids(limit: int = 200) -> dict:
-    """示例：与 data/DO富集.xlsx 同源的一批 Ensembl ID（前 limit 个）。"""
+    """示例：与 data/enrichment/DO富集.xlsx 同源的一批 Ensembl ID（前 limit 个）。"""
     import csv
     p = Path(__file__).resolve().parent / "data" / "do_demo.csv"
     ids: list[str] = []
@@ -149,4 +149,4 @@ def demo_ids(limit: int = 200) -> dict:
                     continue
                 if row and row[0].strip():
                     ids.append(row[0].strip())
-    return {"rows": [{"id": x} for x in ids[:limit]], "source": "data/DO富集.xlsx"}
+    return {"rows": [{"id": x} for x in ids[:limit]], "source": "data/enrichment/DO富集.xlsx"}

@@ -6,7 +6,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
-XLSX = "data/集合饼图.xlsx"
+XLSX = "data/charts/pie/集合饼图.xlsx"
 OUT = "figures/pie_set"
 plt.rcParams.update({"font.family": "Arial", "pdf.fonttype": 42, "ps.fonttype": 42})
 

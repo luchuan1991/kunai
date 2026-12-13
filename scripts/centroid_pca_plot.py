@@ -1,7 +1,7 @@
 """质心 PCA（每个样本与组质心连线）平台卡片复现。
 
-数据：data/质心PCA.xlsx，1270 个物质 × 12 个样本（wt1-3 / apc1-3 / kras1-3 / apckras1-3）；
-data/质心PCA1.xlsx 为样本→分组对照（首行 wt1 被当成表头，按名称前缀补回 wt 组）。
+数据：data/dimred_cluster/质心PCA.xlsx，1270 个物质 × 12 个样本（wt1-3 / apc1-3 / kras1-3 / apckras1-3）；
+data/dimred_cluster/质心PCA1.xlsx 为样本→分组对照（首行 wt1 被当成表头，按名称前缀补回 wt 组）。
 
 计算：按 1270 个特征 z 标准化（ddof=1）后对 12 个样本做 PCA。
 PC1 = 26.758%、PC2 = 12.866%（累计 39.62%），与平台轴标逐位一致。
@@ -29,8 +29,8 @@ mpl.rcParams.update({
     "savefig.facecolor": "white",
 })
 
-XLSX = "data/质心PCA.xlsx"
-GROUP = "data/质心PCA1.xlsx"
+XLSX = "data/dimred_cluster/质心PCA.xlsx"
+GROUP = "data/dimred_cluster/质心PCA1.xlsx"
 OUT = Path("figures/质心PCA_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

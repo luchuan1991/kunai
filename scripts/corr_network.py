@@ -20,7 +20,7 @@ from matplotlib.lines import Line2D
 from matplotlib.collections import LineCollection
 from scipy import stats
 
-DATA = Path("D:/kunai/data/相关性差异网络图.xlsx")
+DATA = Path(__file__).resolve().parents[1] / "data/correlation_network/相关性差异网络图.xlsx"
 OUT = Path("D:/kunai/output/相关性差异网络图")
 STEM = "相关性差异网络图"
 

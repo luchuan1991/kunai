@@ -33,7 +33,7 @@
 
 ## 示例数据
 
-`demo_data.json` 来自 `data/多组关联桑基图.xlsx` + `data/多组关联桑基图1.xlsx`：
+`demo_data.json` 来自 `data/correlation_network/多组关联桑基图.xlsx` + `data/correlation_network/多组关联桑基图1.xlsx`：
 9 个 CAG（Control-enriched ×4 / CAD-enriched ×5）、14 个脂质与代谢类别（L ×5 / P ×9）、
 3 个 CAD 表型，共 72 对相关值（24 正 / 48 负）→ 自动排成 3 列、26 个节点、72 条带。
 

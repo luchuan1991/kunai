@@ -25,9 +25,9 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-OTU_XLSX = "data/距离衰减模型.xlsx"
-ENV_XLSX = "data/距离衰减模型 (1).xlsx"
-GEO_XLSX = "data/距离衰减模型 (2).xlsx"
+OTU_XLSX = "data/microbiome/距离衰减模型.xlsx"
+ENV_XLSX = "data/microbiome/距离衰减模型 (1).xlsx"
+GEO_XLSX = "data/microbiome/距离衰减模型 (2).xlsx"
 OUT = "figures/distdecay"
 N_PERM = 9999
 SEED = 42

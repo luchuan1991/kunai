@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """边界柱状线性回归散点图（散点 + 边缘直方图）平台卡片复现。
 
-数据：data/边界柱状线性回归散点图.xlsx，177 行；x 为自变量、y 为因变量。
+数据：data/regression/边界柱状线性回归散点图.xlsx，177 行；x 为自变量、y 为因变量。
 主图散点 + OLS 回归线 + 95% 置信带；顶部与右侧为对应变量的频次直方图。
 上方标注回归方程 / R² / F / P / n，下方标注 Spearman 秩相关。
 """
@@ -17,7 +17,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-XLSX = "data/边界柱状线性回归散点图.xlsx"
+XLSX = "data/regression/边界柱状线性回归散点图.xlsx"
 OUT = Path("figures/边界柱状回归散点图_平台复现")
 OUT.mkdir(parents=True, exist_ok=True)
 

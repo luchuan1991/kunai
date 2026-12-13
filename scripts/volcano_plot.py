@@ -21,7 +21,7 @@ import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 
-DATA_XLSX = Path("D:/kunai/data/火山图2.xlsx")
+DATA_XLSX = Path(__file__).resolve().parents[1] / "data/differential/火山图2.xlsx"
 OUT_DIR = Path("D:/kunai/output/火山图2")
 STEM = "火山图"
 

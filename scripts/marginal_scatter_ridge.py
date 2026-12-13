@@ -1,6 +1,6 @@
 """边际散点图（散点 + 顶部/右侧山峦与直方边际）平台卡片复现。
 
-数据：data/边际散点图.xlsx，150 行（iris）：group / X / Y / Size。
+数据：data/charts/scatter_line/边际散点图.xlsx，150 行（iris）：group / X / Y / Size。
 参数：误差棒算法 = 标准差（组质心的十字误差棒为 ±SD）。
 顶部与右侧边际同时画频次直方图与核密度曲线；核密度按最高柱高的 0.92
 放大，使其与直方图同处一个纵坐标量级（平台说明中的“放大处理”）。
@@ -17,7 +17,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from scipy.stats import gaussian_kde
 
-XLSX = "data/边际散点图.xlsx"
+XLSX = "data/charts/scatter_line/边际散点图.xlsx"
 OUT = Path("figures/边际散点图_平台复现")
 
 plt.rcParams.update({"font.family": "Arial", "font.size": 8,
