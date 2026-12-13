@@ -92,7 +92,8 @@ async function syncWho() {
   if (me && me.logged_in && me.user) {
     const u = me.user;
     if (who) {
-      who.textContent = u.nickname + (u.role === 'admin' ? ' · 管理员' : '');
+      // 昵称本身就是「管理员」时不再追加角色，否则顶栏会出现「管理员 · 管理员」
+      who.textContent = u.nickname + (u.role === 'admin' && u.nickname !== '管理员' ? ' · 管理员' : '');
     }
     $('#btn-login').textContent = '进入工作台';
     $('#btn-login').onclick = () => { location.href = '/'; };
@@ -360,7 +361,7 @@ async function loadOffer() {
   const card = (c) => {
     const bonus = [];
     if (c.bonus_member) bonus.push('另送 ' + offerNum(c.bonus_member) + ' 额度');
-    if (c.bonus_gpu) bonus.push('另送 ' + c.bonus_gpu + ' 小时 GPU');
+    if (c.bonus_gpu) bonus.push('另送 ' + c.bonus_gpu + ' GPU 额度');
     return '<article class="offer-card' + (c.code === o.card ? ' is-pick' : '') + '">'
       + (c.code === o.card ? '<span class="offer-pick">为你推荐</span>' : '')
       + '<h3>' + offerEsc(c.name) + '</h3>'
@@ -369,7 +370,7 @@ async function loadOffer() {
       + '<p class="offer-tag">' + offerEsc(c.tagline) + '</p>'
       + '<ul>'
       + '<li>每月 ' + offerNum(c.member_per_month) + ' 智能体额度</li>'
-      + '<li>每月 ' + c.gpu_per_month + ' 小时 GPU</li>'
+      + '<li>每月 ' + c.gpu_per_month + ' GPU 额度（按 ¥2/小时折算）</li>'
       + '<li>每月 ' + offerNum(c.model_per_month) + ' 次大模型调用</li>'
       + '<li>同时运行 ' + c.parallel + ' 个任务</li>'
       + '<li>单文件 ' + (c.upload_mb >= 1024 ? (c.upload_mb / 1024) + ' GB' : c.upload_mb + ' MB')
@@ -398,6 +399,23 @@ async function loadOffer() {
 /* ---------------- 绑定 ---------------- */
 function bind() {
   loadOffer();
+  const dialog = $('#enterprise-dialog');
+  $('#enterprise-zoom').onclick = () => dialog.showModal();
+  dialog.onclick = (event) => {
+    if (event.target === dialog) dialog.close();
+  };
+  $('#enterprise-copy').onclick = async (event) => {
+    const button = event.currentTarget;
+    const id = $('#enterprise-wx');
+    try {
+      await navigator.clipboard.writeText(id.textContent);
+      button.textContent = '已复制';
+    } catch {
+      window.getSelection().selectAllChildren(id);
+      button.textContent = '请手动复制';
+    }
+    setTimeout(() => { button.textContent = '复制'; }, 2500);
+  };
   $('#btn-login').onclick = () => openModal('login');
   // 首屏「进入工作台」：已登录直接进应用（syncWho 会覆盖这里的默认行为），
   // 未登录弹登录框。注册入口已下线，这里不再引导去注册。

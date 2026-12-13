@@ -86,7 +86,7 @@ const ART = {
       <circle cx="140" cy="118" r="1.6" fill="currentColor" stroke="none"/>
     </g>`,
 
-  /* 柱状图 + 放大镜：科研作图 */
+  /* 柱状图 + 放大镜：数据作图 */
   chart: `
     <g stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round">
       <path d="M34 122h96"/>

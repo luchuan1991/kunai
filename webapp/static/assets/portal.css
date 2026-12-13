@@ -333,7 +333,45 @@ a.dlbtn:hover { border-color: var(--blue); color: var(--blue); }
 .err { margin-top: 12px; color: var(--err); font-size: 13.5px; }
 .err:empty { display: none; }
 
-/* ============ 会员卡邀请（仅 ?invite= 时显示） ============ */
+.enterprise { padding-block: 32px; }
+.enterprise-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 36px;
+  padding: 32px clamp(24px, 4vw, 50px);
+  border-radius: 20px;
+  color: #c7d7e5;
+  background: radial-gradient(ellipse at 100% 0, #18565b, transparent 54%), #112b40;
+  font-size: 14px;
+}
+.enterprise h2 { color: white; font-size: clamp(22px, 3vw, 30px); margin-bottom: 6px; }
+.enterprise-services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 20px 28px;
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid #ffffff30;
+}
+.enterprise dt { color: #94edd4; font-size: 16px; font-weight: 650; }
+.enterprise dd { margin: 4px 0 0; }
+.enterprise-contact { display: grid; justify-items: center; gap: 6px; }
+.enterprise-contact strong { color: white; font-size: 16px; }
+.enterprise b { user-select: all; }
+.enterprise button { border: 0; cursor: pointer; font: inherit; }
+#enterprise-zoom { border-radius: 12px; padding: 12px; background: white; cursor: zoom-in; }
+#enterprise-zoom img { display: block; }
+#enterprise-copy { background: transparent; color: #94edd4; padding: 4px; text-decoration: underline; }
+#enterprise-dialog {
+  border: none; padding: 24px; border-radius: 18px; color: var(--ink);
+  margin: auto; text-align: center; width: min(92vw, 376px);
+}
+#enterprise-dialog::backdrop { background: #081a2bbb; }
+#enterprise-dialog button { position: absolute; top: 8px; right: 10px; background: transparent; font-size: 24px; padding: 4px 10px; }
+#enterprise-dialog img { display: block; max-width: 100%; height: auto; margin: 18px auto; }
+
+/* 会员卡邀请 */
 .offer[hidden] { display: none; }
 .offer { background: var(--wash); }
 .offer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
@@ -376,6 +414,8 @@ a.dlbtn:hover { border-color: var(--blue); color: var(--blue); }
   .foot-brand { grid-column: 1 / -1; }
 }
 @media (max-width: 768px) {
+  .enterprise-card { grid-template-columns: 1fr; gap: 24px; padding: 24px 18px; }
+  .enterprise-services { gap: 16px; }
   .topnav, .bm-sub, .who { display: none; }
   .top-inner { justify-content: space-between; height: 58px; }
   .metrics-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

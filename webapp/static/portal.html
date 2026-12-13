@@ -40,6 +40,7 @@
       <a href="#platform">功能</a>
       <a href="#workflow">工作流</a>
       <a href="#desktop">桌面端</a>
+      <a href="#enterprise">机构合作</a>
       <a href="#access">使用说明</a>
     </nav>
     <div class="topacts">
@@ -140,7 +141,7 @@
   </section>
   <!-- ============ 五个板块 ============
        对应产品里真实存在的五条入口。数字由 loadPlatformStats 回填（pc-*-n）。
-       科研作图是使用最多的入口，占一整行并配缩略图组；其余四个做成两列条目，
+       数据作图是使用最多的入口，占一整行并配缩略图组；其余四个做成两列条目，
        避免五张一模一样的卡片。 -->
   <section id="platform" class="sec" aria-labelledby="plat-title">
     <div class="wrap">
@@ -154,8 +155,8 @@
           <span class="ico ico-lg" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M6.5 16.5v-5M11 16.5V7M15.5 16.5v-3.5M20 16.5V5"/></svg>
           </span>
-          <h3>科研作图</h3>
-          <p>森林图、KM 曲线、火山图、热图等 <b id="pc-fig-n">—</b> 张模板，替换数据即可出图。Figure 工作台支持矢量示意图与多图拼版。</p>
+          <h3>数据作图</h3>
+          <p>森林图、KM 曲线、火山图、热图等 <b id="pc-fig-n">—</b> 张模板，替换数据即可出图。插图排版支持矢量示意图与多图拼版。</p>
           <span class="fl-meta">300 dpi，导出 PNG / PDF / SVG</span>
         </div>
         <div class="fl-thumbs" aria-hidden="true">
@@ -170,9 +171,9 @@
           <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M5 20v-4h3v4M9.5 20v-9h3v9M14 20v-6h3v6"/><path d="M3.5 15.5C7 15 8 6 11 6s5 8 9.5 9.5"/></svg></span>
           <div><h3>临床统计</h3><p>从描述统计到 Cox 回归、倾向性评分，共 <b id="pc-stat-n">—</b> 种方法，直接输出三线表。</p></div>
         </a>
-        <a class="feature" href="/#/tools">
+        <a class="feature" href="/#/market?sec=analysis">
           <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3.5h6M10 3.5v6L4.8 18a1.8 1.8 0 0 0 1.6 2.7h11.2a1.8 1.8 0 0 0 1.6-2.7L14 9.5v-6"/><path d="M7.2 14.5h9.6"/></svg></span>
-          <div><h3>科研工具</h3><p>分子对接、ADMET、通路富集、孟德尔随机化、影像组学等 <b id="pc-tool-n">—</b> 个工具，环境已配好。</p></div>
+          <div><h3>分析工具</h3><p>分子对接、ADMET、通路富集、孟德尔随机化、影像组学等 <b id="pc-tool-n">—</b> 个工具，环境已配好。</p></div>
         </a>
         <a class="feature" href="/#/projects">
           <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="5.5" r="2"/><path d="M7.5 18.5h6a3.5 3.5 0 0 0 0-7h-3a3.5 3.5 0 0 1 0-7h6"/></svg></span>
@@ -271,6 +272,38 @@
       </div>
     </div>
   </section>
+  <section id="enterprise" class="sec enterprise" aria-labelledby="enterprise-title">
+    <div class="wrap">
+      <div class="enterprise-card">
+        <div>
+          <h2 id="enterprise-title">Business &amp; Enterprise</h2>
+          <p>面向科研团队、实验室与医疗机构。添加管理员微信，沟通部署、采购和交付需求。</p>
+          <dl class="enterprise-services">
+            <div><dt>私有化部署</dt><dd>评估院内服务器与数据环境</dd></div>
+            <div><dt>团队扩容</dt><dd>按成员数、并发任务和存储需求配置额度</dd></div>
+            <div><dt>合同与对公采购</dt><dd>咨询合同签署、对公转账和开票流程</dd></div>
+            <div><dt>定制方案</dt><dd>结合课题工作流，规划 GPU 节点与工具接入</dd></div>
+          </dl>
+        </div>
+        <div class="enterprise-contact">
+          <button type="button" id="enterprise-zoom" aria-haspopup="dialog" aria-label="放大管理员微信二维码">
+            <img src="/assets/img/admin_wechat_qr.png" width="160" height="160" alt="微信扫码添加管理员 tcmenglish">
+          </button>
+          <strong>扫码联系管理员</strong>
+          <div>微信号 <b id="enterprise-wx">tcmenglish</b>
+            <button type="button" id="enterprise-copy" aria-live="polite">复制</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <dialog id="enterprise-dialog" aria-labelledby="enterprise-label">
+      <form method="dialog"><button type="submit" aria-label="关闭二维码">×</button></form>
+      <h3 id="enterprise-label">微信扫码添加管理员</h3>
+      <img src="/assets/img/admin_wechat_qr.png" width="320" height="320" alt="管理员微信二维码">
+      <p>微信号 <b>tcmenglish</b></p>
+    </dialog>
+  </section>
+
   <!-- ============ 使用说明 ============
        账号由管理员统一开通；前台不出现账号分级或资源购买相关入口。
        开通流程是真正的先后顺序，所以用编号。 -->
@@ -281,9 +314,9 @@
         <p>账号由管理员统一开通。开通后即可在工作台使用全部功能，无需自己配置环境。</p>
       </header>
       <ol class="steps">
-        <li><h3>联系管理员开通</h3><p>把常用的手机号或邮箱告诉管理员，由管理员创建账号。</p></li>
+        <li><h3><a href="#enterprise">联系管理员开通</a></h3><p>把常用的手机号或邮箱告诉管理员，由管理员创建账号。</p></li>
         <li><h3>登录门户</h3><p>用手机号或邮箱加初始密码登录，之后可在账户页修改密码。</p></li>
-        <li><h3>选择板块</h3><p>在左侧导航进入科研作图、临床统计、科研工具、研究方案或智能体对话。</p></li>
+        <li><h3>选择板块</h3><p>在左侧导航进入数据作图、临床统计、数据集、技能市场、研究方案或智能体对话。</p></li>
         <li><h3>导出成果</h3><p>图表、三线表、分析报告与初稿直接保存，每一步都有代码和版本记录。</p></li>
       </ol>
       <div class="checkin" id="checkin-card"></div>
@@ -325,9 +358,10 @@
     </nav>
     <nav class="foot-col" aria-label="帮助">
       <h2>帮助</h2>
+      <a href="#enterprise">机构合作 · 微信联系管理员</a>
       <a href="#access">使用说明</a>
       <a href="#apply">常见问题</a>
-      <a href="mailto:zoukun@stu.gzucm.edu.cn?subject=%E8%81%94%E7%B3%BB%E7%AE%A1%E7%90%86%E5%91%98">联系管理员</a>
+      <a href="mailto:zoukun@stu.gzucm.edu.cn?subject=%E8%81%94%E7%B3%BB%E7%AE%A1%E7%90%86%E5%91%98">邮件联系管理员</a>
       <a href="/docs">开发者文档</a>
     </nav>
     <nav class="foot-col" aria-label="法律">
