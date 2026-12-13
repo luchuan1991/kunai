@@ -58,7 +58,7 @@
       + (u.avatar ? '<img src="' + esc(u.avatar) + '" alt="">' : esc((u.nickname || '?').slice(0, 1)))
       + '<span class="ap-av-edit" aria-hidden="true">换</span></button>'
       + '<div class="ap-id-t"><b>' + esc(u.nickname) + '</b>'
-      + '<small>' + (u.phone_tail ? '手机尾号 ' + esc(u.phone_tail) : esc(u.email || '')) + '</small></div>'
+      + '<small>' + loginLabel(u) + '</small></div>'
       + '<div class="ap-id-tags">' + roleChip + card
       + (ownKey ? '<span class="ap-chip ok">自有模型 Key · 不扣额度</span>' : '') + '</div>'
       + '</header>';
@@ -123,14 +123,23 @@
         + '">复制链接</button></div>').join('') + '</div>' : '<div class="st-empty-sm">还没有邀请码</div>');
   }
 
+  function loginLabel(u) {
+    if (u.phone_tail) return '手机尾号 ' + esc(u.phone_tail);
+    return esc(u.email || (u.wechat_bound ? '微信扫码' : ''));
+  }
+
   function paneProfile(u) {
     return '<div class="ap-kv"><span>昵称</span><b>' + esc(u.nickname) + '</b></div>'
-      + '<div class="ap-kv"><span>登录账号</span><b>' + (u.phone_tail ? '手机尾号 ' + esc(u.phone_tail) : esc(u.email)) + '</b></div>'
+      + '<div class="ap-kv"><span>登录账号</span><b>' + loginLabel(u) + '</b></div>'
+      + (u.wechat_available && !u.wechat_bound
+        ? '<form method="post" action="/api/account/wechat/start?bind=true" class="ap-kv"><span>微信登录</span>'
+          + '<button class="btn sm ghost" type="submit">扫码绑定当前账号</button></form>'
+        : u.wechat_bound ? '<div class="ap-kv"><span>微信</span><b>已绑定</b></div>' : '')
       + '<div class="ap-kv"><span>注册时间</span><b>' + day(u.created_at) + '</b></div>'
-      + '<h4 class="ap-h">修改密码</h4>'
+      + (u.phone_tail || u.email ? '<h4 class="ap-h">修改密码</h4>'
       + '<div class="ap-row"><input id="ap-pw-old" type="password" placeholder="当前密码" autocomplete="current-password">'
       + '<input id="ap-pw-new" type="password" placeholder="新密码，至少 8 位" autocomplete="new-password">'
-      + '<button class="btn sm primary" id="ap-pw-go">修改密码</button></div>'
+      + '<button class="btn sm primary" id="ap-pw-go">修改密码</button></div>' : '')
       + '<h4 class="ap-h">登录设备</h4>'
       + '<div class="ap-row"><button class="btn sm ghost" id="ap-logout">退出登录</button>'
       + '<button class="btn sm ghost" id="ap-logout-all">退出所有设备</button></div>';
@@ -208,14 +217,12 @@
     const host = document.getElementById('ap-body');
     if (!host) return;
     const { sum, mb, acc } = await fetchAll();
-    const u = (sum && sum.user) || (acc && acc.user);
+    const u = (acc && acc.logged_in && acc.user) || (sum && sum.user);
     if (!u || !(sum || acc).logged_in) {
-      host.innerHTML = '<div class="ap-guest"><p>还没有登录。账号由管理员开通。</p>'
+      host.innerHTML = '<div class="ap-guest"><p>请先到门户登录。</p>'
         + '<a class="btn primary" href="/portal.html#login">去登录</a></div>';
       return;
     }
-    // 头像只在 /api/account/me 里有，billing 汇总接口不带
-    if (!u.avatar && acc && acc.user) u.avatar = acc.user.avatar;
     const b = mb && mb.balance;
     const ent = (sum && sum.entitlements) || {};
     const led = (acc && acc.ledger) || [];

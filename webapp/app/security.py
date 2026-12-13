@@ -43,6 +43,8 @@ PUBLIC: dict[str, str] = {
     "/api/health": "健康检查，用来判断服务是否活着，不能要求会话",
     "/api/account/register": "注册入口，必然匿名：注册时还没有账号",
     "/api/account/login": "登录入口，必然匿名：登录时还没有会话",
+    "/api/account/wechat/start": "匿名用户从同源门户发起微信授权，绑定另验登录会话",
+    "/api/account/wechat/callback": "用一次性状态和浏览器凭证验证微信扫码回调",
     "/api/account/me": "登录态查询必须能匿名调用，否则门户拿不到「未登录」状态",
     "/api/account/sso": "一次性登录票据换会话：持票人还没会话，要求先登录是死循环",
     "/api/account/signup-policy": "注册页要能匿名判断是否需要邀请码，否则用户填完才被拒",
@@ -52,8 +54,6 @@ PUBLIC: dict[str, str] = {
     "/api/wx/callback": "微信服务器回调，靠签名验真伪，没有会话",
     "/api/wx/token": "微信服务器取 access_token 的回调，靠签名验真伪，无会话",
     "/api/repro/preview": "链接预览：告诉用户这个链接能不能复现，注册前就该能看",
-    # 微信首次登录：此人还没有会话，身份由手机号/邮箱 + 口令当场确认。
-    # 要求"先登录"是逻辑死循环（他就是来登录的）。
 }
 
 #: 只在 `normal`（本地）模式放行的路径。`strict` 模式下照样要登录。

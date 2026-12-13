@@ -54,8 +54,12 @@ const STATIC = path.resolve(__dirname, '..', 'static');
 
   const qr = doc.querySelector('#enterprise-zoom img');
   const contact = doc.getElementById('enterprise-wx');
-  check('导航、开通说明和页脚均可直达机构合作',
-    ['header', '#access', 'footer'].every((area) => doc.querySelector(area + ' a[href="#enterprise"]')));
+  const policy = await fetch(BASE + '/api/account/signup-policy').then((r) => r.json());
+  const wechat = Boolean(policy.wechat_signup);
+  const wxForm = doc.getElementById('wechat-login');
+  await waitFor(() => doc.getElementById('btn-login').onclick && wxForm.hidden === !wechat);
+  check('导航和页脚均可直达机构合作',
+    ['header', 'footer'].every((area) => doc.querySelector(area + ' a[href="#enterprise"]')));
   check('机构合作与登录弹窗使用同一个管理员微信',
     contact && contact.textContent.trim() && doc.getElementById('modal').textContent.includes(contact.textContent.trim())
     && qr && qr.src === doc.querySelector('#enterprise-dialog img').src
@@ -64,8 +68,9 @@ const STATIC = path.resolve(__dirname, '..', 'static');
   check('未登录可加载微信二维码', response.ok && response.headers.get('content-type') === 'image/png');
 
   const accTxt = ((doc.getElementById('access') || {}).textContent || '');
+  const accessSteps = wechat ? ['微信扫码注册', '确认登录'] : ['联系管理员开通', '登录门户'];
   check('接入四步齐全',
-    ['联系管理员开通', '登录门户', '选择板块', '导出成果'].every((k) => accTxt.includes(k)),
+    [...accessSteps, '选择板块', '导出成果'].every((k) => accTxt.includes(k)),
     accTxt.replace(/\s+/g, ' ').slice(0, 80));
 
   // portal.js 要等 /api/account/me 回来才给按钮挂 onclick，先等它挂上再点
@@ -76,10 +81,11 @@ const STATIC = path.resolve(__dirname, '..', 'static');
   check('点登录弹出遮罩', opened);
   check('默认落在登录页签', doc.getElementById('form-login').hidden === false);
 
-  // 注册入口已下线：门户写明「账号由管理员统一开通」，
-  // 原来那几项「切到注册 / 校验口令」的检查不再适用。
-  check('注册入口已下线（账号由管理员开通）',
-    !doc.querySelector('.tab[data-tab=register]') && /管理员/.test(accTxt));
+  check('微信注册入口与网站配置一致',
+    wxForm.hidden === !wechat && wxForm.method === 'post'
+    && wxForm.getAttribute('action') === '/api/account/wechat/start');
+  check('微信授权与账号帮助二维码区分显示',
+    doc.querySelector('.ab-contact img').hidden === wechat);
 
   check('无 JS 报错', errors.length === 0, errors.slice(0, 2).join(' | '));
   const ok = out.filter(Boolean).length;

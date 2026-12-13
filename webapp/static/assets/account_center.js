@@ -36,7 +36,7 @@ function accShell(active, inner) {
     + '<aside class="acx-side">'
     + (logged ? '<div class="acx-me">' + accAvatar(u, 44)
       + '<div><b>' + esc(u.nickname || '') + '</b>' + role
-      + '<small>' + (u.phone_tail ? '手机尾号 ' + esc(u.phone_tail) : esc(u.email || '')) + '</small></div></div>' : '')
+      + '<small>' + (u.phone_tail ? '手机尾号 ' + esc(u.phone_tail) : esc(u.email || (u.wechat_bound ? '微信扫码' : ''))) + '</small></div></div>' : '')
     + '<nav class="acx-nav" aria-label="账号与工单">'
     + ACC_NAV.map(([k, href, name, ico]) => '<a class="acx-link' + (k === active ? ' on' : '') + '" href="' + href + '"'
       + (k === active ? ' aria-current="page"' : '') + '>'
@@ -111,6 +111,21 @@ async function renderGeneral(view) {
 
 function renderProfile(view) {
   const u = AccState.me || {};
+  const result = parseHash().query.get('wechat');
+  if (result) {
+    const messages = {
+      bound: '已绑定微信，下次可直接扫码登录。',
+      conflict: '该微信或账号已有绑定。请使用原登录方式，或联系管理员。',
+      cancelled: '已取消微信绑定。',
+      expired: '绑定已过期，请重新发起。',
+    };
+    toast(Object.hasOwn(messages, result) ? messages[result] : '微信绑定失败，请重新扫码。', result !== 'bound');
+    history.replaceState(null, '', '/#/my/profile');
+  }
+  const wechat = u.wechat_bound
+    ? '<div class="acx-kv"><span>微信</span><b>已绑定</b></div>'
+    : '<form class="acx-kv" method="post" action="/api/account/wechat/start?bind=true">'
+      + '<span>微信登录</span><button class="btn sm ghost" type="submit">扫码绑定当前账号</button></form>';
   view.innerHTML = accShell('profile', ''
     + '<div class="acc-card acx-card"><h2>资料</h2>'
     + '<div class="acx-kv"><span>头像</span><b>' + accAvatar(u, 36)
@@ -118,19 +133,20 @@ function renderProfile(view) {
     + '<div class="acx-kv"><span>昵称</span><b>' + esc(u.nickname || '') + '</b></div>'
     + '<div class="acx-kv"><span>手机</span><b>' + (u.phone_tail ? '尾号 ' + esc(u.phone_tail) : '未绑定') + '</b></div>'
     + '<div class="acx-kv"><span>邮箱</span><b>' + esc(u.email || '未绑定') + '</b></div>'
+    + (u.wechat_available || u.wechat_bound ? wechat : '')
     + '<div class="acx-kv"><span>注册时间</span><b>' + fmtT(u.created_at) + '</b></div></div>'
-    + '<div class="acc-card acx-card"><h2>修改密码</h2>'
+    + (u.phone_tail || u.email ? '<div class="acc-card acx-card"><h2>修改密码</h2>'
     + '<div class="acx-form"><input id="acx-pw-old" type="password" placeholder="当前密码" autocomplete="current-password">'
     + '<input id="acx-pw-new" type="password" placeholder="新密码，至少 8 位" autocomplete="new-password">'
     + '<button class="btn primary" id="acx-pw-go">修改密码</button></div>'
-    + '<p class="adm-hint">忘记密码请提工单或加微信 tcmenglish，由管理员重置。</p></div>'
+    + '<p class="adm-hint">忘记密码请提工单或加微信 tcmenglish，由管理员重置。</p></div>' : '')
     + '<div class="acc-card acx-card"><h2>登录设备</h2>'
     + '<div class="acx-form"><button class="btn ghost" id="acx-out">退出登录</button>'
     + '<button class="btn ghost" id="acx-out-all">退出所有设备</button></div></div>');
 
   const $q = (id) => view.querySelector('#' + id);
   $q('acx-av').onclick = () => { if (window.sOpenAccount) window.sOpenAccount(); };
-  $q('acx-pw-go').onclick = async () => {
+  if ($q('acx-pw-go')) $q('acx-pw-go').onclick = async () => {
     const oldp = $q('acx-pw-old').value;
     const newp = $q('acx-pw-new').value;
     if (newp.length < 8) { toast('新密码至少 8 位', true); return; }

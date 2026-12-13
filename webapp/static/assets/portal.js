@@ -101,7 +101,7 @@ async function syncWho() {
     if (st) { st.textContent = '进入科研工作台 →'; st.onclick = () => { location.href = '/'; }; }
   } else {
     if (who) who.textContent = '';
-    $('#btn-login').textContent = '登录';
+    $('#btn-login').textContent = $('#wechat-login').hidden ? '登录' : '登录 / 注册';
     $('#btn-login').onclick = () => openModal('login');
   }
   paintCheckin();
@@ -114,7 +114,7 @@ function openModal(tab) {
   m.hidden = false;
   switchTab(tab || 'login');
   err('');
-  const first = m.querySelector('.f:not([hidden]) input');
+  const first = m.querySelector('#wechat-login:not([hidden]) button, .f:not([hidden]) input');
   if (first) setTimeout(() => first.focus(), 30);
 }
 
@@ -126,8 +126,6 @@ function closeModal() {
 }
 
 function switchTab(name) {
-  // 注册标签页已随自助注册一并下线，这里只剩登录。
-  // 用可选链读元素：老缓存里 index 可能还是旧版本，缺 form-register 时不该抛错。
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
   const login = $('#form-login');
   if (login) login.hidden = name !== 'login';
@@ -396,6 +394,43 @@ async function loadOffer() {
   if (!location.hash) host.scrollIntoView({ block: 'start' });
 }
 
+async function setupWechat() {
+  const messages = {
+    unavailable: '微信登录尚未启用，请使用账号密码登录。',
+    cancelled: '已取消微信授权，可以重新扫码。',
+    expired: '二维码已过期或已使用，请在原浏览器重新扫码。',
+    limited: '当前网络注册次数已达上限，请稍后再试。',
+    disabled: '该账号已停用，请联系管理员。',
+    failed: '微信授权失败，请重新扫码或使用密码登录。',
+  };
+  const url = new URL(location.href);
+  const error = url.searchParams.get('wechat_error');
+  if (error) {
+    url.searchParams.delete('wechat_error');
+    history.replaceState(null, '', url);
+    err(Object.hasOwn(messages, error) ? messages[error] : messages.failed);
+  }
+  const policy = await fetch('/api/account/signup-policy', { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  if (!policy || !policy.wechat_signup) return;
+  $('#wechat-login').hidden = false;
+  $('.ab-contact img').hidden = true;
+  $('.ab-contact figcaption').textContent = '账号帮助请联系管理员微信 ' + $('#enterprise-wx').textContent;
+  if ($('#btn-login').textContent === '登录') $('#btn-login').textContent = '登录 / 注册';
+  $('#auth-title').textContent = '登录 / 注册';
+  $('#auth-subtitle').textContent = '点击下方按钮，在微信授权页扫码确认。';
+  $('#login-hint').hidden = true;
+  $('#intro-access').textContent = '微信扫码即可注册，已有账号可用手机号或邮箱登录。';
+  const link = $('#access-first a');
+  link.href = '#login';
+  link.textContent = '微信扫码注册';
+  link.onclick = (event) => { event.preventDefault(); openModal('login'); };
+  $('#access-first p').textContent = '点击「微信扫码登录 / 注册」，用微信扫描授权页上的二维码。';
+  $('#access-second h3').textContent = '确认登录';
+  $('#access-second p').textContent = '在手机上确认授权后，网页会自动进入工作台。';
+  $('#access-faq').textContent = '首次微信扫码自动创建普通账号。已有账号请先用密码登录，在「资料与安全」绑定微信，继续使用原有项目和额度。';
+}
+
 /* ---------------- 绑定 ---------------- */
 function bind() {
   loadOffer();
@@ -418,7 +453,6 @@ function bind() {
   };
   $('#btn-login').onclick = () => openModal('login');
   // 首屏「进入工作台」：已登录直接进应用（syncWho 会覆盖这里的默认行为），
-  // 未登录弹登录框。注册入口已下线，这里不再引导去注册。
   const start = $('#btn-start');
   if (start) start.onclick = () => openModal('login');
   // 平台总览区的「进入工作台」与首屏同一个逻辑
@@ -445,25 +479,10 @@ function bind() {
     t.onclick = () => switchTab(t.dataset.tab);
   });
   $('#form-login').onsubmit = onLogin;
-  // 注册策略：自助注册默认已关闭，账号只能由管理员在后台开通。
-  // 直接把结论写在提示里，省得有人去翻文档或反复试"注册"入口。
-  fetch('/api/account/signup-policy').then((r) => r.json()).then((d) => {
-    const hint = $('#login-hint');
-    if (!hint) return;
-    if (d && d.allow_self_signup) {
-      // 管理员显式放开了自助注册（ADMIN_ONLY_SIGNUP=0 且 OPEN_SIGNUP=1）
-      hint.textContent = d.invite_required
-        ? '本站采用邀请注册，请向管理员索取邀请码。'
-        : '首次使用？请联系管理员开通账号。';
-    } else {
-      hint.textContent = '本站不开放自助注册，账号请联系管理员开通。';
-    }
-  }).catch(() => { /* 策略接口不可用时不改动默认文案 */ });
-  // 旧链接兼容：#register 与 ?invite= 已无意义（注册入口已下线），
-  // 一律落到登录框，不要让人停在一个空白页面上。
   if (location.hash === '#login' || location.hash === '#register') {
     openModal('login');
   }
+  setupWechat();
 }
 
 if (document.readyState === 'loading') {

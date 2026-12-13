@@ -307,7 +307,7 @@ a.dlbtn:hover { border-color: var(--blue); color: var(--blue); }
 .ab-contact-sm { display: none; }
 .ab-contact-sm b { color: var(--ink); user-select: all; }
 .ab-foot { margin-top: auto; padding-top: 32px; color: var(--on-ink-2); font-size: 12.5px; }
-.auth-pane { position: relative; padding: 36px 36px 28px; }
+.auth-pane { position: relative; min-width: 0; padding: 36px 36px 28px; }
 .modal-x {
   position: absolute; top: 14px; right: 14px; display: grid; place-items: center;
   width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer;
@@ -317,6 +317,17 @@ a.dlbtn:hover { border-color: var(--blue); color: var(--blue); }
 .auth-head h2 { font-size: 24px; font-weight: 720; }
 .auth-head p { margin-top: 4px; color: var(--muted); font-size: 14px; }
 .auth-form { display: flex; flex-direction: column; gap: 18px; margin-top: 28px; }
+#wechat-login { margin-top: 20px; }
+.btn.wx-login-btn { background: #087548; color: white; border-color: #087548; }
+.btn.wx-login-btn:hover { background: #065d39; color: white; border-color: #065d39; }
+#wechat-login p { margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+#wechat-login a { color: var(--blue); text-decoration: underline; }
+.auth-divider {
+  display: flex; align-items: center; gap: 12px; margin-top: 20px;
+  color: var(--muted); font-size: 13px;
+}
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+#wechat-login:not([hidden]) + .auth-form { margin-top: 14px; gap: 12px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .f-lab { color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
 .f-box {
@@ -330,7 +341,7 @@ a.dlbtn:hover { border-color: var(--blue); color: var(--blue); }
 .f-eye:hover, .f-eye[data-on="1"] { color: var(--blue); }
 .auth-form .btn { margin-top: 6px; }
 .hint { color: var(--muted); font-size: 13px; text-align: center; }
-.err { margin-top: 12px; color: var(--err); font-size: 13.5px; }
+.err { margin-top: 12px; color: var(--err); font-size: 13.5px; line-height: 1.5; }
 .err:empty { display: none; }
 
 .enterprise { padding-block: 32px; }

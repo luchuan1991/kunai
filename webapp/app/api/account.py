@@ -7,9 +7,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
-from .. import accounts
+from .. import accounts, wechat_login
 from ..auth_dep import admin_guard, current_user, public_user
 
 router = APIRouter(prefix="/api/account", tags=["account"])
@@ -17,9 +18,9 @@ router = APIRouter(prefix="/api/account", tags=["account"])
 COOKIE = "kunai_session"
 
 
-def _set_cookie(resp: Response, token: str) -> None:
+def _set_cookie(resp: Response, token: str, *, secure: bool = False) -> None:
     resp.set_cookie(COOKIE, token, max_age=accounts.SESSION_TTL, httponly=True,
-                    samesite="lax", path="/")
+                    samesite="lax", path="/", secure=secure)
 
 
 # ---------------------------------------------------------------------------
@@ -80,8 +81,6 @@ def sso_login(code: str, next: str = "/", resp: Response = None):
         raise HTTPException(status_code=403, detail="账号已停用")
     # next 只允许站内相对路径，防止被当成开放重定向跳去外部
     dest = next if next.startswith("/") and not next.startswith("//") else "/"
-    from fastapi.responses import RedirectResponse
-
     out = RedirectResponse(dest, status_code=302)
     _set_cookie(out, accounts.issue_session(uid, "sso"))
     return out
@@ -129,28 +128,78 @@ class ReviewReq(BaseModel):
 
 
 @router.get("/signup-policy")
-def signup_policy():
-    """门户渲染登录框前先问一次注册策略。
-
-    关键字段 ``allow_self_signup``：为 False 时**门户不渲染注册标签页与表单**。
-    前端硬编码"注册"按钮会让人填完才被告知不能注册，白填一次。
-
-    额外返回 ``plans``：管理员建号时要选 plus/pro/max，前端不必再请求一次。
-    这里只给 code/name/额度摘要，不含价格与内部字段——它是公开接口。
-    """
+def signup_policy(request: Request):
+    """密码注册策略与微信网站应用授权分别配置。"""
     from .. import accounts, signup_guard
 
     plans = [{k: p.get(k) for k in ("code", "name", "tagline", "compute_monthly",
                                     "gpu_hours", "model_calls", "parallel")}
              for p in accounts.PLANS]
     return {"ok": True, **signup_guard.status(), "plans": plans,
+            "wechat_signup": bool(wechat_login.website(str(request.base_url).rstrip("/"))),
             "free_tier": {k: accounts.FREE_TIER.get(k)
                           for k in ("code", "name", "compute_monthly", "gpu_hours")}}
 
 
+def _wx_redirect(location: str) -> RedirectResponse:
+    return RedirectResponse(location, status_code=303,
+                            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+@router.post("/wechat/start")
+def wechat_start(request: Request, bind: bool = False):
+    site = wechat_login.website(str(request.base_url).rstrip("/"))
+    if not site:
+        return _wx_redirect("/portal.html?wechat_error=unavailable#login")
+    if request.headers.get("origin") != site.origin:
+        raise HTTPException(status_code=403, detail="请从本站发起微信授权")
+    token = request.cookies.get(COOKIE, "")
+    current = accounts.resolve_session(token)
+    if bind and not current:
+        return _wx_redirect("/portal.html?wechat_error=expired#login")
+    if not bind and current:
+        return _wx_redirect("/")
+    url, nonce = wechat_login.start(site, token if bind else "")
+    out = _wx_redirect(url)
+    out.set_cookie(wechat_login.COOKIE, nonce, max_age=wechat_login.STATE_TTL,
+                   secure=True, httponly=True, samesite="lax", path="/")
+    return out
+
+
+@router.get("/wechat/callback", include_in_schema=False)
+def wechat_callback(request: Request, state: str = "", code: str = ""):
+    site = wechat_login.website(str(request.base_url).rstrip("/"))
+    if not site:
+        return _wx_redirect("/portal.html?wechat_error=unavailable#login")
+    nonce = request.cookies.get(wechat_login.COOKIE, "")
+    try:
+        bind_session = wechat_login.consume(site, state, nonce)
+    except wechat_login.LoginError:
+        return _wx_redirect("/portal.html?wechat_error=expired#login")
+    try:
+        current = request.cookies.get(COOKIE, "")
+        if bind_session and accounts._token_hash(current) != bind_session:
+            raise wechat_login.LoginError("expired")
+        if not bind_session and accounts.resolve_session(current):
+            return _wx_redirect("/")
+        ident = wechat_login.exchange(site, code)
+        ip = request.client.host if request.client else "unknown"
+        token = wechat_login.finish(ident, ip, bind_session)
+        out = _wx_redirect("/#/my/profile?wechat=bound" if bind_session else "/")
+        if token:
+            _set_cookie(out, token, secure=True)
+    except wechat_login.LoginError as exc:
+        if bind_session and accounts.resolve_session(request.cookies.get(COOKIE)):
+            out = _wx_redirect(f"/#/my/profile?wechat={exc}")
+        else:
+            out = _wx_redirect(f"/portal.html?wechat_error={exc}#login")
+    out.delete_cookie(wechat_login.COOKIE, secure=True, httponly=True, path="/")
+    return out
+
+
 @router.post("/register")
 def register(req: RegisterReq, resp: Response, request: Request):
-    """自助注册。默认**已关闭**，只剩管理员在后台建号这条路。
+    """手机号或邮箱密码自助注册，默认关闭。微信注册使用独立的授权回调。
 
     三层防线（按顺序）：
     0. ``ADMIN_ONLY_SIGNUP`` 开启时直接 403 —— 连邀请码都不认
@@ -195,7 +244,7 @@ def register(req: RegisterReq, resp: Response, request: Request):
 
 
 @router.post("/login")
-def login(req: LoginReq, resp: Response):
+def login(req: LoginReq, resp: Response, request: Request):
     # 一个输入框两种身份：含 @ 按邮箱查，否则按手机号查。
     # 这样前端不必让用户先选"用手机还是邮箱登录"——那一步纯属多余。
     ident = (req.email or req.phone or "").strip()
@@ -215,14 +264,15 @@ def login(req: LoginReq, resp: Response):
     if row["status"] != "active":
         raise HTTPException(status_code=403, detail="账号已停用，请联系管理员")
     token = accounts.issue_session(user["id"], req.device or "web")
-    _set_cookie(resp, token)
+    _set_cookie(resp, token, secure=request.url.scheme == "https")
     return {"ok": True, "token": token, "user": accounts.get_user(user["id"])}
 
 
 @router.post("/logout")
-def logout(resp: Response, token: str = "", user: dict = Depends(current_user)):
-    accounts.revoke_session(token or None)
+def logout(request: Request, resp: Response, token: str = "", user: dict = Depends(current_user)):
+    accounts.revoke_session(token or request.cookies.get(COOKIE))
     resp.delete_cookie(COOKIE, path="/")
+    resp.delete_cookie(wechat_login.COOKIE, secure=True, httponly=True, path="/")
     return {"ok": True}
 
 
@@ -236,13 +286,18 @@ def logout_all(resp: Response, user: dict = Depends(current_user)):
 
 
 @router.get("/me")
-def me(user: dict = Depends(public_user)):
+def me(request: Request, user: dict = Depends(public_user)):
     """登录态查询：**未登录也必须 200**，否则门户拿不到方案卡（见 auth_dep.public_user）。"""
     logged = bool(user.get("id"))
     plan = accounts.plan_by_code(user.get("plan") or "free") or accounts.FREE_TIER
     if logged:
         from .. import avatars
-        user = {**user, "avatar": avatars.url(int(user["id"]))}
+        with accounts._conn() as conn:
+            linked = conn.execute("SELECT 1 FROM identities WHERE provider='wechat' AND user_id=?",
+                                  (user["id"],)).fetchone()
+        user = {**user, "avatar": avatars.url(int(user["id"])),
+                "wechat_bound": bool(linked),
+                "wechat_available": bool(wechat_login.website(str(request.base_url).rstrip("/")))}
     return {"ok": True, "logged_in": logged, "user": user, "plan": plan,
             "plans": accounts.PLANS,
             "ledger": accounts.ledger(user["id"], 20) if logged else [],

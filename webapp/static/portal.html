@@ -65,7 +65,7 @@
           <button class="btn primary lg" id="btn-start">进入工作台</button>
           <a class="btn ghost lg" href="#desktop">下载桌面端</a>
         </div>
-        <p class="intro-note">账号由管理员开通，平台不开放自助注册。</p>
+        <p class="intro-note" id="intro-access">已有账号可直接登录，首次使用请联系管理员。</p>
       </div>
 
       <figure class="plate" aria-label="示例：平台生成的森林图与步骤记录">
@@ -304,18 +304,16 @@
     </dialog>
   </section>
 
-  <!-- ============ 使用说明 ============
-       账号由管理员统一开通；前台不出现账号分级或资源购买相关入口。
-       开通流程是真正的先后顺序，所以用编号。 -->
+  <!-- ============ 使用说明 ============ -->
   <section id="access" class="sec sec-tint" aria-labelledby="ac-title">
     <div class="wrap">
       <header class="sec-head">
         <h2 id="ac-title">怎么开始使用</h2>
-        <p>账号由管理员统一开通。开通后即可在工作台使用全部功能，无需自己配置环境。</p>
+        <p>登录后即可进入科研工作台，无需自己配置环境。</p>
       </header>
       <ol class="steps">
-        <li><h3><a href="#enterprise">联系管理员开通</a></h3><p>把常用的手机号或邮箱告诉管理员，由管理员创建账号。</p></li>
-        <li><h3>登录门户</h3><p>用手机号或邮箱加初始密码登录，之后可在账户页修改密码。</p></li>
+        <li id="access-first"><h3><a href="#enterprise">联系管理员开通</a></h3><p>把常用的手机号或邮箱告诉管理员，由管理员创建账号。</p></li>
+        <li id="access-second"><h3>登录门户</h3><p>用手机号或邮箱加初始密码登录，之后可在账户页修改密码。</p></li>
         <li><h3>选择板块</h3><p>在左侧导航进入数据作图、临床统计、数据集、技能市场、研究方案或智能体对话。</p></li>
         <li><h3>导出成果</h3><p>图表、三线表、分析报告与初稿直接保存，每一步都有代码和版本记录。</p></li>
       </ol>
@@ -324,7 +322,7 @@
       <div class="qa" id="apply">
         <h3 class="qa-title">常见问题</h3>
         <dl class="qa-list">
-          <div><dt>账号怎么获得？</dt><dd>平台不开放自助注册。请向管理员提供手机号或邮箱，由管理员开通并告知初始密码。</dd></div>
+          <div><dt>账号怎么获得？</dt><dd id="access-faq">请向管理员提供手机号或邮箱，由管理员开通并告知初始密码。</dd></div>
           <div><dt>忘记密码怎么办？</dt><dd>已登录可在「账户」页修改；无法登录时请联系管理员重置，重置后旧会话立即失效。</dd></div>
           <div><dt>数据放在哪里？</dt><dd>分析数据存放在平台服务器上，按账号隔离。上传文件与产物保留 14 天后自动清理，课题元数据不受影响。</dd></div>
           <div><dt>产出能直接投稿吗？</dt><dd>图表按 300 dpi 输出 PDF / SVG，统计结果为三线表，文献标注 DOI 与 PMID，可直接放进手稿。</dd></div>
@@ -379,7 +377,6 @@
 </div>
 
 <!-- ============ 登录遮罩 ============
-  自助注册已关闭（signup_guard.ADMIN_ONLY_SIGNUP 默认 True），这里只保留登录。
   portal.js 的 onLogin 依赖 `input[name=phone]` 与 `input[name=password]`，改名会静默登不上去。
 -->
 <div class="modal" id="modal" hidden>
@@ -400,7 +397,7 @@
       <figure class="ab-contact">
         <img src="/assets/img/admin_wechat_qr.png" width="132" height="132"
              alt="管理员微信二维码，微信号 tcmenglish">
-        <figcaption>开通账号或忘记密码<br>扫码加管理员微信<br>
+        <figcaption>账号帮助与机构合作<br>扫码加管理员微信<br>
           微信号 <b>tcmenglish</b></figcaption>
       </figure>
       <p class="ab-foot">数据不出内网，按账号隔离</p>
@@ -412,9 +409,15 @@
       </button>
       <header class="auth-head">
         <h2 id="auth-title">登录</h2>
-        <p>使用管理员为你开通的账号</p>
+        <p id="auth-subtitle">使用管理员为你开通的账号</p>
       </header>
 
+      <form id="wechat-login" action="/api/account/wechat/start" method="post" hidden>
+        <button class="btn block lg wx-login-btn" type="submit">微信扫码登录 / 注册</button>
+        <p>首次授权自动注册。已有账号请先用密码登录，在「资料与安全」绑定微信。</p>
+        <p>扫码前请阅读<a href="/legal/terms.html" target="_blank" rel="noopener">用户协议</a>和<a href="/legal/privacy.html" target="_blank" rel="noopener">隐私政策</a>。</p>
+        <div class="auth-divider">账号密码登录</div>
+      </form>
       <form id="form-login" class="f auth-form">
         <label class="field">
           <span class="f-lab">手机号或邮箱</span>

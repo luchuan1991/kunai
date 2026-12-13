@@ -95,7 +95,7 @@ _USER_COLUMNS = """
 
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS users ({_USER_COLUMNS});
--- 登录身份：一个账号可绑手机号 + 邮箱（+ 以后微信）
+-- 登录身份：一个账号可绑手机号、邮箱和网站微信。
 -- 为什么不直接在 users 上加 email 列：加一个渠道加一列，每加一次都要改表、
 -- 每个查询都要判空。identities 是"一对多"，加渠道不改 schema。
 CREATE TABLE IF NOT EXISTS identities (
@@ -108,6 +108,13 @@ CREATE TABLE IF NOT EXISTS identities (
     PRIMARY KEY (provider, ident)
 );
 CREATE INDEX IF NOT EXISTS idx_ident_user ON identities(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_wechat ON identities(user_id) WHERE provider='wechat';
+CREATE TABLE IF NOT EXISTS wechat_login_states (
+    digest TEXT PRIMARY KEY,
+    bind_session TEXT NOT NULL,
+    expires_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_wechat_expiry ON wechat_login_states(expires_at);
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -165,6 +172,8 @@ def init_db() -> None:
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone"
                      " ON users(phone_hash) WHERE phone_hash != ''")
         _backfill_identities(conn)
+        # 首次并发扫码前，在同一把初始化写锁内生成身份哈希所需的盐。
+        _phone_salt()
 
 
 def _migrate_users(conn: sqlite3.Connection) -> None:
@@ -272,6 +281,12 @@ def phone_hash(phone: str) -> str:
     return hmac.new(_phone_salt(), normalize_phone(phone).encode(), hashlib.sha256).hexdigest()
 
 
+def wechat_hash(app_id: str, openid: str) -> str:
+    """网站应用的 OpenID 只在对应 AppID 内唯一。"""
+    raw = f"wechat:{app_id}:{openid}".encode()
+    return hmac.new(_phone_salt(), raw, hashlib.sha256).hexdigest()
+
+
 def phone_tail(phone: str) -> str:
     raw = normalize_phone(phone)
     return raw[-4:] if len(raw) >= 4 else ""
@@ -372,6 +387,23 @@ def find_by_identity(provider: str, ident_plain: str) -> dict | None:
     return _row_to_user(row) if row else None
 
 
+def _insert_user(conn: sqlite3.Connection, nickname: str, role: str, now: float,
+                 phone: str = "", password: str | None = None) -> int:
+    # 纯微信账号没有密码凭据，空摘要无法匹配任何 PBKDF2 输出。
+    salt, digest = hash_password(password) if password is not None else ("", "")
+    cur = conn.execute(
+        "INSERT INTO users(phone_hash, phone_tail, nickname, password_hash, salt, role,"
+        " plan, compute, created_at, last_seen) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        (phone_hash(phone) if phone else "", phone_tail(phone) if phone else "",
+         nickname, digest, salt, role, "free", SIGNUP_CREDIT, now, now),
+    )
+    uid = int(cur.lastrowid)
+    conn.execute("INSERT INTO ledger(user_id,kind,delta,balance_after,note,created_at)"
+                 " VALUES(?,?,?,?,?,?)",
+                 (uid, "grant", SIGNUP_CREDIT, SIGNUP_CREDIT, "注册赠送", now))
+    return uid
+
+
 def create_user(phone: str, nickname: str, password: str, invite: str = "",
                 role: str = "user", email: str = "") -> dict:
     """注册。``phone`` 与 ``email`` 至少给一个。
@@ -430,16 +462,8 @@ def create_user(phone: str, nickname: str, password: str, invite: str = "",
         total = conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
         if total == 0 and role == "user":
             role = "admin"
-        salt, pw = hash_password(password)
         now = time.time()
-        cur = conn.execute(
-            "INSERT INTO users(phone_hash, phone_tail, nickname, password_hash, salt, role,"
-            " plan, compute, created_at, last_seen) VALUES(?,?,?,?,?,?,?,?,?,?)",
-            (phone_hash(phone) if has_phone else "",
-             phone_tail(phone) if has_phone else "", nickname, pw, salt, role, "free",
-             SIGNUP_CREDIT, now, now),
-        )
-        uid = int(cur.lastrowid)
+        uid = _insert_user(conn, nickname, role, now, phone if has_phone else "", password)
         if has_phone:
             conn.execute("INSERT OR IGNORE INTO identities(provider,ident,tail,user_id,"
                          "verified,created_at) VALUES('phone',?,?,?,1,?)",
@@ -448,9 +472,6 @@ def create_user(phone: str, nickname: str, password: str, invite: str = "",
             conn.execute("INSERT OR IGNORE INTO identities(provider,ident,tail,user_id,"
                          "verified,created_at) VALUES('email',?,?,?,1,?)",
                          (email_hash(email), email_tail(email), uid, now))
-        conn.execute("INSERT INTO ledger(user_id,kind,delta,balance_after,note,created_at)"
-                     " VALUES(?,?,?,?,?,?)",
-                     (uid, "grant", SIGNUP_CREDIT, SIGNUP_CREDIT, "注册赠送", now))
         if inv_row:
             conn.execute("UPDATE invites SET used_by=?, used_at=? WHERE code=?",
                          (uid, now, inv_row["code"]))
@@ -599,7 +620,12 @@ def ensure_admin_seed() -> None:
     with _conn() as conn:
         n = conn.execute("SELECT COUNT(*) c FROM users WHERE role='admin'").fetchone()["c"]
         if n == 0:
-            first = conn.execute("SELECT id FROM users ORDER BY id LIMIT 1").fetchone()
+            # 扫码公开注册的用户永远不能因服务重启被自动提升为管理员。
+            first = conn.execute(
+                "SELECT id FROM users WHERE phone_hash != '' OR EXISTS "
+                "(SELECT 1 FROM identities WHERE user_id=users.id AND provider='email')"
+                " ORDER BY id LIMIT 1"
+            ).fetchone()
             if first:
                 conn.execute("UPDATE users SET role='admin' WHERE id=?", (first["id"],))
                 conn.commit()
@@ -613,16 +639,19 @@ def _token_hash(token: str) -> str:
 
 
 def issue_session(user_id: int, device: str = "") -> str:
+    with _conn() as conn:
+        return _insert_session(conn, user_id, device)
+
+
+def _insert_session(conn: sqlite3.Connection, user_id: int, device: str) -> str:
     token = _b64(secrets.token_bytes(32))
     now = time.time()
-    with _conn() as conn:
-        conn.execute(
-            "INSERT INTO sessions(token_hash,user_id,created_at,expires_at,device)"
-            " VALUES(?,?,?,?,?)",
-            (_token_hash(token), user_id, now, now + SESSION_TTL, device),
-        )
-        conn.execute("UPDATE users SET last_seen=? WHERE id=?", (now, user_id))
-        conn.commit()
+    conn.execute(
+        "INSERT INTO sessions(token_hash,user_id,created_at,expires_at,device)"
+        " VALUES(?,?,?,?,?)",
+        (_token_hash(token), user_id, now, now + SESSION_TTL, device),
+    )
+    conn.execute("UPDATE users SET last_seen=? WHERE id=?", (now, user_id))
     return token
 
 
