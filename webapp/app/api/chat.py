@@ -553,14 +553,15 @@ def _iter_anthropic(payload: dict, base: str, key: str) -> Iterator[bytes]:
 
 @router.post("/stream")
 def stream(body: ChatBody, user: dict = Depends(current_user)):
-    # 优先级：单次请求覆盖 > 用户自己启用的 Key > 平台设置
-    from .. import user_llm
-    own = user_llm.active_config(int(user.get("id") or 0)) if not body.api_key else None
+    # 优先级：单次请求覆盖 > 用户自己启用的 Key > 用户在输入区选的版本 > 平台设置
+    from .. import user_llm, user_model
+    uid0 = int(user.get("id") or 0)
+    own = user_llm.active_config(uid0) if not body.api_key else None
     base = (body.base_url or (own and own["base_url"]) or _base_url()).rstrip("/")
     key = body.api_key or (own and own["key"]) or _api_key()
     proto = (body.protocol or (own and own["protocol"]) or "openai").strip().lower()
 
-    model = body.model or (own and own["model"]) or _model()
+    model = body.model or (own and own["model"]) or (user_model.get(uid0) if uid0 else "") or _model()
     err = ""
     if not model:
         # 只有在没指定模型时才去探测，自定义端点不必每次多打一次 /models

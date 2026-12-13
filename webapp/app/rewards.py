@@ -360,7 +360,7 @@ def grant_ledger(limit: int = 100) -> list[dict]:
 
 def apply_plan_grants(user_id: int, plan_code: str, days: int = 30) -> dict:
     """按套餐发放 GPU/模型额度（订阅生效时调用）。"""
-    plan = accounts.plan_by_code(plan_code) or accounts.PLANS[0]
+    plan = accounts.plan_by_code(plan_code) or accounts.FREE_TIER
     gpu_hours = float(plan.get("gpu_hours") or 0)
     model_calls = int(plan.get("model_calls") or 0)
     out: dict[str, Any] = {"plan": plan_code, "granted": []}

@@ -156,6 +156,9 @@ def create_app() -> FastAPI:
         from . import avatars as _avatars
 
         _avatars.init_db()
+        from . import user_model as _user_model
+
+        _user_model.init_db()
         from . import tool_platform as _tool_platform
 
         _tool_platform.init_db()
@@ -309,6 +312,9 @@ def create_app() -> FastAPI:
     # 头像：12 个预设随机分配 + 用户自己上传
     from .api.avatar import router as avatar_router
     app.include_router(avatar_router)
+    # 用户选择的模型（工作台输入区的下拉）
+    from .api.model_pref import router as model_pref_router
+    app.include_router(model_pref_router)
     # 科研工具开放平台：提交→审核→发布→可见性→分组
     app.include_router(tools_platform_router)
     # 论文复现（含微信 webhook）

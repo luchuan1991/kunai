@@ -159,12 +159,9 @@ function paintNewUserForm() {
   if (!host) return;
   if (!host.hidden) { host.hidden = true; host.innerHTML = ''; return; }
 
-  const plans = AdmState.plans || [];
-  const opts = [{ code: 'free', name: 'Free（不分配套餐）', compute_monthly: 0, gpu_hours: 0 }]
-    .concat(plans.map((p) => ({
-      code: p.code, name: p.name + ' · ' + fmtMoney(p.price_month) + '/月',
-      compute_monthly: p.compute_monthly, gpu_hours: p.gpu_hours,
-    })));
+  // 只有月卡 / 季卡 / 年卡三种，区别就是会员额度不同；不开卡就是免费用户。
+  const CARDS = [['', '不开卡'], ['month', '月卡 · ¥99 · 30 天'], ['quarter', '季卡 · ¥269 · 90 天'],
+    ['year', '年卡 · ¥899 · 365 天']];
 
   host.innerHTML = `
     <div class="adm-create">
@@ -177,23 +174,22 @@ function paintNewUserForm() {
         <label>邮箱<input id="nu-email" type="email" placeholder="name@example.com"></label>
         <label>昵称<input id="nu-nick" placeholder="留空则自动生成"></label>
         <label>初始密码<input id="nu-pwd" type="password" placeholder="至少 6 位，请转告本人"></label>
-        <label>套餐
-          <select id="nu-plan">
-            ${opts.map((p) => `<option value="${p.code}">${esc(p.name)}</option>`).join('')}
+        <label>会员卡
+          <select id="nu-card">
+            ${CARDS.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}
           </select>
         </label>
-        <label>赠送算力
-          <input id="nu-compute" type="number" min="0" step="1000" value="0"
-                 placeholder="如 30000">
+        <label>赠送积分
+          <input id="nu-compute" type="number" min="0" step="1000" value="0" placeholder="如 30000">
         </label>
         <label>GPU 小时
           <input id="nu-gpu" type="number" min="0" step="1" value="0">
         </label>
-        <label>额度有效期（天）
+        <label>积分有效期（天）
           <input id="nu-days" type="number" min="0" step="1" value="30">
         </label>
       </div>
-      <p class="adm-hint" id="nu-tip">选套餐后自动带出该套餐的月度额度建议值，可自行改。</p>
+      <p class="adm-hint" id="nu-tip">开卡后会员额度按期发放：月卡 5 万/期、季卡 5 万/期、年卡 5 万/期，过期作废。积分永久有效。</p>
       <div class="adm-create-act">
         <button class="btn primary" id="nu-submit">创建账号</button>
         <button class="btn ghost" id="nu-cancel">取消</button>
@@ -202,26 +198,17 @@ function paintNewUserForm() {
 
   host.hidden = false;
 
-  // 选套餐 → 带出建议额度。管理员要的通常是"给这个套餐该有的量"，
-  // 手敲 500000 容易多一个零，少一个零又会让用户跑不了任务。
-  const planSel = $('#nu-plan');
-  const syncTip = () => {
-    const p = opts.find((x) => x.code === planSel.value) || opts[0];
-    const tip = $('#nu-tip');
-    if (p.code === 'free') {
-      if (tip) tip.textContent = 'Free 不分配套餐额度，算力需手动填。';
-      return;
-    }
-    if (tip) {
-      tip.textContent = `${p.name} 月额度参考：${fmtBig(p.compute_monthly)} 算力 · `
-        + `${p.gpu_hours} GPU 小时。下方已自动填入，可自行调整。`;
-    }
-    const c = $('#nu-compute');
-    const g = $('#nu-gpu');
-    if (c && Number(c.value) === 0) c.value = p.compute_monthly || 0;
-    if (g && Number(g.value) === 0) g.value = p.gpu_hours || 0;
-  };
-  planSel.onchange = syncTip;
+  const cardSel = $('#nu-card');
+  if (cardSel) {
+    cardSel.onchange = () => {
+      const tip = $('#nu-tip');
+      if (!tip) return;
+      tip.textContent = cardSel.value
+        ? { month: '月卡 30 天', quarter: '季卡 90 天', year: '年卡 365 天' }[cardSel.value]
+          + '：会员额度按期发放，用完再充值积分。'
+        : '不开卡：只有手动赠送的积分可用。';
+    };
+  }
 
   $('#nu-cancel').onclick = () => paintNewUserForm();
 
@@ -233,15 +220,15 @@ function paintNewUserForm() {
     if (!phone && !email) { toast('手机号与邮箱至少填一个', true); return; }
     if (pwd.length < 6) { toast('密码至少 6 位', true); return; }
 
-    const plan = planSel.value;
+    const card = cardSel ? cardSel.value : '';
     const compute = Number($('#nu-compute').value || 0);
     const gpu = Number($('#nu-gpu').value || 0);
     const days = Number($('#nu-days').value || 0);
+    const cardName = (CARDS.find(([k]) => k === card) || ['', '不开卡'])[1];
 
-    const pname = (opts.find((x) => x.code === plan) || {}).name || plan;
     if (!confirm(`确认创建账号？\n\n`
-      + `身份：${phone || email}\n套餐：${pname}\n`
-      + `赠送：${fmtBig(compute)} 算力 · ${gpu} GPU 小时（${days || '永久'}）\n\n`
+      + `身份：${phone || email}\n会员卡：${cardName}\n`
+      + `赠送：${fmtBig(compute)} 积分 · ${gpu} GPU 小时（${days || '永久'}）\n\n`
       + `密码请转告本人，创建后不会再显示。`)) return;
 
     btn.disabled = true;
@@ -250,11 +237,20 @@ function paintNewUserForm() {
         method: 'POST',
         body: JSON.stringify({
           phone, email, password: pwd, nickname: $('#nu-nick').value.trim(),
-          plan, compute, gpu_hours: gpu, days,
+          plan: 'free', compute, gpu_hours: gpu, days,
         }),
       });
       const uid = (d.user || {}).id;
-      toast(`已创建 #${uid} ${(d.user || {}).nickname || ''}（${pname}）`);
+      let extra = '';
+      if (uid && card) {
+        try {
+          const r = await admApi('/api/membership/users/' + uid + '/card', {
+            method: 'POST', body: JSON.stringify({ card, note: '建号时开通' }) });
+          extra = '，' + cardName + ' 至 '
+            + new Date(r.result.until * 1000).toLocaleDateString('zh-CN');
+        } catch (e) { toast('账号已建，但开卡失败：' + e.message, true); }
+      }
+      toast(`已创建 #${uid} ${(d.user || {}).nickname || ''}${extra}`);
       if (d.warnings && d.warnings.length) toast(d.warnings.join('；'), true);
       // 收起表单并刷新列表；筛选词保持不变
       const host2 = $('#adm-newuser-form');

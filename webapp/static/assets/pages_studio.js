@@ -333,15 +333,17 @@ function sResetCompose() {
   const hint = $('#st-model-hint');
   if (hint) {
     const env = Studio.env || {};
-    const llm = env.llm || {};
-    const ready = !!llm.ready;
-    hint.innerHTML = (ready
-      ? '<span class="st-m-k">模型</span> <b>' + sEsc(llm.model || '') + '</b>'
-      : '<span class="st-m-k warn">未配模型</span> <b>规则版全流程</b>')
+    const ready = !!(env.llm && env.llm.ready);
+    hint.innerHTML = '<button type="button" class="st-m-pick" id="st-model-pick" aria-haspopup="listbox"'
+      + (ready ? '' : ' disabled') + '><span class="st-m-k">模型</span> <b id="st-model-name">'
+      + sEsc(Studio.model || (env.llm && env.llm.model) || '未配模型') + '</b>'
+      + (ready ? '<i aria-hidden="true">▾</i>' : '')
+      + '</button><div class="st-m-menu" id="st-model-menu" role="listbox" hidden></div>'
       + '<span class="st-m-sep">·</span>'
       + '<span class="st-m-k">沙箱</span> ' + sEsc((env.sandbox && env.sandbox.kind) || 'local')
-      + '<button class="st-m-cfg" id="st-model-cfg" title="配置模型（可接入自有 / 本地模型）">'
+      + '<button class="st-m-cfg" id="st-model-cfg" title="接入自己的模型 Key">'
       + (window.KWF ? KWF.icon('gear', 13) : '') + '配置</button>';
+    sBindModelPick();
     const b = $('#st-model-cfg');
     if (b) {
       b.onclick = () => {
@@ -351,6 +353,54 @@ function sResetCompose() {
     }
   }
   sPaintRecent();
+}
+
+/* 模型下拉：点名字展开可选版本，选中即保存（/api/my/model），下一次任务按新版本计费。 */
+async function sBindModelPick() {
+  const btn = $('#st-model-pick');
+  const menu = $('#st-model-menu');
+  if (!btn || !menu) return;
+  let data = null;
+  const paintName = (d) => {
+    const n = $('#st-model-name');
+    if (!n) return;
+    const cur = d.model || d.effective || '';
+    const hit = (d.choices || []).find((c) => c.id === cur);
+    n.textContent = hit ? hit.name : (cur || '未配模型');
+  };
+  const load = async () => {
+    if (data) return data;
+    try { data = await api('/api/my/model'); } catch (e) { data = { choices: [] }; }
+    Studio.model = (data.model || '');
+    paintName(data);
+    return data;
+  };
+  load();
+  btn.onclick = async (e) => {
+    e.stopPropagation();
+    if (!menu.hidden) { menu.hidden = true; return; }
+    const d = await load();
+    const cur = d.model || (d.effective || '');
+    menu.innerHTML = (d.choices || []).map((c) => '<button type="button" class="st-m-item'
+      + (c.id === cur ? ' on' : '') + '" role="option" data-m="' + sEsc(c.id) + '">'
+      + '<span>' + sEsc(c.name) + '</span><small>' + (c.tag || '') + (c.factor ? ' · ' + c.factor + '× 积分' : '')
+      + '</small></button>').join('') || '<div class="st-m-item">没有可选模型</div>';
+    menu.hidden = false;
+    menu.querySelectorAll('[data-m]').forEach((b) => {
+      b.onclick = async (ev) => {
+        ev.stopPropagation();
+        try {
+          const r = await api('/api/my/model', { method: 'POST', body: JSON.stringify({ model: b.dataset.m }) });
+          data = r;
+          Studio.model = r.model;
+          paintName(r);
+          toast('已切换到 ' + (($('#st-model-name') || {}).textContent || r.effective));
+        } catch (err) { toast(err.message, true); }
+        menu.hidden = true;
+      };
+    });
+  };
+  document.addEventListener('click', () => { if (menu) menu.hidden = true; }, { once: false });
 }
 
 function sPaintRecent() {
@@ -386,6 +436,7 @@ async function sStartTask() {
         prompt: prompt,
         mode: collab ? 'collab' : 'loop',
         interactive: confirmFirst,
+        model: (Studio.model || ''),
       }),
     });
     await sLoadTasks();

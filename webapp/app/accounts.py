@@ -53,28 +53,9 @@ SIGNUP_CREDIT = int(os.getenv("KUNAI_SIGNUP_CREDIT", "1500"))
 #:   gpu_hours   每月 GPU 小时额度
 #:   model_calls 每月大模型调用次数
 #:   parallel    并行任务数
-PLANS = [
-    {"code": "plus", "name": "Plus", "price_month": 19.90, "year_discount": 0.6,
-     "tagline": "适合个人研究与轻量任务",
-     "compute_monthly": 30000, "gpu_hours": 10, "model_calls": 2000, "parallel": 3,
-     "host_spec": "2 CPU · 4 GiB · 20 GB 云盘", "upload_mb": 200,
-     "disk_gb": 20},
-    {"code": "pro", "name": "Pro", "price_month": 59.90, "year_discount": 0.6,
-     "tagline": "适合日常研究，支持更高频调用",
-     "compute_monthly": 120000, "gpu_hours": 40, "model_calls": 10000, "parallel": 10,
-     "host_spec": "4 CPU · 8 GiB · 50 GB 云盘", "upload_mb": 1024,
-     "disk_gb": 50, "recommended": True},
-    {"code": "max", "name": "Max", "price_month": 199.90, "year_discount": 0.6,
-     "tagline": "适合高强度研究与大量并行任务",
-     "compute_monthly": 500000, "gpu_hours": 160, "model_calls": 50000, "parallel": 20,
-     "host_spec": "8 CPU · 16 GiB · 100 GB 云盘", "upload_mb": 1024,
-     "disk_gb": 100},
-    {"code": "ultra", "name": "Ultra", "price_month": 599.90, "year_discount": 0.6,
-     "tagline": "面向最难的科研问题",
-     "compute_monthly": 2000000, "gpu_hours": 600, "model_calls": 200000, "parallel": 50,
-     "host_spec": "16 CPU · 32 GiB · 200 GB 云盘", "upload_mb": 2048,
-     "disk_gb": 200},
-]
+#: 旧的美元订阅档（Plus / Pro / Max / Ultra）已下线：现在只有月卡、季卡、年卡三张卡，
+#: 权益见 membership.CARDS 与 MEMBER_PLANS。这里保留空列表，避免老代码引用时报错。
+PLANS: list[dict] = []
 
 #: 注册即送的体验额度（免费试用，不签订阅）。free 不是套餐，只是"还没订阅"的状态。
 FREE_TIER = {"code": "free", "name": "Free", "price_month": 0.0, "year_discount": 1.0,

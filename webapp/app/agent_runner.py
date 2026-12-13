@@ -512,8 +512,14 @@ def _charge(task: dict, compute: int, note: str) -> None:
     """
     if compute <= 0:
         return
-    agent_store.add_compute(task["id"], compute)
     uid = int(task.get("user_id") or 0)
+    # 按用户选的模型版本加权：越强的版本每次扣得越多（见 user_model.MODEL_META）
+    from . import user_model
+
+    model = task.get("model") or user_model.get(uid)
+    if model and uid > 0:
+        compute = max(1, int(round(compute * user_model.factor(model))))
+    agent_store.add_compute(task["id"], compute)
     if uid <= 0:            # 匿名本机用户不记账
         return
     # 先扣会员额度、再扣积分；用户用自己的大模型 Key 时不扣（见 membership.charge）

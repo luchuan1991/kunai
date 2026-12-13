@@ -16,12 +16,12 @@ PROVIDERS = [
     {
         # 平台默认：OpenAI 兼容中转（与 Codex 配置同一端点）。Key 不写进代码，见 var/llm_settings.json
         "id": "codex",
-        "name": "Codex 中转（OpenAI 兼容）",
+        "name": "Codex",
         "region": "intl",
         "base_url": "https://api.kakouai.top/v1",
-        "models": ["gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-sol", "gpt-5.6-sol"],
+        "models": ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6-sol", "gpt-5.6-sol"],
         "key_url": "",
-        "note": "平台默认模型 gpt-6.1-sol。端点为第三方中转，对话内容会发往该服务；含患者身份的数据请先脱敏。",
+        "note": "首选模型 gpt-6.1-sol。选公网服务商时，对话内容会离开本机，含患者身份的数据请先脱敏。",
     },
     {
         "id": "deepseek",

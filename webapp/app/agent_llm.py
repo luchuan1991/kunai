@@ -35,6 +35,11 @@ def effective(user_id: int = 0) -> dict:
                     "ready": bool(base), "own": True}
     base = (llm_config.effective("base_url") or "").rstrip("/")
     model = llm_config.effective("model") or DEFAULT_MODEL
+    if user_id:
+        # 用户在输入区选过版本时，按他选的走（没选就用服务商默认）
+        from . import user_model
+
+        model = user_model.get(int(user_id)) or model
     key = llm_config.effective("api_key") or ""
     if key == "EMPTY":
         key = ""

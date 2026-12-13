@@ -603,3 +603,27 @@
   .lc-adv summary, .lc-note { padding-left: 0; }
   .lc-adv input { margin-left: 0; width: 100%; }
 }
+
+/* 工作台输入区：模型下拉（点名字选版本，积分倍率随版本变） */
+#st-model-hint { position: relative; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.st-m-pick { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--line-2, #dfe4ec);
+  border-radius: 8px; background: #fff; font: inherit; font-size: 12.5px; color: #2b3444; cursor: pointer; }
+.st-m-pick b { font-weight: 650; }
+.st-m-pick i { font-style: normal; font-size: 10px; color: var(--muted-2, #8b94a5); }
+.st-m-pick:hover { border-color: var(--wf-ink, #17364d); }
+.st-m-pick:disabled { cursor: default; opacity: .7; }
+.st-m-pick:focus-visible { outline: 2px solid #7fb4e6; outline-offset: 2px; }
+.st-m-menu { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 40; width: 260px; padding: 6px;
+  background: #fff; border: 1px solid var(--line, #e6e9f0); border-radius: 12px;
+  box-shadow: 0 16px 36px rgba(15,23,42,.18); display: grid; gap: 2px; }
+.st-m-menu[hidden] { display: none; }
+.st-m-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+  padding: 8px 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 12.8px;
+  color: #2b3444; text-align: left; cursor: pointer; }
+.st-m-item:hover { background: #f3f6fa; }
+.st-m-item.on { background: var(--wf-ink-w, #e3edf6); color: var(--wf-ink, #17364d); font-weight: 650; }
+.st-m-item small { color: var(--muted-2, #8b94a5); font-weight: 400; }
+
+/* 模型下拉向上弹出，不能被输入框容器裁掉 */
+.st-composer { overflow: visible; }
+.st-m-menu { max-height: 320px; overflow-y: auto; }
