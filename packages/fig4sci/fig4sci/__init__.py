@@ -113,7 +113,7 @@ from .style import (
 )
 from .validate import validate_source
 
-__version__ = "1.5.0"
+__version__ = "1.4.0"
 
 __all__ = [
     "make_stacked_rose",

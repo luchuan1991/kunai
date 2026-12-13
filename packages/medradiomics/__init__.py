@@ -17,7 +17,7 @@
 注意：pipeline 依赖 PyRadiomics / SimpleITK / pandas 等，独立环境见 radiomics/README-融合说明.md。
 """
 
-__version__ = "0.1.0-hs"
+__version__ = "0.1.0"
 
 # 惰性导入：不在包级别 eager import 子模块（pipeline/models 依赖 pandas/SimpleITK/
 # PyRadiomics 等重依赖）。按需 `from medradiomics.visualization import presets` 等。

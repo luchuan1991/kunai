@@ -12,7 +12,7 @@ from .multivariate import fit as multivariate_fit
 from .univariate import fit as univariate_fit
 from .utils import fmt_ci, fmt_or, fmt_pvalue
 
-__version__ = "1.0.0"
+__version__ = "0.1.0"
 __author__ = "Clinical Statistics Team"
 __all__ = [
     'load_data',

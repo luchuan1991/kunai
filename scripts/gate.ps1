@@ -8,6 +8,8 @@
     1. ruff 正确性规则（未定义名、语法、重复定义；按 py311 目标检查）
     2. tools/check_paths.py   路径不变量（裸盘符路径 = ERROR）
     3. tools/check_links.py   文档相对链接
+       tools/data_manifest.py --check   代码在用的数据文件必须存在
+       tools/check_versions.py          pyproject 与 __init__ 的版本号一致
     4. pytest kunai_std/tests 标准库单测（约 10 秒）
     5. pytest webapp/tests    平台测试（约 10 分钟，-Quick 时跳过）
 
@@ -67,6 +69,7 @@ Invoke-Step 'ruff 正确性' {
 Invoke-Step '路径不变量' { & $Python tools\check_paths.py }
 Invoke-Step '文档链接' { & $Python tools\check_links.py }
 Invoke-Step '数据清单' { & $Python tools\data_manifest.py --check }
+Invoke-Step '版本一致' { & $Python tools\check_versions.py }
 Invoke-Step 'kunai_std 单测' { & $Python -m pytest kunai_std\tests -q -p no:cacheprovider }
 if (-not $Quick) {
     Invoke-Step 'webapp 测试' { Push-Location webapp; & $Python -m pytest tests -q -p no:cacheprovider; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
