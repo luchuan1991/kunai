@@ -273,7 +273,7 @@ async function routeInner() {
   if (head === 'formula') { markNav(null); Pages.formula(view); return; }
   if (head === 'target-calc') { markNav(null); Pages.targetcalc(view); return; }
   if (head === 'virtual-ko') { markNav(null); Pages.vko(view); return; }
-  if (head === 'formula-db') { markNav(null); Pages.formuladb(view); return; }
+  if (head === 'formula-db') { markNav('datasets'); Pages.formuladb(view); return; }
   if (head === 'cases') { markNav(null); Pages.caseslib(view); return; }
   // 科研工具页已并入技能市场：旧书签 #/tools 落到「分析工具」分区
   if (head === 'tools') { location.replace('#/market?sec=analysis'); return; }

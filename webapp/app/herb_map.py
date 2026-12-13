@@ -270,16 +270,16 @@ def explain(herbs: list[str], top: int = 6) -> dict:
             if smi:
                 try:
                     from .admet import calc
-                    r0 = (calc(smi, ["ames", "cyp3a4", "herg"]) or {}).get("rows") or [{}]
+                    r0 = (calc(smi, ["ames", "cyp3a4"]) or {}).get("rows") or [{}]
                     v0 = r0[0]
                     row["ames"] = v0.get("ames", "")
                     row["cyp3a4"] = v0.get("cyp3a4", "")
-                    row["hERG"] = v0.get("herg", "")
+                    row["hERG"] = ""  # 保留兼容字段，本地无 hERG 模型
                 except Exception:  # noqa: BLE001
                     pass
             rows.append(row)
         actives += ob_ok
-        toxic_hint += sum(1 for r in rows if "检出" in (r.get("ames") or ""))
+        toxic_hint += sum(1 for r in rows if (r.get("ames") or "").startswith("检出"))
         all_t = set()
         for it in items:
             for x in (data.get("molecule_target") or {}).get(it["mol_id"], []):
@@ -295,7 +295,7 @@ def explain(herbs: list[str], top: int = 6) -> dict:
         "n_active": actives,
         "n_toxic_hint": toxic_hint,
         "n_targets": len({t for r in out for t in (r.get("target_set") or [])}),
-        "note": ("成分与属性取自映射层（TCMSP 导出），ADMET 的 Ames / CYP3A4 / hERG 为本地药效团规则"
+        "note": ("成分与属性取自映射层（TCMSP 导出），Ames / CYP3A4 为本地药效团规则"
                  "给出的「检出/未检出」提示，不是抑制率；映射未覆盖的药材不参与统计。"),
         "coverage": merged_coverage(),
     }

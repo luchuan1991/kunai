@@ -284,11 +284,10 @@ def _pick(row: dict, fields: list[tuple[str, str, str]]) -> list[Any]:
 # ---------------------------------------------------------------------------
 # 取数：每个资源自己实现，网关只调它
 # ---------------------------------------------------------------------------
-def _fetch_formula(ids: list[str], query: dict) -> tuple[list[dict], str]:
+def _fetch_formula(ids: list[str], query: dict) -> tuple[list[dict], str, int]:
     """方剂取数。``ids`` 优先（选中导出）；否则按 ``query`` 复算列表页的筛选。"""
     from . import formula_db
 
-    want = formula_db.MAX_ROWS if hasattr(formula_db, "MAX_ROWS") else None  # noqa: F841
     q = str(query.get("q") or "")
     herb = str(query.get("herb") or "")
     syndrome = str(query.get("syndrome") or "")
@@ -310,22 +309,10 @@ def _fetch_formula(ids: list[str], query: dict) -> tuple[list[dict], str]:
         return rows, f"选中 {len(ids)} 首方剂", len(rows)
 
     res = formula_db.search(q, herb, syndrome, source, category, form, lib,
-                            page=1, size=100)
-    total = int(res.get("total") or 0)
-    need = min(total, RESOURCES["formula"]["max_rows"])
-    rows = list(res.get("rows") or [])
-    # 单页上限 100，需要翻页把筛选结果取全（仍受 max_rows 约束）
-    page = 2
-    while len(rows) < need:
-        chunk = formula_db.search(q, herb, syndrome, source, category, form, lib,
-                                  page=page, size=100).get("rows") or []
-        if not chunk:
-            break
-        rows.extend(chunk)
-        page += 1
+                            export_limit=RESOURCES["formula"]["max_rows"])
     desc = "筛选：" + "，".join(
         f"{k}={v}" for k, v in query.items() if v) if any(query.values()) else "无筛选（受上限约束）"
-    return rows[:need], desc, total
+    return res["rows"], desc, res["total"]
 
 
 def _fetch_case(ids: list[str], query: dict) -> tuple[list[dict], str]:

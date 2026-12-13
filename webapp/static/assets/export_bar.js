@@ -90,14 +90,15 @@
       hint.textContent = '正在统计…';
       let prev;
       try {
-        prev = await post('/api/export/preview', body);
+        const response = await post('/api/export/preview', body);
+        prev = await response.json();
       } catch (e) {
         hint.textContent = '';
         toast(e.message, true);
         return;
       }
       const it = (prev.resources || [])[0];
-      if (!it) { hint.textContent = ''; toast('没有可导出的数据', true); return; }
+      if (!it || !it.count) { hint.textContent = ''; toast('没有可导出的数据', true); return; }
       // 用后端给的真实命中数（hit_total）判断截断：
       // 取数时已按上限截过，拿 count 去比永远不成立。
       const capNote = it.truncated
@@ -107,7 +108,7 @@
         .filter(([, v]) => v < 60).map(([k, v]) => k + ' ' + v + '%');
       const ok = window.confirm(
         '将导出「' + (R[it.resource] || it.resource) + '」' + it.count + ' 行'
-        + capNote + '。\n格式：' + fmt.value.toUpperCase()
+        + capNote + '。\n格式：' + body.format.toUpperCase()
         + '\n列：' + it.headers.join('、')
         + (sparse.length ? '\n\n注意：以下列源数据本身有空缺 —— ' + sparse.join('，') : '')
         + '\n\n继续？');
@@ -117,7 +118,7 @@
         const res = await post('/api/export', body);
         const blob = await res.blob();
         // 文件名从响应头取（后端做过 RFC 5987 编码），取不到就自己起一个
-        let name = 'kunai_' + (R[it.resource] || 'export') + '.' + fmt.value;
+        let name = 'kunai_' + (R[it.resource] || 'export') + '.' + body.format;
         const cd = res.headers.get('content-disposition') || '';
         const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
         if (m) { try { name = decodeURIComponent(m[1]); } catch (e) { /* 保留默认 */ } }
@@ -136,7 +137,7 @@
 
     host.querySelector('[data-x="sel"]')?.addEventListener('click', () => go(true));
     host.querySelector('[data-x="cur"]')?.addEventListener('click', () => go(false));
-    if (fmt.value === 'csv' && n === 0) {
+    if (state.resource !== 'formula' && fmt.value === 'csv' && n === 0) {
       host.querySelector('.xp-hint').textContent = 'CSV 单表；多资源请用 XLSX';
     }
   }

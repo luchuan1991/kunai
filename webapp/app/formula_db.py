@@ -1,17 +1,4 @@
-"""方剂检索与挖掘：HERB 的 6,743 首 + 本地导入的 8.3 万首，合并成一个检索源。
-
-四件事分别对应：
-1. 自拟方分析：药性归经统计、药对、子方剂、相似方（相似度 >15%）、功能主治分布；
-2. 自拟方预测：朴素贝叶斯 P(证候/主治 | 药味)，训练集就是方剂库本身，留一法给准确率；
-3. 中药配伍统计：2–8 味药 → 疾病/症状/功能（正向），疾病 → 常见药对（反向）；
-4. 方剂模拟生成：按子集（来源/类别/证候）统计用药概率密度，蒙特卡洛抽样生成方剂。
-
-能做的与不能做的分开说：
-- **药理解析（成分-靶点-毒性）做不了**：HERB 没有「药材—成分」关联表，6,743 首方剂也
-  不带成分字段。所以这一栏不做，不拿空表冒充；
-- HERB 那批有证候字段，能训练 P(证候|药味)；本地那批来自古籍方书，只有功效没有证候，
-  所以只参与检索、相似方、配伍与组方模拟，不参与贝叶斯训练——这一点在 predict 的 note 里写明。
-"""
+"""HERB 和本地方书联合检索、组成分析、标签预测、配伍统计、组方模拟与成分映射。"""
 
 from __future__ import annotations
 
@@ -20,6 +7,7 @@ import random
 import re
 import time
 from collections import Counter
+from itertools import combinations, islice
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -93,6 +81,15 @@ def _local_rows() -> list[dict]:
 _ALL: dict | None = None
 
 
+def _prepare(data: dict) -> dict:
+    """新建与旧版缓存使用相同的缺失值口径，保留方书原文与药名。"""
+    for row in data["rows"]:
+        for field in ("syndrome", "indication"):
+            if (row[field] or "").strip().lower() in {"", "-", "na", "n/a", "nan", "null", "none"}:
+                row[field] = ""
+    return data
+
+
 def _load_all() -> dict:
     """两库合一。合并结果单独缓存，HERB 那份缓存保持原样，互不影响。
 
@@ -104,7 +101,7 @@ def _load_all() -> dict:
         return _ALL
     if CACHE_ALL.exists():
         try:
-            _ALL = pickle.loads(CACHE_ALL.read_bytes())
+            _ALL = _prepare(pickle.loads(CACHE_ALL.read_bytes()))
             return _ALL
         except Exception:  # noqa: BLE001
             pass
@@ -120,8 +117,8 @@ def _load_all() -> dict:
             "herb_built": herb["built"]}
     CACHE_ALL.parent.mkdir(parents=True, exist_ok=True)
     CACHE_ALL.write_bytes(pickle.dumps(data, protocol=4))
-    _ALL = data
-    return data
+    _ALL = _prepare(data)
+    return _ALL
 
 
 def _reload_all() -> dict:
@@ -156,18 +153,33 @@ def _herb_profiles(names: list[str]) -> dict[str, dict]:
 
 
 def _parse(text: str) -> list[str]:
-    out = []
-    for tok in re.split(r"[、,，;；\s]+", (text or "").strip()):
-        tok = re.sub(r"\d+(\.\d+)?\s*(g|克|mg|钱|两|片|枚|个)?$", "", tok).strip()
-        if tok and tok not in out:
-            out.append(tok)
-    return out
+    # 先去掉带空格的剂量，避免「白术 10 g」多出一味 g。
+    text = re.sub(r"\d+(?:\.\d+)?\s*(?:mg|g|克|钱|两|片|枚|个)(?=[、,，;；\s]|$)",
+                  "", text or "", flags=re.I)
+    names = (re.sub(r"\d+(?:\.\d+)?$", "", part)
+             for part in re.split(r"[、,，;；\s]+", text.strip()))
+    return list(dict.fromkeys(name for name in names if name))
+
+
+def _terms(value: str) -> list[str]:
+    return list(dict.fromkeys(term for term in re.split(r"[、,，;；\s]+", value)
+                              if term and term.lower() not in {"na", "nan", "-", "null"}))
+
+
+def _distinct_herbs(text: str) -> list[str]:
+    """同一别名族只计一次，沿用首次输入的名称查表。"""
+    from .herb_alias import canonical
+
+    names = {}
+    for herb in _parse(text):
+        names.setdefault(canonical(herb), herb)
+    return list(names.values())
 
 
 def analyze(herbs_text: str, min_sim: float = 0.15) -> dict:
-    herbs = _parse(herbs_text)
+    herbs = _distinct_herbs(herbs_text)
     if len(herbs) < 2:
-        raise ValueError("至少输入 2 味药（一行一个或用顿号分隔）")
+        raise ValueError("别名归并后至少需要 2 味不同的药（可用顿号或换行分隔）")
     data = _load_all()
     rows = data["rows"]
     from . import herb_alias
@@ -194,10 +206,7 @@ def analyze(herbs_text: str, min_sim: float = 0.15) -> dict:
             category[p["category"]] += 1
 
     # 2) 药对（本方内部）
-    pairs = []
-    for i in range(len(herbs)):
-        for j in range(i + 1, len(herbs)):
-            pairs.append({"pair": herbs[i] + " + " + herbs[j]})
+    pairs = [{"pair": f"{a} + {b}"} for a, b in islice(combinations(herbs, 2), 40)]
 
     # 3) 方剂库里包含本方全部药味的方（子方剂/母方）
     contains_all = [r for r in rows if hs <= r["hcanon"]]
@@ -218,18 +227,8 @@ def analyze(herbs_text: str, min_sim: float = 0.15) -> dict:
     sims.sort(key=lambda x: -x["similarity"])
 
     # 6) 功能主治分布：取包含全部药味的方，统计其证候/主治关键词
-    syn = Counter()
-    for r in contains_all[:400]:
-        if r["syndrome"]:
-            for s in re.split(r"[、,，;；\s]+", r["syndrome"]):
-                if s:
-                    syn[s] += 1
-    ind = Counter()
-    for r in contains_all[:400]:
-        if r["indication"]:
-            for s in re.split(r"[、,，;；\s]+", r["indication"]):
-                if s:
-                    ind[s] += 1
+    syn = Counter(term for row in contains_all for term in _terms(row["syndrome"]))
+    ind = Counter(term for row in contains_all for term in _terms(row["indication"]))
 
     aliased = {h: p["via"] for h, p in prof.items() if p.get("via") and p["via"] != h}
     missing = [h for h in herbs if h not in prof]
@@ -240,9 +239,12 @@ def analyze(herbs_text: str, min_sim: float = 0.15) -> dict:
         "flavor": [{"name": k, "n": v} for k, v in flavor.most_common()],
         "meridian": [{"name": k, "n": v} for k, v in meridian.most_common(8)],
         "category": [{"name": k, "n": v} for k, v in category.most_common(8)],
-        "pairs": pairs[:40],
+        "pairs": pairs,
+        "n_pairs": len(herbs) * (len(herbs) - 1) // 2,
+        "n_similar": len(sims),
+        "n_sub_formulas": len(is_subset),
         "sub_formulas": [{"name": r["name"], "herbs": r["herbs"], "syndrome": r["syndrome"],
-                          "lib": LIBS[r["lib"]]} for r in is_subset[:20]],
+                          "source": r["source"], "lib": LIBS[r["lib"]]} for r in is_subset[:20]],
         "similar": sims[:20],
         "n_contains": len(contains_all),
         "n_contains_herb": sum(1 for r in contains_all if r["lib"] == "herb"),
@@ -255,7 +257,7 @@ def analyze(herbs_text: str, min_sim: float = 0.15) -> dict:
         "note": (f"相似度用 Jaccard（≥{round(min_sim * 100)}%，按归一化药味算，"
                  f"「炙甘草」与「甘草」、「黄耆」与「黄芪」视为同一味）；检索范围为 "
                  f"HERB {data['n_herb']:,} 首 + 本地方剂库 {data['n_local']:,} 首。"
-                 "成分/靶点/毒性请到「药理解析」页签，那里才接得到 TCMSP 的成分-靶点表。"),
+                 "相似方至少共享两味药，子方含相同组成。相似方与子方各展示最多 20 首。"),
     }
 
 
@@ -575,10 +577,8 @@ def _explode(rows: list[dict]) -> tuple[list[tuple[list[str], str]], dict]:
         herbs = r["herbs"]
         if len(herbs) < 2:
             continue
-        for s in re.split(r"[、,，;；\s]+", r["syndrome"]):
-            s = s.strip()
-            if s and s.upper() != "NA":
-                pairs.append((herbs, s))
+        for label in _terms(r["syndrome"]):
+            pairs.append((herbs, label))
     return pairs, stat
 
 
@@ -606,13 +606,13 @@ def predict(herbs_text: str, top: int = 8, label: str = "auto",
     「一首方算一次」：同一首方里重复写同一味药（如「甘草、炙甘草」归一后重复）
     不会把该类别下这味药的概率抬高一倍。
 
-    留一法评估改为**按方划出**：抽中的方如果仍留在训练集里，模型等于见过答案，
-    hit1 会被高估——原实现的 43.5% 就偏高，因为它在打分时只跳过了「该类仅 1 例」
-    的情况，没有把样本本身从统计里剔除。
+    内部验证按归一化组成分组留出，避免同一组成的不同标签跨越训练与验证集。
     """
-    herbs = _parse(herbs_text)
+    from .herb_alias import canonical
+
+    herbs = [canonical(h) for h in _distinct_herbs(herbs_text)]
     if len(herbs) < 2:
-        raise ValueError("至少 2 味药")
+        raise ValueError("别名归并后至少需要 2 味不同的药")
 
     data = _load_all()
     rows = [r for r in data["rows"] if r["syndrome"]]
@@ -652,6 +652,8 @@ def predict(herbs_text: str, top: int = 8, label: str = "auto",
                                     sorted(syn_map.items())]
         out_channels[chan] = res
 
+    if not any(c["rows"] for c in out_channels.values()):
+        raise ValueError("输入药味没有可用的训练标签，请检查药名或更换方剂")
     if label == "auto":
         primary = out_channels[LABEL_SYNDROME]
         chosen = LABEL_SYNDROME
@@ -685,12 +687,10 @@ def predict(herbs_text: str, top: int = 8, label: str = "auto",
                   "note": ("标签按中医传承辅助平台权威词表分桶" if vocab_ok
                            else "权威词表不可用，已按字面规则分桶（「肝癌」类病名可能混入治法）")},
         "note": ("朴素贝叶斯，特征=是否含某味药，标签=方剂证候字段中属于该通道的部分。"
-                 "证候与治法分开建模，不混算；hit1/hit3 为按方划出的留一法命中率。"
+                 "证候与治法分开建模，不混算；hit@1 / hit@3 为按药味组成分组留出验证的命中率。"
                  f"训练集 {len(rows):,} 首带标签方剂，样本量决定上限。"
                  "结果用于对照参考，不当成诊断或处方依据。"),
-        "unavailable": ("「病名」与未归类的 3,500 余条标签不参与建模——"
-                        "让「肝癌」和「气血两虚证」竞争同一后验没有临床意义；"
-                        "自由文本主治的预测也未做。"),
+        "unavailable": "病名和未归类标签不参与建模，模型分值仅用于标签排序。",
     }
 
 
@@ -718,6 +718,7 @@ def _fit_predict(pairs: list[tuple[list[str], str]], herbs: list[str],
     「改了到底有没有用」不靠主观判断。
     """
     import math
+    from .herb_alias import canonical
 
     if len(pairs) < 50:
         return {"rows": [], "n_classes": 0, "n_train": 0, "n_pairs": len(pairs),
@@ -729,7 +730,7 @@ def _fit_predict(pairs: list[tuple[list[str], str]], herbs: list[str],
     vocab: set[str] = set()
     doc_label: list[tuple[list[str], str]] = []
     for hs, lab in pairs:
-        uniq = sorted(set(hs))             # 一首方内去重：特征按「有没有」算
+        uniq = sorted({canonical(h) for h in hs})             # 一首方内去重：特征按「有没有」算
         classes[lab] += 1
         per.setdefault(lab, Counter()).update(uniq)
         vocab.update(uniq)
@@ -760,7 +761,8 @@ def _fit_predict(pairs: list[tuple[list[str], str]], herbs: list[str],
         out.sort(reverse=True)
         return out
 
-    scored = _score(classes, per, V, n, herbs, "tfidf")
+    recognized = [h for h in herbs if h in vocab]
+    scored = _score(classes, per, V, n, recognized, "tfidf") if recognized else []
     rows_out = []
     if scored:
         mx = scored[0][0]
@@ -773,15 +775,16 @@ def _fit_predict(pairs: list[tuple[list[str], str]], herbs: list[str],
                 "coverage": round(sum(1 for h in herbs if per[c].get(h)) / len(herbs), 3),
             })
 
-    # 按方划出的留一法：抽中的方从训练统计里整体剔除，两种口径都评
-    random.seed(0)
-    sample = random.sample(doc_label, min(200, len(doc_label)))
-    held = {id(x) for x in sample}
+    # 同一组成的多标签和重复方一起留出，按标签记录计算命中率。
+    groups = sorted({tuple(hs) for hs, _ in doc_label})
+    count = min(200, max(1, len(groups) // 5), len(groups) - 1)
+    held = set(random.Random(0).sample(groups, count))
+    sample = [(hs, lab) for hs, lab in doc_label if tuple(hs) in held]
     tr_cls: Counter = Counter()
     tr_per: dict[str, Counter] = {}
     tr_vocab: set[str] = set()
     for hs, lab in doc_label:
-        if id((hs, lab)) in held:
+        if tuple(hs) in held:
             continue
         tr_cls[lab] += 1
         tr_per.setdefault(lab, Counter()).update(hs)
@@ -793,13 +796,16 @@ def _fit_predict(pairs: list[tuple[list[str], str]], herbs: list[str],
     def _hits(weight: str) -> tuple[float, float]:
         h1 = h3 = 0
         for hs, lab in sample:
+            known = [h for h in hs if h in tr_vocab]
+            if not known:
+                continue
             sc = []
             for c, cnt in tr_cls.items():
                 if cnt < min_count:
                     continue
                 tot = sum(tr_per[c].values()) or 1
                 lp = math.log(cnt / tr_n)
-                for h in hs:
+                for h in known:
                     p = (tr_per[c].get(h, 0) + 1) / (tot + V2)
                     lp += idf2.get(h, 1.0) * math.log(p) if weight == "tfidf" else math.log(p)
                 sc.append((lp, c))
@@ -821,7 +827,10 @@ def _fit_predict(pairs: list[tuple[list[str], str]], herbs: list[str],
         "hit1": hit1, "hit3": hit3,
         "hit1_plain": h1p, "hit3_plain": h3p,
         "weighting": "tfidf",
-      }
+        "n_holdout_groups": len(held),
+        "n_holdout": len(sample),
+        "unrecognized": [h for h in herbs if h not in vocab],
+    }
 
 
 def _herb_idf(per: dict[str, Counter]) -> dict[str, float]:
@@ -836,140 +845,112 @@ def _herb_idf(per: dict[str, Counter]) -> dict[str, float]:
 
 
 def compatibility(drugs: str = "", target: str = "", min_support: int = 3) -> dict:
-    """配伍统计：药（2–8 味）→ 疾病/症状/功能；疾病 → 常见药对。"""
+    """配伍统计：药（1–8 味）→ 疾病/症状/功能；疾病 → 常见药对。"""
     data = _load_all()
     rows = data["rows"]
     from . import herb_alias
-    dl = _parse(drugs)
+    dl = _distinct_herbs(drugs)
     tgt = (target or "").strip()
 
-    if dl:
-        if len(dl) > 8:
-            raise ValueError("一次最多 8 味药")
-        hs = {herb_alias.canonical(h) for h in dl}
-        hit = [r for r in rows if hs <= r["hcanon"]]
-        if tgt:
-            hit = [r for r in hit if tgt in (r["syndrome"] + r["indication"])]
-        syn = Counter()
-        ind = Counter()
-        for r in hit:
-            for s in re.split(r"[、,，;；\s]+", r["syndrome"]):
-                if s:
-                    syn[s] += 1
-            for s in re.split(r"[、,，;；\s]+", r["indication"]):
-                if s:
-                    ind[s] += 1
-        pair_cnt = Counter()
-        for r in hit:
-            rl = sorted(set(r["herbs"]))
-            for i in range(len(rl)):
-                for j in range(i + 1, len(rl)):
-                    pair_cnt[rl[i] + " + " + rl[j]] += 1
-        return {
-            "mode": "drugs→targets", "drugs": dl, "n_formulas": len(hit),
-            "syndrome": [{"name": k, "n": v} for k, v in syn.most_common(10)],
-            "indication": [{"name": k, "n": v} for k, v in ind.most_common(10)],
-            "pairs": [{"pair": k, "n": v} for k, v in pair_cnt.most_common(10) if v >= min_support],
-            "note": f"在 {len(hit)} 首同时含这 {len(dl)} 味药的方剂里统计"
-                    f"（HERB {data['n_herb']:,} + 本地 {data['n_local']:,}）；"
-                    f"药对只保留出现 ≥{min_support} 次的。",
-        }
-
-    if not tgt:
-        raise ValueError("请给药味或疾病/证候关键词")
-    hit = [r for r in rows if tgt in (r["syndrome"] + r["indication"] + r["name"]
-                                      + r["source"])]
+    if drugs.strip() and not dl:
+        raise ValueError("请填写有效药名")
+    if not dl and not tgt:
+        raise ValueError("请填写药味或检索关键词")
+    hs = {herb_alias.canonical(h) for h in dl}
+    if len(hs) > 8:
+        raise ValueError("一次最多统计 8 味药，请减少药味后重试")
+    hit = [r for r in rows if hs <= r["hcanon"] and
+           (not tgt or any(tgt in r[k] for k in ("syndrome", "indication", "name", "source")))]
     pair_cnt = Counter()
     herb_cnt = Counter()
-    for r in hit:
-        for h in set(r["herbs"]):
-            herb_cnt[h] += 1
-        rl = sorted(set(r["herbs"]))
-        for i in range(len(rl)):
-            for j in range(i + 1, len(rl)):
-                pair_cnt[rl[i] + " + " + rl[j]] += 1
-    return {
-        "mode": "target→drugs", "target": tgt, "n_formulas": len(hit),
-        "herbs": [{"name": k, "n": v} for k, v in herb_cnt.most_common(15)],
-        "pairs": [{"pair": k, "n": v} for k, v in pair_cnt.most_common(15) if v >= min_support],
-        "note": f"在 {len(hit)} 首与「{tgt}」相关的方剂里统计药味与药对。",
+    for row in hit:
+        names = sorted(row["hcanon"])
+        herb_cnt.update(names)
+        pair_cnt.update(combinations(names, 2))
+    limit = 10 if dl else 15
+    result = {
+        "mode": "drugs→targets" if dl else "target→drugs",
+        "target": tgt, "drugs": dl, "n_formulas": len(hit),
+        "pairs": [{"pair": f"{a} + {b}", "n": n}
+                  for (a, b), n in pair_cnt.most_common(limit) if n >= min_support],
+        "note": (f"匹配 {len(hit):,} 首方，药名按别名归并。同一方内每项只计一次，"
+                 f"药对至少出现 {min_support} 次，最多展示 {limit} 项。"),
     }
+    if dl:
+        for field in ("syndrome", "indication"):
+            freq = Counter(term for row in hit for term in _terms(row[field]))
+            result[field] = [{"name": name, "n": n} for name, n in freq.most_common(limit)]
+    else:
+        result["herbs"] = [{"name": name, "n": n} for name, n in herb_cnt.most_common(limit)]
+    return result
 
 
 def simulate(theme: str = "", n_formula: int = 10, n_herb: int = 8, seed: int = 0) -> dict:
     """蒙特卡洛：先按子集统计用药概率密度，再按密度抽样组方（不放回）。"""
     data = _load_all()
     rows = data["rows"]
-    sub = [r for r in rows if theme and theme in (r["source"] + r["category"] +
-                                                  r["syndrome"] + r["indication"]
-                                                  + LIBS[r["lib"]])]
-    if not sub:
-        sub = rows
-        used = "全库"
-    else:
-        used = f"子集（匹配「{theme}」的 {len(sub)} 首）"
-    cnt = Counter()
-    for r in sub:
-        for h in set(r["herbs"]):
-            cnt[h] += 1
-    total = sum(cnt.values()) or 1
-    pool = list(cnt)
-    weights = [cnt[h] / total for h in pool]
-
-    rng = random.Random(seed or 0)
+    n_herb = max(2, min(n_herb, 20))
+    theme = theme.strip()
+    sub = rows
+    if theme:
+        sub = [row for row in rows if theme in LIBS[row["lib"]] or any(
+            theme in row[field] for field in ("name", "source", "category", "syndrome", "indication"))]
+        if not sub:
+            raise ValueError("主题未匹配到方剂，请更改关键词，或清空主题后使用全库")
+    cnt = Counter(h for row in sub for h in row["hcanon"])
+    if len(cnt) < n_herb:
+        raise ValueError(f"该主题仅有 {len(cnt)} 味候选药，请减少每方药味数或放宽主题")
+    total = sum(cnt.values())
+    # 固定遍历顺序，跨进程使用相同种子也能重现结果。
+    pool = sorted(cnt, key=lambda h: (-cnt[h], h))
+    weights = [cnt[h] for h in pool]
+    rng = random.Random(seed)
     out = []
     for _ in range(max(1, min(n_formula, 50))):
-        k = max(2, min(n_herb, len(pool)))
-        picked, tried = [], 0
-        while len(picked) < k and tried < 400:
-            h = rng.choices(pool, weights=weights, k=1)[0]
-            if h not in picked:
-                picked.append(h)
-            tried += 1
+        available = weights.copy()
+        picked = []
+        for _ in range(n_herb):
+            index = rng.choices(range(len(pool)), weights=available)[0]
+            picked.append(pool[index])
+            available[index] = 0
         out.append(picked)
-    top = [{"herb": h, "p": round(v / total * 100, 2)} for h, v in cnt.most_common(15)]
+    top = [{"herb": h, "p": round(cnt[h] / total * 100, 2)} for h in pool[:15]]
     return {
-        "theme": theme, "subset": used, "n_pool": len(sub), "n_herbs_available": len(pool),
+        "theme": theme, "subset": f"主题「{theme}」" if theme else "全库",
+        "n_pool": len(sub), "n_herbs_available": len(pool), "seed": seed,
         "density": top, "formulas": out,
-        "note": ("按子集内每味药的出现频率当作概率密度，逐味加权抽样、不放回，"
-                 "所以生成方的用药分布与源子集一致（这正是蒙特卡洛法的前提）。"
-                 "样本量小的时候，生成方会明显趋同，别把重复当成规律。"),
+        "note": "按归一化药味在匹配方中的出现频次加权，每方内无放回抽样。仅供研究模拟。",
     }
 
 
 def pharma(herbs_text: str) -> dict:
     """药理解析：解析每味药的成分与属性，附本地 ADMET 提示。依赖药材-成分映射。"""
-    herbs = _parse(herbs_text)
+    herbs = _distinct_herbs(herbs_text)
     if not herbs:
         raise ValueError("请至少输入 1 味药")
     from . import herb_map
     r = herb_map.explain(herbs, top=6)
     r["herbs_input"] = herbs
     if not r["rows"]:
-        raise ValueError("这些药材都不在成分映射里。先把 TCMSP 单味药导出放到 "
-                         "data/herb/mapping/，或提供 herb_ingredient.tsv。")
+        raise ValueError("本地成分库未覆盖这些药味，请核对药名或载入药理示例")
     return r
 
 
 def suggest(q: str, limit: int = 8) -> dict:
-    """智能检索联想：方名、药味、证候、主治四条路一起匹配，两个库各给一半额度。
-
-    不给额度会怎样：HERB 那 6 千首排在前面，8.3 万首本地方剂永远轮不到——
-    实测未配额时前 8 条命中里本地库占 0 条。所以按库各取 limit 条再合并排序。
-    """
+    """方名精确匹配优先，联想按方名去重，跨库同名方留给检索列表展示。"""
     q = (q or "").strip()
-    if len(q) < 1:
+    if not q:
         return {"hits": []}
     from . import herb_alias
-    fam = set(herb_alias.family(q))
+    base = herb_alias.canonical(q)
     rows = _load_all()["rows"]
-    rank = {"方名": 0, "药味（精确）": 1, "证候": 2, "主治": 3, "药味": 4}
-    bucket: dict[str, list[dict]] = {"herb": [], "local": []}
+    rank = {"方名": 0, "药味（精确）": 1, "证候": 2, "主治": 3, "药味": 4, "出处": 5}
+    matches: list[tuple[str, dict]] = []
     for r in rows:
         where = ""
         if q in r["name"]:
             where = "方名"
-        elif any(h in fam for h in r["herbs"]):
+        elif base in r["hcanon"]:
             where = "药味（精确）"
         elif q in r["syndrome"]:
             where = "证候"
@@ -977,35 +958,50 @@ def suggest(q: str, limit: int = 8) -> dict:
             where = "主治"
         elif any(q in h for h in r["herbs"]):
             where = "药味"
+        elif q in r["source"]:
+            where = "出处"
         if not where:
             continue
-        b = bucket[r["lib"]]
-        if len(b) >= limit * 2:
+        matches.append((where, r))
+
+    def priority(hit):
+        where, row = hit
+        return row["name"] != q, rank[where], len(row["name"]), row["name"]
+
+    # 同名只列一次，选择后检索页按出处展示各版本。
+    hits = []
+    seen = set()
+    for where, row in sorted(matches, key=priority):
+        if row["name"] in seen:
             continue
-        b.append({"name": r["name"], "herbs": r["herbs"], "syndrome": r["syndrome"],
-                  "source": r["source"], "where": where, "lib": LIBS[r["lib"]]})
-    hits = bucket["herb"][:limit] + bucket["local"][:limit]
-    hits.sort(key=lambda x: (rank.get(x["where"], 9), len(x["herbs"]), x["name"]))
-    return {"hits": hits[:limit], "total": len(bucket["herb"]) + len(bucket["local"])}
+        seen.add(row["name"])
+        hits.append({"name": row["name"], "herbs": row["herbs"], "syndrome": row["syndrome"],
+                     "source": row["source"], "where": where, "lib": LIBS[row["lib"]]})
+        if len(hits) >= limit:
+            break
+    return {"hits": hits, "total": len(matches)}
 
 
 def search(q: str = "", herb: str = "", syndrome: str = "", source: str = "",
            category: str = "", form: str = "", lib: str = "",
-           page: int = 1, size: int = 20) -> dict:
+           page: int = 1, size: int = 20, *, export_limit: int | None = None) -> dict:
     """方剂检索：按方名 / 单味药 / 证候 / 主治 / 来源 / 类别 / 剂型 / 库别组合筛。"""
     data = _load_all()
     rows = data["rows"]
     from . import herb_alias
-    fam = set(herb_alias.family(herb)) if herb else set()
+    base = herb_alias.canonical(herb)
+    query_herb = herb_alias.canonical(q)
     out = []
     for r in rows:
         if lib and lib != "all" and r["lib"] != lib:
             continue
-        if q and q not in (r["name"] + r["syndrome"] + r["indication"] + "".join(r["herbs"])):
+        if (q and q not in r["name"] and q not in r["syndrome"] and q not in r["indication"]
+                and q not in r["source"] and query_herb not in r["hcanon"]
+                and not any(q in h for h in r["herbs"])):
             continue
-        if fam and not any(h in fam for h in r["herbs"]):
+        if base and base not in r["hcanon"]:
             continue
-        if syndrome and syndrome not in (r["syndrome"] + r["indication"]):
+        if syndrome and syndrome not in r["syndrome"] and syndrome not in r["indication"]:
             continue
         if source and source not in r["source"]:
             continue
@@ -1014,8 +1010,10 @@ def search(q: str = "", herb: str = "", syndrome: str = "", source: str = "",
         if form and form not in r["form"]:
             continue
         out.append(r)
+    if q:
+        out.sort(key=lambda row: (row["name"] != q, q not in row["name"]))
     page = max(1, int(page))
-    size = max(1, min(int(size), 100))
+    size = export_limit or max(1, min(int(size), 100))
     total = len(out)
     chunk = out[(page - 1) * size: page * size]
     return {
