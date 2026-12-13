@@ -1,4 +1,4 @@
-"""影像工具 API：36 个批处理工具的目录、启动、状态、产物读取。"""
+"""影像工具 API：批处理工具的目录、启动、状态、产物读取。"""
 from __future__ import annotations
 
 import sys
@@ -39,6 +39,25 @@ class LinkBody(BaseModel):
 @router.get("/catalog")
 def catalog():
     return {"ok": True, **tool_service.catalog()}
+
+
+@router.get("/examples/{tool_id}")
+def batch_example(tool_id: str):
+    from uuid import uuid4
+
+    from ..config import VAR_DIR
+    from ..imaging_examples import SAMPLES, specs
+
+    output = VAR_DIR / "analysis" / "batch" / uuid4().hex
+    for item in specs(output):
+        if item["id"] != tool_id:
+            continue
+        params = item["params"]
+        for value in params.values():
+            if isinstance(value, str) and value.startswith(str(SAMPLES)) and not Path(value).exists():
+                raise HTTPException(404, "本地示例数据缺失，请检查 data/_derived/imaging")
+        return {"ok": True, "params": params}
+    raise HTTPException(404, "该工具没有本地示例")
 
 
 @router.post("/run")

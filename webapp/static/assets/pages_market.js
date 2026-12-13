@@ -9,7 +9,7 @@
   if (!window.Pages) window.Pages = {};
 
   const S = {
-    rows: [], cats: [], catsCn: [], cat: '', q: '', tab: 'all', isAdmin: false,
+    rows: [], cats: [], catsCn: [], cat: '', stage: '', q: '', tab: 'all', isAdmin: false,
     stats: null, loading: false,
   };
 
@@ -62,6 +62,24 @@
   }
 
   /* ---------------- 渲染 ---------------- */
+  const clinical = '临床科研工作台';
+  const categoryIcons = {
+    '选题与设计': 'wizard', '文献与检索': 'library', '数据处理': 'data',
+    '统计分析': 'stats', '绘图与展示': 'figures', '论文写作': 'paper',
+    '审稿与核验': 'review', [clinical]: 'studio', '机器学习': 'ml',
+    '大模型工具': 'llm', '生物与医学': 'cell', '化学与材料': 'drug',
+    '物理与量子': 'spectra', '数据库与云': 'cloud', '编程与工程': 'tools',
+  };
+  const stages = ['全流程', '选题', '检索', '设计', '实施', '分析', '写作', '转化'];
+
+  function stageFilters() {
+    if (S.cat !== clinical) return '';
+    const available = new Set(S.rows.filter((r) => r.cat_cn === clinical).map((r) => r.stage));
+    return '<div class="mk-stages">' + ['', ...stages.filter((v) => available.has(v))]
+      .map((v) => '<button type="button" data-stage="' + v + '" aria-pressed="'
+        + (S.stage === v) + '">' + (v || '全部阶段') + '</button>').join('') + '</div>';
+  }
+
   function paint(view) {
     window.__mkView = view;      // 详情页里的安装/卸载要靠它刷新列表
     const rows = filterRows();
@@ -72,8 +90,7 @@
     view.innerHTML = '<div class="mk">'
       + '<div class="mk-head">'
       + '  <div><h2>技能市场</h2>'
-      + '    <p class="sub">官方与社区技能。安装后对全队所有主机的任务生效，'
-      + '     未审核的技能不会出现在这里。</p></div>'
+      + '    <p class="sub">按研究任务查找技能，安装后在科研工作台调用。</p></div>'
       + (S.isAdmin ? '  <button class="btn sm ghost" id="mk-groups" title="合并功能相近的技能">'
         + '合并管理</button>' : '')
       + (S.isAdmin ? '  <button class="btn" id="mk-sync" title="把实验室里全部技能同步到市场">'
@@ -81,8 +98,8 @@
       + '  <button class="btn primary" id="mk-add">+ 添加技能</button>'
       + '</div>'
       + '<div class="mk-tabs" id="mk-tabs">'
-      + tabBtn('all', '全部技能', S.stats ? S.stats.market_total : 0)
-      + tabBtn('installed', '已安装', rows.filter((r) => r.installed).length)
+      + tabBtn('all', '全部技能', S.rows.length)
+      + tabBtn('installed', '已安装', S.rows.filter((r) => r.installed).length)
       + (S.isAdmin ? tabBtn('pending', '待审核', S.stats && S.stats.by_status
         ? (S.stats.by_status.uploaded || 0) : 0) : '')
       + '</div>'
@@ -94,15 +111,16 @@
       // 混杂了选题、统计、检索三种用途，本身就不该是一个分类。
       + '    <div class="mk-side-t">按用途分类</div>'
       + '    <button class="mk-cat' + (S.cat === '' ? ' on' : '') + '" data-cat="">'
-      + '      全部技能 <i>' + rows.length + '</i></button>'
+      + '      全部技能 <i>' + S.rows.length + '</i></button>'
       + (S.catsCn || []).map((c) => '<button class="mk-cat'
         + (S.cat === c.name ? ' on' : '') + '" data-cat="' + esc(c.name) + '"'
         + ' title="' + esc(c.desc || '') + '">'
         + '      ' + esc(c.name) + ' <i>' + c.n + '</i></button>').join('')
       + '  </aside>'
       + '  <div class="mk-main">'
-      + '    <div class="mk-search"><input id="mk-q" placeholder="搜索技能名称或描述"'
+      + '    <div class="mk-search"><input id="mk-q" placeholder="搜索技能、用途或标签"'
       + '      value="' + esc(S.q) + '"></div>'
+      + stageFilters()
       + '    <div class="mk-grid">' + cards + '</div>'
       + '  </div>'
       + '</div></div>';
@@ -134,10 +152,21 @@
     let t = null;
     q.oninput = () => {
       clearTimeout(t);
-      t = setTimeout(() => { S.q = q.value.trim(); paint(view); }, 220);
+      t = setTimeout(() => {
+        if (!q.isConnected) return;
+        const cursor = q.selectionStart;
+        S.q = q.value;
+        paint(view);
+        const input = view.querySelector('#mk-q');
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(cursor, cursor);
+      }, 160);
     };
     view.querySelectorAll('.mk-cat').forEach((b) => {
-      b.onclick = () => { S.cat = b.dataset.cat; paint(view); };
+      b.onclick = () => { S.cat = b.dataset.cat; S.stage = ''; paint(view); };
+    });
+    view.querySelectorAll('[data-stage]').forEach((b) => {
+      b.onclick = () => { S.stage = b.dataset.stage; paint(view); };
     });
     view.querySelectorAll('.mk-tab').forEach((b) => {
       b.onclick = () => { S.tab = b.dataset.tab; paint(view); };
@@ -151,8 +180,9 @@
     view.querySelectorAll('[data-review]').forEach((b) => {
       b.onclick = () => reviewOne(b.dataset.review, b.dataset.act, view);
     });
-    view.querySelectorAll('[data-detail]').forEach((b) => {
+    view.querySelectorAll('.mk-card[data-detail]').forEach((b) => {
       /* 整张卡都能点开详情，但按钮（安装/审核/已安装）要留给自己的动作 */
+      b.querySelector('.mk-c-t').onclick = () => Pages.pkgDetail(b.dataset.detail);
       b.onclick = (e) => {
         if (e.target.closest('button, a')) return;
         Pages.pkgDetail(b.dataset.detail);
@@ -171,13 +201,18 @@
     if (S.tab === 'pending') rows = rows.filter((r) => r.status === 'uploaded');
     // 分类筛选走中文名：S.cat 存的是中文分类，与侧栏一致
     if (S.cat) rows = rows.filter((r) => r.cat_cn === S.cat);
+    if (S.cat === clinical) {
+      if (S.stage) rows = rows.filter((r) => r.stage === S.stage);
+      rows.sort((a, b) => stages.indexOf(a.stage) - stages.indexOf(b.stage));
+    }
     // 搜索必须在**本地**过滤，不能只靠服务端重新拉。
     // 之前漏了这一步：输入框有值、界面却还是全部 99 张，
     // 用户会以为搜索坏了（冒烟测出一条 99→99 才发现）。
     if (S.q) {
-      const k = S.q.toLowerCase();
+      const k = S.q.trim().toLowerCase();
       rows = rows.filter((r) => (r.name + ' ' + (r.title || '') + ' '
         + (r.description || '') + ' ' + (r.cat_cn || '') + ' '
+        + (r.display_name || '') + ' ' + (r.workflow_tags || []).join(' ') + ' '
         + (r.category || '')).toLowerCase().includes(k));
     }
     return rows;
@@ -201,32 +236,41 @@
     } else {
       actions = '<span class="chip wait">待审核</span>';
     }
-    return '<div class="mk-card' + (installed ? ' on' : '') + '" data-detail="' + esc(r.name) + '">'
-      + '<div class="mk-c-h"><b class="mk-c-t" data-detail="' + esc(r.name) + '"'
-      + ' title="查看详情">' + esc(r.title || r.name) + '</b>'
-      + '<span class="mk-src">' + esc(src) + '</span></div>'
-      + '<p class="mk-c-d">' + esc(brief(r.description || r.summary
-        || '暂无简介，点开可查看 SKILL.md 与包内文件。', 90)) + '</p>'
-      + '<div class="mk-c-f"><span class="mk-cat-tag">' + esc(r.cat_cn || '其他') + '</span>'
+    const name = r.display_name || r.title || r.name;
+    const stageIcons = { 选题: 'wizard', 检索: 'library', 设计: 'projects', 实施: 'approve',
+      分析: 'stats', 写作: 'paper', 转化: 'serving' };
+    const icon = stageIcons[r.stage] || categoryIcons[r.cat_cn] || 'layers';
+    const summary = r.description || r.summary || '查看技能说明与包内文件';
+    const tags = r.workflow_tags || [r.cat_cn || '其他'];
+    return '<article class="mk-card' + (installed ? ' on' : '') + '" data-detail="' + esc(r.name) + '">'
+      + '<div class="mk-c-h"><span class="tc-ico" data-icon="' + icon + '">' + ic(icon, 19) + '</span>'
+      + '<b><button class="mk-c-t" title="' + esc(name + ' · ' + r.name) + '">'
+      + esc(name) + '</button></b><span class="mk-src">' + esc(src) + '</span></div>'
+      + '<p class="mk-c-d" title="' + esc(summary) + '">' + esc(brief(summary, 110)) + '</p>'
+      + '<div class="tc-dep">' + tags.map((tag) => '<span class="mk-cat-tag">' + esc(tag)
+        + '</span>').join('') + '</div>'
+      + '<div class="mk-c-f">'
       + '<span class="mk-c-v">v' + esc(r.version || '1.0.0') + '</span>'
       // 合并组：卡面标出还有几个相近实现，点开详情能切换
       + (r.variants && r.variants.length
         ? '<span class="mk-c-n">含 ' + r.variants.length + ' 个相近实现</span>' : '')
       + (r.installs ? '<span class="mk-c-n">' + r.installs + ' 人安装</span>' : '')
       + '<span class="mk-c-act">' + actions + '</span></div>'
-      + '</div>';
+      + '</article>';
   }
 
   /* ---------------- 数据 ---------------- */
   async function load(view) {
     S.loading = true;
     // 管理员要看到待审项，需要显式传 status=all
-    const st = S.isAdmin ? 'all' : 'approved';
     try {
-      const d = await api('/api/market/skills?status=' + st);
+      const d = await api('/api/market/skills?status=' + (S.isAdmin ? 'all' : 'approved'));
       S.rows = d.rows || [];
       S.stats = d.stats || {};
       S.isAdmin = !!d.is_admin;
+      SEC_N.skill = S.rows.length;
+      const nav = document.getElementById('mk-secs');
+      if (nav && view.isConnected) paintSecs(nav, 'skill');
       S.cats = (d.categories || []).filter(([c]) => c);
       // 中文分类：后端已按科研流程排好序，前端只管渲染
       S.catsCn = d.categories_cn || [];
@@ -702,6 +746,8 @@
     ['tool', '软件环境', '平台预装的运行时、Python/R 包与命令行程序'],
     ['model', '预训练模型', '基础模型与权重'],
   ];
+  const sectionIcons = { skill: 'layers', analysis: 'chartGrid', batch: 'convert',
+    online: 'cloud', tool: 'tools', model: 'cpu' };
   const TOOL_SECS = ['analysis', 'batch', 'online'];
   const SEC_N = {};
 
@@ -717,7 +763,7 @@
   function paintSecs(host, sec) {
     host.innerHTML = SECS.map(([k, cn, tip]) => '<a class="mk-sec' + (k === sec ? ' on' : '')
       + '" href="#/market' + (k === 'skill' ? '' : '?sec=' + k) + '" title="' + esc(tip) + '"'
-      + (k === sec ? ' aria-current="page"' : '') + '>' + esc(cn)
+      + (k === sec ? ' aria-current="page"' : '') + '>' + ic(sectionIcons[k], 16) + esc(cn)
       + (SEC_N[k] != null ? ' <i>' + SEC_N[k] + '</i>' : '') + '</a>').join('');
   }
 
@@ -748,7 +794,7 @@
     if (Pages.labCounts) {
       Pages.labCounts().then((n) => {
         Object.assign(SEC_N, n);
-        if (S.stats && S.stats.market_total != null) SEC_N.skill = S.stats.market_total;
+        if (S.stats && S.stats.market_total != null) SEC_N.skill = S.rows.length;
         if (document.body.contains(bar)) paintSecs(bar, sec);
       });
     }

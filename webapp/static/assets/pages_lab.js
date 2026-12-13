@@ -54,13 +54,14 @@
   async function load() {
     const qs = new URLSearchParams({ kind: S.kind, q: S.q || '' });
     const d = await api('/api/agent/catalog?' + qs.toString());
+    if (S.kind !== qs.get('kind') || (S.q || '') !== qs.get('q')) return;
     S.items = d.items || [];
     S.disc = d.disciplines || [];
     S.counts = d.counts || {};
     S.loaded = true;
     // 已安装状态只对技能有意义（软件/数据库/模型本身就是仓里的东西).
     // 单独一次请求，失败不影响列表——安装按钮默认显示「安装」。
-    if (!S.installedAt || Date.now() - S.installedAt > 30000) {
+    if (S.kind === 'skill' && (!S.installedAt || Date.now() - S.installedAt > 30000)) {
       try {
         const ins = await api('/api/market/installed');
         S.installed = {};
@@ -173,14 +174,15 @@
       ? '<span class="lab-chip err" title="' + esc(mf.hint || '') + '">未安装</span>'
       : (mf.available === true ? '<span class="lab-chip ok">已就绪</span>' : '');
     const openable = S.kind === 'skill';
+    const icon = S.kind === 'model' ? (ICON_NAME[i.discipline] || 'dl') : 'cpu';
     return '<div class="lab-card' + (mf.available === false ? ' off' : '') + '">'
-      + '<div class="lab-card-h">'
+      + '<div class="lab-card-h"><span class="tc-ico" data-icon="' + icon + '">' + ic(icon, 19) + '</span>'
       + '<b class="' + (openable ? 'lab-open' : '') + '"'
-      + (openable ? ' data-open="' + esc(i.slug) + '" title="点开看包内容"' : '')
+      + (openable ? ' data-open="' + esc(i.slug) + '" title="点开看包内容"' : ' title="' + esc(i.name) + '"')
       + '>' + esc(i.name) + '</b>'
-      + (i.version ? '<span class="lab-ver">' + esc(i.version) + '</span>' : '')
       + avail + '</div>'
-      + '<p>' + esc(i.summary || '') + '</p>'
+      + (i.version ? '<div class="lab-ver" title="' + esc(i.version) + '">' + esc(i.version) + '</div>' : '')
+      + '<p title="' + esc(i.summary || '') + '">' + esc(i.summary || '') + '</p>'
       + (mf.available === false && mf.hint
         ? '<div class="lab-hint">' + esc(mf.hint) + '</div>' : '')
       + '<div class="lab-card-f"><span>' + esc(i.discipline || '通用')
@@ -215,6 +217,10 @@
     if (cnt) cnt.textContent = items.length + ' 项';
     if (!items.length) {
       host.innerHTML = '<div class="lab-empty">没有匹配的条目。换个关键词，或切到其他分类。</div>';
+      return;
+    }
+    if (S.kind === 'model') {
+      host.innerHTML = '<div class="lab-grid">' + items.map(card).join('') + '</div>';
       return;
     }
     const groups = {};
@@ -276,7 +282,7 @@
     paintTabs();
     paintFacets();
     paintItems();
-    fillCounts();
+    if (document.getElementById('lab-tabs')) fillCounts();
   }
 
   /** 并行补齐四个 tab 的总数。只取计数，不落 DOM 列表。 */
@@ -302,11 +308,15 @@
   function bindSearch() {
     const q = document.getElementById('lab-q');
     if (!q) return;
-    // 只监听输入不监听每次按键：383 条在前端过滤足够快，
-    // 不需要为每敲一个字都发请求。回车与失焦时才真正查后端。
-    q.oninput = () => { S.q = q.value.trim(); };
-    q.onchange = () => refresh();
-    q.onkeydown = (e) => { if (e.key === 'Enter') refresh(); };
+    let timer;
+    q.oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!q.isConnected) return;
+        S.q = q.value.trim();
+        refresh();
+      }, 200);
+    };
   }
 
   // pages.js 用顶层 `const Pages = {}` 声明，它与 window.Pages 是两个对象。
@@ -333,8 +343,7 @@
     S.avail = '全部';
     S.q = '';
     host.innerHTML = '<div class="lab-page in-market">'
-      + '<div class="lab-head"><div><p class="lab-sub">平台预装、开箱即用，均为只读。'
-      + '智能体任务里可以直接用 @ 调用。</p></div>'
+      + '<div class="lab-head"><h2>' + (kind === 'model' ? '预训练模型' : '软件环境') + '</h2>'
       + '<div class="lab-search"><input id="lab-q" type="search" placeholder="搜索名称或简介…"></div></div>'
       + '<div class="lab-main">'
       + '  <aside class="lab-facets" id="lab-facets"></aside>'

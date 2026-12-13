@@ -31,6 +31,7 @@ llm = ["transformers"]
 # 科研工具页的影像工具：SimpleITK/pydicom/OpenCV 是硬依赖，
 # dcmrtstruct2nii 只服务 RTSTRUCT，svglib+reportlab+resvg-py 服务「SVG 转投稿图」。
 imaging = [
+    "tabulate>=0.9",
     "SimpleITK>=2.3",
     "pydicom>=3.0",
     "opencv-python-headless>=4.8",

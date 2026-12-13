@@ -12,24 +12,24 @@
  * 原来的「本地数据库」三张卡已挪到数据集页（#/datasets?sec=local）。 */
 Pages.tools = function (view, sec) {
   sec = ['analysis', 'batch', 'online'].includes(sec) ? sec : 'analysis';
-  const state = { cat: '__all__', kw: '', catalog: null, job: null, timer: null };
+  const state = { cat: '__all__', kw: '', catalog: null, timer: null };
   const HEAD = {
-    analysis: '平台内可直接运行的分析。本机能算的点「立即开始」进入工具页；'
-      + '需要云端引擎的会写明是否已接入。下方是按任务分组的全部能力线。',
-    batch: '影像与数据批处理：格式转化 / 预处理 / 数据生成 / 病理 / 脱敏，目录进目录出，保留子目录结构。',
-    online: '在线平台与科研软件（SangerBox、CiteXs、Zotero 等），点卡片直达官网。可以添加自己常用的站点。',
+    analysis: '选择分析方法',
+    batch: '批量处理影像与数据',
+    online: '在线平台与科研软件',
   };
 
   view.innerHTML = ''
-    + '<div class="card tight"><div class="row spread" style="gap:12px">'
-    + '  <div class="sub">' + HEAD[sec] + '</div>'
-    + '  <div class="row" style="gap:8px;flex:0 0 auto">'
+    + '<div class="mk-toolbar"><div class="mk-controls">'
+    + '  <h2>' + HEAD[sec] + '</h2>'
+    + (sec === 'analysis' ? '<button class="mk-jump" id="go-cap">全部科研能力 ' + ic('layers', 15) + '</button>' : '')
+    + '  <div class="mk-query">'
     + '    <input class="search" id="tool-search" placeholder="'
     + (sec === 'online' ? '搜平台或软件…' : '搜工具…') + '">'
     + (sec === 'online' ? '    <button class="btn sm" id="link-add">＋ 添加外链</button>' : '')
     + '  </div>'
     + '</div>'
-    + (sec === 'batch' ? '<div class="tabs" id="tool-tabs" style="margin-top:10px"></div>' : '')
+    + (sec === 'online' ? '' : '<div class="mk-stages" id="tool-tabs"></div>')
     + '</div>'
     + '<div id="tool-list"></div>'
     + '<div id="tool-run"></div>'
@@ -39,10 +39,13 @@ Pages.tools = function (view, sec) {
   const paintTabs = () => {
     const host = $('#tool-tabs');
     if (!host) return;
-    const cats = (state.catalog && state.catalog.categories) || [];
-    const total = (state.catalog && state.catalog.total) || 0;
+    const cats = sec === 'analysis'
+      ? analysisGroups.map(([cn, , ids]) => ({ key: cn, cn,
+          tools: state.catalog.analyses.filter((t) => ids.includes(t.id)) }))
+      : state.catalog.categories || [];
+    const total = sec === 'analysis' ? state.catalog.analyses.length : state.catalog.total;
     host.innerHTML = [{ key: '__all__', cn: '全部', n: total }]
-      .concat(cats.map((c) => ({ key: c.key, cn: c.cn, n: c.tools.length })))
+      .concat(cats.filter((c) => c.tools.length).map((c) => ({ key: c.key, cn: c.cn, n: c.tools.length })))
       .map((c) => '<button class="tab' + (c.key === state.cat ? ' on' : '')
         + '" data-c="' + esc(c.key) + '">' + esc(c.cn) + '<i>' + c.n + '</i></button>').join('');
   };
@@ -72,43 +75,46 @@ Pages.tools = function (view, sec) {
     return '<span class="tc-ico">' + ic(swIcon(t.tags), 16) + '</span>';
   };
 
-  // 分析工具：要算力与专业引擎（对接、PBPK、单细胞…），本机不跑，交给机构自己的分析服务。
-  // 端点未配置时卡片照常展示，但按钮会说明「未接入」，不假装能执行。
+  const analysisGroups = [
+    ['研究设计与评估', 'stats', ['sample_size', 'causal_effect', 'mr', 'uncertainty', 'fairness']],
+    ['组学与网络', 'omics', ['scrna', 'omics_fusion', 'enrich_go_kegg', 'virtual_ko', 'ppi', 'net_perturb']],
+    ['影像与模拟', 'radiomics', ['rad_mech', 'cfd_num', 'md_bind']],
+    ['药理与靶点', 'drug', ['admet', 'target_calc', 'docking', 'drug_target_mode', 'disease_target', 'blood_absorbed', 'pbpk']],
+    ['中医与方剂', 'tcm', ['formula_roles', 'consilia']],
+    ['投稿准备', 'figures', ['fig_spec']],
+  ];
+  const routes = {
+    admet: 'admet', docking: 'docking', drug_target_mode: 'drug-target',
+    enrich_go_kegg: 'enrich', blood_absorbed: 'absorbed', ppi: 'ppi',
+    disease_target: 'disease-target', consilia: 'consilia', scrna: 'scrna',
+    pbpk: 'pbpk', formula_roles: 'formula', target_calc: 'target-calc',
+    virtual_ko: 'virtual-ko', net_perturb: 'net', omics_fusion: 'omics',
+    causal_effect: 'causal', rad_mech: 'rad-mech', cfd_num: 'cfd', md_bind: 'md-bind',
+    mr: 'mr', sample_size: 'sample-size', fig_spec: 'figspec',
+    uncertainty: 'uncertainty', fairness: 'fairness',
+  };
+
   const anSection = (kw) => {
-    const all = (state.catalog && state.catalog.analyses) || [];
-    const list = all.filter((t) => !kw
-      || (t.name + t.en + t.desc + (t.tags || []).join(' ')).toLowerCase().includes(kw));
-    if (!list.length) return '';
-    return '<div class="tool-sec"><div class="tool-sec-h"><b>分析工具</b>'
-      + '<span class="sub">' + list.length + ' 个</span></div><div class="tool-grid">' + list.map((t) => ''
-        + '<div class="tool-card an">'
-        + '<div class="tc-h"><span class="tc-ico an-ico">'
-        + '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
-        + ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
-        + '<path d="M9 3h6M10 3v6.2L5.2 17A2.2 2.2 0 0 0 7.1 20.4h9.8A2.2 2.2 0 0 0 18.8 17L14 9.2V3"/>'
-        + '<path d="M7.5 14h9"/></svg></span>'
-        + '<b>' + esc(t.name) + '</b></div>'
-        + '<div class="tc-d clamp2">' + esc(t.desc) + '</div>'
-        + '<div class="tc-dep">' + (t.tags || []).map((n) =>
-          '<span class="badge">' + esc(n) + '</span>').join(' ') + '</div>'
-        + '<div class="tc-f">'
-        + (t.tutorial ? '<button class="lnk-tut" data-tut="' + esc(t.id) + '">'
-          + '<span class="tri"></span>教程 ' + esc(t.tutorial) + '</button>' : '')
-        // local: true 的是真正能在本机跑的，进平台内页面；其余转云端服务
-        + (t.local ? '<a class="lnk-go" href="#/'
-          + ({ admet: 'admet', docking: 'docking', drug_target_mode: 'drug-target',
-               enrich_go_kegg: 'enrich', blood_absorbed: 'absorbed', ppi: 'ppi',
-               disease_target: 'disease-target', consilia: 'consilia',
-               scrna: 'scrna', pbpk: 'pbpk', formula_roles: 'formula',
-               target_calc: 'target-calc', virtual_ko: 'virtual-ko',
-               net_perturb: 'net', omics_fusion: 'omics', causal_effect: 'causal',
-               rad_mech: 'rad-mech', cfd_num: 'cfd', md_bind: 'md-bind',
-               mr: 'mr', sample_size: 'sample-size', fig_spec: 'figspec',
-               uncertainty: 'uncertainty', fairness: 'fairness' }[t.id] || 'tools')
-          + '">立即开始 →</a>'
-          : '<button class="lnk-go" data-an="' + esc(t.id) + '">立即使用 →</button>')
-        + '</div>'
-        + '</div>').join('') + '</div></div>';
+    const all = state.catalog?.analyses || [];
+    const cards = all.map((t) => {
+      const [group, icon] = analysisGroups.find((g) => g[2].includes(t.id)) || ['其他', 'tools'];
+      if (state.cat !== '__all__' && group !== state.cat) return '';
+      const tags = t.tags || [];
+      if (![group, t.name, t.en, t.desc, ...tags].join(' ').toLowerCase().includes(kw)) return '';
+      const action = t.local && routes[t.id]
+        ? `<a class="lnk-go" href="#/${routes[t.id]}" title="打开${esc(t.name)}">立即开始 ${ic('arrowRight', 15)}</a>`
+        : `<button class="lnk-go" data-an="${esc(t.id)}">打开服务 ${ic('arrowUpRight', 15)}</button>`;
+      return `<article class="tool-card an">
+        <div class="tc-h"><span class="tc-ico" data-icon="${icon}">${ic(icon, 19)}</span>
+          <b>${esc(t.name)}</b></div>
+        <div class="tc-d" title="${esc(t.desc)}">${esc(t.desc)}</div>
+        <div class="tc-dep">${tags.map((tag) => '<span class="badge">' + esc(tag) + '</span>').join('')}</div>
+        <div class="tc-f"><span class="mk-domain">${group}</span>${action}</div>
+      </article>`;
+    }).filter(Boolean);
+    if (!cards.length) return '';
+    return `<section class="tool-sec"><div class="tool-sec-h"><b>分析工具</b>
+      <span class="sub">${cards.length} 个</span></div><div class="tool-grid">${cards.join('')}</div></section>`;
   };
 
   // 科研软件：只有官网链接，没有参数表单。卡片结构与影像工具保持一致，
@@ -147,17 +153,16 @@ Pages.tools = function (view, sec) {
         + '<span class="sub">' + list.length + ' 个</span></div>'
         + '<div class="tool-grid">' + list.map((t) => ''
           + '<div class="tool-card' + (t.ready ? '' : ' dim') + '">'
-          + '<div class="tc-h"><span class="tc-ico">' + ic(t.category, 16) + '</span>'
-          + '<b>' + esc(t.title) + '</b>'
-          + '<i class="mono">' + esc(t.id) + '</i></div>'
-          + '<div class="tc-d">' + esc(t.desc) + '</div>'
+          + '<div class="tc-h"><span class="tc-ico" data-icon="' + esc(t.category) + '">' + ic(t.category, 19) + '</span>'
+          + '<b title="' + esc(t.id) + '">' + esc(t.title) + '</b></div>'
+          + '<div class="tc-d" title="' + esc(t.desc) + '">' + esc(t.desc) + '</div>'
           + (t.missing && t.missing.length
             ? '<div class="tc-warn">缺依赖：' + t.missing.map(esc).join('、') + '</div>'
             : (t.needs && t.needs.length
               ? '<div class="tc-dep">' + t.needs.map((n) => '<span class="badge">'
                 + esc(n) + '</span>').join(' ') + '</div>' : ''))
-          + '<div class="tc-f"><button class="btn sm" data-open="' + esc(t.id) + '"'
-          + (t.ready ? '' : ' disabled') + '>新的工具调用</button></div>'
+          + '<div class="tc-f"><span class="mk-domain">' + esc(c.cn) + '</span><button class="lnk-go" data-open="' + esc(t.id) + '"'
+          + (t.ready ? '' : ' disabled') + '>配置运行 ' + ic('arrowRight', 15) + '</button></div>'
           + '</div>').join('') + '</div></div>';
     }).join('');
     const out = sec === 'analysis' ? anSection(kw)
@@ -180,11 +185,13 @@ Pages.tools = function (view, sec) {
     const t = findTool(id);
     if (!t) return;
     const host = $('#tool-run');
+    clearTimeout(state.timer);
     host.innerHTML = ''
       + '<div class="card" id="tool-panel"><div class="row spread">'
       + '  <div><h2 style="margin:0">' + esc(t.title) + '</h2>'
       + '  <div class="sub mono">' + esc(t.id) + '</div></div>'
-      + '  <button class="btn ghost sm" id="tool-close">收起</button></div>'
+      + '  <div class="row"><button class="btn sm" id="tool-demo">载入本地示例</button>'
+      + '  <button class="btn ghost sm" id="tool-close">收起</button></div></div>'
       + '<div class="grid2" style="margin-top:12px" id="tool-fields"></div>'
       + '<div class="row" style="margin-top:12px;gap:8px">'
       + '  <button class="btn" id="tool-start">开始运行</button>'
@@ -217,7 +224,30 @@ Pages.tools = function (view, sec) {
     }).join('');
     $('#tool-fields').innerHTML = fields;
 
-    $('#tool-close').onclick = () => { host.innerHTML = ''; };
+    const panel = $('#tool-panel');
+    panel.scrollIntoView?.({ block: 'start' });
+    const demo = $('#tool-demo');
+    demo.onclick = async () => {
+      demo.disabled = true;
+      try {
+        const { params } = await api('/api/tools/examples/' + encodeURIComponent(id));
+        if (!panel.isConnected) return;
+        for (const p of t.params) {
+          const el = $('#tp-' + p.key, panel);
+          const v = params[p.key] ?? p.default ?? '';
+          if (p.type === 'bool') el.checked = !!v;
+          else el.value = Array.isArray(v) ? v.join(',') : v;
+        }
+        $('#tool-status').textContent = '已载入合成体模示例，可调整参数后运行';
+        $('#tool-result').innerHTML = '';
+      } catch (e) { toast(e.message, true); }
+      finally { demo.disabled = false; }
+    };
+    $('#tool-close').onclick = () => {
+      clearTimeout(state.timer);
+      host.innerHTML = '';
+      view.querySelector('[data-open="' + id + '"]')?.focus();
+    };
     $('#tool-start').onclick = async () => {
       const params = {};
       (t.params || []).forEach((p) => {
@@ -227,42 +257,47 @@ Pages.tools = function (view, sec) {
         if (p.type !== 'bool' && (v === '' || v == null)) return;
         if (p.type === 'int') v = parseInt(v, 10);
         if (p.type === 'float') v = parseFloat(v);
+        if (p.type === 'list') v = v.split(/[,，]/).map((x) => x.trim()).filter(Boolean);
         params[p.key] = v;
       });
       const missing = (t.params || []).filter((p) => p.required && !(p.key in params));
       if (missing.length) { toast('还缺：' + missing.map((p) => p.label).join('、'), true); return; }
+      $('#tool-start').disabled = demo.disabled = true;
       $('#tool-status').textContent = '已提交，正在运行…';
       $('#tool-result').innerHTML = '';
       try {
         const d = await api('/api/tools/run', { method: 'POST', body: JSON.stringify({ tool: t.id, params }) });
-        state.job = d.job.id;
-        pollTool(d.job.id);
-      } catch (e) { toast(e.message, true); $('#tool-status').textContent = '提交失败'; }
+        if (panel.isConnected) pollTool(d.job.id, panel);
+      } catch (e) {
+        if (!panel.isConnected) return;
+        toast(e.message, true);
+        $('#tool-status').textContent = '提交失败';
+        $('#tool-start').disabled = demo.disabled = false;
+      }
     };
   };
 
-  const pollTool = (jid) => {
-    let n = 0;
-    if (state.timer) clearInterval(state.timer);
-    state.timer = setInterval(async () => {
-      n += 1;
+  const pollTool = (jid, panel) => {
+    const tick = async () => {
+      if (!panel.isConnected) return;
       try {
-        const d = await api('/api/tools/jobs/' + encodeURIComponent(jid));
-        const j = d.job;
-        if (j.status === 'running') {
-          $('#tool-status').textContent = '运行中… ' + j.elapsed + 's';
-          if (n > 600) { clearInterval(state.timer); }
+        const { job } = await api('/api/tools/jobs/' + encodeURIComponent(jid));
+        if (!panel.isConnected) return;
+        if (job.status === 'running') {
+          $('#tool-status').textContent = '运行中… ' + job.elapsed + 's';
+          state.timer = setTimeout(tick, 1000);
           return;
         }
-        clearInterval(state.timer);
-        $('#tool-status').textContent = ({ done: '已完成', skip: '缺依赖', fail: '失败' }[j.status] || j.status)
-          + ' · ' + j.elapsed + 's';
-        paintToolResult(j);
+        $('#tool-status').textContent = ({ done: '已完成', skip: '缺依赖', fail: '失败' }[job.status] || job.status)
+          + ' · ' + job.elapsed + 's';
+        paintToolResult(job);
       } catch (e) {
-        clearInterval(state.timer);
+        if (!panel.isConnected) return;
         $('#tool-status').textContent = '查询失败：' + e.message;
       }
-    }, 1000);
+      $('#tool-start').disabled = $('#tool-demo').disabled = false;
+    };
+    tick();
   };
 
   const paintToolResult = (j) => {
@@ -310,6 +345,7 @@ Pages.tools = function (view, sec) {
   });
 
   const reload = () => api('/api/tools/catalog').then((d) => {
+    if (!view.isConnected) return;
     state.catalog = d;
     paintTabs(); paintList();
   }).catch((e) => {
@@ -486,14 +522,6 @@ Pages.tools = function (view, sec) {
   // 「添加外链」只在在线平台分区有
   if ($('#link-add')) $('#link-add').onclick = () => $('#link-modal').__open();
   $('#tool-list').addEventListener('click', (e) => {
-    // 教程由 TCMSP 官方提供，指向其模块页而不是自建页面，避免教程过期后对不上
-    const tut = e.target.closest('[data-tut]');
-    if (tut) {
-      const src = (state.catalog && state.catalog.analysis_source) || {};
-      if (src.url) window.open(src.url, '_blank', 'noopener');
-      else toast('教程地址未配置', true);
-      return;
-    }
     const an = e.target.closest('[data-an]');
     if (!an) return;
     const ep = (state.catalog && state.catalog.analysis_endpoint) || '';
@@ -526,7 +554,10 @@ Pages.tools = function (view, sec) {
   });
 
   reload();
-  if (sec === 'analysis') paintCapWall();
+  if (sec === 'analysis') {
+    paintCapWall();
+    $('#go-cap').onclick = () => $('#cap-wall').scrollIntoView({ block: 'start' });
+  }
 };
 
 /* ============================ 研究方案 ============================ */
@@ -1655,12 +1686,26 @@ function paintCapWall() {
   lines.forEach((l) => { byKey[l.key] = l; });
   const used = new Set();
 
-  const icoOf = (k) => {
-    const m = { stats: '▤', ml: '◈', dl: '◉', llm: '✦', kg: '⬡', agent: '◐',
-      radiomics: '▦', causal: '⇄', uncertainty: '◔', longitudinal: '↦',
-      dynamic: '◷', omics: '⌗', spectra: '∿', drug: '⚗', tcm: '☯',
-      solutions: '◪', serving: '◨' };
-    return m[k] || '◻';
+  const lineCard = (line) => {
+    const methods = (App.catalog.caps || []).filter((c) => c.line === line.key);
+    const demo = methods.find((c) => c.example);
+    const desc = LINE_META[line.key]?.desc || line.desc || line.tip || '';
+    const keywords = methods.map((c) => [c.name, c.title, c.desc].join(' ')).join(' ');
+    const demoTitle = demo && (demo.example.label || demo.title || demo.desc || demo.name);
+    const url = '#/line/' + encodeURIComponent(line.key);
+    return `<article class="tool-card cw-card" data-n="${esc([line.cn, line.key, desc, keywords].join(' '))}">
+      <div class="tc-h">
+        <span class="tc-ico" data-icon="${esc(line.key)}">${ic(line.key, 19)}</span>
+        <b><a href="${url}">${esc(line.cn)}</a></b>
+      </div>
+      <div class="tc-d" title="${esc(desc)}">${esc(desc)}</div>
+      <div class="tc-dep"><span class="badge">${line.count} 个方法</span></div>
+      <div class="tc-f">
+        ${demo ? `<a class="mk-example" title="${esc(demoTitle)}" href="#/run/${encodeURIComponent(demo.entry)}">
+          ${ic('data', 14)} 打开示例</a>` : ''}
+        <a class="lnk-go" href="${url}">查看方法 ${ic('arrowRight', 15)}</a>
+      </div>
+    </article>`;
   };
 
   const groups = TOOL_GROUPS.map((g) => {
@@ -1682,7 +1727,7 @@ function paintCapWall() {
       <div class="cw-head">
         <div>
           <h2>全部科研能力</h2>
-          <p>${lines.length} 条能力线 · ${total} 个可执行入口。点开任意一条即可直接运行。</p>
+          <p>${lines.length} 条能力线 · ${total} 个方法</p>
         </div>
         <div class="cw-search"><input id="cw-q" placeholder="搜能力，如 生存、孟德尔、舌象…"></div>
       </div>
@@ -1692,16 +1737,7 @@ function paintCapWall() {
             <div class="cw-g-head">
               <h3>${esc(g.name)}</h3><span>${esc(g.desc)}</span>
             </div>
-            <div class="cw-cards">
-              ${g.items.map((l) => `
-                <a class="cw-card" href="#/line/${encodeURIComponent(l.key)}"
-                   data-k="${esc(l.key)}" data-n="${esc((l.cn || '') + ' ' + (l.key || ''))}">
-                  <span class="cw-ico">${icoOf(l.key)}</span>
-                  <b>${esc(l.cn)}</b>
-                  <i>${l.count || 0}</i>
-                  <small>${esc(l.desc || l.tip || '')}</small>
-                </a>`).join('')}
-            </div>
+            <div class="tool-grid">${g.items.map(lineCard).join('')}</div>
           </section>`).join('')}
       </div>
       <div class="cw-empty" id="cw-empty" hidden>没有匹配的能力，换个词试试。</div>
@@ -1712,8 +1748,7 @@ function paintCapWall() {
     const kw = q.value.trim().toLowerCase();
     let shown = 0;
     $$('.cw-card', host).forEach((c) => {
-      const txt = (c.dataset.n + ' ' + ((c.querySelector('small') || {}).textContent || ''))
-        .toLowerCase();
+      const txt = c.dataset.n.toLowerCase();
       const ok = !kw || txt.includes(kw);
       c.hidden = !ok;
       if (ok) shown++;

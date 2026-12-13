@@ -1459,14 +1459,6 @@ html.embed .main { padding: 0 0 24px; }
   font-weight: 600; cursor: pointer; }
 .lnk-go:hover { text-decoration: underline; }
 
-/* ── 分析工具：教程按钮（对齐 TCMSP 官方卡片）──────────────── */
-.tool-card.an .tc-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.lnk-tut { display: inline-flex; align-items: center; gap: 5px; border: 0; cursor: pointer;
-  background: #EEF4FF; color: #2F80ED; border-radius: 7px; padding: 5px 10px;
-  font-size: 12px; font-variant-numeric: tabular-nums; }
-.lnk-tut:hover { background: #E0EBFF; }
-.lnk-tut .tri { width: 0; height: 0; border-left: 6px solid #2F80ED;
-  border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
 .tc-d.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; min-height: 0; margin-bottom: 10px; color: #64748b; font-size: 12.5px;
   line-height: 1.6; }
@@ -4182,21 +4174,6 @@ body.sb-hidden .main { padding-left: 26px; }
 .cw-g-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 8px; }
 .cw-g-head h3 { margin: 0; font-size: 13px; font-weight: 700; }
 .cw-g-head span { font-size: 11.5px; color: var(--muted-2); }
-.cw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 9px; }
-.cw-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center;
-  gap: 7px; padding: 11px 13px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 10px; text-decoration: none; color: inherit; transition: .16s; }
-.cw-card:hover { border-color: var(--accent); background: #fbfcff;
-  box-shadow: 0 3px 12px rgba(47,107,255,.09); transform: translateY(-1px); }
-.cw-ico { width: 22px; height: 22px; border-radius: 7px; background: var(--accent-soft);
-  color: var(--accent); display: inline-flex; align-items: center; justify-content: center;
-  font-size: 12px; flex: 0 0 22px; }
-.cw-card b { font-size: 12.8px; font-weight: 650; }
-.cw-card i { font-style: normal; font-size: 11px; color: var(--muted-2);
-  font-variant-numeric: tabular-nums; }
-.cw-card small { grid-column: 1 / -1; font-size: 10.8px; color: var(--muted-2);
-  line-height: 1.5; overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
-  -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
 .cw-empty { padding: 24px; text-align: center; color: var(--muted); font-size: 12.8px; }
 
 /* ---------- 研究方案：分步引导 ---------- */

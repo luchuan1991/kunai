@@ -149,17 +149,17 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
   // 分析工具分节：本地能算的（因果、多组学、影像机制、CFD、MM-PBSA…）也在这里，
   // 所以数量会随功能增加，断言按「不少于基线」写，别每加一个工具就改测试。
   const anCards = [...doc.querySelectorAll('.tool-card.an')];
-  check('分析工具卡片齐全（≥ 13）', anCards.length >= 13, '实际 ' + anCards.length);
+  check('分析工具卡片齐全（≥ 24）', anCards.length >= 24, '实际 ' + anCards.length);
   const anNames = anCards.map((c) => text(c.querySelector('.tc-h b')));
   check('模块名对齐 TCMSP 官方命名',
     ['ADME/t 分析', '靶点计算分析', 'GO + KEGG 富集分析', 'PPI 蛋白互作',
       '单细胞分析', '复方君臣佐使分析']
       .every((n) => anNames.includes(n)), anNames.slice(0, 4).join(' / '));
-  // 教程时长来自 TCMSP 官方卡片；PBPK 在官方截图里未出现，故 11 个有时长
-  const tutBtns = [...doc.querySelectorAll('.tool-card.an .lnk-tut')];
-  check('教程按钮 11 个（PBPK 待补）', tutBtns.length === 11, '实际 ' + tutBtns.length);
-  check('教程含时长读数', /教程\s*9:31/.test(text(tutBtns[0] || doc.body)),
-    tutBtns[0] ? text(tutBtns[0]) : '无');
+  check('分析工具只提供操作入口', anCards.every((card) =>
+    card.querySelector('.lnk-go') && !card.querySelector('[data-tut]') && !text(card).includes('教程')));
+  const lines = [...doc.querySelectorAll('#cap-wall .tool-card')];
+  check('各能力线提供方法与示例入口', lines.length >= 17 && lines.every((card) =>
+    card.querySelector('a[href^="#/line/"]') && card.querySelector('a[href^="#/run/"]')), lines.length);
   // 分节页头只显示数量，不写平台名与「需云端服务」这类广告文案
   const anSec = anCards[0] ? anCards[0].closest('.tool-sec') : null;
   const anHead = text(anSec ? anSec.querySelector('.tool-sec-h') : null);

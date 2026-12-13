@@ -17,6 +17,7 @@ import hashlib
 import re
 import shutil
 import subprocess
+import sysconfig
 import tempfile
 import time
 from collections import defaultdict
@@ -29,7 +30,10 @@ RDLogger.DisableLog("rdApp.*")
 
 ROOT = Path(__file__).resolve().parents[2]
 VINA = ROOT / "bin" / "vina.exe"
-MK_RECEPTOR = Path(__file__).resolve().parents[2] / ".venv_pnp" / "Scripts" / "mk_prepare_receptor.exe"
+MK_RECEPTOR = Path(sysconfig.get_path("scripts")) / "mk_prepare_receptor.exe"
+if not MK_RECEPTOR.is_file():
+    MK_RECEPTOR = Path(shutil.which("mk_prepare_receptor")
+                       or ROOT / ".venv_pnp" / "Scripts" / "mk_prepare_receptor.exe")
 
 MAX_LIGANDS = 8
 DEFAULT_SIZE = 22.0

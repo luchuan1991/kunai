@@ -139,6 +139,8 @@ def vip_select(model: dict, wav: np.ndarray | None = None, threshold: float = 1.
 # ---------------------------------------------------------------------------
 def cielab_from_rgb(rgb) -> dict:
     """sRGB(0–255) → CIELAB（D65）。用于中药粉末/饮片颜色质控。"""
+    if isinstance(rgb, str):
+        rgb = rgb.replace("，", ",").split(",")
     c = np.asarray(rgb, dtype=float).reshape(-1, 3) / 255.0
     c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
     M = np.array([[0.4124, 0.3576, 0.1805],

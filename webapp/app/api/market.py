@@ -62,6 +62,10 @@ def list_skills(q: str = "", category: str = "", discipline: str = "",
         # 中文分类挂到每一行，前端卡片与侧栏用同一个口径，不再各算一遍
         r["cat_cn"] = sc.classify(r.get("name", ""), r.get("category", ""),
                                   r.get("discipline", ""))
+        clinical = sc.CLINICAL.get(r["name"])
+        if clinical:
+            stage, label, tag = clinical
+            r.update(stage=stage, display_name=label, workflow_tags=[stage, tag])
     if is_cn:
         data["rows"] = [r for r in data["rows"] if r["cat_cn"] == category]
     # 分类计数总是基于**当前查询的全集**（未按分类过滤），

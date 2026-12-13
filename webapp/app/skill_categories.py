@@ -51,7 +51,7 @@ DESC = {
     "绘图与展示": "科研配图、幻灯片、示意图",
     "论文写作": "起草、润色、改稿与回复审稿",
     "审稿与核验": "文献核验、同行评审、论证审查",
-    "临床科研工作台": "一条龙流程，从选题到成稿",
+    "临床科研工作台": "按研究阶段筛选选题、检索、方案、实施、分析和写作技能",
     "机器学习": "训练、推理、模型工具",
     "大模型工具": "LLM 调用、提示、Agent",
     "生物与医学": "生命科学、组学、医学数据",
@@ -62,13 +62,27 @@ DESC = {
     "其他": "尚未归类的技能",
 }
 
-#: 技能名 → 中文分类。**按前缀/关键词匹配，顺序从具体到笼统。**
-#: 名字是技能包目录名，稳定不变，比 title 可靠（title 会被用户改）。
+# 先保留工作台集合，再按临床研究阶段细分。目录名为稳定标识，展示名可由作者修改。
+CLINICAL = {
+    "clinical-research-workbench": ("全流程", "临床科研工作台", "任务编排"),
+    "clinical-evidence-question-workbench": ("选题", "临床问题提炼", "循证问题"),
+    "clinical-research-topic-workbench": ("选题", "临床研究选题", "可行性"),
+    "clinical-research-literature-search": ("检索", "临床文献检索", "检索策略"),
+    "literature-deep-reading-workbench": ("检索", "文献精读", "证据提取"),
+    "clinical-study-design-workbench": ("设计", "临床研究设计", "研究类型"),
+    "clinical-study-protocol-workbench": ("设计", "研究方案撰写", "研究方案"),
+    "clinical-grant-application-workbench": ("设计", "临床课题申报", "标书"),
+    "clinical-research-implementation-workbench": ("实施", "临床研究实施", "质量控制"),
+    "clinical-research-stats-workbench": ("分析", "临床统计分析", "统计方法"),
+    "clinical-research-manuscript-writing": ("写作", "临床论文写作", "论文初稿"),
+    "clinical-research-translation-workbench": ("转化", "临床研究转化", "应用评估"),
+}
+
 RULES: list[tuple[tuple[str, ...], str]] = [
-    # —— 临床科研工作台：名字里带 workbench 或成套流程的 ——
+    (("chinese-thesis-workbench",), "论文写作"),
+    (("paper-to-prototype-loop",), "编程与工程"),
     (("clinical-research", "clinical-study", "clinical-evidence", "clinical-grant",
-      "clinical-trial", "literature-deep-reading-workbench", "chinese-thesis-workbench"),
-     "临床科研工作台"),
+      "clinical-trial", "literature-deep-reading-workbench"), "临床科研工作台"),
 
     # —— 精确命中优先：这几条会被后面的宽泛关键词误伤，必须排最前 ——
     # fig4sci 是绘图包，名字里没有 figure/plot 等词，需单独列出

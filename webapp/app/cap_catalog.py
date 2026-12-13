@@ -20,6 +20,36 @@ from pathlib import Path
 
 from .stats_examples import STATS_EXAMPLES
 
+# 每条能力线从同一份目录选择一个可以直接打开的本地示例。
+LINE_EXAMPLES = {
+    "kunai_std.ml.split:split_cohort": {
+        "data": "data/stats/临床统计示例队列.csv", "params": {"outcome": "金标准", "seed": 42}},
+    "kunai_std.longitudinal:lmm": {
+        "data": "data/stats/重复测量示例.csv",
+        "params": {"subject": "编号", "time": "时点", "y": "测量值", "random_slope": False}},
+    "kunai_std.dynamic:build_patient_visit": {
+        "data": "data/stats/计数过程示例.csv",
+        "params": {"id": "编号", "time": "终止月", "features": ["炎症指数", "用药"], "outcome": "事件"}},
+    "kunai_std.causal:evalue_result": {"params": {"estimate": 1.8, "ci_low": 1.2, "ci_high": 2.7}},
+    "kunai_std.uncertainty:ece": {
+        "data": "data/stats/验证集示例.csv", "params": {"y": "金标准", "prob": "预测概率"}},
+    "kunai_std.dl.segmentation:case_metrics": {
+        "params": {"pred": "data/_derived/imaging/nii/mask_01.nii.gz",
+                   "gt": "data/_derived/imaging/nii_mask/img_01.nii.gz"},
+        "label": "同一掩膜的一致性自检"},
+    "kunai_std.llm.guard:check_outbound": {"params": {"text": "汇总模拟队列的随访次数与平均年龄。"}},
+    "kunai_std.agent.skills:list_skills": {"params": {"keyword": "clinical"}},
+    "kunai_std.kg.paperkit:build_graph_ui": {"params": {"source": "_data/demo/market_triples.csv"}},
+    "kunai_std.radiomics.datasets:read_nifti": {"params": {"path": "data/_derived/imaging/nii/img_01.nii.gz"}},
+    "kunai_std.omics:ora": {"params": {"genes": "TP53,EGFR,MYC,AKT1,CDK4,CDK6", "gene_sets": "hallmark"}},
+    "kunai_std.spectra:cielab_from_rgb": {"params": {"rgb": "220,80,60"}},
+    "kunai_std.drug:fingerprint": {"params": {"smiles": "CCO"}},
+    "kunai_std.tcm:syndrome_score": {
+        "data": "data/stats/量表条目示例.csv", "params": {"items": ["Q1", "Q2", "Q3", "Q4"]}},
+    "kunai_std.solutions.catalog:list_templates": {"params": {}, "label": "列出本地方案模板"},
+    "kunai_std.serving.repro:env_snapshot": {"params": {"seed": 42}, "label": "生成环境快照"},
+}
+
 WEBAPP_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = WEBAPP_DIR.parent
 CACHE = WEBAPP_DIR / "var" / "cap_dump.json"
@@ -2625,7 +2655,7 @@ def build() -> dict:
             "needs_frame": any(p["name"] in ("df", "df1", "df2") for p in c.get("params", [])),
             "needs_data2": c.get("entry") in SECOND_DATA_ENTRIES,
             # 示例数据 + 默认参数：前端据此"点开即用"，避免一排空白下拉
-            "example": STATS_EXAMPLES.get(c["entry"]),
+            "example": STATS_EXAMPLES.get(c["entry"]) or LINE_EXAMPLES.get(c["entry"]),
         })
     # 缺口线 G1–G13 也进能力台：dump 的 lines 里声明了「缺口复现」这一行，但行内若没有
     # 任何 cap，下面的 count 过滤会把整行丢掉（前端就少一条线）。这里补上 13 张卡。

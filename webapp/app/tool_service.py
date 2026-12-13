@@ -86,88 +86,82 @@ _JOBS: dict[str, dict] = {}
 _MAX_KEEP = 60
 
 
-#: 云端分析工具目录（12 项）：与「影像工具」不同，这些要算力与专业引擎（AutoDock Vina、
-#: STRING、Scanpy、PBPK 求解器等），本机跑不动也不该跑。平台只做入口与参数表单，
-#: 实际执行交给机构自己的分析服务；端点未配置时界面照常展示，但不会假装能跑。
+# 分析工具与页面路由按 id 对应，local 标识站内入口。
 ANALYSES: list[dict] = [
-    # 名称、一句话描述、教程时长均取自 TCMSP 9.01「核心分析模块」原文，
-    # 便于使用者对照官方教程操作；pbpk 在截图中未出现，时长留空而不是编造。
     {"id": "admet", "name": "ADME/t 分析", "en": "ADMET", "provider": "TCMSP 9.01",
      "desc": "成分吸收、分布、代谢、排泄预测与类药性筛选",
-     "tutorial": "9:31", "tags": ["ADME", "类药性"], "local": True},
+     "tags": ["ADME", "类药性"], "local": True},
     {"id": "target_calc", "name": "靶点计算分析", "en": "Target prediction", "provider": "TCMSP 9.01",
      "desc": "成分-药物靶点预测与计算分析",
-     "tutorial": "2:56", "tags": ["靶点", "预测"], "local": True},
+     "tags": ["靶点", "预测"], "local": True},
     {"id": "enrich_go_kegg", "name": "GO + KEGG 富集分析", "en": "GO / KEGG", "provider": "TCMSP 9.01",
      "desc": "功能富集与通路分析，定位核心作用机制",
-     "tutorial": "7:06", "tags": ["富集", "通路"], "local": True},
+     "tags": ["富集", "通路"], "local": True},
     {"id": "docking", "name": "分子对接", "en": "AutoDock Vina", "provider": "TCMSP 9.01",
      "desc": "成分-靶点结合能力的分子对接验证",
-     "tutorial": "6:03", "tags": ["对接", "结构"], "local": True},
+     "tags": ["对接", "结构"], "local": True},
     {"id": "ppi", "name": "PPI 蛋白互作", "en": "STRING v12", "provider": "TCMSP 9.01",
      "desc": "蛋白互作网络构建与核心靶点挖掘",
-     "tutorial": "5:22", "tags": ["PPI", "网络"], "local": True},
+     "tags": ["PPI", "网络"], "local": True},
     {"id": "formula_roles", "name": "复方君臣佐使分析", "en": "Formula roles", "provider": "TCMSP 9.01",
      "desc": "复方成分角色结构解析与配伍规律解读",
-     "tutorial": "4:09", "tags": ["复方", "中医"], "local": True},
+     "tags": ["复方", "中医"], "local": True},
     {"id": "virtual_ko", "name": "虚拟敲除", "en": "In-silico KO", "provider": "TCMSP 9.01",
      "desc": "基因敲除模拟与表型影响预测",
-     "tutorial": "7:01", "tags": ["敲除", "模拟"], "local": True},
+     "tags": ["敲除", "模拟"], "local": True},
     {"id": "omics_fusion", "name": "多组学智能融合", "en": "Multi-omics fusion", "provider": "本地",
      "desc": "SNF/NMF 整合分型 + 早期/中期/晚期融合预测 + 缺组学稳健性",
-     "tutorial": "", "tags": ["多组学", "SNF", "融合"], "local": True},
+     "tags": ["多组学", "SNF", "融合"], "local": True},
     {"id": "scrna", "name": "单细胞分析", "en": "10x / h5ad", "provider": "TCMSP 9.01",
      "desc": "UMAP / DotPlot / 小提琴图 / 热图解析细胞异质性",
-     "tutorial": "4:57", "tags": ["单细胞", "组学"], "local": True},
+     "tags": ["单细胞", "组学"], "local": True},
     {"id": "disease_target", "name": "疾病-靶点预测", "en": "Disease-Target", "provider": "TCMSP 9.01",
      "desc": "疾病与靶点双向检索与数据汇聚",
-     "tutorial": "4:55", "tags": ["疾病", "靶点"], "local": True},
+     "tags": ["疾病", "靶点"], "local": True},
     {"id": "blood_absorbed", "name": "入血成分预测", "en": "OB/DL screening", "provider": "TCMSP 9.01",
      "desc": "六项 ADME 阈值锁定复方入血成分",
-     "tutorial": "4:45", "tags": ["入血", "筛选"], "local": True},
+     "tags": ["入血", "筛选"], "local": True},
     {"id": "drug_target_mode", "name": "药物靶点作用模式", "en": "DrugAI", "provider": "TCMSP 9.01",
      "desc": "成分-靶点激活 / 抑制方向的精准判定",
-     "tutorial": "5:25", "tags": ["靶点", "方向"], "local": True},
+     "tags": ["靶点", "方向"], "local": True},
     {"id": "uncertainty", "name": "不确定性与证据融合", "en": "DS / semantic entropy", "provider": "本地",
      "desc": "Dempster-Shafer 融合与冲突、自一致性与语义熵、ECE 校准与共形预测",
-     "tutorial": "", "tags": ["不确定性", "证据理论", "LLM"], "local": True},
+     "tags": ["不确定性", "证据理论", "LLM"], "local": True},
     {"id": "fairness", "name": "模型公平性体检", "en": "Subgroup fairness", "provider": "本地",
      "desc": "亚组 AUC / 敏感度 / 假阳性率 / PPV / 校准差异，含 bootstrap 区间与样本量预警",
-     "tutorial": "", "tags": ["公平性", "亚组", "偏差审计"], "local": True},
+     "tags": ["公平性", "亚组", "偏差审计"], "local": True},
     {"id": "fig_spec", "name": "投稿图表体检", "en": "Figure check", "provider": "本地",
      "desc": "期刊尺寸与画布像素换算、字号缩到栏宽后的有效 pt、配色色盲可辨性与 ΔE",
-     "tutorial": "", "tags": ["投稿", "图表规范", "配色"], "local": True},
+     "tags": ["投稿", "图表规范", "配色"], "local": True},
     {"id": "mr", "name": "孟德尔随机化", "en": "Two-sample MR", "provider": "本地",
      "desc": "IVW / MR-Egger / 加权中位数 / 众数，附 Q、Egger 截距、留一法、离群点与 F 统计量",
-     "tutorial": "", "tags": ["孟德尔随机化", "因果", "GWAS"], "local": True},
+     "tags": ["孟德尔随机化", "因果", "GWAS"], "local": True},
     {"id": "sample_size", "name": "样本量与把握度", "en": "Sample size", "provider": "本地",
      "desc": "两均数 / 两率 / 诊断 AUC / Cox 事件数；既求 n，也能反算现有例数的把握度",
-     "tutorial": "", "tags": ["标书", "样本量", "把握度"], "local": True},
+     "tags": ["标书", "样本量", "把握度"], "local": True},
     {"id": "cfd_num", "name": "CFD 数值校核", "en": "GCI / y+ / POD-DMD", "provider": "本地",
      "desc": "网格无关性 GCI、边界层首层高度与 y+、POD/DMD 流场降阶（求解器不在本机跑）",
-     "tutorial": "", "tags": ["CFD", "网格无关性", "降阶"], "local": True},
+     "tags": ["CFD", "网格无关性", "降阶"], "local": True},
     {"id": "md_bind", "name": "结合自由能解读", "en": "MM-PBSA", "provider": "本地",
      "desc": "MM-PBSA/GBSA 分项汇总、不确定度取舍、收敛诊断、ΔG→Kd 与配体效率",
-     "tutorial": "", "tags": ["分子动力学", "MM-PBSA", "结合自由能"], "local": True},
+     "tags": ["分子动力学", "MM-PBSA", "结合自由能"], "local": True},
     {"id": "rad_mech", "name": "影像-机制关联", "en": "Radiogenomics", "provider": "本地",
      "desc": "影像特征×基因表达关联扫描（FDR）+ 机制轴评分，回答「这个影像特征像哪条通路」",
-     "tutorial": "", "tags": ["影像组学", "机制", "放射基因组学"], "local": True},
+     "tags": ["影像组学", "机制", "放射基因组学"], "local": True},
     {"id": "causal_effect", "name": "因果效应估计", "en": "Causal inference", "provider": "本地",
      "desc": "IPW / AIPW / PSM / 回归调整五种估计并排，附平衡诊断与 E-value",
-     "tutorial": "", "tags": ["因果", "倾向得分", "敏感性"], "local": True},
+     "tags": ["因果", "倾向得分", "敏感性"], "local": True},
     {"id": "net_perturb", "name": "症状网络虚拟扰动", "en": "Network perturbation", "provider": "本地",
      "desc": "敲除 / 敲降敲升 / 剂量-反应 / 边阻断 / 组合 / 序贯，六类扰动推演干预优先级",
-     "tutorial": "", "tags": ["症状网络", "NIRA", "扰动"], "local": True},
+     "tags": ["症状网络", "NIRA", "扰动"], "local": True},
     {"id": "consilia", "name": "医案数据挖掘", "en": "Case mining", "provider": "本地",
      "desc": "频次 / 剂量 / 关联规则 / 社团网络 / 聚类，名医经验总结用",
-     "tutorial": "", "tags": ["医案", "经验传承"], "local": True},
+     "tags": ["医案", "经验传承"], "local": True},
     {"id": "pbpk", "name": "PBPK 药代动力学模拟", "en": "PBPK", "provider": "TCMSP 9.01",
      "desc": "理化性质驱动的浓度-时间曲线模拟，预测体内暴露与蓄积",
-     "tutorial": "", "tags": ["药代", "模拟"], "local": True},
+     "tags": ["药代", "模拟"], "local": True},
 ]
 
-#: 分析模块与教程的官方出处；卡片上的「教程」按钮指向这里。
-ANALYSIS_SOURCE = {"name": "TCMSP 9.01 AI Agent", "url": "https://next.tcmsp-e.com/home"}
 
 
 #: 用户在页面上自建的外链：存 var/tools_links.json，进程重启后仍在。
@@ -308,11 +302,9 @@ def catalog() -> dict:
             "software": custom_links() + SOFTWARE,
             "software_total": len(custom_links()) + len(SOFTWARE),
             "custom_total": len(custom_links()),
-            # 云端分析工具：本机不执行，端点由机构自行配置（环境变量注入，不落仓库）
             "analyses": ANALYSES,
             "analyses_total": len(ANALYSES),
-            "analysis_endpoint": os.getenv("KUNAI_ANALYSIS_ENDPOINT", "").rstrip("/"),
-            "analysis_source": ANALYSIS_SOURCE}
+            "analysis_endpoint": os.getenv("KUNAI_ANALYSIS_ENDPOINT", "").rstrip("/")}
 
 
 def start(tool_id: str, params: dict) -> dict:

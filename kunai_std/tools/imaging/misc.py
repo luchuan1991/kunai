@@ -131,7 +131,7 @@ def convert_svg4paper(input_dir: str, output_dir: str, formats=None, dpi: int = 
         {"key": "title", "label": "标题(空=取目录名)", "type": "text", "default": ""},
         {"key": "journal", "label": "目标期刊(可空)", "type": "text", "default": ""},
     ],
-    needs=(),
+    needs=("tabulate",),
     note="只做「结构 + 已有结果」的拼装：方法与结论留显式 TODO，不自动编造论断。",
 )
 def gen_paper(project_dir: str, output_dir: str, title: str = "", journal: str = "",
