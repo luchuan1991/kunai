@@ -31,19 +31,27 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
   const results = [];
   const check = (name, ok, detail) => { results.push({ name, ok, detail }); };
 
-  check('导航不含文献/综述/机制图（已并入科研工具）',
+  check('导航不含文献/综述/机制图（已并入技能市场的在线平台）',
     !nav.some((t) => /文献助手|综述助手|机制图/.test(t)), nav.join('/'));
-  // 工具页现在含「影像批处理 + 科研软件外链」两类，导航显示为 40+14 之类的组合
-  check('导航工具入口含影像批处理数量',
-    nav.some((t) => (t.includes('科研工具') || t.includes('影像工具')) && t.includes('40')), '');
+  // 科研工具页已并入技能市场，公开数据集改名为数据集
+  check('导航有技能市场与数据集',
+    nav.some((t) => t.startsWith('技能市场')) && nav.some((t) => t.startsWith('数据集')), nav.join('/'));
+  check('导航不再有科研工具 / 公开数据集',
+    !nav.some((t) => t.includes('科研工具') || t.includes('公开数据集')), nav.join('/'));
   check('导航无代码浏览/缺口复现',
     !nav.some((t) => t.includes('代码') || t.includes('缺口')), '');
 
-  // ---- 旧路由已下线：直接访问应被重定向到科研工具 ----
+  // ---- 旧路由已下线：#/literature 落到技能市场的「在线平台」分区 ----
   win.location.hash = '#/literature';
-  await sleep(700);
-  check('旧路由 #/literature 重定向到科研工具',
-    /科研工具/.test(text(doc.querySelector('#title'))), text(doc.querySelector('#title')));
+  await sleep(900);
+  check('旧路由 #/literature 重定向到在线平台',
+    win.location.hash === '#/market?sec=online' && /技能市场/.test(text(doc.querySelector('#title'))),
+    win.location.hash + ' · ' + text(doc.querySelector('#title')));
+  // #/tools 旧书签落到「分析工具」分区
+  win.location.hash = '#/tools';
+  await sleep(900);
+  check('旧路由 #/tools 重定向到分析工具', win.location.hash === '#/market?sec=analysis',
+    win.location.hash);
 
   // ---- 自定义外链：发布后可编辑 ----
   const mk = await (await win.fetch('/api/tools/links', {
@@ -54,10 +62,10 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
   const mkId = mk.link && mk.link.id;
   check('可通过接口新建外链', !!mkId, mkId || '失败');
 
-  win.location.hash = '#/tools';
+  win.location.hash = '#/market?sec=online';
   await sleep(900);
   win.location.hash = '#/'; await sleep(300);
-  win.location.hash = '#/tools'; await sleep(1100);
+  win.location.hash = '#/market?sec=online'; await sleep(1100);
 
   const editBtn = doc.querySelector('button[data-edit="' + mkId + '"]');
   check('自建卡片出现「编辑」按钮', !!editBtn, editBtn ? text(editBtn) : '缺失');
@@ -81,70 +89,63 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
   }
   if (mkId) await win.fetch('/api/tools/links/' + mkId, { method: 'DELETE' });
 
-  // ---- 科研工作台（原 AI 助手）----
+  // ---- 科研工作台 ----
+  // 旧链接 #/assistant 现在跳到 #/studio，渲染的是 pages_studio.js 的工作台
+  // （.st-*），不再是 pages_chat.js 里带 .wb-pill 研究模式的那一版。
   win.location.hash = '#/assistant';
   await sleep(800);
-  const heroTitle = text(doc.querySelector('.wb-hero h1'));
-  check('工作台显示「开始一项新研究」', heroTitle === '开始一项新研究', heroTitle);
-  const pills = [...doc.querySelectorAll('#c-scroll .wb-pill')].map(text);
-  check('研究模式齐全（≥ 6 个）', pills.length >= 6, pills.join(' / '));
-  check('有影像组学模式', pills.some((x) => /影像组学/.test(x)), pills.join(' / '));
-  const npPill = [...doc.querySelectorAll('#c-scroll .wb-pill')].find((b) =>
-    /中药网络药理/.test(text(b)));
-  check('有中药网络药理模式', !!npPill, pills.join(' | '));
-  if (npPill) {
-    npPill.click();
-    await sleep(400);
-    const steps = [...doc.querySelectorAll('#c-scroll .np-step')];
-    // 现在是「五步业务 + 一步投稿体检」：体检由 withFinal() 统一追加，
-    // 所以断言改成「不少于五步，且最后一步是图表体检」——这才是工作流的结构。
-    check('链路不少于五步', steps.length >= 5, '实际 ' + steps.length);
-    check('链路以「投稿前图表体检」收尾',
-      /投稿前图表体检/.test(text(steps[steps.length - 1])), text(steps[steps.length - 1]));
-    const stepText = steps.map(text).join(' | ');
-    check('链路第 2 步已可本机执行（不再要求导入靶点表）',
-    !/需导入数据/.test(text(doc.querySelector('.np-chain'))), '');
-  check('链路含入血/靶点/PPI/富集/对接',
-      /入血成分/.test(stepText) && /靶点/.test(stepText) && /PPI/.test(stepText)
-      && /富集/.test(stepText) && /对接/.test(stepText), stepText.slice(0, 80));
-    // 五步全部本地化后：5 个步骤都指向站内工具，没有「需导入数据」的灰按钮
-    const npLinks = [...doc.querySelectorAll('#c-scroll .np-step a.np-go')];
-    check('每一步都能直达（入口数 = 步数）', npLinks.length === steps.length,
-      npLinks.length + ' 个入口 / ' + steps.length + ' 步');
-    check('全部指向站内工具',
-      npLinks.every((a) => /^#\//.test(a.getAttribute('href'))),
-      npLinks.map((a) => a.getAttribute('href')).join(' '));
-    check('已无「需导入数据」的步骤',
-      doc.querySelectorAll('#c-scroll .np-step .np-go.dis').length === 0,
-      doc.querySelectorAll('#c-scroll .np-step .np-go.dis').length + ' 个灰按钮');
+  await waitFor(doc, '#st-prompt', sleep);
+  check('旧链接 #/assistant 落到 #/studio', win.location.hash === '#/studio', win.location.hash);
+  const heroTitle = text(doc.querySelector('.st-hero h2'));
+  check('工作台显示任务引导标题', /研究问题/.test(heroTitle), heroTitle);
+  const modes = [...doc.querySelectorAll('#st-mode .st-mode-b')].map((b) => b.dataset.m);
+  check('有「跑任务 / 问一句」两种模式', modes.join(',') === 'task,chat', modes.join(','));
+  const quick = [...doc.querySelectorAll('.st-quick a.st-chip-link')];
+  check('常用工作台含影像组学', quick.some((a) => /影像组学/.test(text(a))),
+    quick.map(text).join(' / '));
+  check('常用工作台入口都指向能力线',
+    quick.length >= 4 && quick.every((a) => /^#\/line\//.test(a.getAttribute('href'))),
+    quick.map((a) => a.getAttribute('href')).join(' '));
+  const stTa = doc.querySelector('#st-prompt');
+  const stGo = doc.querySelector('#st-go');
+  check('有研究目标输入框与启动按钮', !!stTa && !!stGo, '');
+  // 工作台不禁用按钮，而是空输入时拦下并提示（不发请求）
+  if (stTa && stGo) {
+    stTa.value = '';
+    stGo.click();
+    await sleep(200);
+    const warn = text(doc.querySelector('#toast'));
+    check('未输入时点启动被拦下', /先写一句任务描述/.test(warn), warn);
   }
-  const ta = doc.querySelector('#wb-ta');
-  const goBtn = doc.querySelector('#wb-go');
-  check('有研究目标输入框与启动按钮', !!ta && !!goBtn, '');
-  check('未输入时启动按钮禁用', !!goBtn && goBtn.disabled, '');
-  const firstChip = doc.querySelector('#c-scroll .wb-chip');
-  if (firstChip) {
-    firstChip.click();
-    await sleep(150);
-    check('点示例可填入输入框且启用按钮',
-      ta.value.length > 0 && !goBtn.disabled, ta.value.slice(0, 18));
-  }
-  const before = ta.value;
-  const second = doc.querySelectorAll('#c-scroll .wb-pill')[1];
-  if (second) {
-    second.click();
-    await sleep(250);
-    const ta2 = doc.querySelector('#wb-ta');
-    check('切模式保留已输入内容', ta2 && ta2.value === before, '');
+  // 中药网络药理五步链路只在旧版 pages_chat.js 工作台里，该版已无路由，不再检查。
+  // 切到「问一句」再切回「跑任务」：任务输入框里已写的内容要保留
+  if (stTa) {
+    stTa.value = '测试保留内容';
+    const chatBtn = doc.querySelector('#st-mode .st-mode-b[data-m="chat"]');
+    const taskBtn = doc.querySelector('#st-mode .st-mode-b[data-m="task"]');
+    if (chatBtn && taskBtn) {
+      chatBtn.click();
+      await sleep(250);
+      taskBtn.click();
+      await sleep(250);
+      const ta2 = doc.querySelector('#st-prompt');
+      check('切模式保留已输入内容', !!ta2 && ta2.value === '测试保留内容', ta2 ? ta2.value : '无输入框');
+      if (ta2) ta2.value = '';
+    }
   }
 
-  // ---- 工具页 ----
-  win.location.hash = '#/tools';
+  // ---- 技能市场分区条 ----
+  win.location.hash = '#/market?sec=analysis';
   await sleep(1200);
   await waitFor(doc, '.tool-card.an', sleep);   // 工具清单是接口拉的，别在空页面上取下标
-  const cards = doc.querySelectorAll('.tool-card');
-  const tabs = [...doc.querySelectorAll('#tool-tabs .tab')].map(text);
-  check('工具卡至少 40 张（含科研软件外链）', cards.length >= 40, '实际 ' + cards.length);
+  const secs = [...doc.querySelectorAll('#mk-secs .mk-sec')].map(text);
+  check('技能市场六个分区',
+    ['技能', '分析工具', '批处理工具', '在线平台', '软件环境', '预训练模型']
+      .every((n, i) => (secs[i] || '').startsWith(n)) && secs.length === 6, secs.join(' | '));
+  check('技能市场不再有内置数据库分区', !secs.some((s) => s.includes('数据库')), secs.join(' | '));
+
+  // ---- 分析工具分区 ----
+  check('分析工具分区带能力线卡片墙', !!doc.querySelector('#cap-wall .capwall'), '');
   // 分析工具分节：本地能算的（因果、多组学、影像机制、CFD、MM-PBSA…）也在这里，
   // 所以数量会随功能增加，断言按「不少于基线」写，别每加一个工具就改测试。
   const anCards = [...doc.querySelectorAll('.tool-card.an')];
@@ -166,9 +167,13 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
     new RegExp('^分析工具\\s*' + anCards.length + ' 个$').test(anHead.trim()), anHead);
   check('页头不含平台名与云端提示',
     !/TCMSP|云端/.test(anHead), anHead);
-  check('分析工具页签存在',
-    tabs.some((t) => t.includes('分析工具')), tabs.join(' | '));
+  check('分析工具分区不混入外链与本地数据库',
+    !doc.querySelector('.tool-card.sw') && !doc.querySelector('.tool-card.db'), '');
 
+  // ---- 在线平台分区 ----
+  win.location.hash = '#/market?sec=online';
+  await sleep(1200);
+  await waitFor(doc, '.tool-card.sw', sleep);
   // 五个外链卡片（含改名后的 metaso / spis / biogdp）
   const swCards = [...doc.querySelectorAll('.tool-card.sw')];
   const swNames = swCards.map((c) => text(c.querySelector('.tc-h b')));
@@ -194,6 +199,14 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
     doc.querySelector('#lnk-cancel').click();
   }
 
+  // ---- 批处理工具分区 ----
+  win.location.hash = '#/market?sec=batch';
+  await sleep(1200);
+  await waitFor(doc, '#tool-tabs .tab', sleep);
+  const cards = doc.querySelectorAll('.tool-card');
+  const tabs = [...doc.querySelectorAll('#tool-tabs .tab')].map(text);
+  check('批处理工具卡至少 40 张', cards.length >= 40, '实际 ' + cards.length);
+  check('批处理分区没有「添加外链」按钮', !doc.querySelector('#link-add'), '');
   check('工具分类含隐私与脱敏',
     tabs.some((t) => t.includes('隐私与脱敏')) && tabs.length >= 7, tabs.join(' | '));
   const hasAnon = [...cards].some((c) => text(c).includes('图片裁剪脱敏'));
@@ -491,6 +504,40 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
     check('交集数与 p 值已给出', /超几何 p/.test(text(doc.querySelector('#dz-result'))), '');
   }
 
+  // ---- 数据集（公开数据集 + 我的数据 + 本地数据库）----
+  // 改版后分区导航是 #ds-tabs-nav 里的 .dsw-tab，条目卡是 .dsw-card，本地库卡是 a.dsw-lcard
+  win.location.hash = '#/datasets';
+  await sleep(1500);
+  await waitFor(doc, '#ds-tabs-nav .dsw-tab', sleep);
+  check('数据集页标题为「数据集」', text(doc.querySelector('#title')) === '数据集',
+    text(doc.querySelector('#title')));
+  // 分区名后面跟着计数角标（<b>），按 startsWith 比较
+  const dsSecs = [...doc.querySelectorAll('#ds-tabs-nav .dsw-tab')].map(text);
+  check('数据集三个分区',
+    ['公开数据集', '我的数据', '本地数据库'].every((n, i) => (dsSecs[i] || '').startsWith(n))
+    && dsSecs.length === 3, dsSecs.join(' | '));
+  await waitFor(doc, '.dsw-card', sleep, 40);   // 目录是接口拉的
+  check('公开数据集分区有条目卡', doc.querySelectorAll('.dsw-card').length > 0,
+    doc.querySelectorAll('.dsw-card').length + ' 张');
+  // 原「内置数据库」里的外部公开库并到公开数据集，单独成一组
+  // 分组名随目录改版变过：原「平台预装库」并入「公开数据库」，另分出「衍生变量」
+  check('公开数据集含平台预装库分组',
+    ['公开数据库', '衍生变量'].every((n) => [...doc.querySelectorAll('.dsw-gh b')].some((b) => text(b) === n)),
+    [...doc.querySelectorAll('.dsw-gh b')].map(text).join(' '));
+  win.location.hash = '#/datasets?sec=local';
+  await sleep(800);
+  await waitFor(doc, 'a.dsw-lcard', sleep, 20);
+  const dbHrefs = [...doc.querySelectorAll('a.dsw-lcard')].map((a) => a.getAttribute('href'));
+  check('本地数据库分区三张卡指向检索页',
+    ['#/database', '#/cases', '#/formula-db'].every((h) => dbHrefs.includes(h)), dbHrefs.join(' '));
+  // 本机自有资产：检索库 / 病例库 / 公式库三张卡（随改版从 ≥6 收到 3）
+  check('本地数据库分区含本机自有资产',
+    doc.querySelectorAll('.dsw-lcard').length >= 3, doc.querySelectorAll('.dsw-lcard').length + ' 张');
+  win.location.hash = '#/market?sec=database';
+  await sleep(900);
+  check('旧链接 #/market?sec=database 落到数据集',
+    win.location.hash === '#/datasets', win.location.hash);
+
   // ---- 本地数据库（只剩中药属性库）----
   win.location.hash = '#/database';
   await sleep(1400);
@@ -553,12 +600,13 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
       await sleep(700);
     }
     check('按药味检索命中（含黄耆别名）', /2,?917/.test(listTxt), listTxt.slice(0, 44));
-    const firstRow = doc.querySelector('#cl-list tbody tr');
-    if (firstRow) firstRow.click();
+    // 点整行不再开详情（行内要留给勾选导出），看全文要点每行的「全文」按钮
+    const openBtn = doc.querySelector('#cl-list tbody .cl-open');
+    if (openBtn) openBtn.click();
     await sleep(1800);
-    check('点行展开全文', /全文/.test(text(doc.querySelector('#cl-detail'))), '');
-    check('详情含证候与主方字段',
-      /证候/.test(text(doc.querySelector('#cl-detail'))), '');
+    const detailTxt = text(doc.querySelector('#cl-detail'));
+    check('点「全文」展开详情', /全文/.test(detailTxt), openBtn ? '' : '找不到全文按钮');
+    check('详情含证候与主方字段', /证候/.test(detailTxt) && /主方/.test(detailTxt), '');
   }
 
   // ---- 医案数据挖掘（本地计算）----
@@ -886,7 +934,7 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
   // ---- 研究助手：数据类型切换 ----
-  // 注意：导航里的 #/assistant 现在是「科研工作台」，规则推荐的研究助手在 #/planner
+  // 方法推荐已并入研究方案页「按数据推荐方法」页签；旧地址 #/planner 会跳到 #/projects?mode=method
   win.location.hash = '#/planner';
   await sleep(900);
   const kindBtns = [...doc.querySelectorAll('#h-kinds button[data-kind]')];

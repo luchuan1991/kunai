@@ -74,6 +74,8 @@
       + '  <div><h2>技能市场</h2>'
       + '    <p class="sub">官方与社区技能。安装后对全队所有主机的任务生效，'
       + '     未审核的技能不会出现在这里。</p></div>'
+      + (S.isAdmin ? '  <button class="btn sm ghost" id="mk-groups" title="合并功能相近的技能">'
+        + '合并管理</button>' : '')
       + (S.isAdmin ? '  <button class="btn" id="mk-sync" title="把实验室里全部技能同步到市场">'
         + '⟳ 同步全部</button>' : '')
       + '  <button class="btn primary" id="mk-add">+ 添加技能</button>'
@@ -106,6 +108,8 @@
       + '</div></div>';
 
     view.querySelector('#mk-add').onclick = openAdd;
+    const gb = view.querySelector('#mk-groups');
+    if (gb) gb.onclick = openGroups;
     // 管理员：一键把磁盘上的全部技能同步进市场。
     // 实验室扫磁盘、市场读表，两者口径不同会让数量对不上；
     // 这个按钮是那条链路的显式补入口，不用再去跑脚本。
@@ -148,7 +152,11 @@
       b.onclick = () => reviewOne(b.dataset.review, b.dataset.act, view);
     });
     view.querySelectorAll('[data-detail]').forEach((b) => {
-      b.onclick = () => Pages.pkgDetail(b.dataset.detail);
+      /* 整张卡都能点开详情，但按钮（安装/审核/已安装）要留给自己的动作 */
+      b.onclick = (e) => {
+        if (e.target.closest('button, a')) return;
+        Pages.pkgDetail(b.dataset.detail);
+      };
     });
   }
 
@@ -193,11 +201,12 @@
     } else {
       actions = '<span class="chip wait">待审核</span>';
     }
-    return '<div class="mk-card' + (installed ? ' on' : '') + '">'
+    return '<div class="mk-card' + (installed ? ' on' : '') + '" data-detail="' + esc(r.name) + '">'
       + '<div class="mk-c-h"><b class="mk-c-t" data-detail="' + esc(r.name) + '"'
       + ' title="查看详情">' + esc(r.title || r.name) + '</b>'
       + '<span class="mk-src">' + esc(src) + '</span></div>'
-      + '<p class="mk-c-d">' + esc(brief(r.description, 90)) + '</p>'
+      + '<p class="mk-c-d">' + esc(brief(r.description || r.summary
+        || '暂无简介，点开可查看 SKILL.md 与包内文件。', 90)) + '</p>'
       + '<div class="mk-c-f"><span class="mk-cat-tag">' + esc(r.cat_cn || '其他') + '</span>'
       + '<span class="mk-c-v">v' + esc(r.version || '1.0.0') + '</span>'
       + (r.installs ? '<span class="mk-c-n">' + r.installs + ' 人安装</span>' : '')
@@ -422,6 +431,82 @@
     } catch (e) { toast(e.message, true); }
   }
 
+  /* ---------------- 合并管理（管理员） ----------------
+   * 两段：A 档自动合并（只合并"同一件东西"）+ B 档提案（相似但需要人确认）。
+   * 合并只写映射，不删技能、不动文件；拆开即恢复。
+   */
+  async function openGroups() {
+    const box = document.createElement('div');
+    box.className = 'mk-modal';
+    box.innerHTML = '<div class="mk-modal-c">'
+      + '<button class="mk-modal-x">×</button>'
+      + '<h3>合并相近技能</h3>'
+      + '<p class="sub">合并只做映射：市场里收成一张卡，详情保留全部实现，随时可拆。</p>'
+      + '<div class="row" style="margin:10px 0">'
+      + '<button class="btn sm primary" id="mg-auto">自动合并高置信重复</button>'
+      + '<span class="sub" id="mg-msg"></span></div>'
+      + '<div id="mg-body"><div class="sub">载入中…</div></div>'
+      + '</div>';
+    document.body.appendChild(box);
+    box.querySelector('.mk-modal-x').onclick = () => box.remove();
+    box.onclick = (e) => { if (e.target === box) box.remove(); };
+    const body = box.querySelector('#mg-body');
+    const msg = box.querySelector('#mg-msg');
+
+    const load = async () => {
+      body.innerHTML = '<div class="sub">载入中…</div>';
+      let d;
+      try { d = await api('/api/market/admin/groups'); }
+      catch (e) { body.innerHTML = '<div class="sub">加载失败：' + esc(e.message) + '</div>'; return; }
+      const groups = d.groups || [];
+      const props = d.proposals || [];
+      body.innerHTML = ''
+        + '<h4>已合并 ' + groups.length + ' 组</h4>'
+        + (groups.length ? groups.map((g) => '<div class="add-item"><div><b>'
+          + esc(g.canonical_title || g.canonical) + '</b><span>'
+          + esc(g.members.map((m) => m.title || m.name).join('、')) + '</span></div>'
+          + '<button class="btn sm ghost" data-un="' + esc(g.canonical) + '">拆分</button></div>')
+          .join('') : '<div class="add-tip">还没有合并组。</div>')
+        + '<h4 style="margin-top:14px">待确认 ' + props.length + ' 组</h4>'
+        + (props.length ? props.slice(0, 40).map((g, i) => '<div class="add-item"><div><b>'
+          + esc(g.canonical_title) + '</b><span>' + esc(g.category) + ' · '
+          + esc(g.members.map((m) => m.title || m.name).join('、')) + '</span></div>'
+          + '<button class="btn sm primary" data-merge="' + i + '">合并</button></div>').join('')
+          : '<div class="add-tip">没有需要确认的提案。</div>');
+      body.querySelectorAll('[data-un]').forEach((b) => {
+        b.onclick = async () => {
+          try {
+            await api('/api/market/admin/groups/unmerge?name='
+              + encodeURIComponent(b.dataset.un), { method: 'POST' });
+            load();
+          } catch (e) { msg.textContent = e.message; }
+        };
+      });
+      body.querySelectorAll('[data-merge]').forEach((b) => {
+        b.onclick = async () => {
+          const g = props[+b.dataset.merge];
+          b.disabled = true;
+          try {
+            await api('/api/market/admin/groups/merge', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ canonical: g.canonical,
+                members: g.members.map((m) => m.name) }),
+            });
+            load();
+          } catch (e) { msg.textContent = e.message; b.disabled = false; }
+        };
+      });
+    };
+    box.querySelector('#mg-auto').onclick = async () => {
+      try {
+        const r = await api('/api/market/admin/groups/auto', { method: 'POST' });
+        msg.textContent = '已合并 ' + r.groups + ' 组 / ' + r.members + ' 个技能';
+        load();
+      } catch (e) { msg.textContent = e.message; }
+    };
+    load();
+  }
+
   /* ---------------- 添加技能弹窗（三条路径） ---------------- */
   function openAdd() {
     const box = document.createElement('div');
@@ -429,7 +514,8 @@
     box.innerHTML = '<div class="mk-modal-c add">'
       + '<button class="mk-modal-x">×</button>'
       + '<h3>添加技能</h3>'
-      + '<p class="sub">从技能市场、GitHub 或本地技能包添加，也可以让智能体在任务里为你制作。</p>'
+      + '<p class="sub">从技能市场、GitHub 或本地技能包添加技能，也可以提交工具，'
+      + '或让智能体在任务里为你制作。</p>'
       + '<div class="add-body">'
       + '  <div class="add-left">'
       + '    <div class="add-srch"><input id="ad-q" placeholder="搜索市场里的技能"></div>'
@@ -451,6 +537,10 @@
       + '    <div class="add-sec"><div class="add-sec-h">'
       + '      <b>让智能体制作</b><button class="btn sm ghost" id="ad-agent">去创建</button></div>'
       + '      <div class="add-tip">说清楚想要的能力，智能体会在任务里为你制作一个技能并装好</div></div>'
+      + '    <div class="add-sec"><div class="add-sec-h">'
+      + '      <b>提交工具</b><button class="btn sm ghost" id="ad-tool">去提交</button></div>'
+      + '      <div class="add-tip">分析脚本、批处理流程、绘图模板提交到「工具开放平台」，'
+      + '审核通过后全站可用</div></div>'
       + '  </div>'
       + '</div></div>';
     document.body.appendChild(box);
@@ -565,6 +655,17 @@
       }
     };
 
+    // —— 提交工具：技能与工具走两个审核队列，但入口放在一起 ——
+    box.querySelector('#ad-tool').onclick = () => {
+      box.remove();
+      location.hash = '#/opentools';
+      // 等页面渲染完再点「提交工具」，否则拿到的是 null
+      setTimeout(() => {
+        const b = document.getElementById('ot-new');
+        if (b) b.click();
+      }, 600);
+    };
+
     // —— 让智能体代做 ——
     box.querySelector('#ad-agent').onclick = () => {
       box.remove();
@@ -584,20 +685,29 @@
     };
   }
 
-  /* ---------------- 分区：技能 + 原实验室的三类工具箱 ----------------
-   * 实验室已并入技能市场。技能可安装；软件与工具、内置数据库、预训练模型是平台预装，只读。
-   * 分区写在 URL 里（#/market?sec=tool），刷新和分享都能回到同一处。 */
+  /* ---------------- 分区：技能 + 科研工具 + 原实验室工具箱 ----------------
+   * 技能市场 = 原技能市场 + 原科研工具页 + 原实验室。按「拿来做什么」排：
+   *   技能（可安装）→ 分析工具 / 批处理工具 / 在线平台（原科研工具页，pages_work.js 渲染）
+   *   → 软件环境 / 预训练模型（原实验室，pages_lab.js 渲染，只读）。
+   * 内置数据库不在这里：所有数据类条目统一放到「数据集」页（#/datasets）。
+   * 分区写在 URL 里（#/market?sec=analysis），刷新和分享都能回到同一处。 */
   const SECS = [
-    ['skill', '技能', '可安装的工作方法'],
-    ['tool', '软件与工具', '平台预装的运行时与算法库'],
-    ['database', '内置数据库', '参考数据集与知识库'],
+    ['skill', '技能', '可安装的工作方法，装好后智能体任务里可直接调用'],
+    ['analysis', '分析工具', '平台内可运行的分析：对接、ADMET、富集、孟德尔随机化等'],
+    ['batch', '批处理工具', '影像与数据批处理，目录进目录出'],
+    ['online', '在线平台', '外部科研网站与软件，官网直达'],
+    ['tool', '软件环境', '平台预装的运行时、Python/R 包与命令行程序'],
     ['model', '预训练模型', '基础模型与权重'],
   ];
+  const TOOL_SECS = ['analysis', 'batch', 'online'];
   const SEC_N = {};
 
   function curSec() {
     const qs = (location.hash.split('?')[1] || '');
     const s = new URLSearchParams(qs).get('sec') || 'skill';
+    // 旧书签：#/market?sec=database 指向已拆掉的「内置数据库」分区，
+    // 现在那些条目分别在数据集页的公开数据集与本地数据库里。
+    if (s === 'database') { location.replace('#/datasets'); return null; }
     return SECS.some((x) => x[0] === s) ? s : 'skill';
   }
 
@@ -612,14 +722,26 @@
   Pages.market = function (view) {
     S.q = '';
     const sec = curSec();
+    if (!sec) return;
     view.innerHTML = '<nav class="mk-secs" id="mk-secs" aria-label="技能市场分区"></nav>'
       + '<div id="mk-sec-body"><div class="mk-empty">加载中…</div></div>';
     const bar = view.querySelector('#mk-secs');
     const body = view.querySelector('#mk-sec-body');
     paintSecs(bar, sec);
     if (sec === 'skill') load(body);
-    else if (Pages.labPanel) Pages.labPanel(body, sec);
+    else if (TOOL_SECS.includes(sec)) {
+      // Pages.tools 内部用 $('#tool-list') 等全局 id 查节点，body 已在文档里，可以直接渲染
+      if (Pages.tools) Pages.tools(body, sec);
+      else body.innerHTML = '<div class="mk-empty">工具脚本没有加载，按 Ctrl+F5 刷新。</div>';
+    } else if (Pages.labPanel) Pages.labPanel(body, sec);
     else body.innerHTML = '<div class="mk-empty">工具箱脚本没有加载，按 Ctrl+F5 刷新。</div>';
+    // 科研工具三个分区的角标：一次 /api/tools/catalog 就够
+    fetch('/api/tools/catalog', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => {
+      SEC_N.analysis = (d.analyses || []).length;
+      SEC_N.batch = d.total || 0;
+      SEC_N.online = (d.software || []).length;
+      if (document.body.contains(bar)) paintSecs(bar, sec);
+    }).catch(() => { /* 角标缺失不影响使用 */ });
     if (Pages.labCounts) {
       Pages.labCounts().then((n) => {
         Object.assign(SEC_N, n);

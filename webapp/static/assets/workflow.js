@@ -85,8 +85,9 @@ const WF_STAGES = [
   { key: 'topic', n: 1, cn: '定题与文献', hint: '先确认问题值得做、有数据可用', tone: 'hema', flow: true,
     out: '研究方案、参考文献、候选数据集',
     items: [
-      { ico: 'projects', name: '研究方案', href: '#/projects', route: ['projects', 'project'],
-        desc: '按 SCI 产出建方案：数据分发 → 参数队列 → 指标 → 论文' },
+      // 「方法推荐」已并入研究方案（页签「按数据推荐方法」），planner 路由归到这里
+      { ico: 'projects', name: '研究方案', href: '#/projects', route: ['projects', 'project', 'planner'],
+        desc: '按研究类型选模板，或按数据类型推荐方法；建方案后跑参数队列到论文' },
       { ico: 'feed', name: '论文推荐', href: '#/feed', route: ['feed'], line: 'feed', cnt: '每日',
         desc: '按关键词每日推送，可一键转入复现' },
       { ico: 'papers', name: '论文复现', href: '#/papers', route: ['papers'], line: 'papers', cnt: '经典',
@@ -95,32 +96,32 @@ const WF_STAGES = [
   { key: 'data', n: 2, cn: '数据准备', hint: '找数据、选方法、做划分', tone: 'prus', flow: true,
     out: '清洗后的数据表、训练/验证划分',
     items: [
-      { ico: 'datasets', name: '公开数据集', href: '#/datasets', route: ['datasets'], line: 'datasets',
-        cnt: '目录', desc: '按疾病与数据类型索引，标注获取方式与许可' },
-      { ico: 'planner', name: '方法推荐', href: '#/planner', route: ['planner'],
-        desc: '按数据类型（表格 / 影像 / 文本）推荐方法' },
+      // 数据集 = 公开数据集（含平台预装的外部公开库）+ 本地数据库（中药/病案/方剂，
+      // 以及本机自有资产），三个检索页也归在这里
+      { ico: 'datasets', name: '数据集', href: '#/datasets', line: 'datasets',
+        route: ['datasets', 'database', 'cases', 'formula-db'],
+        cnt: '目录', desc: '公开数据集与本地数据库，标注获取方式与许可' },
     ] },
   { key: 'analysis', n: 3, cn: '统计与建模', hint: '方法与数据匹配，出主表与模型', tone: 'meth', flow: true,
     out: '三线表、模型指标、运行记录',
     items: [
-      { ico: 'stats', name: '临床统计', href: '#/stats', route: ['stats', 'run'], line: 'stats',
-        cnt: '', cntKey: 'stats', desc: '基线表、检验、回归、生存、预测模型' },
-      { ico: 'tools', name: '科研工具', href: '#/tools', cnt: '40+12',
-        // 单项工具页都归到这一项下：侧栏不给它们独立入口，但流程条要知道它们在第 3 阶段
-        route: ['tools', 'line', 'ml', 'ppi', 'enrich', 'absorbed', 'docking', 'drug-target',
-          'admet', 'disease-target', 'database', 'heritage', 'consilia', 'scrna', 'pbpk',
-          'formula', 'target-calc', 'virtual-ko', 'formula-db', 'cases', 'net', 'omics', 'causal',
+      // 科研工具已并入技能市场（侧栏「扩展」组）。单项分析页仍归第 3 阶段：
+      // 侧栏不给它们独立入口，但流程条与面包屑要知道它们在「统计与建模」。
+      { ico: 'stats', name: '临床统计', href: '#/stats', line: 'stats',
+        route: ['stats', 'run', 'line', 'ml', 'ppi', 'enrich', 'absorbed', 'docking', 'drug-target',
+          'admet', 'disease-target', 'heritage', 'consilia', 'scrna', 'pbpk',
+          'formula', 'target-calc', 'virtual-ko', 'net', 'omics', 'causal',
           'rad-mech', 'cfd', 'md-bind', 'mr', 'sample-size', 'uncertainty', 'fairness',
           'syndrome', 'tcm', 'compute', 'hd', 'gaps', 'code', 'cleanup'],
-        desc: '机器学习、影像组学、因果推断、组学等工具卡' },
+        cnt: '', cntKey: 'stats', desc: '基线表、检验、回归、生存、预测模型' },
     ] },
   { key: 'figure', n: 4, cn: '作图', hint: '把结果变成可投稿的图', tone: 'eosin', flow: true,
     out: '300 dpi 图件、矢量示意图',
     items: [
-      { ico: 'figures', name: '科研作图', href: '#/figures', line: 'figures',
+      { ico: 'figures', name: '数据作图', href: '#/figures', line: 'figures',
         route: ['figures', 'figure', 'microbiome', 'tumor', 'sc', 'tr', 'om', 'table', 'figspec'],
         cnt: '', cntKey: 'figures', desc: '出版级模板，图带代码与数据' },
-      { ico: 'figlab', name: 'Figure 工作台', href: '#/figlab', route: ['figlab'], line: 'figlab',
+      { ico: 'figlab', name: '插图排版', href: '#/figlab', route: ['figlab'], line: 'figlab',
         cnt: '示意图', desc: '机制图、流程图、实验设计图，矢量导出' },
     ] },
   { key: 'archive', n: 5, cn: '产出与归档', hint: '每一步留痕，返修不用从头跑', tone: 'curc', flow: true,
@@ -131,11 +132,14 @@ const WF_STAGES = [
     ] },
   { key: 'ext', n: 0, cn: '扩展', hint: '', tone: 'slate', flow: false,
     items: [
-      // 实验室已并入技能市场：#/lab 归到这一项下，侧栏不再单独列
-      { ico: 'market', name: '技能市场', href: '#/market', route: ['market', 'lab'], line: 'market',
-        cntId: 'nav-mk-cnt', desc: '技能、预装软件、内置数据库与预训练模型' },
+      // 实验室、科研工具页都已并入技能市场：#/lab、#/tools 归到这一项下，侧栏不再单独列
+      { ico: 'market', name: '技能市场', href: '#/market', route: ['market', 'lab', 'tools'], line: 'market',
+        cntId: 'nav-mk-cnt', desc: '技能、分析工具、批处理、在线平台、软件环境与预训练模型' },
       { ico: 'opentools', name: '工具开放平台', href: '#/opentools', route: ['opentools'],
         line: 'opentools', cnt: '社区', desc: '提交和浏览社区工具' },
+      // 自己的 AutoDL 实例（SSH）：登记后任务可直接在它上面跑，不占平台 GPU 额度
+      { ico: 'serving', name: 'GPU 节点', href: '#/gpu', route: ['gpu'], line: 'gpu',
+        cnt: '', desc: '登记自己的 AutoDL 实例 SSH，任务可直接在它上面跑' },
     ] },
   { key: 'me', n: 0, cn: '账号', hint: '', tone: 'slate', flow: false,
     items: [

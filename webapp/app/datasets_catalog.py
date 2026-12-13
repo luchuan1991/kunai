@@ -33,6 +33,7 @@ DATA_DIRS = [REPO / "_data" / "datasets", REPO / "_data" / "external"]
 KINDS = [
     {"id": "database", "cn": "公开数据库", "desc": "原始队列/调查数据，需按各自规则申请或下载"},
     {"id": "derived", "cn": "衍生变量", "desc": "在公开数据库上算好的指标，可直接建模"},
+    {"id": "preset", "cn": "平台预装库", "desc": "随平台预装的外部公开库与参考库，装好即可调用"},
 ]
 
 
@@ -210,6 +211,71 @@ for _id, _cn, _en, _parent, _desc in _DERIVED:
     DATASETS.append(_derived(_id, _cn, _en, _parent, _desc))
 
 
+# ---------------- 内置库的拆法 ----------------
+# agent_catalog.DATABASES 是「内置库」的唯一清单，智能体任务靠它 @ 调用。
+# 数据集页把这份清单拆成两处显示：
+#   - 外部公开库 → 公开数据集分区的「平台预装库」组（随库预装、只读、可直接调用）
+#   - 本机自有资产（缓存、仓库 data/、本地导入的中药库）→ 本地数据库分区
+# 两处都只做展示，不改 DATABASES 本身，智能体那边的 @ 调用不受影响。
+LOCAL_DB_SLUGS = frozenset({"pmid-cache", "kunai-external", "tcmsp"})
+
+#: 本地资产各自的获取方式与一句话说明（说明取自 DATABASES 的 summary）。
+_LOCAL_DB_ACCESS = {
+    "pmid-cache": "本机缓存（var/agent/workspaces）",
+    "kunai-external": "本机目录（仓库根 data/，存在才启用）",
+    "tcmsp": "本地导入（app.tcmsp_import）",
+}
+
+
+def _preset_access(manifest: dict) -> str:
+    """内置库的获取方式：按 manifest 里凭哪种方式探测来判断。"""
+    if manifest.get("refdata"):
+        return "随平台预装（云主机参考库）"
+    if manifest.get("loader"):
+        return "随平台预装（库内离线加载）"
+    if manifest.get("dir"):
+        return "本机目录（存在才启用）"
+    if manifest.get("hosts"):
+        return "在线（需出网授权）"
+    return "随平台预装"
+
+
+def _preset_items() -> tuple[list[dict], list[dict]]:
+    """把内置库拆成（公开数据集条目, 本地数据库条目）。
+
+    状态沿用 agent_catalog 的探测口径（refdata 目录在不在、loader 能否导入），
+    这样数据集页与技能市场的状态不会各说各话。
+    """
+    from . import agent_catalog
+
+    public: list[dict] = []
+    local: list[dict] = []
+    for d in agent_catalog.DATABASES:
+        slug = d["slug"]
+        manifest = agent_catalog._probe_manifest(d.get("manifest") or {}, {})
+        is_local = slug in LOCAL_DB_SLUGS
+        item = {
+            "id": slug, "name": d["name"], "en": d.get("version") or "",
+            "cn": d["name"], "source": "本机资产" if is_local else "随平台预装",
+            "access": (_LOCAL_DB_ACCESS.get(slug) if is_local
+                       else _preset_access(manifest)),
+            "period": "", "scale": "", "tags": [d.get("discipline") or "通用"],
+            "desc": d.get("summary") or "", "official": "", "parent": "",
+            "note": "", "status": "ready" if manifest.get("available") else "pending",
+            # preset 条目不落在 _data/datasets 下，抽屉里不显示落位路径/形状，
+            # 改显示实际位置（refdata 路径或 loader 名）。
+            "preset": True, "loc": str(manifest.get("detail") or ""),
+        }
+        if is_local:
+            local.append({**item, "kind": "local"})
+        else:
+            public.append({**item, "kind": "preset"})
+    return public, local
+
+
+PRESET_PUBLIC, PRESET_LOCAL = _preset_items()
+
+
 
 
 #: 外部导航：不是本站托管的数据，也不计入条目数。只放"去哪里找"的入口，
@@ -283,6 +349,9 @@ def catalog() -> dict:
         item["status"] = "ready" if hit else "pending"
         item["data"] = hit
         items.append(item)
+    # 内置库里的外部公开库并进公开数据集；本机资产另行给出，供「本地数据库」分区显示。
+    for it in PRESET_PUBLIC:
+        items.append({**it, "data": None})
     counts = {k["id"]: 0 for k in KINDS}
     ready = 0
     for it in items:
@@ -294,6 +363,8 @@ def catalog() -> dict:
         "items": items,
         "n_total": len(items),
         "n_ready": ready,
+        # local 条目与 preset 条目同形：都带 data=None，前端两种卡片读同一套字段。
+        "local": [{**it, "data": None} for it in PRESET_LOCAL],
         "portals": PORTALS,
         "data_dirs": [str(d.relative_to(REPO)).replace("\\", "/") for d in DATA_DIRS],
     }

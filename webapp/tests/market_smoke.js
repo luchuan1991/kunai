@@ -57,6 +57,8 @@ async function load() {
     if (!ok) bad++;
   };
 
+  // 技能分区的 7 项检查要求登录态（本文件开头写的 KUNAI_SESSION_TOKEN）。
+  // 匿名跑时拿不到技能列表，这几项必然失败——那是缺令牌，不是页面缺陷。
   ck('市场页挂载', await wait('.mk-head h2', 20000));
   await sleep(1500);
   ck('标题为技能市场', (q('.mk-head h2') || {}).textContent === '技能市场');
@@ -126,6 +128,39 @@ async function load() {
     await sleep(300);
     ck('弹窗可关闭', !q('.mk-modal-c.add'));
   }
+
+  // 分区条：技能市场 = 技能 + 原科研工具三类 + 原实验室两类；内置数据库已挪到数据集页
+  const secs = [...qa('#mk-secs .mk-sec')].map((a) => (a.textContent || '').trim());
+  ck('分区条六项且顺序正确',
+    ['技能', '分析工具', '批处理工具', '在线平台', '软件环境', '预训练模型']
+      .every((n, i) => (secs[i] || '').startsWith(n)) && secs.length === 6, secs.join(' | '));
+  ck('分区条不含内置数据库', !secs.some((s) => s.includes('数据库')), secs.join(' | '));
+
+  // 逐个切分区，确认各自的内容渲染出来
+  const win = doc.defaultView;
+  const visit = async (hash, sel) => {
+    win.location.hash = hash;
+    return wait(sel, 15000);
+  };
+  ck('分析工具分区有卡片与能力线墙',
+    await visit('#/market?sec=analysis', '.tool-card.an') && !!q('#cap-wall'));
+  ck('批处理工具分区有分类页签', await visit('#/market?sec=batch', '#tool-tabs .tab'));
+  ck('在线平台分区有外链卡与添加按钮',
+    await visit('#/market?sec=online', '.tool-card.sw') && !!q('#link-add'));
+  ck('软件环境分区渲染', await visit('#/market?sec=tool', '#lab-items .lab-card'));
+  ck('预训练模型分区渲染', await visit('#/market?sec=model', '#lab-items .lab-card'));
+
+  // 旧书签
+  win.location.hash = '#/tools';
+  await sleep(800);
+  ck('#/tools 跳到分析工具', win.location.hash === '#/market?sec=analysis', win.location.hash);
+  win.location.hash = '#/lab';
+  await sleep(800);
+  ck('#/lab 跳到软件环境', win.location.hash === '#/market?sec=tool', win.location.hash);
+  win.location.hash = '#/market?sec=database';
+  await sleep(800);
+  ck('#/market?sec=database 跳到数据集（内置库已拆到公开/本地两处）',
+    win.location.hash === '#/datasets', win.location.hash);
 
   ck('无 JS 报错', errors.length === 0, errors.slice(0, 2).join(' | '));
 
