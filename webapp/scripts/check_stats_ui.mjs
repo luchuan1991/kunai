@@ -70,11 +70,18 @@ async function main() {
       .find(c => c.entry === ${JSON.stringify(ENTRY)});
     return {
       title: (document.getElementById('title') || {}).textContent,
-      demo: v('r-demo'),
+      // 数据区已改为「一个内置示例 + 上传区」：示例名从示例卡读，不再有几百张表的下拉
+      demo: (() => {
+        const s = document.querySelector('#r-ex small');
+        return s ? s.textContent.trim() : (v('r-demo') || null);
+      })(),
       dataset: txt('r-dataset'),
       dataset2: txt('r-dataset2'),
-      groups: Array.from(document.querySelectorAll('#stats-tree .tree-group .g'))
-        .map((g) => g.textContent.replace(/[▶\s]+/g, ' ').trim()),
+      groups: Array.from(document.querySelectorAll('.sx-step')).map((s) => {
+        const n = s.querySelector('.sx-t b');
+        const c = s.querySelector('.sx-c');
+        return (n ? n.textContent.trim() : '') + ':' + (c ? c.textContent.trim() : '');
+      }),
       hint: txt('r-hint'),
       by: v('f-by'),
       vars: checks('f-vars'),
@@ -85,7 +92,7 @@ async function main() {
       example: cap && cap.example ? cap.example.data : null,
       runnerExample: !!(window.App && App.runner && App.runner.example),
       demoOptions: (() => { const s = document.getElementById('r-demo');
-        return s ? Array.from(s.options).slice(0, 6).map(o => o.value) : []; })(),
+        return s ? Array.from(s.options).slice(0, 6).map((o) => o.value) : []; })(),
       errors: window.__uiErrors || []
     };
   })()`;

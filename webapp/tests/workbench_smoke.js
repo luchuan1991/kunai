@@ -20,9 +20,18 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
   const check = (name, ok, detail) => results.push({ name, ok, detail: detail || '' });
 
   // ---- 1. 首页就是科研工作台 ----
-  const okHero = await waitFor(doc, '.wb-hero', sleep);
+  // 首页已改成三栏工作台（Pages.studio）。对话式工作台（Pages.chat）不再直接挂首页，
+  // 但仍是「问一句」模式的实现，这里挂进 #view 检查它那批交互约束。
+  const okHero = await waitFor(doc, '.st-hero', sleep);
   check('首页直接是科研工作台', okHero, text(doc.querySelector('#title')));
   check('标题为「科研工作台」', text(doc.querySelector('#title')).includes('科研工作台'));
+  check('首页有任务输入框与模式切换',
+    !!doc.querySelector('#st-prompt') && doc.querySelectorAll('.st-mode-b').length === 2,
+    doc.querySelectorAll('.st-mode-b').length + ' 个模式');
+  const mounted = win.eval('(() => { try { Pages.chat(document.getElementById("view"));'
+    + ' return true; } catch (e) { return String(e && e.message || e); } })()');
+  await sleep(1500);
+  check('对话工作台可挂载', mounted === true, String(mounted));
   check('hero 标题是「开始一项新研究」',
     text(doc.querySelector('.wb-hero h1')).includes('开始一项新研究'));
 

@@ -72,35 +72,53 @@ const STATS_SHORT = {
   pca: '主成分分析', diagnostic: '诊断试验', agreement: '一致性',
   missing: '缺失与插补', outlier: '异常值', dataops: '数据框操作',
   viz: '出版图形', lifetable: '寿命表', penalized: '惩罚回归',
-  vselect: '变量四步筛', g13_rct: '前瞻设计',
+  vselect: '变量四步筛', g13_rct: '前瞻设计', '前瞻性验证设计': '前瞻设计',
+  // 补齐原来靠 desc 截断的入口；R 实现在列表里另挂一个 R 标记，短名里不再写「(R)」
+  mi: '多重插补', winsor: '缩尾处理', dca: 'DCA 决策曲线', auc_compare: 'AUC 比较',
+  internal_val: '内部验证', ptrend: 'P for trend',
+  rmice: '多重插补', rtable1: '基线表', rsurvey: '抽样描述', rlogistic: 'Logistic 回归',
+  rsvyglm: '加权回归', rcox: 'Cox 回归', rfinegray: 'Fine-Gray', rglmm: '广义混合模型',
+  rdca: 'DCA 决策曲线', rnomogram: '列线图', rcalib: '校准曲线', rpsm: 'PSM 匹配',
+  rpsmeff: 'PSM 后效应', riptw: 'IPTW 加权', rmeta: 'Meta 分析',
 };
 
-const STATS_GROUPS = [
-  // 顺序 = 医生做研究的推进顺序：先看清数据，再比较、建模、评价。
-  // 这张表是**面向任务**的分组（"诊断与预测"这种叫法医生认得），
-  // 后端 catalog 的 group 是方法学分类，两者不必一致；未登记的入口按后端 group 兜底。
-  // R 方法集（rtable1/rlogistic/rpsm…）也登记进来：不登记就会按后端 group 另开
-  // 一个"预测模型/回归模型"小分组，与"诊断与预测/回归与相关"重复，左树里两套并存。
-  ['基础统计', ['describe', 'table1', 'three_line', 'quant', 'batch', 'merge', 'standardize',
-                'rates', 'rank', 'dataops', 'missing', 'mi', 'outlier', 'winsor', 'gbd', 'viz',
-                'rtable1', 'rsurvey', 'rmice']],
-  ['差异检验', ['test', 'change', 'prepost', 'agreement']],
-  ['回归与相关', ['linear', 'logistic', 'uni_multivar', 'multimodel', 'adjust_cov', 'logistic_reg',
-                  'linear_adjust', 'correlate', 'logistic_adjust', 'poisson', 'penalized', 'vselect',
-                  'rlogistic', 'rsvyglm']],
-  ['生存分析', ['survival', 'km', 'cox_reg', 'cox_adjust', 'zph', 'cox_tv', 'cox_count', 'cox_strata',
-                'competing', 'surveval', 'cg_ph', 'nomogram_cox', 'lifetable', 'rcox', 'rfinegray']],
-  ['诊断与预测', ['prediction', 'nomogram', 'pred_flow', 'cox_pred_flow', 'pred_split', 'sets_cmp',
-                  'screen', 'pred_fit', 'pred_val', 'cox_pred_fit', 'cox_pred_val', 'calibration', 'nri',
-                  'dca', 'nomogram_ex', 'auc_compare', 'internal_val', 'diagnostic',
-                  'rnomogram', 'rdca', 'rcalib']],
-  ['倾向性评分', ['psm', 'psm_flow', 'psm_reg', 'psm_surv', 'psm_km', 'rpsm', 'rpsmeff', 'riptw']],
-  ['中介 / 亚组 / 趋势', ['mediation', 'subgroup', 'trend', 'threshold', 'forest', 'scatter', 'ptrend']],
-  ['降维与聚类', ['pca', 'cluster', 'discriminant', 'radv']],
-  ['纵向与轨迹', ['mixed', 'trajectory', 'rglmm']],
-  ['Meta 分析', ['meta', 'meta_bias', 'meta_sens', 'nma', 'rmeta']],
-  ['样本量与信效度', ['samplesize', 'reliability', 'scale', 'survey', 'multinom',
-                      '前瞻性验证设计']],
+/* 这些入口由 R 计算（R 不可用时回退 Python），列表里标一个 R */
+const STATS_R = new Set(['rmice', 'rtable1', 'rsurvey', 'rlogistic', 'rsvyglm', 'rcox', 'rfinegray',
+  'rglmm', 'rdca', 'rnomogram', 'rcalib', 'rpsm', 'rpsmeff', 'riptw', 'rmeta', 'radv']);
+
+/* 临床统计按研究推进的步骤排：开题算样本量 → 整理数据 → 出基线表 → 组间比较 →
+ * 回归找关联 → 生存 → 预测模型 → 控制混杂与解释效应 → 纵向/量表 → Meta。
+ * 后端 catalog 的 group 是方法学分类，医生不按它找；这里没登记的入口
+ * 会收进末尾「其他方法」，不会从页面上消失。 */
+const STATS_STAGES = [
+  { k: 'design', cn: '研究设计', hint: '开题前定样本量与验证方案',
+    names: ['samplesize', 'g13_rct', '前瞻性验证设计'] },
+  { k: 'prep', cn: '整理数据', hint: '合并、缺失、异常值、标准化',
+    names: ['dataops', 'merge', 'missing', 'mi', 'rmice', 'outlier', 'winsor', 'standardize', 'gbd'] },
+  { k: 'base', cn: '描述与基线表', hint: '论文表 1 从这里出',
+    names: ['table1', 'rtable1', 'describe', 'three_line', 'survey', 'rsurvey', 'lifetable', 'viz'] },
+  { k: 'cmp', cn: '组间比较', hint: '两组或多组差异、前后变化、一致性',
+    names: ['test', 'quant', 'batch', 'rates', 'rank', 'change', 'prepost', 'agreement'] },
+  { k: 'reg', cn: '相关与回归', hint: '单因素到多因素，找独立危险因素',
+    names: ['correlate', 'uni_multivar', 'logistic', 'logistic_reg', 'logistic_adjust', 'rlogistic',
+      'linear', 'linear_adjust', 'multimodel', 'adjust_cov', 'poisson', 'multinom', 'rsvyglm',
+      'screen', 'penalized', 'vselect'] },
+  { k: 'surv', cn: '生存分析', hint: 'KM、Cox 与竞争风险',
+    names: ['survival', 'km', 'cox_reg', 'rcox', 'cox_adjust', 'zph', 'cox_tv', 'cox_count',
+      'cox_strata', 'competing', 'rfinegray', 'cg_ph', 'surveval'] },
+  { k: 'pred', cn: '预测模型', hint: '拆分、建模、验证、列线图、DCA',
+    names: ['pred_flow', 'pred_split', 'sets_cmp', 'pred_fit', 'pred_val', 'cox_pred_flow',
+      'cox_pred_fit', 'cox_pred_val', 'prediction', 'nomogram', 'nomogram_ex', 'nomogram_cox',
+      'rnomogram', 'calibration', 'rcalib', 'dca', 'rdca', 'nri', 'auc_compare', 'internal_val',
+      'diagnostic'] },
+  { k: 'effect', cn: '混杂控制与效应解释', hint: 'PSM、IPTW、亚组、中介、剂量反应',
+    names: ['psm', 'psm_flow', 'psm_reg', 'psm_surv', 'psm_km', 'rpsm', 'rpsmeff', 'riptw',
+      'subgroup', 'forest', 'mediation', 'trend', 'ptrend', 'threshold', 'scatter'] },
+  { k: 'long', cn: '纵向、降维与量表', hint: '重复测量、轨迹、聚类、信效度',
+    names: ['mixed', 'rglmm', 'trajectory', 'pca', 'cluster', 'discriminant', 'radv',
+      'scale', 'reliability'] },
+  { k: 'meta', cn: 'Meta 分析', hint: '合并多项研究的证据',
+    names: ['meta', 'rmeta', 'meta_bias', 'meta_sens', 'nma'] },
 ];
 
 /* ---------------- 能力线的分组 ----------------
@@ -1701,76 +1719,119 @@ function renderLineTable(view, key, all, meta) {
   render();
 };
 
-/* ---------------- 临床统计（左树 + 右表单） ---------------- */
-Pages.stats = function (view, entry) {
-  const caps = ((App.catalog && App.catalog.caps) || []).filter((c) => c.line === 'stats');
+/* ---------------- 临床统计（研究步骤 + 方法条 + 表单） ----------------
+ * 左边一列是研究步骤（按 STATS_STAGES 的顺序），右边先给当前步骤的全部方法，
+ * 下面挂选中方法的表单。地址仍是 #/stats/<entry>，步骤由方法反推，旧书签照常可用。 */
+function statsStages(caps) {
   const byName = {};
   caps.forEach((c) => { byName[c.name] = c; });
-  const grouped = new Set();
-  STATS_GROUPS.forEach(([, names]) => names.forEach((n) => grouped.add(n)));
-  const rest = caps.filter((c) => !grouped.has(c.name));
-  const groups = STATS_GROUPS.map(([g, names]) => [g, names.map((n) => byName[n]).filter(Boolean)]);
-  // 人工分组表没登记的入口，按后端 group 归位，不要一律塞「其他」：
-  // 之前这里收了 27 个入口，医生在「其他」里既找不到也记不住
-  const extra = new Map();
-  rest.forEach((c) => {
-    const g = c.group || '其他';
-    if (!extra.has(g)) extra.set(g, []);
-    extra.get(g).push(c);
+  const used = new Set();
+  const stages = STATS_STAGES.map((s) => {
+    const items = [];
+    s.names.forEach((n) => {
+      const c = byName[n];
+      if (c && !used.has(n)) { used.add(n); items.push(c); }
+    });
+    return { k: s.k, cn: s.cn, hint: s.hint, items };
   });
-  extra.forEach((items, g) => {
-    const hit = groups.find(([name]) => name === g);
-    if (hit) hit[1] = hit[1].concat(items);
-    else groups.push([g, items]);
-  });
+  const rest = caps.filter((c) => !used.has(c.name));
+  if (rest.length) stages.push({ k: 'other', cn: '其他方法', hint: '还没归入研究步骤的入口', items: rest });
+  return stages.filter((s) => s.items.length);
+}
 
-  const current = entry || (caps[0] && caps[0].entry) || '';
-  const cap = caps.find((c) => c.entry === current) || caps[0];
+Pages.stats = function (view, entry) {
+  const caps = ((App.catalog && App.catalog.caps) || []).filter((c) => c.line === 'stats');
   setTitle('临床统计', '<a href="#/">概览</a> / 研究入口 / 临床统计', 'stats');
+  if (!caps.length) {
+    view.innerHTML = '<div class="empty">统计方法目录还没载入。后端首次启动要导出命令签名，几秒后刷新。</div>';
+    return;
+  }
+  const stages = statsStages(caps);
+  const cap = caps.find((c) => c.entry === entry) || stages[0].items[0];
+  const si = Math.max(0, stages.findIndex((s) => s.items.includes(cap)));
+  const st = stages[si];
+  const next = stages[si + 1];
 
-  view.innerHTML = '<div class="stats-layout">'
-    + '<div class="tree" id="stats-tree">'
-    + groups.map(([g, items], i) => '<div class="tree-group' + (i === 0 ? ' open' : '') + '">'
-      + '<div class="g"><span class="arrow">▶</span>' + esc(g) + '<span class="sub" style="margin-left:auto">'
-      + items.length + '</span></div><div class="tree-items">'
-      + items.map((c) => '<div class="tree-item' + (c.entry === current ? ' active' : '')
-        + '" data-entry="' + esc(c.entry) + '" title="' + esc(c.desc || c.name) + '">'
-        + esc(titleOf(c)) + '</div>').join('')
-      + '</div></div>').join('')
-    + '</div><div id="stats-runner"></div></div>';
+  const chip = (c) => '<button type="button" class="sx-m' + (c === cap ? ' on' : '') + '" data-entry="'
+    + esc(c.entry) + '" title="' + esc(c.desc || c.name) + '"' + (c === cap ? ' aria-current="true"' : '') + '>'
+    + esc(titleOf(c)) + (STATS_R.has(c.name) ? '<i class="sx-r" title="由 R 计算">R</i>' : '') + '</button>';
 
-  // 抬头一行 R 状态：让用户知道这批方法是 R 算的还是 Python 兜底
-  (() => {
-    const host = $('#stats-tree');
-    if (!host) return;
-    const b = document.createElement('div');
-    b.id = 'stats-rbadge';
-    b.className = 'sub';
-    b.style.cssText = 'padding:6px 12px;border-bottom:1px solid #eef0f4;font-size:12px';
-    b.textContent = 'R 引擎检测中…';
-    host.prepend(b);
-    api('/api/env/r').then((d) => {
-      if (d.available && !(d.missing || []).length) {
-        const m = String(d.version || '').match(/\d+\.\d+(?:\.\d+)?/);
-        b.innerHTML = '<span style="color:#389e0d">●</span> R '
-          + esc(m ? m[0] : '') + ' 已启用';
-        b.title = '复杂抽样 / 多重插补 / Fine-Gray / CFA / IPTW / 混合模型 / Meta 默认走 R';
-      } else if (d.available) {
-        b.innerHTML = '<span style="color:#d48806">●</span> R 缺包：'
-          + esc((d.missing || []).join('、'));
-        b.title = '缺包的入口会回退 Python；按环境自检里的命令补齐';
-      } else {
-        b.innerHTML = '<span style="color:#cf1322">●</span> R 未就绪，相关方法回退 Python';
-      }
-    }).catch(() => { b.remove(); });
-  })();
+  view.innerHTML = '<div class="sx" data-tone="meth">'
+    + '<nav class="sx-rail" id="stats-tree" aria-label="研究步骤">'
+    + '  <label class="sx-find"><input type="search" id="sx-q" autocomplete="off"'
+    + '    placeholder="搜方法：Cox、基线表、PSM"></label>'
+    + '  <ol class="sx-steps">'
+    + stages.map((s, i) => '<li><button type="button" class="sx-step' + (i === si ? ' on' : '')
+      + (i < si ? ' past' : '') + '" data-stage="' + i + '"' + (i === si ? ' aria-current="step"' : '') + '>'
+      + '<span class="sx-n">' + (s.k === 'other' ? '·' : i + 1) + '</span>'
+      + '<span class="sx-t"><b>' + esc(s.cn) + '</b><small>' + esc(s.hint) + '</small></span>'
+      + '<span class="sx-c">' + s.items.length + '</span></button></li>').join('')
+    + '  </ol>'
+    + '  <div class="sx-rstat" id="stats-rbadge"><span class="sx-dot"></span>R 引擎检测中</div>'
+    + '</nav>'
+    + '<section class="sx-main">'
+    + '  <header class="sx-head" id="sx-head">'
+    + '    <div class="sx-hl"><h2>' + esc(st.cn) + '</h2><span class="sub">' + esc(st.hint)
+    + '      ，共 ' + st.items.length + ' 个方法</span></div>'
+    + '    <div class="sx-ms" id="sx-ms">' + st.items.map(chip).join('') + '</div>'
+    + '  </header>'
+    + '  <div id="stats-runner"></div>'
+    + '  <footer class="sx-next">'
+    + (next ? '<span class="sub">这一步做完，接着做</span><button type="button" class="btn sm" data-stage="'
+      + (si + 1) + '">' + esc(next.cn) + '</button>'
+      : '<span class="sub">统计做完，把结果画成投稿图</span><a class="btn sm" href="#/figures">去数据作图</a>')
+    + '  </footer>'
+    + '</section></div>';
 
-  $$('#stats-tree .g').forEach((g) => g.addEventListener('click', () => g.parentElement.classList.toggle('open')));
-  $$('#stats-tree .tree-item').forEach((it) => it.addEventListener('click', () => {
-    location.hash = '#/stats/' + encodeURIComponent(it.dataset.entry);
-  }));
+  const go = (c) => { if (c) location.hash = '#/stats/' + encodeURIComponent(c.entry); };
+  const byEntry = {};
+  caps.forEach((c) => { byEntry[c.entry] = c; });
+  // 挂在本页根节点上而不是 #view：#view 跨页面常驻，onclick 留着会串到别的页面
+  $('.sx', view).addEventListener('click', (e) => {
+    const m = e.target.closest('[data-entry]');
+    if (m) { go(byEntry[m.dataset.entry]); return; }
+    const s = e.target.closest('[data-stage]');
+    if (s) go(stages[+s.dataset.stage].items[0]);
+  });
 
-  if (cap) mountCapRunner($('#stats-runner'), cap, null);
+  /* 搜索跨全部步骤：结果替换方法条，并标出各自属于哪一步；清空后回到当前步骤 */
+  const ms = $('#sx-ms');
+  const stageOf = (c) => stages.find((s) => s.items.includes(c));
+  $('#sx-q').addEventListener('input', (e) => {
+    const kw = e.target.value.trim().toLowerCase();
+    if (!kw) { ms.innerHTML = st.items.map(chip).join(''); return; }
+    const hit = caps.filter((c) => (titleOf(c) + ' ' + c.name + ' ' + (c.desc || '')).toLowerCase().includes(kw));
+    ms.innerHTML = hit.length
+      ? hit.map((c) => chip(c).replace('</button>', '<small class="sx-in">' + esc(stageOf(c).cn)
+        + '</small></button>')).join('')
+      : '<span class="sub">没有匹配的方法。换个叫法试试，比如「生存」「回归」「插补」。</span>';
+  });
+
+  // R 状态：让用户知道这批方法是 R 算的还是 Python 兜底
+  const rb = $('#stats-rbadge');
+  api('/api/env/r').then((d) => {
+    if (d.available && !(d.missing || []).length) {
+      const v = String(d.version || '').match(/\d+\.\d+(?:\.\d+)?/);
+      rb.dataset.s = 'ok';
+      rb.innerHTML = '<span class="sx-dot"></span>R ' + esc(v ? v[0] : '') + ' 已启用，标 R 的方法由 R 计算';
+    } else if (d.available) {
+      rb.dataset.s = 'warn';
+      rb.innerHTML = '<span class="sx-dot"></span>R 缺包：' + esc((d.missing || []).join('、'))
+        + '，相关方法回退 Python';
+    } else {
+      rb.dataset.s = 'err';
+      rb.innerHTML = '<span class="sx-dot"></span>R 未就绪，标 R 的方法回退 Python';
+    }
+  }).catch(() => { rb.remove(); });
+
+  // 窄屏下步骤列表是横向滚动条：深链接到第 10 步时，当前步骤会在屏幕外
+  const onStep = $('.sx-step.on');
+  if (onStep && window.matchMedia && window.matchMedia('(max-width: 1000px)').matches) {
+    const box = onStep.closest('.sx-steps');
+    if (box) box.scrollLeft = onStep.parentElement.offsetLeft - 8;
+  }
+
+  mountCapRunner($('#stats-runner'), cap, null);
 };
 
 function titleOf(c) {

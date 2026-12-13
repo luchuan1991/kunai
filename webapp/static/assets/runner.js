@@ -45,27 +45,21 @@ Runner.prototype.mount = function (el) {
   this.bind();
   if (this.needsData) {
     const demo = this.example && this.example.data;
-    // 先按示例把数据与参数填好，不等下拉列表：列表要扫 data/ 下几百张表，
-    // 早先串行等它，页面前两分钟一直显示"未选择数据"
+    // 有内置示例就直接载入它；服务器表下拉只在没配示例时出现，要扫 data/ 下几百张表，
+    // 不能挡在示例前面（早先串行等它，页面前两分钟一直显示"未选择数据"）
     if (demo) {
       this.setData({ ref: demo, name: String(demo).split('/').pop() })
         .then(() => this.applyExample());
     }
-    this.loadDemoFiles().then(() => {
-      const sel = $('#r-demo', this.el);
-      if (demo && sel) {
-        if (!Array.from(sel.options).some((o) => o.value === demo)) {
-          const opt = document.createElement('option');
-          opt.value = demo; opt.textContent = String(demo).split('/').pop() + '（内置示例）';
-          sel.insertBefore(opt, sel.options[1] || null);
+    if ($('#r-demo', this.el) || $('#r-demo2', this.el)) {
+      this.loadDemoFiles().then(() => {
+        if (!this.data.ref && this.data.columns.length === 0 && this.demoSingle) {
+          this.markSource('', 'server');
+          this.setData({ ref: this.demoSingle, name: String(this.demoSingle).split('/').pop() })
+            .then(() => this.applyExample());
         }
-        sel.value = demo;
-      }
-      if (!this.data.ref && this.data.columns.length === 0 && this.demoSingle) {
-        this.setData({ ref: this.demoSingle, name: String(this.demoSingle).split('/').pop() })
-          .then(() => this.applyExample());
-      }
-    });
+      });
+    }
   } else {
     this.applyExample();
   }
@@ -73,10 +67,8 @@ Runner.prototype.mount = function (el) {
   if (this.needsData2 && this.example && this.example.data2) {
     this.data2 = { ref: this.example.data2, name: String(this.example.data2).split('/').pop(),
                    columns: [], rows: 0 };
-    const sel2 = $('#r-demo2', this.el);
-    if (sel2) sel2.value = this.example.data2;
     const meta = $('#r-dataset2', this.el);
-    if (meta) meta.textContent = '示例：' + this.data2.name;
+    if (meta) meta.innerHTML = '<span class="rd-ok"></span>已载入 <b>' + esc(this.data2.name) + '</b>（内置示例）';
   }
   if (this.initParams) this.applyParams(this.initParams);
 };
@@ -132,26 +124,83 @@ Runner.prototype.html = function () {
     + '<div id="r-result"></div>';
 };
 
+/* 数据区：一张内置示例卡 + 一个上传区，二选一。
+ * 原来是一个下拉框列出 data/ 下几百张表，医生要在里面找哪张能跑这个方法；
+ * 每个方法其实只配了一份示例（cap.example.data），这里只给这一份。
+ * 没配示例的命令（其他能力线）才退回「从服务器数据里选」的下拉。 */
+const RD_ICO_TABLE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"'
+  + ' stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/>'
+  + '<path d="M4 10h16M10 10v9"/></svg>';
+const RD_ICO_UP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"'
+  + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<path d="M12 15V5M8 9l4-4 4 4"/><path d="M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>';
+
+Runner.prototype.dataSlotHtml = function (n) {
+  const sfx = n === 2 ? '2' : '';
+  const ex = this.example && (n === 2 ? this.example.data2 : this.example.data);
+  const exName = ex ? String(ex).split('/').pop() : '';
+  return '<div class="rd-opts">'
+    + (ex ? '<button type="button" class="rd-opt on" id="r-ex' + sfx + '" aria-pressed="true">'
+      + '<span class="rd-ico">' + RD_ICO_TABLE + '</span>'
+      + '<span class="rd-tx"><b>用示例数据</b><small>' + esc(exName) + '</small></span>'
+      + '<span class="rd-tag">内置</span></button>' : '')
+    + '<label class="rd-opt rd-up" id="r-drop' + sfx + '">'
+    + '<input type="file" class="rd-file" id="r-file' + sfx + '" accept=".csv,.xlsx,.xls">'
+    + '<span class="rd-ico">' + RD_ICO_UP + '</span>'
+    + '<span class="rd-tx"><b>上传自己的数据</b><small>拖到这里，或点击选择 CSV / Excel</small></span></label>'
+    + '</div>'
+    + (ex ? '' : '<div class="field rd-srv"><label for="r-demo' + sfx + '">或从服务器上的数据表里选</label>'
+      + '<select id="r-demo' + sfx + '"><option value="">（选择数据表）</option></select></div>')
+    + '<div class="rd-meta" id="r-dataset' + sfx + '">' + (n === 2 ? '未选择第二份数据' : '未选择数据') + '</div>';
+};
+
 Runner.prototype.dataHtml = function () {
   return ''
-    + '<div class="form-section"><h3 style="margin-top:0">数据</h3>'
-    + '<div class="data-bar">'
-    + '  <div class="field"><label>示例数据 / 服务器路径</label>'
-    + '    <select id="r-demo"><option value="">（上传或选择示例）</option></select></div>'
-    + '  <div class="field" style="max-width:260px"><label>上传 CSV / Excel</label>'
-    + '    <input type="file" id="r-file" accept=".csv,.xlsx,.xls"></div>'
-    + '</div>'
-    + '<div class="dataset-meta" id="r-dataset">未选择数据</div></div>'
-    + (this.needsData2 ? '<div class="form-section"><h3 style="margin-top:0">第二份数据（可选）</h3>'
-      + '<div class="data-bar">'
-      + '  <div class="field"><label>示例数据 / 服务器路径</label>'
-      + '    <select id="r-demo2"><option value="">（上传或选择第二份表）</option></select></div>'
-      + '  <div class="field" style="max-width:260px"><label>上传 CSV / Excel</label>'
-      + '    <input type="file" id="r-file2" accept=".csv,.xlsx,.xls"></div>'
-      + '</div>'
-      + '<div class="dataset-meta" id="r-dataset2">未选择第二份数据</div>'
-      + '<div class="hint" style="margin-top:6px">合并类命令必须提供第二份表；'
-      + '模型验证类命令留空则按比例自动拆分当前数据</div></div>' : '');
+    + '<div class="form-section rd"><div class="rd-h"><h3>数据</h3>'
+    + '<span class="sub">先用示例跑通，再换成自己的表</span></div>'
+    + this.dataSlotHtml(1) + '</div>'
+    + (this.needsData2 ? '<div class="form-section rd"><div class="rd-h"><h3>第二份数据</h3>'
+      + '<span class="sub">合并类方法必填；模型验证留空则按比例拆分当前数据</span></div>'
+      + this.dataSlotHtml(2) + '</div>' : '');
+};
+
+/** 两份数据共用的上传：成功后返回 {ref, columns, rows, name}。 */
+Runner.prototype.uploadFile = async function (file, metaId) {
+  const meta = document.getElementById(metaId);
+  const fd = new FormData();
+  fd.append('file', file);
+  if (meta) meta.textContent = '正在上传 ' + file.name + '…';
+  const res = await fetch('/api/caps/upload', { method: 'POST', body: fd });
+  const d = await res.json();
+  if (!res.ok || d.ok === false) throw new Error(d.error || res.status);
+  return { ref: d.file_id, columns: d.columns || [], rows: d.rows, name: d.filename };
+};
+
+/** 上传区：点击、键盘和拖放都走 onFile。 */
+Runner.prototype.bindDrop = function (sfx, onFile) {
+  const drop = $('#r-drop' + sfx, this.el);
+  const file = $('#r-file' + sfx, this.el);
+  if (!drop || !file) return;
+  file.addEventListener('change', () => { if (file.files.length) onFile(file.files[0]); file.value = ''; });
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => {
+    e.preventDefault(); drop.classList.add('drag');
+  }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('drag')));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    if (!/\.(csv|xlsx|xls)$/i.test(f.name)) { toast('只支持 CSV 或 Excel 文件', true); return; }
+    onFile(f);
+  });
+};
+
+/** 标出当前用的是示例还是上传：sfx '' 为第一份，'2' 为第二份。 */
+Runner.prototype.markSource = function (sfx, src) {
+  const ex = $('#r-ex' + sfx, this.el);
+  const up = $('#r-drop' + sfx, this.el);
+  if (ex) { ex.classList.toggle('on', src === 'example'); ex.setAttribute('aria-pressed', String(src === 'example')); }
+  if (up) up.classList.toggle('on', src === 'upload');
 };
 
 Runner.prototype.norm = function (p) {
@@ -230,26 +279,27 @@ Runner.prototype.bind = function () {
   if (stop) stop.addEventListener('click', () => self.stop());
   if (this.needsData2) this.bindData2();
   if (this.needsData) {
+    const ex = $('#r-ex', this.el);
+    if (ex) ex.addEventListener('click', () => {
+      const ref = self.example.data;
+      self.markSource('', 'example');
+      self.setData({ ref, name: String(ref).split('/').pop() }).then(() => self.applyExample());
+    });
     const demo = $('#r-demo', this.el);
-    demo.addEventListener('change', () => {
+    if (demo) demo.addEventListener('change', () => {
       if (!demo.value) return;
+      self.markSource('', 'server');
       self.setData({ ref: demo.value, name: demo.value.split('/').pop() });
     });
-    const file = $('#r-file', this.el);
-    file.addEventListener('change', async () => {
-      if (!file.files.length) return;
-      const fd = new FormData();
-      fd.append('file', file.files[0]);
-      $('#r-dataset').textContent = '上传中…';
+    this.bindDrop('', async (f) => {
       try {
-        const res = await fetch('/api/caps/upload', { method: 'POST', body: fd });
-        const d = await res.json();
-        if (!res.ok || d.ok === false) throw new Error(d.error || res.status);
-        self.data = { ref: d.file_id, columns: d.columns, rows: d.rows, name: d.filename };
+        self.data = await self.uploadFile(f, 'r-dataset');
+        self.markSource('', 'upload');
         self.refreshDataUi();
-        toast('已载入 ' + d.rows + ' 行 × ' + d.cols + ' 列');
+        self.pruneInvalidColumns();
+        toast('已载入 ' + self.data.rows + ' 行 × ' + self.data.columns.length + ' 列');
       } catch (e) {
-        $('#r-dataset').textContent = '上传失败：' + e.message;
+        $('#r-dataset').textContent = '上传失败：' + e.message + '。检查文件是否为 CSV / Excel，首行是否为列名。';
       }
     });
   }
@@ -257,40 +307,42 @@ Runner.prototype.bind = function () {
 
 Runner.prototype.bindData2 = function () {
   const self = this;
+  const meta = () => $('#r-dataset2');
+  const ex = $('#r-ex2', this.el);
+  if (ex) ex.addEventListener('click', () => {
+    const ref = self.example.data2;
+    self.data2 = { ref, name: String(ref).split('/').pop(), columns: [], rows: 0 };
+    self.markSource('2', 'example');
+    meta().innerHTML = '<span class="rd-ok"></span>已载入 <b>' + esc(self.data2.name) + '</b>（内置示例）';
+  });
   const demo = $('#r-demo2', this.el);
   if (demo) {
     demo.addEventListener('change', () => {
       if (!demo.value) return;
       self.data2 = { ref: demo.value, name: demo.value.split('/').pop(), columns: [], rows: 0 };
-      $('#r-dataset2').textContent = '已选：' + self.data2.name;
+      self.markSource('2', 'server');
+      meta().innerHTML = '<span class="rd-ok"></span>已选 <b>' + esc(self.data2.name) + '</b>';
     });
   }
-  const file = $('#r-file2', this.el);
-  if (file) {
-    file.addEventListener('change', async () => {
-      if (!file.files.length) return;
-      const fd = new FormData();
-      fd.append('file', file.files[0]);
-      $('#r-dataset2').textContent = '上传中…';
-      try {
-        const res = await fetch('/api/caps/upload', { method: 'POST', body: fd });
-        const d = await res.json();
-        if (!res.ok || d.ok === false) throw new Error(d.error || res.status);
-        self.data2 = { ref: d.file_id, name: d.filename, columns: d.columns, rows: d.rows };
-        $('#r-dataset2').textContent = '已载入：' + d.filename + ' · ' + d.rows + ' 行';
-        toast('第二份数据已载入 ' + d.rows + ' 行');
-      } catch (e) {
-        $('#r-dataset2').textContent = '上传失败：' + e.message;
-      }
-    });
-  }
+  this.bindDrop('2', async (f) => {
+    try {
+      self.data2 = await self.uploadFile(f, 'r-dataset2');
+      self.markSource('2', 'upload');
+      meta().innerHTML = '<span class="rd-ok"></span>已载入 <b>' + esc(self.data2.name) + '</b>，'
+        + self.data2.rows + ' 行';
+      toast('第二份数据已载入 ' + self.data2.rows + ' 行');
+    } catch (e) {
+      meta().textContent = '上传失败：' + e.message;
+    }
+  });
 };
 
 Runner.prototype.loadDemoFiles = async function () {
   try {
     const d = await api('/api/caps/demo-files');
     const sel = $('#r-demo', this.el);
-    if (!sel) return;
+    const sel2only = !sel && $('#r-demo2', this.el);
+    if (!sel && !sel2only) return;
     // 按来源分组：内置示例 / 已整理的外部数据 / 外部原始表，避免同名表混在一起
     const groups = {};
     (d.files || []).forEach((f) => { (groups[f.source || '数据'] = groups[f.source || '数据'] || []).push(f); });
@@ -298,11 +350,12 @@ Runner.prototype.loadDemoFiles = async function () {
       + Object.keys(groups).map((g) => '<optgroup label="' + esc(g) + '">'
         + groups[g].map((f) => '<option value="' + esc(f.ref) + '">' + esc(f.name)
           + '（' + f.rows + ' 行）</option>').join('') + '</optgroup>').join('');
-    sel.innerHTML = opts;
+    // 第一份有内置示例时没有 #r-demo，只有第二份要下拉：不能无条件写 sel
+    if (sel) sel.innerHTML = opts;
     const sel2 = $('#r-demo2', this.el);
     if (sel2) sel2.innerHTML = opts.replace('（上传或选择数据表）', '（上传或选择第二份表）');
     // 只有一份数据时自动选上；实际 setData 交给 mount（它要保证"示例优先"的次序）
-    if ((d.files || []).length === 1) {
+    if (sel && (d.files || []).length === 1) {
       this.demoSingle = d.files[0].ref;
       sel.value = d.files[0].ref;
     }
@@ -351,9 +404,10 @@ Runner.prototype.pruneInvalidColumns = function () {
 Runner.prototype.refreshDataUi = function () {
   const d = this.data;
   $('#r-dataset').innerHTML = d.ref
-    ? '已选：<b>' + esc(d.name || d.ref) + '</b>' + (d.rows ? ' · ' + d.rows + ' 行' : '')
-      + (d.columns.length ? ' · 列：' + d.columns.slice(0, 10).map(esc).join(', ')
-        + (d.columns.length > 10 ? ' …' : '') : '')
+    ? '<span class="rd-ok"></span>已载入 <b>' + esc(d.name || d.ref) + '</b>'
+      + (d.rows ? '，' + d.rows + ' 行' : '') + (d.columns.length ? ' × ' + d.columns.length + ' 列' : '')
+      + (d.columns.length ? '<span class="rd-cols">' + d.columns.slice(0, 12).map(esc).join('、')
+        + (d.columns.length > 12 ? ' 等' : '') + '</span>' : '')
     : '未选择数据';
   // 重建带列名选项的字段（保留已填值）
   const keep = this.collect();
