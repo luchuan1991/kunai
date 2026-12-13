@@ -90,6 +90,8 @@ function sPaintShell(view) {
     + '    <div class="st-search"><input id="st-q-task" placeholder="搜索任务" ></div>'
     + '    <div class="st-title">最近任务</div>'
     + '    <div class="st-tasks" id="st-tasks"></div>'
+    // 当前任务的产物清单：像文件树一样按类型分组，点一下在右侧预览
+    + '    <div class="st-files" id="st-files" hidden></div>'
     + '    <div class="st-side-foot" id="st-me"></div>'
     + '  </aside>'
     + '  <main class="st-main">'
@@ -106,6 +108,8 @@ function sPaintShell(view) {
     + '    </header>'
     + '    <div class="st-body" id="st-body"></div>'
     + '  </main>'
+    // 右栏产物预览：图片、PDF 直接看，代码与表格读文本后渲染
+    + '  <aside class="st-prev" id="st-prev" hidden aria-label="产物预览"></aside>'
     + '</div>'
     + '<div class="st-drawer-mask" id="st-mask" hidden></div>';
 
@@ -583,6 +587,7 @@ function sPaintTask() {
   sPaintRoles();
   sPaintStepsOnly();
   sPaintArts();
+  sPaintFiles();
   sPaintRepro();
 }
 
@@ -798,36 +803,100 @@ function sPaintArts() {
   });
 }
 
+/* ============================ 左栏产物文件树 + 右栏预览 ============================ */
+const FILE_GROUP = [
+  [/^image\//, '图'],
+  [/csv|excel|sheet/, '数据'],
+  [/pdf|word|markdown|text\/plain/, '报告'],
+  [/python|javascript|json|xml|tex|x-r/, '代码'],
+];
+function fileGroup(a) {
+  const m = (a.mime || '') + ' ' + (a.name || '');
+  for (const [re, name] of FILE_GROUP) if (re.test(m)) return name;
+  return '其他';
+}
+
+function sPaintFiles() {
+  const host = $('#st-files');
+  if (!host) return;
+  const arts = Studio.artifacts || [];
+  if (!arts.length) { host.hidden = true; host.innerHTML = ''; return; }
+  const groups = {};
+  arts.forEach((a) => { const g = fileGroup(a); (groups[g] = groups[g] || []).push(a); });
+  host.hidden = false;
+  host.innerHTML = '<div class="st-title">本任务产物 <i>' + arts.length + '</i></div>'
+    + ['图', '数据', '报告', '代码', '其他'].filter((g) => groups[g]).map((g) => '<div class="st-fl-g">'
+      + '<div class="st-fl-gh">' + g + '<i>' + groups[g].length + '</i></div>'
+      + groups[g].map((a) => '<button type="button" class="st-fl" data-aid="' + a.id + '" title="' + sEsc(a.name) + '">'
+        + '<span class="st-fl-i">' + ic(ART_ICON[a.kind] || 'misc', 14) + '</span>'
+        + '<span class="st-fl-n">' + sEsc(a.name) + '</span></button>').join('')
+      + '</div>').join('');
+  host.querySelectorAll('[data-aid]').forEach((b) => {
+    b.onclick = () => sPreviewArtifact(+b.dataset.aid);
+  });
+}
+
 async function sPreviewArtifact(id) {
   const a = (Studio.artifacts || []).find((x) => x.id === id);
-  const wrap = $('#st-audit-wrap');
-  if (!a || !wrap) return;
-  const isText = /text\/|json|xml|javascript/.test(a.mime || '');
-  let body = '';
-  if (/^image\//.test(a.mime || '')) {
-    body = '<img class="st-prev-img" src="' + a.url + '" alt="">';
-  } else if (isText) {
-    try {
-      const d = await api('/api/agent/artifacts/' + id + '/text');
-      body = '<pre class="st-pre">' + sEsc(d.text || '') + '</pre>';
-    } catch (e) {
-      body = '<div class="st-step-e">' + sEsc(e.message) + '</div>';
+  const pane = $('#st-prev');
+  if (!a || !pane) return;
+  const mime = a.mime || '';
+  const studio = document.querySelector('.studio');
+  if (studio) studio.classList.add('has-prev');
+  pane.hidden = false;
+  const head = '<header class="st-prev-h"><div><b>' + sEsc(a.name) + '</b><small>'
+    + (a.kind || fileGroup(a)) + ' · ' + Math.max(1, Math.round((a.size || 0) / 1024)) + ' KB'
+    + (a.version > 1 ? ' · v' + a.version : '') + '</small></div>'
+    + '<div class="st-prev-a"><a class="btn sm ghost" href="' + a.url + '?download=1">下载</a>'
+    + '<button type="button" class="st-prev-x" id="st-prev-x" aria-label="关闭预览">×</button></div></header>';
+  pane.innerHTML = head + '<div class="st-prev-b"><div class="st-empty-sm">读取中…</div></div>';
+  $('#st-prev-x').onclick = () => {
+    pane.hidden = true;
+    if (studio) studio.classList.remove('has-prev');
+  };
+  const box = pane.querySelector('.st-prev-b');
+  if (/^image\//.test(mime)) {
+    box.innerHTML = '<img class="st-prev-img" src="' + a.url + '" alt="' + sEsc(a.name) + '">';
+    // 产物文件可能已被清理（接口回 410）：图裂了要说明原因，而不是留一个破图
+    const img = box.querySelector('img');
+    if (img) {
+      img.onerror = () => {
+        box.innerHTML = '<div class="st-empty-sm">这张图读不到了：产物文件可能已被清理。'
+          + '完整文件请下载查看，或重新跑一次这个任务。</div>';
+      };
     }
-  } else {
-    body = '<div class="hint">该类型不支持内联预览，请下载查看。</div>';
+    return;
   }
-  const vers = await api('/api/agent/artifacts/' + id + '/versions').catch(() => ({ versions: [] }));
-  wrap.innerHTML = ''
-    + '<h3>产物 · ' + sEsc(a.name) + '</h3>'
-    + '<div class="st-audit">'
-    + '<div class="st-kv"><span>版本</span><b>v' + a.version + '（共 '
-    + ((vers.versions || []).length || 1) + ' 版）</b></div>'
-    + '<div class="st-kv"><span>sha256</span><b class="mono">' + sEsc((a.sha256 || '').slice(0, 24)) + '…</b></div>'
-    + body
-    + '<div class="row"><button class="btn sm ghost" id="st-prev-x">收起</button></div>'
-    + '</div>';
-  const x = $('#st-prev-x');
-  if (x) x.onclick = () => { wrap.innerHTML = ''; };
+  if (/pdf/.test(mime) || /\.pdf$/i.test(a.name)) {
+    box.innerHTML = '<iframe class="st-prev-pdf" src="' + a.url + '" title="' + sEsc(a.name) + '"></iframe>';
+    return;
+  }
+  const isText = /text\/|json|xml|javascript|csv|x-python|tex/.test(mime) || /\.(md|py|r|tex|json|csv|tsv|txt|log)$/i.test(a.name);
+  if (!isText) {
+    box.innerHTML = '<div class="st-empty-sm">该类型不支持内联预览，请下载查看。</div>';
+    return;
+  }
+  try {
+    const d = await api('/api/agent/artifacts/' + id + '/text');
+    const text = d.text || '';
+    if (/csv|tsv/.test(mime) || /\.(csv|tsv)$/i.test(a.name)) {
+      const sep = /\.tsv$/i.test(a.name) ? '\t' : ',';
+      const rows = text.split(/\r?\n/).filter(Boolean).slice(0, 60).map((r) => r.split(sep));
+      box.innerHTML = '<div class="st-tbl-wrap"><table class="st-tbl"><tbody>'
+        + rows.map((r, i) => '<tr>' + r.map((c) => (i ? '<td>' : '<th>') + sEsc(c) + (i ? '</td>' : '</th>')).join('')
+          + '</tr>').join('') + '</tbody></table></div>'
+        + (text.split(/\r?\n/).length > 60 ? '<p class="st-empty-sm">只显示前 60 行，完整内容请下载。</p>' : '');
+      return;
+    }
+    const lines = text.split('\n');
+    box.innerHTML = '<pre class="st-pre st-pre-num"><code>'
+      + lines.map((l, i) => '<span class="ln">' + (i + 1) + '</span>' + sEsc(l)).join('\n') + '</code></pre>';
+  } catch (e) {
+    const gone = /410/.test(e.message || '');
+    box.innerHTML = '<div class="st-empty-sm">' + (gone
+      ? '这个文件读不到了：产物可能已被清理。重新跑一次任务会重新生成。'
+      : '读取失败：' + sEsc(e.message)) + '</div>';
+  }
 }
 
 /* ============================ 实验室抽屉 ============================ */
