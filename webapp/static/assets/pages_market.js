@@ -72,20 +72,27 @@
   };
   const stages = ['全流程', '选题', '检索', '设计', '实施', '分析', '写作', '转化'];
 
-  function stageFilters() {
+  function stageFilters(matching) {
     if (S.cat !== clinical) return '';
-    const available = new Set(S.rows.filter((r) => r.cat_cn === clinical).map((r) => r.stage));
-    return '<div class="mk-stages">' + ['', ...stages.filter((v) => available.has(v))]
-      .map((v) => '<button type="button" data-stage="' + v + '" aria-pressed="'
-        + (S.stage === v) + '">' + (v || '全部阶段') + '</button>').join('') + '</div>';
+    const items = matching.filter((r) => r.cat_cn === clinical);
+    return '<div class="mk-stages" aria-label="临床研究阶段">' + ['', ...stages].map((v) => {
+      const count = v ? items.filter((r) => r.stage === v).length : items.length;
+      if (v && !count && v !== S.stage) return '';
+      return '<button type="button" data-stage="' + v + '" aria-pressed="' + (S.stage === v) + '">'
+        + (v || '全部阶段') + ' <i>' + count + '</i></button>';
+    }).join('') + '</div>';
   }
 
   function paint(view) {
     window.__mkView = view;      // 详情页里的安装/卸载要靠它刷新列表
-    const rows = filterRows();
+    const matching = filterRows();
+    const counts = new Map();
+    matching.forEach((r) => counts.set(r.cat_cn, (counts.get(r.cat_cn) || 0) + 1));
+    const rows = matching.filter((r) => (!S.cat || r.cat_cn === S.cat) && (!S.stage || r.stage === S.stage));
+    if (S.cat === clinical) rows.sort((a, b) => stages.indexOf(a.stage) - stages.indexOf(b.stage));
     const cards = rows.length ? rows.map(card).join('')
       : '<div class="mk-empty">' + (S.q ? '没有匹配「' + esc(S.q) + '」的技能'
-        : '这个分类下还没有技能') + '</div>';
+        : '当前筛选下没有技能') + '<button type="button" class="btn ghost sm" id="mk-reset">清除筛选</button></div>';
 
     view.innerHTML = '<div class="mk">'
       + '<div class="mk-head">'
@@ -100,8 +107,9 @@
       + '<div class="mk-tabs" id="mk-tabs">'
       + tabBtn('all', '全部技能', S.rows.length)
       + tabBtn('installed', '已安装', S.rows.filter((r) => r.installed).length)
-      + (S.isAdmin ? tabBtn('pending', '待审核', S.stats && S.stats.by_status
-        ? (S.stats.by_status.uploaded || 0) : 0) : '')
+      + (S.isAdmin ? tabBtn('pending', '待审核', S.rows.filter((r) => r.status === 'uploaded').length) : '')
+      + (S.rows.some(isSubmission)
+        ? tabBtn('mine', '我的提交', S.rows.filter(isSubmission).length) : '')
       + '</div>'
       + '<div class="mk-body">'
       + '  <aside class="mk-side">'
@@ -111,21 +119,26 @@
       // 混杂了选题、统计、检索三种用途，本身就不该是一个分类。
       + '    <div class="mk-side-t">按用途分类</div>'
       + '    <button class="mk-cat' + (S.cat === '' ? ' on' : '') + '" data-cat="">'
-      + '      全部技能 <i>' + S.rows.length + '</i></button>'
+      + ic('layers', 15) + '全部分类 <i>' + matching.length + '</i></button>'
       + (S.catsCn || []).map((c) => '<button class="mk-cat'
         + (S.cat === c.name ? ' on' : '') + '" data-cat="' + esc(c.name) + '"'
         + ' title="' + esc(c.desc || '') + '">'
-        + '      ' + esc(c.name) + ' <i>' + c.n + '</i></button>').join('')
+        + ic(categoryIcons[c.name] || 'misc', 15) + esc(c.name) + ' <i>' + (counts.get(c.name) || 0) + '</i></button>').join('')
       + '  </aside>'
       + '  <div class="mk-main">'
-      + '    <div class="mk-search"><input id="mk-q" placeholder="搜索技能、用途或标签"'
-      + '      value="' + esc(S.q) + '"></div>'
-      + stageFilters()
+      + '    <div class="mk-search"><input id="mk-q" type="search" aria-label="搜索技能" placeholder="搜索技能、用途或标签"'
+      + '      value="' + esc(S.q) + '"><span role="status">' + rows.length + ' 项技能</span></div>'
+      + stageFilters(matching)
       + '    <div class="mk-grid">' + cards + '</div>'
       + '  </div>'
       + '</div></div>';
 
     view.querySelector('#mk-add').onclick = openAdd;
+    const reset = view.querySelector('#mk-reset');
+    if (reset) reset.onclick = () => {
+      Object.assign(S, { cat: '', stage: '', q: '', tab: 'all' });
+      paint(view);
+    };
     const gb = view.querySelector('#mk-groups');
     if (gb) gb.onclick = openGroups;
     // 管理员：一键把磁盘上的全部技能同步进市场。
@@ -169,7 +182,10 @@
       b.onclick = () => { S.stage = b.dataset.stage; paint(view); };
     });
     view.querySelectorAll('.mk-tab').forEach((b) => {
-      b.onclick = () => { S.tab = b.dataset.tab; paint(view); };
+      b.onclick = () => {
+        Object.assign(S, { tab: b.dataset.tab, cat: '', stage: '', q: '' });
+        paint(view);
+      };
     });
     view.querySelectorAll('[data-install]').forEach((b) => {
       b.onclick = () => install(b.dataset.install, view);
@@ -195,23 +211,22 @@
       + label + ' <i>' + (n || 0) + '</i></button>';
   }
 
+  function isSubmission(r) {
+    return r.mine && ['upload', 'github', 'agent'].includes(r.source);
+  }
+
   function filterRows() {
     let rows = S.rows || [];
     if (S.tab === 'installed') rows = rows.filter((r) => r.installed);
     if (S.tab === 'pending') rows = rows.filter((r) => r.status === 'uploaded');
-    // 分类筛选走中文名：S.cat 存的是中文分类，与侧栏一致
-    if (S.cat) rows = rows.filter((r) => r.cat_cn === S.cat);
-    if (S.cat === clinical) {
-      if (S.stage) rows = rows.filter((r) => r.stage === S.stage);
-      rows.sort((a, b) => stages.indexOf(a.stage) - stages.indexOf(b.stage));
-    }
+    if (S.tab === 'mine') rows = rows.filter(isSubmission);
     // 搜索必须在**本地**过滤，不能只靠服务端重新拉。
     // 之前漏了这一步：输入框有值、界面却还是全部 99 张，
     // 用户会以为搜索坏了（冒烟测出一条 99→99 才发现）。
     if (S.q) {
       const k = S.q.trim().toLowerCase();
       rows = rows.filter((r) => (r.name + ' ' + (r.title || '') + ' '
-        + (r.description || '') + ' ' + (r.cat_cn || '') + ' '
+        + (r.description || r.summary || '') + ' ' + (r.cat_cn || '') + ' '
         + (r.display_name || '') + ' ' + (r.workflow_tags || []).join(' ') + ' '
         + (r.category || '')).toLowerCase().includes(k));
     }
@@ -221,7 +236,7 @@
   function card(r) {
     const installed = r.installed;
     const pending = r.status === 'uploaded' || r.status === 'rejected';
-    const src = { upload: '上传', github: 'GitHub', builtin: '内置', agent: '智能体' }[r.source]
+    const src = { upload: '上传', github: 'GitHub', builtin: '内置', kunai: '内置', agent: '智能体' }[r.source]
       || r.source || '';
     let actions = '';
     if (pending && S.isAdmin) {
@@ -229,9 +244,18 @@
         + '" data-act="approved">通过</button>'
         + '<button class="btn sm ghost" data-review="' + esc(r.name)
         + '" data-act="rejected">驳回</button>';
+    } else if (r.status === 'rejected') {
+      actions = '<span class="chip err">已驳回</span>';
+    } else if (pending) {
+      actions = '<span class="chip wait">待审核</span>';
+    } else if (r.present === false) {
+      actions = '<span class="chip warn">缺少技能文件</span>'
+        + (installed ? '<button class="btn sm ghost" data-uninstall="' + esc(r.name) + '">卸载</button>' : '');
     } else if (installed) {
-      actions = '<button class="btn sm ghost" data-uninstall="' + esc(r.name) + '">已安装</button>';
-    } else if (r.status === 'approved') {
+      actions = '<button class="btn sm ghost" title="卸载此技能" data-uninstall="' + esc(r.name) + '">卸载</button>'
+        + '<a class="btn sm primary" href="#/studio?skill=' + encodeURIComponent(r.name)
+        + '" title="在科研工作台中引用这个技能">去使用 ' + ic('arrowRight', 13) + '</a>';
+    } else if (r.status === 'approved' || r.status === 'installed') {
       actions = '<button class="btn sm primary" data-install="' + esc(r.name) + '">安装</button>';
     } else {
       actions = '<span class="chip wait">待审核</span>';
@@ -249,6 +273,7 @@
       + '<p class="mk-c-d" title="' + esc(summary) + '">' + esc(brief(summary, 110)) + '</p>'
       + '<div class="tc-dep">' + tags.map((tag) => '<span class="mk-cat-tag">' + esc(tag)
         + '</span>').join('') + '</div>'
+      + (r.status === 'rejected' && r.review_note ? '<p class="mk-reason">驳回原因：' + esc(r.review_note) + '</p>' : '')
       + '<div class="mk-c-f">'
       + '<span class="mk-c-v">v' + esc(r.version || '1.0.0') + '</span>'
       // 合并组：卡面标出还有几个相近实现，点开详情能切换
@@ -262,12 +287,16 @@
   /* ---------------- 数据 ---------------- */
   async function load(view) {
     S.loading = true;
-    // 管理员要看到待审项，需要显式传 status=all
+    // 服务端按当前身份裁剪，首次进入也能加载待审核或自己提交的技能。
     try {
-      const d = await api('/api/market/skills?status=' + (S.isAdmin ? 'all' : 'approved'));
+      const d = await api('/api/market/skills?status=all');
+      if (!view.isConnected) return;
       S.rows = d.rows || [];
       S.stats = d.stats || {};
       S.isAdmin = !!d.is_admin;
+      if ((S.tab === 'pending' && !S.isAdmin) || (S.tab === 'mine' && !S.rows.some(isSubmission))) {
+        S.tab = 'all';
+      }
       SEC_N.skill = S.rows.length;
       const nav = document.getElementById('mk-secs');
       if (nav && view.isConnected) paintSecs(nav, 'skill');
@@ -578,16 +607,16 @@
       + '      <div id="ad-gh-list" class="add-list"></div></div>'
       + '    <div class="add-sec"><div class="add-sec-h">'
       + '      <b>上传技能包</b><button class="btn sm ghost" id="ad-up">选择文件</button></div>'
-      + '      <div class="add-tip">选 .zip，需含 SKILL.md。解压前会检查路径穿越与文件类型</div>'
+      + '      <div class="add-tip">选择包含 SKILL.md 的 ZIP 文件，提交后可在「我的提交」查看审核进度。</div>'
       + '      <input type="file" id="ad-file" accept=".zip" hidden>'
       + '      <div id="ad-up-list" class="add-list"></div></div>'
       + '    <div class="add-sec"><div class="add-sec-h">'
       + '      <b>让智能体制作</b><button class="btn sm ghost" id="ad-agent">去创建</button></div>'
-      + '      <div class="add-tip">说清楚想要的能力，智能体会在任务里为你制作一个技能并装好</div></div>'
+      + '      <div class="add-tip">在科研工作台描述输入和预期产物，生成可编辑的技能草稿。</div></div>'
       + '    <div class="add-sec"><div class="add-sec-h">'
       + '      <b>提交工具</b><button class="btn sm ghost" id="ad-tool">去提交</button></div>'
       + '      <div class="add-tip">分析脚本、批处理流程、绘图模板提交到「工具开放平台」，'
-      + '审核通过后全站可用</div></div>'
+      + '审核通过后按可见范围开放下载。</div></div>'
       + '  </div>'
       + '</div></div>';
     document.body.appendChild(box);
@@ -612,10 +641,11 @@
         try {
           const d = await api('/api/market/skills?q=' + encodeURIComponent(key)
             + '&status=' + (S.isAdmin ? 'all' : 'approved'));
+          if (q.value.trim() !== key) return;
           const rows = (d.rows || []).slice(0, 20);
           hint.textContent = rows.length ? '找到 ' + rows.length + ' 个' : '没有匹配的技能';
           list.innerHTML = rows.map((r) => '<div class="add-item">'
-            + '<div><b>' + esc(r.title || r.name) + '</b>'
+            + '<div><b>' + esc(r.display_name || r.title || r.name) + '</b>'
             + '<span>' + esc((r.description || '').slice(0, 50)) + '</span></div>'
             + (r.installed ? '<span class="chip ok">已安装</span>'
               : r.status === 'approved'
@@ -629,6 +659,7 @@
                   { method: 'POST' });
                 b.outerHTML = '<span class="chip ok">已安装</span>';
                 toast('已安装');
+                await load(window.__mkView);
               } catch (e) { toast(e.message, true); }
             };
           });
@@ -666,6 +697,7 @@
               });
               const ok = (r.ingested || []).length;
               const skip = (r.skipped || []);
+              if (ok) await load(window.__mkView);
               b.outerHTML = '<span class="chip ' + (ok ? 'ok' : 'warn') + '">'
                 + (ok ? '已入库待审' : esc(skip[0] ? skip[0].why : '未入库')) + '</span>';
             } catch (e) {
@@ -684,6 +716,8 @@
     box.querySelector('#ad-file').onchange = async (e) => {
       const f = e.target.files && e.target.files[0];
       if (!f) return;
+      e.target.value = '';
+      box.querySelector('#ad-up').disabled = true;
       upList.innerHTML = '<div class="add-tip">上传中…</div>';
       const fd = new FormData();
       fd.append('file', f);
@@ -697,38 +731,25 @@
           + esc(d.skill.title || d.skill.name) + '</b><span>'
           + esc(d.note || '已入库，等待审核') + '</span></div>'
           + '<span class="chip wait">待审核</span></div>';
+        Object.assign(S, { tab: 'mine', cat: '', stage: '', q: '' });
+        await load(window.__mkView);
       } catch (err) {
         upList.innerHTML = '<div class="add-tip">' + esc(err.message) + '</div>';
+      } finally {
+        box.querySelector('#ad-up').disabled = false;
       }
     };
 
     // —— 提交工具：技能与工具走两个审核队列，但入口放在一起 ——
     box.querySelector('#ad-tool').onclick = () => {
       box.remove();
-      location.hash = '#/opentools';
-      // 等页面渲染完再点「提交工具」，否则拿到的是 null
-      setTimeout(() => {
-        const b = document.getElementById('ot-new');
-        if (b) b.click();
-      }, 600);
+      location.hash = '#/opentools?submit=1';
     };
 
     // —— 让智能体代做 ——
     box.querySelector('#ad-agent').onclick = () => {
       box.remove();
-      // 跳到工作台的对话模式，把"做一个技能"的提示词带进去。
-      // 不自建一套表单：Agent 需要的是自然语言描述，表单反而限制表达。
-      location.hash = '#/studio';
-      setTimeout(() => {
-        const t2 = document.getElementById('st-prompt');
-        if (t2) {
-          t2.value = '帮我做一个技能：把（这里写清能力、输入、输出）做成可复用的实现，'
-            + '写成 SKILL.md 并放到 skills/ 下，然后在技能市场里能看到。';
-          t2.focus();
-        }
-        const chatBtn = document.querySelector('.st-mode-b[data-m="chat"]');
-        if (chatBtn) chatBtn.click();
-      }, 900);
+      location.hash = '#/studio?create=skill';
     };
   }
 
@@ -769,7 +790,6 @@
 
   /* ---------------- 页面入口 ---------------- */
   Pages.market = function (view) {
-    S.q = '';
     const sec = curSec();
     if (!sec) return;
     view.innerHTML = '<nav class="mk-secs" id="mk-secs" aria-label="技能市场分区"></nav>'
@@ -785,7 +805,7 @@
     } else if (Pages.labPanel) Pages.labPanel(body, sec);
     else body.innerHTML = '<div class="mk-empty">工具箱脚本没有加载，按 Ctrl+F5 刷新。</div>';
     // 科研工具三个分区的角标：一次 /api/tools/catalog 就够
-    fetch('/api/tools/catalog', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => {
+    fetchToolsCatalog().then((d) => {
       SEC_N.analysis = (d.analyses || []).length;
       SEC_N.batch = d.total || 0;
       SEC_N.online = (d.software || []).length;

@@ -31,6 +31,10 @@ Pages.opentools = async function (view) {
     + '<div class="ot2-body" id="ot-body"><div class="ot2-empty">读取中…</div></div>'
     + '</div>';
   document.getElementById('ot-new').onclick = () => oSubmitDialog();
+  if (new URLSearchParams(location.hash.split('?')[1]).get('submit') === '1') {
+    history.replaceState(null, '', '#/opentools');
+    oSubmitDialog();
+  }
   oPaintTabs();
   await oLoad();
   // 管理员进来时有待审核就直接落在待审核：这是他在这个页面最该先做的事

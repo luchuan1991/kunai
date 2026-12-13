@@ -66,11 +66,14 @@ def list_skills(q: str = "", category: str = "", discipline: str = "",
         if clinical:
             stage, label, tag = clinical
             r.update(stage=stage, display_name=label, workflow_tags=[stage, tag])
-    if is_cn:
-        data["rows"] = [r for r in data["rows"] if r["cat_cn"] == category]
     # 分类计数总是基于**当前查询的全集**（未按分类过滤），
     # 否则点进某个分类后，侧栏其他分类的数字会全部变成 0。
-    base = mk.list_skills(q, "", discipline, st, uid, adm, limit)["rows"]
+    base = data["rows"]
+    if is_cn:
+        data["rows"] = [r for r in data["rows"] if r["cat_cn"] == category]
+    elif category:
+        base = mk.list_skills(q, "", discipline, st, uid, adm, limit)["rows"]
+    data["total"] = len(data["rows"])
     # 分类按用途+技术领域统一归并（含数据的 discipline 一起传，
     # 否则像 qiskit 这种名字无关键词、只有学科标签的会掉进「其他」）
     from collections import Counter
@@ -166,6 +169,7 @@ def detail(name: str, user: dict = Depends(current_user)):
     # 用 md_path 而不是拼 SKILLS_DIR：OpenScience 那批技能在
     # packages/medllm/skills/<分类>/<name>/ 下，拼老路径永远读不到正文。
     md = mk.md_path(name)
+    rec["present"] = md is not None
     rec["readme"] = md.read_text(encoding="utf-8", errors="ignore")[:8000] if md else ""
     lic = (rec.get("license") or "").strip()
     if lic.lower() in ("", "unknown"):

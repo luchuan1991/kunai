@@ -49,6 +49,20 @@ def test_manual_merge_collapses_list():
     assert mk.group_map()["group-b"] == "group-a"
 
 
+def test_stage_and_installed_skills_remain_accessible():
+    names = ["clinical-research-workbench", "clinical-research-stats-workbench", "alternate-skill"]
+    for name in names:
+        mk.register(name, name, name, status="approved")
+    mk.merge_group(names[0], names[1:])
+    assert names[1] in _names()
+    assert names[2] not in _names()
+    mk.mark_installed(24, names[2])
+    mine = mk.list_skills(user_id=24)["rows"]
+    assert set(names) <= {r["name"] for r in mine}
+    assert names[2] not in _names()
+    mk.unmerge(names[0])
+
+
 def test_unmerge_restores_members():
     out = mk.unmerge("group-a")
     assert out["removed"] >= 1

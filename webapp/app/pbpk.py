@@ -29,13 +29,13 @@ import numpy as np
 from rdkit import Chem, RDLogger
 from rdkit.Chem import Crippen, Descriptors
 
+from kunai_std.core.fonts import font_stack
+
 from .admet import _caco2, _esol_logs, _standardize, split_smiles
 
 RDLogger.DisableLog("rdApp.*")
 
-# 中文坐标轴：Windows 自带雅黑，没有就退回黑体，再没有就用 DejaVu（会显示方框，但不报错）
-plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
-plt.rcParams["axes.unicode_minus"] = False
+LABEL_FONTS = font_stack("zh")
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "var" / "output" / "pbpk"
@@ -163,20 +163,20 @@ def _figure(t, c, path: Path, title: str) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.6), dpi=200)
     for ax, logy in zip(axes, (False, True)):
         ax.plot(t, c, color="#2E6FDB", lw=1.8)
-        ax.set_xlabel("给药后时间 (h)", fontsize=8.5)
-        ax.set_ylabel("血浆总浓度 (µmol/L)", fontsize=8.5)
+        ax.set_xlabel("给药后时间 (h)", fontsize=8.5, fontfamily=LABEL_FONTS)
+        ax.set_ylabel("血浆总浓度 (µmol/L)", fontsize=8.5, fontfamily=LABEL_FONTS)
         ax.tick_params(labelsize=7.5)
         ax.grid(alpha=.22)
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
         if logy:
             ax.set_yscale("log")
-            ax.set_title("半对数", fontsize=9)
+            ax.set_title("半对数", fontsize=9, fontfamily=LABEL_FONTS)
         else:
-            ax.set_title("线性", fontsize=9)
-    fig.suptitle(title, fontsize=9.5)
+            ax.set_title("线性", fontsize=9, fontfamily=LABEL_FONTS)
+    fig.suptitle(title, fontsize=9.5, fontfamily=LABEL_FONTS)
     fig.tight_layout()
-    fig.savefig(path, facecolor="white")
+    fig.savefig(path, facecolor="white", dpi=300)
     plt.close(fig)
 
 
@@ -249,15 +249,15 @@ def run(text: str, dose_mg: float = 10.0, route: str = "oral",
         fig, ax = plt.subplots(figsize=(6.6, 4.0), dpi=200)
         for cur in curves:
             ax.plot(cur["t"], cur["c"], lw=1.6, label=cur["label"])
-        ax.set_xlabel("给药后时间 (h)", fontsize=9)
-        ax.set_ylabel("血浆总浓度 (µmol/L)", fontsize=9)
+        ax.set_xlabel("给药后时间 (h)", fontsize=9, fontfamily=LABEL_FONTS)
+        ax.set_ylabel("血浆总浓度 (µmol/L)", fontsize=9, fontfamily=LABEL_FONTS)
         ax.set_yscale("log")
         ax.grid(alpha=.22)
         for sp in ("top", "right"):
             ax.spines[sp].set_visible(False)
-        ax.legend(fontsize=8, frameon=False)
+        ax.legend(prop={"family": LABEL_FONTS, "size": 8}, frameon=False)
         fig.tight_layout()
-        fig.savefig(outdir / "all.png", facecolor="white")
+        fig.savefig(outdir / "all.png", facecolor="white", dpi=300)
         plt.close(fig)
 
     ok = [r for r in rows if r["status"] == "succeeded"]

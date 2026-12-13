@@ -31,8 +31,8 @@ Pages.tools = function (view, sec) {
     + '</div>'
     + (sec === 'online' ? '' : '<div class="mk-stages" id="tool-tabs"></div>')
     + '</div>'
-    + '<div id="tool-list"></div>'
     + '<div id="tool-run"></div>'
+    + '<div id="tool-list"></div>'
     // 能力线卡片墙：放在分析工具下面。上面是「找具体工具」，卡片墙是「先看有什么」。
     + (sec === 'analysis' ? '<div id="cap-wall"></div>' : '');
 
@@ -145,7 +145,7 @@ Pages.tools = function (view, sec) {
     const cats = (state.catalog && state.catalog.categories) || [];
     const kw = state.kw.toLowerCase();
     const pick = state.cat === '__all__' ? cats : cats.filter((c) => c.key === state.cat);
-    const html = pick.map((c) => {
+    const html = sec !== 'batch' ? '' : pick.map((c) => {
       const list = c.tools.filter((t) => !kw
         || (t.id + t.title + t.desc).toLowerCase().includes(kw));
       if (!list.length) return '';
@@ -161,7 +161,10 @@ Pages.tools = function (view, sec) {
             : (t.needs && t.needs.length
               ? '<div class="tc-dep">' + t.needs.map((n) => '<span class="badge">'
                 + esc(n) + '</span>').join(' ') + '</div>' : ''))
-          + '<div class="tc-f"><span class="mk-domain">' + esc(c.cn) + '</span><button class="lnk-go" data-open="' + esc(t.id) + '"'
+          + '<div class="tc-f">'
+          + (t.ready ? '<button type="button" class="mk-example" data-demo="' + esc(t.id) + '" title="载入本地数据和参数，确认后运行">'
+            + ic('data', 14) + ' 打开示例</button>' : '<span class="mk-domain">缺少依赖</span>')
+          + '<button class="lnk-go" data-open="' + esc(t.id) + '"'
           + (t.ready ? '' : ' disabled') + '>配置运行 ' + ic('arrowRight', 15) + '</button></div>'
           + '</div>').join('') + '</div></div>';
     }).join('');
@@ -181,7 +184,7 @@ Pages.tools = function (view, sec) {
     return null;
   };
 
-  const openTool = (id) => {
+  const openTool = (id, withExample) => {
     const t = findTool(id);
     if (!t) return;
     const host = $('#tool-run');
@@ -189,7 +192,7 @@ Pages.tools = function (view, sec) {
     host.innerHTML = ''
       + '<div class="card" id="tool-panel"><div class="row spread">'
       + '  <div><h2 style="margin:0">' + esc(t.title) + '</h2>'
-      + '  <div class="sub mono">' + esc(t.id) + '</div></div>'
+      + '  <div class="sub">' + esc(t.desc) + '</div></div>'
       + '  <div class="row"><button class="btn sm" id="tool-demo">载入本地示例</button>'
       + '  <button class="btn ghost sm" id="tool-close">收起</button></div></div>'
       + '<div class="grid2" style="margin-top:12px" id="tool-fields"></div>'
@@ -228,7 +231,9 @@ Pages.tools = function (view, sec) {
     panel.scrollIntoView?.({ block: 'start' });
     const demo = $('#tool-demo');
     demo.onclick = async () => {
-      demo.disabled = true;
+      const start = $('#tool-start', panel);
+      start.disabled = demo.disabled = true;
+      $('#tool-status', panel).textContent = '正在加载本地示例…';
       try {
         const { params } = await api('/api/tools/examples/' + encodeURIComponent(id));
         if (!panel.isConnected) return;
@@ -238,15 +243,17 @@ Pages.tools = function (view, sec) {
           if (p.type === 'bool') el.checked = !!v;
           else el.value = Array.isArray(v) ? v.join(',') : v;
         }
-        $('#tool-status').textContent = '已载入合成体模示例，可调整参数后运行';
+        $('#tool-status').textContent = '已载入本地示例，可调整参数后运行';
         $('#tool-result').innerHTML = '';
-      } catch (e) { toast(e.message, true); }
-      finally { demo.disabled = false; }
+      } catch (e) {
+        if (panel.isConnected) $('#tool-status', panel).textContent = '加载失败：' + e.message;
+      } finally { start.disabled = demo.disabled = false; }
     };
     $('#tool-close').onclick = () => {
       clearTimeout(state.timer);
       host.innerHTML = '';
-      view.querySelector('[data-open="' + id + '"]')?.focus();
+      const trigger = withExample ? 'data-demo' : 'data-open';
+      view.querySelector('[' + trigger + '="' + id + '"]')?.focus();
     };
     $('#tool-start').onclick = async () => {
       const params = {};
@@ -275,6 +282,7 @@ Pages.tools = function (view, sec) {
         $('#tool-start').disabled = demo.disabled = false;
       }
     };
+    if (withExample) demo.click();
   };
 
   const pollTool = (jid, panel) => {
@@ -321,14 +329,21 @@ Pages.tools = function (view, sec) {
           + (t.columns || []).slice(0, 10).map((c) => '<td>' + esc(String(r[c] ?? '')) + '</td>').join('')
           + '</tr>').join('') + '</tbody></table></div>';
     });
-    if ((j.figures || []).length) {
-      html += '<div class="figs">' + j.figures.map((f) =>
-        '<a class="fig" href="file://' + esc(f) + '" target="_blank"><span class="mono">'
-        + esc(f.split(/[\\/]/).pop()) + '</span></a>').join('') + '</div>';
+    const output = j.params?.output_dir;
+    if (output && j.status === 'done') {
+      html += '<div class="mk-output"><span>输出目录</span><code>' + esc(output) + '</code>'
+        + '<button type="button" class="btn sm ghost" data-copy-path>复制路径</button></div>';
     }
-    html += '<div class="sub" style="margin-top:10px">产物在参数指定的输出目录；'
-      + '本页只做调度与预览。</div></div>';
-    box.innerHTML = html;
+    if (j.figures?.length) {
+      html += '<details class="lab-more"><summary>生成图件 · ' + j.figures.length + '</summary>'
+        + j.figures.map((f) => '<div>' + esc(f) + '</div>').join('') + '</details>';
+    }
+    box.innerHTML = html + '</div>';
+    const copy = box.querySelector('[data-copy-path]');
+    if (copy) copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(output); copy.textContent = '已复制'; }
+      catch (e) { toast('请选中输出目录手动复制', true); }
+    };
   };
 
   // 分类页签只在批处理分区存在，其余分区没有这个节点
@@ -340,11 +355,11 @@ Pages.tools = function (view, sec) {
   });
   $('#tool-search').addEventListener('input', (e) => { state.kw = e.target.value; paintList(); });
   $('#tool-list').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-open]');
-    if (b) openTool(b.dataset.open);
+    const b = e.target.closest('button[data-open], button[data-demo]');
+    if (b) openTool(b.dataset.open || b.dataset.demo, b.hasAttribute('data-demo'));
   });
 
-  const reload = () => api('/api/tools/catalog').then((d) => {
+  const reload = () => fetchToolsCatalog().then((d) => {
     if (!view.isConnected) return;
     state.catalog = d;
     paintTabs(); paintList();
@@ -555,8 +570,21 @@ Pages.tools = function (view, sec) {
 
   reload();
   if (sec === 'analysis') {
-    paintCapWall();
-    $('#go-cap').onclick = () => $('#cap-wall').scrollIntoView({ block: 'start' });
+    const jump = $('#go-cap');
+    const wall = $('#cap-wall');
+    jump.onclick = () => wall.scrollIntoView({ block: 'start' });
+    if (App.catalog || typeof ensureCatalog !== 'function') {
+      paintCapWall();
+    } else {
+      jump.disabled = true;
+      ensureCatalog().then(() => {
+        if (!wall.isConnected) return;
+        paintCapWall();
+        jump.disabled = false;
+      }).catch((e) => {
+        wall.innerHTML = '<div class="empty">科研能力加载失败：' + esc(e.message) + '</div>';
+      });
+    }
   }
 };
 

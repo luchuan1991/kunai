@@ -393,6 +393,30 @@ function sResetCompose() {
     }
   }
   sPaintRecent();
+  const params = new URLSearchParams(location.hash.split('?')[1]);
+  const skill = params.get('skill');
+  if (params.get('create') === 'skill') {
+    history.replaceState(null, '', '#/studio');
+    const editor = $('#st-prompt');
+    editor.value = '请帮我制作一个可复用的技能包，包含 SKILL.md、使用说明与示例。\n用途：\n输入：\n预期输出：';
+    editor.focus();
+    const start = editor.value.indexOf('用途：') + 3;
+    editor.setSelectionRange(start, start);
+  } else if (skill) {
+    history.replaceState(null, '', '#/studio');
+    const editor = $('#st-prompt');
+    api('/api/market/installed').then(({ rows }) => {
+      if (!editor.isConnected || editor.value) return;
+      if (!rows.some((r) => r.name === skill && r.present)) {
+        toast('该技能尚未安装或文件缺失，请回技能市场检查', true);
+        return;
+      }
+      editor.value = '@' + skill + ' ';
+      editor.focus();
+      editor.setSelectionRange(editor.value.length, editor.value.length);
+      editor.dispatchEvent(new Event('input'));
+    }).catch(() => toast('读取已安装技能失败，请稍后重试', true));
+  }
 }
 
 /* 模型下拉：点名字展开可选版本，选中即保存（/api/my/model），下一次任务按新版本计费。 */
@@ -482,9 +506,12 @@ function stBindMention() {
   const box = document.createElement('div');
   box.className = 'st-mention';
   box.hidden = true;
-  ta.parentNode.appendChild(box);
+  ta.after(box);
   let items = null;
   const close = () => { box.hidden = true; };
+  ta.addEventListener('keydown', event => {
+    if (event.key === 'Escape') close();
+  });
   const load = async () => {
     if (items) return items;
     try {
@@ -499,6 +526,8 @@ function stBindMention() {
     if (!m) { close(); return; }
     const k = m[1].toLowerCase();
     const all = await load();
+    if (document.activeElement !== ta || ta.selectionStart !== caret
+        || !ta.value.slice(0, caret).endsWith(m[0])) return;
     const list = all.filter((s) => !k || (s.name + ' ' + (s.title || '')).toLowerCase().includes(k));
     if (!list.length) {
       box.innerHTML = '<div class="st-mention-empty">没有匹配的已安装技能。'
@@ -511,8 +540,8 @@ function stBindMention() {
       + (s.version ? ' · v' + sEsc(s.version) : '') + '</span></button>').join('');
     box.hidden = false;
     box.querySelectorAll('[data-mi]').forEach((b) => {
-      b.onmousedown = (e) => {
-        e.preventDefault();
+      b.onmousedown = event => event.preventDefault();
+      b.onclick = () => {
         const s = list[+b.dataset.mi];
         const at = ta.value.slice(0, caret).replace(/@[^\s@]*$/, '@' + s.name + ' ');
         ta.value = at + ta.value.slice(caret);
@@ -522,7 +551,11 @@ function stBindMention() {
       };
     });
   });
-  ta.addEventListener('blur', () => setTimeout(close, 120));
+  const dismiss = event => {
+    if (event.relatedTarget !== ta && !box.contains(event.relatedTarget)) close();
+  };
+  ta.addEventListener('blur', dismiss);
+  box.addEventListener('focusout', dismiss);
 }
 
 

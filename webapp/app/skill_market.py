@@ -888,9 +888,18 @@ def list_skills(q: str = "", category: str = "", discipline: str = "",
     # 合并组折叠：列表只留 canonical，其余作为 variants 挂在它下面。
     # 只折叠"canonical 也在本次结果里"的组——否则用户会看到成员被藏起来、
     # 而代表它的那张卡又因为筛选/权限没出现，等于技能凭空消失。
-    gmap = group_map()
+    # 临床流程的各阶段有独立输入和交付物。旧合并记录可以保留在详情中，
+    # 但不应遮住阶段入口、当前用户已安装的实现或待处理的申请。
+    from .skill_categories import CLINICAL
+
+    installed = installed_by(user_id) if user_id else set()
+    gmap = {member: canonical for member, canonical in group_map().items()
+            if member not in CLINICAL and member not in installed}
     if gmap:
         by_name = {r["name"]: r for r in rows}
+        gmap = {member: canonical for member, canonical in gmap.items()
+                if member in by_name and canonical in by_name
+                and by_name[member]["status"] == by_name[canonical]["status"] == "approved"}
         kept = []
         for r in rows:
             canon = gmap.get(r["name"])

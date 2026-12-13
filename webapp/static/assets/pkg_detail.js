@@ -94,6 +94,9 @@
     files.forEach((f) => { counts[TYPE(f)] += 1; });
     const st = { type: 'all', sel: -1 };
     const official = ['builtin', 'openscience', 'kunai'].includes(s.source);
+    const published = ['approved', 'installed'].includes(s.status);
+    const available = published && s.present !== false;
+    const unavailable = published ? '缺少技能文件' : s.status === 'rejected' ? '已驳回' : '待审核';
 
     const box = document.createElement('div');
     box.className = 'mk-modal pd-mask';
@@ -104,9 +107,10 @@
       + '<small>' + esc(s.name) + ' · ' + files.length + ' 个文件 · ' + kb(pkg.bytes || 0)
       + ' · Python ' + counts.py + ' · 文档 ' + counts.md + '</small></div>'
       + '<div class="pd-act">'
-      + (s.installed ? '<button type="button" class="btn ghost" data-un>卸载</button>'
-        : s.status === 'approved' ? '<button type="button" class="btn primary" data-in>安装</button>'
-          : '<span class="pd-chip wait">待审核</span>')
+      + (!available ? '<span class="pd-chip wait">' + unavailable + '</span>'
+        : s.installed ? '<a class="btn primary" href="#/studio?skill=' + encodeURIComponent(s.name)
+          + '" data-use>去使用</a>' : '<button type="button" class="btn primary" data-in>安装</button>')
+      + (s.installed ? '<button type="button" class="btn ghost" data-un>卸载</button>' : '')
       + '<button type="button" class="pd-x" aria-label="关闭">×</button></div></header>'
       + '<div class="pd-main"><aside class="pd-side">'
       + '<div class="pd-types" role="tablist">' + TYPES.filter(([k]) => k === 'all' || counts[k])
@@ -173,6 +177,8 @@
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
     box.querySelector('.pd-x').onclick = close;
+    const use = box.querySelector('[data-use]');
+    if (use) use.onclick = close;
     box.onclick = (e) => { if (e.target === box) close(); };
     const act = async (url, msg) => {
       try { await api(url, { method: 'POST' }); close(); say(msg); if (o.onChange) o.onChange(); }

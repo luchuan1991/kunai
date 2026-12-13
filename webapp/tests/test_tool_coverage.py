@@ -22,14 +22,17 @@ APP = (ROOT / "app.js").read_text(encoding="utf-8")
 
 def _local_tools() -> list[tuple[str, str]]:
     """从 pages_work 的 local 映射表里取「工具 id → 路由」。"""
-    m = re.search(r"t\.local \? '<a class=\"lnk-go\" href=\"#/'\s*\+ \(\{(.*?)\}\[t\.id\]", WORK, re.S)
+    m = re.search(r"const routes = \{(.*?)\n  \};", WORK, re.S)
     assert m, "没找到本地工具路由映射表"
     return re.findall(r"([a-z_0-9]+):\s*'([^']+)'", m.group(1))
 
 
 def test_every_tool_reaches_a_workflow():
     tools = _local_tools()
-    assert len(tools) >= 20, tools
+    assert len(tools) >= 24, tools
+    assert len(dict(tools)) == len(tools), "分析工具标识重复"
+    heads = set(re.findall(r"head === '([a-z0-9-]+)'", APP))
+    assert not {route for _, route in tools} - heads
     orphans = []
     for tid, route in tools:
         n = len(re.findall(r"#/" + re.escape(route) + r"(?![a-z-])", WORK + CHAT))

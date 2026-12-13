@@ -27,6 +27,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.stats import norm
 
+from kunai_std.core.fonts import font_stack
+
 from . import scrna
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,8 +39,7 @@ MAX_CELLS = 2000
 DEFAULT_GENES = 300
 DEFAULT_CELLS = 500
 
-plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
-plt.rcParams["axes.unicode_minus"] = False
+LABEL_FONTS = font_stack("zh")
 
 
 class VKFailed(RuntimeError):
@@ -213,13 +214,13 @@ def _figures(job: str, gene: str, rows: list[dict], mean_expr: np.ndarray,
     ax.axvline(float(np.median(dist)), color="#94a3b8", ls="--", lw=.8)
     ax.grid(alpha=.2)
     cb = fig.colorbar(sc, ax=ax, fraction=.03, pad=.02)
-    cb.set_label("FC（位移倍数）", fontsize=8)
+    cb.set_label("FC（位移倍数）", fontsize=8, fontfamily=LABEL_FONTS)
     cb.ax.tick_params(labelsize=7)
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
-    ax.set_title(f"{gene} 敲除后的显著扰动基因", fontsize=9.5)
+    ax.set_title(f"{gene} 敲除后的显著扰动基因", fontsize=9.5, fontfamily=LABEL_FONTS)
     fig.tight_layout()
-    fig.savefig(out / "bubble.png", facecolor="white")
+    fig.savefig(out / "bubble.png", facecolor="white", dpi=300)
     plt.close(fig)
     figs["bubble"] = f"/api/tools/virtual-ko/fig/{job}/bubble.png"
 
@@ -231,17 +232,17 @@ def _figures(job: str, gene: str, rows: list[dict], mean_expr: np.ndarray,
     for (x0, y0), r in zip(zip(xs, ys), top):
         ax.plot([0, x0], [0, y0], color="#7BA7F5", lw=1.2, alpha=.8)
         ax.text(x0 * 1.22, y0 * 1.22, r["gene"], fontsize=8, ha="center", va="center",
-                fontfamily="Microsoft YaHei")
+                fontfamily=LABEL_FONTS)
         ax.scatter([x0], [y0], s=90, c="#F2994A", zorder=3, edgecolors="white")
     ax.scatter([0], [0], s=620, c="#2F80ED", zorder=1, edgecolors="white")
     ax.text(0, 0, gene, fontsize=8.5, color="white", ha="center", va="center",
-            fontfamily="Microsoft YaHei", weight="bold")
+            fontfamily=LABEL_FONTS, weight="bold")
     ax.set_xlim(-1.6, 1.6)
     ax.set_ylim(-1.6, 1.6)
     ax.set_aspect("equal")
     ax.set_axis_off()
     fig.tight_layout(pad=0.2)
-    fig.savefig(out / "net.png", facecolor="white")
+    fig.savefig(out / "net.png", facecolor="white", dpi=300)
     plt.close(fig)
     figs["net"] = f"/api/tools/virtual-ko/fig/{job}/net.png"
 
@@ -256,9 +257,9 @@ def _figures(job: str, gene: str, rows: list[dict], mean_expr: np.ndarray,
     ax.tick_params(labelsize=7.5)
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
-    ax.set_title("前 20 个位移最大的基因", fontsize=9.5)
+    ax.set_title("前 20 个位移最大的基因", fontsize=9.5, fontfamily=LABEL_FONTS)
     fig.tight_layout()
-    fig.savefig(out / "top20.png", facecolor="white")
+    fig.savefig(out / "top20.png", facecolor="white", dpi=300)
     plt.close(fig)
     figs["top20"] = f"/api/tools/virtual-ko/fig/{job}/top20.png"
 
@@ -275,7 +276,7 @@ def _figures(job: str, gene: str, rows: list[dict], mean_expr: np.ndarray,
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
     fig.tight_layout()
-    fig.savefig(out / "expr.png", facecolor="white")
+    fig.savefig(out / "expr.png", facecolor="white", dpi=300)
     plt.close(fig)
     figs["expr"] = f"/api/tools/virtual-ko/fig/{job}/expr.png"
 
@@ -291,7 +292,7 @@ def _figures(job: str, gene: str, rows: list[dict], mean_expr: np.ndarray,
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
     fig.tight_layout()
-    fig.savefig(out / "zvp.png", facecolor="white")
+    fig.savefig(out / "zvp.png", facecolor="white", dpi=300)
     plt.close(fig)
     figs["zvp"] = f"/api/tools/virtual-ko/fig/{job}/zvp.png"
 
@@ -307,7 +308,7 @@ def _figures(job: str, gene: str, rows: list[dict], mean_expr: np.ndarray,
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
     fig.tight_layout()
-    fig.savefig(out / "volcano.png", facecolor="white")
+    fig.savefig(out / "volcano.png", facecolor="white", dpi=300)
     plt.close(fig)
     figs["volcano"] = f"/api/tools/virtual-ko/fig/{job}/volcano.png"
     return figs
