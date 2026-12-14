@@ -45,6 +45,9 @@ def scan_zip(path: Path) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     if not argv:
         print("用法：scan_secrets.py <包.zip> [...]", file=sys.stderr)
         return 2

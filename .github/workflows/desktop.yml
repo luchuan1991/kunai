@@ -17,6 +17,11 @@ on:
 permissions:
   contents: read
 
+# Windows runner 的控制台编码是 cp1252，构建脚本打印中文会直接报错退出。
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+
 concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: false
