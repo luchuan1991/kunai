@@ -14,10 +14,15 @@
 """
 from __future__ import annotations
 
+import json
 import math
+import shutil
+import uuid
+from pathlib import Path
 from typing import Any
+from zipfile import BadZipFile, ZipFile
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from ..auth_dep import current_user
 from pydantic import BaseModel, Field
 
@@ -53,9 +58,9 @@ class AdviceRequest(BaseModel):
 
 
 @router.get("/status")
-def get_status() -> dict[str, Any]:
+def get_status(local_only: bool = False) -> dict[str, Any]:
     try:
-        return compute_service.status()
+        return compute_service.status(local_only=local_only)
     except compute_service.ComputeUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -122,6 +127,57 @@ def get_templates() -> dict[str, Any]:
                  "syntax-only 表示只做了语法与契约检查（缺 torch）。"),
         "max_inline_mb": compute_jobs.MAX_INLINE_MB,
     }
+
+
+@router.post("/upload")
+def upload_training_data(file: UploadFile, user: dict = Depends(current_user)):
+    """计算模板的非表格输入。CSV 沿用工作台上传和数据治理流程。"""
+    from .. import compute_jobs, user_files
+
+    uid = int(user["id"])
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in (".npz", ".jsonl"):
+        raise HTTPException(400, "影像与微调模板仅支持 NPZ 或 JSONL")
+    limit = compute_jobs.MAX_INLINE_MB * 1024 * 1024
+    if not file.size or file.size > limit:
+        raise HTTPException(400, f"请上传非空文件，最大 {compute_jobs.MAX_INLINE_MB} MB")
+    try:
+        user_files.check_quota(uid, file.size)
+    except ValueError as exc:
+        raise HTTPException(413, str(exc)) from exc
+    if suffix == ".npz":
+        try:
+            with ZipFile(file.file) as archive:
+                if not {"X.npy", "y.npy"}.issubset(archive.namelist()):
+                    raise HTTPException(400, "NPZ 必须包含影像数组 X 和标签 y")
+                if sum(item.file_size for item in archive.infolist()) > limit:
+                    raise HTTPException(413, f"解压后数据超过 {compute_jobs.MAX_INLINE_MB} MB")
+                for name in ("X.npy", "y.npy"):
+                    with archive.open(name) as stream:
+                        if stream.read(6) != b"\x93NUMPY":
+                            raise HTTPException(400, "NPZ 中的 X 和 y 应为 NumPy 数组")
+        except (BadZipFile, RuntimeError, EOFError) as exc:
+            raise HTTPException(400, "无法读取 NPZ 文件，请检查文件格式") from exc
+    else:
+        for line_no, line in enumerate(file.file, 1):
+            try:
+                row = json.loads(line)
+            except (ValueError, RecursionError) as exc:
+                raise HTTPException(400, f"第 {line_no} 行不是有效的 JSON") from exc
+            if not isinstance(row, dict) or not isinstance(row.get("text"), str) or not row["text"].strip():
+                raise HTTPException(400, f"第 {line_no} 行需要非空的 text 字段")
+
+    file.file.seek(0)
+    file_id = uuid.uuid4().hex[:12]
+    path = user_files.save_path(uid, file_id, suffix)
+    with path.open("xb") as target:
+        try:
+            shutil.copyfileobj(file.file, target)
+        except OSError:
+            target.close()
+            path.unlink(missing_ok=True)
+            raise
+    return {"file_id": file_id, "size": file.size}
 
 
 @router.post("/jobs")

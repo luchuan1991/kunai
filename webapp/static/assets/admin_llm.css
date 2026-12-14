@@ -1,0 +1,38 @@
+/* 管理后台「模型与算力」：平台大模型 Key。 */
+.apl { margin-bottom: 14px; }
+.apl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.apl-head h3 { margin: 0; }
+.apl-head .sub { margin: 4px 0 0; max-width: 46em; }
+.apl-now { font-size: 13px; color: #36506a; padding: 6px 10px; background: #f2f7fb; border-radius: 8px; }
+.apl-tabs { display: flex; gap: 6px; margin: 14px 0 4px; }
+.apl-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; font: inherit;
+  font-size: 13.5px; color: #36506a; background: #fff; border: 1px solid #d6dee8; border-radius: 8px; cursor: pointer; }
+.apl-tabs button[aria-pressed=true] { color: #fff; background: #17364d; border-color: #17364d; }
+.apl-tabs i { font-style: normal; font-size: 12px; opacity: .75; }
+.apl-msg { min-height: 1.4em; margin: 6px 0; font-size: 13px; color: #0c7a5b; }
+.apl-msg.err { color: #b42335; }
+.apl-list { list-style: none; margin: 0; padding: 0; border: 1px solid #e3e9f0; border-radius: 10px; overflow: hidden; }
+.apl-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: 12px;
+  padding: 10px 14px; border-bottom: 1px solid #edf1f5; }
+.apl-row:last-child { border-bottom: 0; }
+.apl-row.on { background: #f3fbf7; }
+.apl-logo img { display: block; width: 28px; height: 28px; }
+.apl-name { display: grid; min-width: 0; }
+.apl-name b { font-size: 14px; }
+.apl-name small { font-size: 12px; color: #6b7f92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apl-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.apl-form { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+  padding: 12px; margin-top: 4px; background: #f7f9fc; border-radius: 8px; }
+.apl-form label { display: grid; gap: 4px; font-size: 12.5px; color: #36506a; min-width: 0; }
+.apl-form input:not([type=checkbox]) { height: 34px; padding: 0 10px; font: inherit; font-size: 13px;
+  border: 1px solid #d6dee8; border-radius: 7px; background: #fff; min-width: 0; }
+.apl-form input:focus-visible { outline: 2px solid #17364d; outline-offset: 1px; }
+.apl-form .apl-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.apl-note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: #6b7f92; line-height: 1.5; }
+.apl-form footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.apl-form footer a { margin-right: auto; font-size: 13px; }
+@media (max-width: 760px) {
+  .apl-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .apl-acts { grid-column: 1 / -1; justify-content: flex-start; }
+  .apl-form { grid-template-columns: 1fr; }
+}

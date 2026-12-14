@@ -64,12 +64,15 @@ def _points(uid: int) -> int:
     return int(_acc.get_user(uid)["compute"])
 
 
+MONTH = membership.CARDS["month"]["per_period"]["member"]
+
+
 def test_open_month_card_only_current_period_counts():
     uid = _user()
     base = _points(uid)
     r = membership.open_card(uid, "month", admin_id=1)
     b = r["balance"]
-    assert b["member"] == 50000
+    assert b["member"] == MONTH
     assert b["points"] == base, "会员额度不进积分池"
     assert _acc.get_user(uid)["plan"] == "member"
     assert rewards.entitlements(uid)["gpu_hours"] == 10
@@ -79,11 +82,12 @@ def test_year_card_schedules_periods_not_all_at_once():
     uid = _user()
     membership.open_card(uid, "year", admin_id=1)
     b = membership.balance(uid)
-    # 本期 5 万 + 赠送 10 万；后面 11 期只是预排，不可用
-    assert b["member"] == 150000
-    assert b["member_upcoming"] == 50000 * 11
+    # 本期额度 + 开卡赠送；后面 11 期只是预排，不可用
+    year = membership.CARDS["year"]
+    assert b["member"] == year["per_period"]["member"] + year["bonus"]["member"]
+    assert b["member_upcoming"] == year["per_period"]["member"] * 11
     assert _acc.get_user(uid)["plan"] == "member_y"
-    assert rewards.entitlements(uid)["gpu_hours"] == 10 + 30
+    assert rewards.entitlements(uid)["gpu_hours"] == 10
     assert abs(membership.card_until(uid) - time.time() - 365 * DAY) < 60, "年卡 365 天"
 
 
@@ -92,7 +96,7 @@ def test_renew_extends_from_current_expiry():
     first = membership.open_card(uid, "month", admin_id=1)
     second = membership.open_card(uid, "month", admin_id=1)
     assert abs(second["starts_at"] - first["until"]) < 1, "续费从到期日往后接"
-    assert membership.balance(uid)["member"] == 50000, "续费的期次还没开始"
+    assert membership.balance(uid)["member"] == MONTH, "续费的期次还没开始"
 
 
 def test_charge_member_first_then_points():
@@ -100,8 +104,8 @@ def test_charge_member_first_then_points():
     membership.recharge(uid, 1000, admin_id=1, paid=10)
     pts = _points(uid)
     membership.open_card(uid, "month", admin_id=1)
-    r = membership.charge(uid, 49800, "t1")
-    assert r == {"member": 49800, "points": 0, "short": 0}
+    r = membership.charge(uid, MONTH - 200, "t1")
+    assert r == {"member": MONTH - 200, "points": 0, "short": 0}
     r = membership.charge(uid, 500, "t2")
     assert r["member"] == 200 and r["points"] == 300 and r["short"] == 0
     assert _points(uid) == pts - 300
@@ -152,6 +156,7 @@ def test_card_invite_offer_only_for_card_codes():
     offer = membership.invite_offer(inv["code"])
     assert offer and offer["card"] == "quarter"
     assert {c["code"] for c in offer["cards"]} == {"month", "quarter", "year"}
+    assert all(c["bonus_gpu"] == 0 and c["gpu_per_month"] == 10 for c in offer["cards"])
     plain = rewards.create_invite(1)
     assert membership.invite_offer(plain["code"]) is None, "普通邀请码不显示价格"
     assert membership.invite_offer("NOPE") is None
@@ -217,6 +222,50 @@ def test_model_budget_and_quota_reserve_atomically(monkeypatch):
     assert summary["month_spent_yuan"] == pytest.approx(0.0458)
     assert summary["models"][0]["estimated_calls"] == 1
     assert rewards.entitlements(uid)["model_calls"] == 0
+
+
+@pytest.mark.parametrize("card", ["month", "quarter", "year"])
+def test_active_vip_ai_independent_of_model_grants(monkeypatch, card):
+    from app import llm_costing as costs
+
+    uid = _user()
+    monkeypatch.setenv("KUNAI_LLM_MONTHLY_BUDGET_YUAN", "10")
+    monkeypatch.setenv("KUNAI_LLM_MAX_CALL_YUAN", "1")
+    monkeypatch.setenv("KUNAI_LLM_PRICES_JSON",
+                       '{"demo":{"input_yuan_per_million":1,"output_yuan_per_million":1}}')
+
+    def reserve():
+        return costs.reserve_call(uid, "demo", "https://example.invalid/v1", own_key=False,
+                                  input_bytes=200, max_output_tokens=100)
+
+    membership.open_card(uid, card, 1)
+    with _acc._conn() as conn:
+        conn.execute("UPDATE grants SET used=amount WHERE user_id=?", (uid,))
+        conn.execute("UPDATE users SET compute=0 WHERE id=?", (uid,))
+    assert membership.balance(uid)["vip_ai"]
+    held = reserve()
+    assert held["vip_ai"] and not held["debits"]
+    costs.settle_call(held, 20, 10)
+    rewards.add_grant(uid, "model", 1)
+    costs.cancel_call(reserve())
+    assert rewards.entitlements(uid)["model_calls"] == 1
+    with _acc._conn() as conn:
+        conn.execute("UPDATE grants SET starts_at=? WHERE user_id=? AND kind='member'",
+                     (time.time() + 60, uid))
+    assert not membership.balance(uid)["vip_ai"]
+    assert not (normal := reserve())["vip_ai"]
+    costs.settle_call(normal, 20, 10)
+    with _acc._conn() as conn:
+        conn.execute("UPDATE grants SET starts_at=0,expires_at=? WHERE user_id=? AND kind='member'",
+                     (time.time(), uid))
+    # 没有卡、没有赠送次数时改按积分扣，积分为 0 就拒绝
+    with pytest.raises(costs.LLMUsageLimit, match="积分不足"):
+        reserve()
+    membership.open_card(uid, "month", 1)
+    costs.cancel_call(reserve())
+    monkeypatch.setenv("KUNAI_LLM_MAX_CALL_YUAN", "0")
+    with pytest.raises(costs.LLMUsageLimit, match="预算"):
+        reserve()
 
 
 def test_gpu_reservation_rolls_back_and_settles_once():

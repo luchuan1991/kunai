@@ -260,7 +260,7 @@ async def figures(req: PlanRequest, user: dict = Depends(current_user)):
     绝不把「能不能出」判成「大概能」：判不了就落 ``blocked`` 并写明原因。
     """
     try:
-        return fig_plan.build(req.file_id, req.plan_id, req.overrides)
+        return fig_plan.build(req.file_id, req.plan_id, req.overrides, uid=_uid_of(user))
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
 
@@ -273,7 +273,7 @@ async def figures_run(req: PlanRequest, user: dict = Depends(current_user)):
     这里**不等待完成**——出图要几秒到几十秒，同步等会把请求拖死。
     """
     try:
-        report = fig_plan.build(req.file_id, req.plan_id, req.overrides)
+        report = fig_plan.build(req.file_id, req.plan_id, req.overrides, uid=_uid_of(user))
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
 
@@ -286,7 +286,7 @@ async def figures_run(req: PlanRequest, user: dict = Depends(current_user)):
     for item in todo:
         body = caps_api.RunBody(entry=item["entry"], params=item["fills"],
                                data=item.get("data"), style={})
-        started = caps_api.run(body)          # 与科研作图页完全同一条路径
+        started = caps_api.run(body, user=user)
         job = started.get("job") or {}
         jobs.append({
             "family": item["family"],

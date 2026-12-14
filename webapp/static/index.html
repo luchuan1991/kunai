@@ -6,12 +6,15 @@
 <meta name="theme-color" content="#15334d">
 <meta name="description" content="kunai 医学科研工作台，用于管理研究方案、分析任务、图表与运行记录。">
 <title>科研工作台 · kunai</title>
-<link rel="stylesheet" href="assets/style.css?v=20261213market">
-<link rel="stylesheet" href="assets/studio.css?v=20261213k9">
+<link rel="stylesheet" href="assets/style.css?v=20261214audit3">
+<link rel="stylesheet" href="assets/gpu.css?v=20261214gpu2">
+<link rel="stylesheet" href="assets/studio.css?v=20261214connect">
 <link rel="stylesheet" href="assets/opentools.css?v=20261207a">
-<link rel="stylesheet" href="assets/feed.css?v=20261213a">
+<link rel="stylesheet" href="assets/feed.css?v=20261214papers1">
 <link rel="stylesheet" href="assets/site-shell.css">
+<link rel="stylesheet" href="assets/research_editor.css?v=20261214sci3">
 <link rel="stylesheet" href="assets/workflow.css?v=20261213nav5">
+<link rel="stylesheet" href="assets/compute.css?v=20261214cp1">
 <link rel="stylesheet" href="assets/datasets.css?v=20261213a">
 <link rel="stylesheet" href="assets/formuladb.css?v=20261214fd2">
 <style id="jstip-css">
@@ -91,6 +94,7 @@
       <div class="row" id="top-actions">
         <!-- 通知铃铛已隐藏（见 assets/app.js 的 boot）。保留容器便于恢复。 -->
         <span id="nb-host" hidden></span>
+        <a id="creator-link" class="btn sm" hidden></a>
         <span class="chip" id="conn" role="status">连接中…</span>
         <button class="btn sm" id="btn-refresh" title="重新加载页面（清掉 Cache API 缓存后重载）">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -116,102 +120,115 @@
 
 <div id="toast" class="toast" role="status"></div>
 
-<script src="assets/icons.js?v=20261213a"></script>
-<script src="assets/core.js?v=20261213a"></script>
-<script src="assets/workflow.js?v=20261213nav2"></script>
+<script src="assets/icons.js?v=20261214connect"></script>
+<script src="assets/core.js?v=20261214roiCheck"></script>
+<script src="assets/workflow.js?v=20261214creator"></script>
 <script src="assets/portal_art.js?v=20261208c"></script>
-<script src="assets/runner.js?v=20261213a"></script>
-<script src="assets/pages.js?v=20261213ov3"></script>
-<script src="assets/pages_ppi.js?v=20261213a"></script>
-  <script src="assets/pages_omics.js?v=20261213a"></script>
-  <script src="assets/pages_blood.js?v=20261213a"></script>
-  <script src="assets/pages_consilia.js?v=20261213a"></script>
-  <script src="assets/pages_scrna.js?v=20261213a"></script>
-  <script src="assets/pages_pbpk.js?v=20261213a"></script>
-  <script src="assets/pages_formula.js?v=20261213a"></script>
-  <script src="assets/pages_targetcalc.js?v=20261213a"></script>
-  <script src="assets/pages_vko.js?v=20261213a"></script>
-  <script src="assets/pages_formuladb.js?v=20261214fd2"></script>
-  <script src="assets/pages_cases.js?v=20261213a"></script>
-  <script src="assets/pages_docking.js?v=20261213a"></script>
-  <script src="assets/pages_dtmode.js?v=20261213a"></script>
-  <script src="assets/pages_admet.js?v=20261214herg1"></script>
-  <script src="assets/pages_disease.js?v=20261213a"></script>
-  <script src="assets/pages_db.js?v=20261213a"></script>
-  <script src="assets/pages_heritage.js?v=20261205a"></script>
-  <script src="assets/pages_netperturb.js?v=20261213a"></script>
-  <script src="assets/pages_omicsfusion.js?v=20261213a"></script>
-  <script src="assets/pages_causal.js?v=20261213a"></script>
-  <script src="assets/pages_radmech.js?v=20261213a"></script>
-  <script src="assets/pages_cfdnum.js?v=20261213a"></script>
-  <script src="assets/pages_mdbind.js?v=20261213a"></script>
-  <script src="assets/pages_mr.js?v=20261213a"></script>
-  <script src="assets/pages_samplesize.js?v=20261213a"></script>
-  <script src="assets/pages_figspec.js?v=20261213a"></script>
-  <script src="assets/pages_uncertainty.js?v=20261213a"></script>
-  <script src="assets/pages_fairness.js?v=20261213a"></script>
-  <script src="assets/pages_work.js?v=20261214market3"></script>
-<script src="assets/pages_figs.js?v=20261213fix5"></script>
-<script src="assets/pages_quadfit.js?v=20261213a"></script>
-<script src="assets/pages_fitscatter.js?v=20261213a"></script>
-<script src="assets/mb_engine.js?v=20261213a"></script>
-<script src="assets/mb_catalog.js?v=20261213a"></script>
-<script src="assets/pages_microbio.js?v=20261213a"></script>
-<script src="assets/tb_engine.js?v=20261213a"></script>
-<script src="assets/tb_catalog.js?v=20261213a"></script>
-<script src="assets/pages_tumor.js?v=20261213a"></script>
-<script src="assets/sc_engine.js?v=20261213a"></script>
-<script src="assets/sc_catalog.js?v=20261213a"></script>
-<script src="assets/pages_sc.js?v=20261213a"></script>
-<script src="assets/tr_engine.js?v=20261213a"></script>
-<script src="assets/tr_catalog.js?v=20261213a"></script>
-<script src="assets/pages_tr.js?v=20261213a"></script>
-<script src="assets/om_engine.js?v=20261213a"></script>
-<script src="assets/om_catalog.js?v=20261213a"></script>
-<script src="assets/pages_om.js?v=20261213a"></script>
-<script src="assets/pages_ml.js?v=20261213a"></script>
-<script src="assets/pages_chat.js?v=20261213a"></script>
-<script src="assets/pages_cleanup.js?v=20261128a"></script>
-<script src="assets/pages_tcm.js?v=20261129a"></script>
-<script src="assets/pages_compute.js?v=20261213g1"></script>
-<script src="assets/pages_gpu.js?v=20261213b"></script>
-<script src="assets/pages_syndrome.js?v=20261129a"></script>
-<script src="assets/pages_hd.js?v=20261129a"></script>
-<script src="assets/wb_ext.js?v=20261213a"></script>
-<script src="assets/pages_datasets.js?v=20261213b"></script>
-<script src="assets/pages_papers.js?v=20261213pr2"></script>
+<script src="assets/runner.js?v=20261214plan5"></script>
+<script src="assets/pages.js?v=20261214fig2"></script>
+<script src="assets/pages_chat.js?v=20261213keys1"></script>
+<script src="assets/wb_ext.js?v=20261213keys1"></script>
 <script src="/static/tools/lib/xlsx.js?v=20261213a"></script>
 <script src="/static/tools/lib/pack2d.js?v=20261130v"></script>
-<script src="assets/table_catalog.js?v=20261213a"></script>
-<script src="assets/pages_table.js?v=20261213a"></script>
-<script src="/static/tools/tabletools/tabletools_core.js?v=20261213a"></script>
-<link rel="stylesheet" href="assets/figlab.css?v=20261213c">
-<script src="assets/draw_core.js?v=20261213h"></script>
-<script src="assets/pages_studio.js?v=20261214market3"></script>
-<script src="assets/account_panel.js"></script>
-<script src="assets/llm_connect.js"></script>
-<script src="assets/pages_opentools.js?v=20261213files"></script>
-<script src="assets/opentools_ui.js?v=20261213market2"></script>
-<script src="assets/pages_feed.js?v=20261213a"></script>
+<link rel="stylesheet" href="assets/figlab.css?v=20261214creator">
+<script src="assets/pages_studio.js?v=20261214creator"></script>
+<script src="assets/account_panel.js?v=20261214account"></script>
+<script src="assets/llm_connect.js?v=20261214llm"></script>
 <script src="assets/export_bar.js?v=20261214fd1"></script>
 <script src="assets/notify_bell.js?v=20261207d"></script>
-<script src="assets/pages_market.js?v=20261214market3"></script>
-<script src="assets/pkg_detail.js?v=20261214market3"></script>
-<script src="assets/pages_lab.js?v=20261214market3"></script>
-<script src="assets/pages_admin.js?v=20261213b"></script>
-<script src="assets/admin_ui.js"></script>
-<script src="assets/jobs_ui.js?v=20261213a"></script>
-<script src="assets/pages_account.js?v=20261210a"></script>
-<script src="assets/account_center.js"></script>
-<script src="assets/pages_tickets.js?v=20261208b"></script>
 <link rel="stylesheet" href="assets/market.css?v=20261213market2">
 <link rel="stylesheet" href="assets/pkg_detail.css?v=20261213a">
-<link rel="stylesheet" href="assets/admin_ui.css">
+<link rel="stylesheet" href="assets/admin_ui.css?v=20261214llm">
+<link rel="stylesheet" href="assets/admin_llm.css?v=20261214llm">
 <link rel="stylesheet" href="assets/jobs_ui.css">
-<link rel="stylesheet" href="assets/opentools_ui.css?v=20261213files">
-<script src="assets/app.js?v=20261214fig2fd1"></script>
+<link rel="stylesheet" href="assets/opentools_ui.css?v=20261214creator">
+<link rel="stylesheet" href="assets/admin_hide.css?v=20261214hide2">
+<template id="route-scripts">
+  <script data-routes="ppi" src="assets/pages_ppi.js?v=20261214analysis1"></script>
+  <script data-routes="enrich" src="assets/pages_omics.js?v=20261214analysis1"></script>
+  <script data-routes="absorbed" src="assets/pages_blood.js?v=20261214analysis2"></script>
+  <script data-routes="consilia" src="assets/pages_consilia.js?v=20261214analysis1"></script>
+  <script data-routes="scrna" src="assets/pages_scrna.js?v=20261214analysis1"></script>
+  <script data-routes="pbpk" src="assets/pages_pbpk.js?v=20261214analysis1"></script>
+  <script data-routes="formula" src="assets/pages_formula.js?v=20261214analysis1"></script>
+  <script data-routes="target-calc" src="assets/pages_targetcalc.js?v=20261214analysis1"></script>
+  <script data-routes="virtual-ko" src="assets/pages_vko.js?v=20261214analysis1"></script>
+  <script data-routes="formula-db" src="assets/pages_formuladb.js?v=20261214fd2"></script>
+  <script data-routes="cases" src="assets/pages_cases.js?v=20261214cases1"></script>
+  <script data-routes="docking" src="assets/pages_docking.js?v=20261214analysis1"></script>
+  <script data-routes="drug-target" src="assets/pages_dtmode.js?v=20261214analysis2"></script>
+  <script data-routes="admet" src="assets/pages_admet.js?v=20261214herg1"></script>
+  <script data-routes="disease-target" src="assets/pages_disease.js?v=20261214analysis4"></script>
+  <script data-routes="database" src="assets/pages_db.js?v=20261214libs1"></script>
+  <script data-routes="heritage" src="assets/pages_heritage.js?v=20261205a"></script>
+  <script data-routes="net" src="assets/pages_netperturb.js?v=20261214analysis1"></script>
+  <script data-routes="omics" src="assets/pages_omicsfusion.js?v=20261213a"></script>
+  <script data-routes="causal" src="assets/pages_causal.js?v=20261213a"></script>
+  <script data-routes="rad-mech" src="assets/pages_radmech.js?v=20261213a"></script>
+  <script data-routes="cfd" src="assets/pages_cfdnum.js?v=20261213a"></script>
+  <script data-routes="md-bind" src="assets/pages_mdbind.js?v=20261213a"></script>
+  <script data-routes="mr" src="assets/pages_mr.js?v=20261213a"></script>
+  <script data-routes="sample-size" src="assets/pages_samplesize.js?v=20261214audit2"></script>
+  <script data-routes="figspec" src="assets/pages_figspec.js?v=20261213a"></script>
+  <script data-routes="uncertainty" src="assets/pages_uncertainty.js?v=20261214audit3"></script>
+  <script data-routes="fairness" src="assets/pages_fairness.js?v=20261214audit3"></script>
+  <script data-routes="market projects project" src="assets/research_paths.js"></script>
+  <script data-routes="projects project" src="assets/research_examples.js?v=20261214rp1"></script>
+  <script data-routes="project" src="assets/research_editor.js?v=20261214sci3"></script>
+  <script data-routes="market-tools projects project" src="assets/pages_work.js?v=20261214sci1"></script>
+  <script data-routes="figures figure microbiome tumor sc tr om table market-software" src="assets/pages_figs.js?v=20261214engine"></script>
+  <script data-routes="figure" src="assets/pages_quadfit.js?v=20261213a"></script>
+  <script data-routes="figure" src="assets/pages_fitscatter.js?v=20261213a"></script>
+  <script data-routes="microbiome" src="assets/mb_engine.js?v=20261213a"></script>
+  <script data-routes="microbiome figures" src="assets/mb_catalog.js?v=20261214engine"></script>
+  <script data-routes="microbiome" src="assets/pages_microbio.js?v=20261214engine"></script>
+  <script data-routes="tumor" src="assets/tb_engine.js?v=20261213a"></script>
+  <script data-routes="tumor figures" src="assets/tb_catalog.js?v=20261214engine"></script>
+  <script data-routes="tumor" src="assets/pages_tumor.js?v=20261214engine"></script>
+  <script data-routes="sc" src="assets/sc_engine.js?v=20261213a"></script>
+  <script data-routes="sc figures" src="assets/sc_catalog.js?v=20261213a"></script>
+  <script data-routes="sc" src="assets/pages_sc.js?v=20261213a"></script>
+  <script data-routes="tr" src="assets/tr_engine.js?v=20261213a"></script>
+  <script data-routes="tr figures" src="assets/tr_catalog.js?v=20261213a"></script>
+  <script data-routes="tr" src="assets/pages_tr.js?v=20261213a"></script>
+  <script data-routes="om" src="assets/om_engine.js?v=20261213a"></script>
+  <script data-routes="om figures" src="assets/om_catalog.js?v=20261214engine"></script>
+  <script data-routes="om" src="assets/pages_om.js?v=20261214engine"></script>
+  <script data-routes="ml" src="assets/pages_ml.js?v=20261213a"></script>
+  <script data-routes="cleanup" src="assets/pages_cleanup.js?v=20261128a"></script>
+  <script data-routes="tcm" src="assets/pages_tcm.js?v=20261129a"></script>
+  <script data-routes="compute" src="assets/pages_compute.js?v=20261214cp1"></script>
+  <script data-routes="gpu" src="assets/pages_gpu.js?v=20261214gpu2"></script>
+  <script data-routes="syndrome tcm" src="assets/pages_syndrome.js?v=20261129a"></script>
+  <script data-routes="hd" src="assets/pages_hd.js?v=20261129a"></script>
+  <script data-routes="datasets" src="assets/pages_datasets.js?v=20261213b"></script>
+  <script data-routes="papers" src="assets/pages_papers.js?v=20261214demo1"></script>
+  <script data-routes="table figures" src="assets/table_catalog.js?v=20261213a"></script>
+  <script data-routes="table" src="assets/pages_table.js?v=20261213a"></script>
+  <script data-routes="table tr" src="/static/tools/tabletools/tabletools_core.js?v=20261213a"></script>
+  <script data-routes="figlab figure figresults" src="assets/draw_core.js?v=20261214studio4"></script>
+  <script data-routes="figures figure figresults microbiome tumor sc tr om table" src="/static/tools/volcano/volcano_export.js?v=20261214fig2"></script>
+  <script data-routes="figresults" src="assets/fig_results.js?v=20261214engine"></script>
+  <script data-routes="figresults" src="assets/fig_analysis.js?v=20261214engine"></script>
+  <script data-routes="opentools" src="assets/pages_opentools.js?v=20261214creator"></script>
+  <script data-routes="opentools" src="assets/creator.js?v=20261214creator"></script>
+  <script data-routes="opentools" src="assets/opentools_ui.js?v=20261214creator"></script>
+  <script data-routes="feed" src="assets/pages_feed.js?v=20261213a"></script>
+  <script data-routes="market pkg" src="assets/pages_market.js?v=20261214study3"></script>
+  <script data-routes="pkg" src="assets/pkg_detail.js?v=20261214market3"></script>
+  <script data-routes="market datasets" src="assets/pages_lab.js?v=20261214market3"></script>
+  <script data-routes="admin" src="assets/pages_admin.js?v=20261214llm"></script>
+  <script data-routes="admin" src="assets/admin_llm.js?v=20261214llm"></script>
+  <script data-routes="admin" src="assets/admin_ui.js?v=20261214"></script>
+  <script data-routes="jobs" src="assets/jobs_ui.js?v=20261213a"></script>
+  <script data-routes="my" src="assets/pages_account.js?v=20261214"></script>
+  <script data-routes="my" src="assets/account_center.js?v=20261214"></script>
+  <script data-routes="my admin tickets-admin" src="assets/pages_tickets.js?v=20261214"></script>
+</template>
 <script src="assets/tool_kit.js?v=20261213tk"></script>
-<script src="assets/tool_loader.js?v=20261213c"></script>
+<script src="assets/tool_loader.js?v=20261214creator"></script>
+<script src="assets/admin_hide.js?v=20261214hide2"></script>
+<script src="assets/app.js?v=20261214creator"></script>
 <script>
 /* 顶栏刷新：清 Cache API 后整页重载。放在 app.js 之后单独绑定，
  * 是因为路由是 hash 级的，这个按钮属于外壳而不属于任何页面。 */

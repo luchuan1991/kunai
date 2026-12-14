@@ -18,7 +18,8 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
 
-from . import accounts, registration, rewards
+from . import accounts, membership, registration, rewards
+from kunai_std.llm import vault
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS llm_usage (
@@ -34,6 +35,13 @@ CREATE TABLE IF NOT EXISTS llm_usage (
     settled_at REAL
 );
 CREATE INDEX IF NOT EXISTS idx_llm_usage_created ON llm_usage(created_at, status);
+CREATE TABLE IF NOT EXISTS llm_user_caps (
+    user_id INTEGER PRIMARY KEY,
+    yuan REAL NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    set_by INTEGER NOT NULL,
+    set_at REAL NOT NULL
+);
 """
 
 
@@ -73,6 +81,77 @@ def is_loopback(base_url: str) -> bool:
 
 def _ensure_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(llm_usage)")}
+    if "points" not in cols:
+        # 超出单人上限后按积分扣的数量；结算和取消时据此退回
+        conn.execute("ALTER TABLE llm_usage ADD COLUMN points INTEGER NOT NULL DEFAULT 0")
+
+
+# ---------------------------------------------------------------------------
+# 单人上限：持卡用户每月平台模型费用。管理员可以给单个用户改上限。
+# ---------------------------------------------------------------------------
+def _card_cap(conn: sqlite3.Connection, user_id: int, now: float) -> float:
+    rows = conn.execute(
+        "SELECT DISTINCT ref FROM grants WHERE user_id=? AND kind='member' AND ref LIKE 'card:%'"
+        " AND starts_at<=? AND expires_at>?", (user_id, now, now)).fetchall()
+    caps = [float(membership.CARDS.get(r["ref"].split(":")[1], {}).get("ai_yuan") or 0) for r in rows]
+    return max(caps, default=0.0)
+
+
+def _override(conn: sqlite3.Connection, user_id: int) -> float | None:
+    row = conn.execute("SELECT yuan FROM llm_user_caps WHERE user_id=?", (user_id,)).fetchone()
+    return float(row["yuan"]) if row else None
+
+
+def _user_spent(conn: sqlite3.Connection, user_id: int, now: float) -> float:
+    """本月这个用户由平台额度承担的模型费用，不含已改扣积分的调用。"""
+    row = conn.execute(
+        "SELECT COALESCE(SUM(CASE WHEN status='reserved' THEN reserved_yuan ELSE charged_yuan END),0) s"
+        " FROM llm_usage WHERE user_id=? AND created_at>=? AND points=0"
+        " AND status IN ('reserved','settled','estimated')", (user_id, _month_start(now))).fetchone()
+    return float(row["s"] or 0)
+
+
+def user_cap(user_id: int) -> dict[str, Any]:
+    """单人上限与本月用量，给管理后台和用户自己看。"""
+    now = time.time()
+    with accounts._conn() as conn:  # noqa: SLF001
+        _ensure_schema(conn)
+        card = _card_cap(conn, user_id, now)
+        override = _override(conn, user_id)
+        spent = _user_spent(conn, user_id, now)
+        points = conn.execute(
+            "SELECT COALESCE(SUM(points),0) p FROM llm_usage WHERE user_id=? AND created_at>=?"
+            " AND status IN ('reserved','settled','estimated')", (user_id, _month_start(now))).fetchone()["p"]
+    cap = override if override is not None else card
+    return {"card_yuan": card, "override_yuan": override, "cap_yuan": cap,
+            "month_spent_yuan": round(spent, 4), "month_points": int(points or 0),
+            "left_yuan": round(max(0.0, cap - spent), 4)}
+
+
+def set_user_cap(user_id: int, yuan: float | None, admin_id: int, note: str = "") -> dict[str, Any]:
+    """yuan=None 恢复按卡种默认；0 表示该用户不能用平台额度，只能扣积分。"""
+    if not accounts.get_user(user_id):
+        raise ValueError("用户不存在")
+    with accounts._conn() as conn:  # noqa: SLF001
+        _ensure_schema(conn)
+        if yuan is None:
+            conn.execute("DELETE FROM llm_user_caps WHERE user_id=?", (user_id,))
+        else:
+            yuan = float(yuan)
+            if not math.isfinite(yuan) or yuan < 0 or yuan > 100000:
+                raise ValueError("单人上限需在 0 到 100000 元之间")
+            conn.execute(
+                "INSERT INTO llm_user_caps(user_id,yuan,note,set_by,set_at) VALUES(?,?,?,?,?)"
+                " ON CONFLICT(user_id) DO UPDATE SET yuan=excluded.yuan,note=excluded.note,"
+                " set_by=excluded.set_by,set_at=excluded.set_at",
+                (user_id, yuan, (note or "")[:200], int(admin_id), time.time()))
+        conn.commit()
+    return user_cap(user_id)
+
+
+def _points_for(yuan: float) -> int:
+    return max(1, math.ceil(yuan * membership.LLM_POINTS_PER_YUAN))
 
 
 def _month_start(now: float) -> float:
@@ -127,9 +206,36 @@ def reserve_call(user_id: int, model: str, base_url: str, *, own_key: bool,
         if float(spent or 0) + float(settled or 0) + estimate > monthly_cap:
             raise LLMUsageLimit("平台模型本月预算已用完或不足以预留本次调用")
 
-        debits = rewards.debit_grants(conn, user_id, "model", 1)
-        if sum(value for _, value in debits) < 1:
-            raise LLMUsageLimit("大模型调用额度不足，请使用自己的模型 Key 或联系管理员")
+        vip_ai = membership.has_platform_ai(conn, user_id, now)
+        override = _override(conn, user_id)
+        points = 0
+        if vip_ai or override is not None:
+            # 持卡或被单独设了上限：先用本月单人额度，用完后按积分扣
+            cap = override if override is not None else _card_cap(conn, user_id, now)
+            if _user_spent(conn, user_id, now) + estimate > cap:
+                points = _points_for(estimate)
+                have = int(conn.execute("SELECT compute FROM users WHERE id=?",
+                                        (user_id,)).fetchone()["compute"])
+                if have < points:
+                    raise LLMUsageLimit(
+                        f"本月平台模型额度 ¥{cap:g} 已用完，积分不足 {points}，"
+                        "请充值积分、使用自己的模型 Key 或联系管理员")
+                accounts.change_points(conn, user_id, -points, "spend",
+                                       f"大模型调用（超出本月 ¥{cap:g} 上限）", f"llm:{model}")
+            debits = []
+        else:
+            # 没有卡：先用注册体验等赠送的调用次数，没有次数时按费用扣积分
+            debits = rewards.debit_grants(conn, user_id, "model", 1)
+            if sum(value for _, value in debits) < 1:
+                rewards.release_grants(conn, debits, 1)
+                debits = []
+                points = _points_for(estimate)
+                have = int(conn.execute("SELECT compute FROM users WHERE id=?",
+                                        (user_id,)).fetchone()["compute"])
+                if have < points:
+                    raise LLMUsageLimit(f"大模型调用需要 {points} 积分，当前积分不足，"
+                                        "请充值积分、开通会员或使用自己的模型 Key")
+                accounts.change_points(conn, user_id, -points, "spend", "大模型调用", f"llm:{model}")
         trial = any(conn.execute("SELECT ref FROM grants WHERE id=?", (gid,)).fetchone()[0]
                     == "signup:trial" for gid, _ in debits)
         if trial:
@@ -138,15 +244,15 @@ def reserve_call(user_id: int, model: str, base_url: str, *, own_key: bool,
                 raise LLMUsageLimit("今日免费模型预算不足，请明天再试或使用自有 Key")
         cur = conn.execute(
             "INSERT INTO llm_usage(user_id,model,input_tokens,output_tokens,reserved_yuan,"
-            "status,created_at) VALUES(?,?,?,?,?,'reserved',?)",
-            (user_id, model, input_tokens, output_tokens, estimate, now),
+            "status,created_at,points) VALUES(?,?,?,?,?,'reserved',?,?)",
+            (user_id, model, input_tokens, output_tokens, estimate, now, points),
         )
         if trial:
             conn.execute("INSERT INTO trial_calls VALUES(?)", (cur.lastrowid,))
         conn.commit()
         return {"id": int(cur.lastrowid), "reserved_yuan": estimate,
-                "debits": debits, "prices": price, "input_tokens": input_tokens,
-                "output_tokens": output_tokens, "user_id": user_id}
+                "vip_ai": vip_ai, "debits": debits, "prices": price, "input_tokens": input_tokens,
+                "output_tokens": output_tokens, "user_id": user_id, "points": points}
 
 
 def settle_call(reservation: dict[str, Any] | None, input_tokens: int | None,
@@ -164,14 +270,22 @@ def settle_call(reservation: dict[str, Any] | None, input_tokens: int | None,
     rates = reservation["prices"]
     actual = ((used_input * rates["input"] + used_output * rates["output"]) / 1_000_000
               if has_usage else reservation["reserved_yuan"])
+    taken = int(reservation.get("points") or 0)
     with accounts._conn() as conn:  # noqa: SLF001
         _ensure_schema(conn)
-        conn.execute(
+        conn.execute("BEGIN IMMEDIATE")
+        due = min(taken, _points_for(actual)) if taken else 0
+        cur = conn.execute(
             "UPDATE llm_usage SET input_tokens=?,output_tokens=?,charged_yuan=?,"
-            "status=?,settled_at=? WHERE id=? AND status='reserved'",
+            "status=?,settled_at=?,points=? WHERE id=? AND status='reserved'",
             (used_input, used_output, actual, "settled" if has_usage else "estimated",
-             time.time(), reservation["id"]),
+             time.time(), due, reservation["id"]),
         )
+        # 预留时按最坏情况扣积分，实际用得少就退回差额
+        if cur.rowcount and taken > due:
+            accounts.change_points(conn, reservation["user_id"], taken - due, "refund",
+                                   "大模型调用结算退回", f"llm_usage:{reservation['id']}")
+        conn.commit()
 
 
 def cancel_call(reservation: dict[str, Any] | None) -> None:
@@ -185,6 +299,9 @@ def cancel_call(reservation: dict[str, Any] | None) -> None:
         )
         if cur.rowcount:
             rewards.release_grants(conn, reservation["debits"], 1)
+            if reservation.get("points"):
+                accounts.change_points(conn, reservation["user_id"], int(reservation["points"]),
+                                       "refund", "大模型调用失败退回", f"llm_usage:{reservation['id']}")
 
 
 def request_json(req: urllib.request.Request, *, user_id: int, model: str,
@@ -196,7 +313,7 @@ def request_json(req: urllib.request.Request, *, user_id: int, model: str,
                                has_images=has_images)
     usage = {}
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        with vault.open_model(req, timeout=timeout) as response:
             data = json.loads(response.read().decode("utf-8"))
         if isinstance(data.get("usage"), dict):
             usage = data["usage"]

@@ -93,8 +93,16 @@ def env(refresh: bool = False):
 
 @router.get("/catalog")
 def catalog(refresh: bool = False):
+    from .. import hidden_items
+
     data = cap_catalog.catalog(refresh=refresh)
-    return {"ok": True, **data}
+    # 只隐藏临床统计里的方法；其他研究线的同一命令不受影响。缓存里的目录保持完整。
+    gone = set(hidden_items.hidden_ids().get("stats") or [])
+    if not gone:
+        return {"ok": True, **data}
+    caps = [c for c in data["caps"] if not (c.get("line") == "stats" and c.get("entry") in gone)]
+    lines = [{**ln, "count": sum(1 for c in caps if c["line"] == ln["key"])} for ln in data["lines"]]
+    return {"ok": True, **{**data, "caps": caps, "lines": [ln for ln in lines if ln["count"]]}}
 
 
 @router.get("/demo-files")

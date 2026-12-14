@@ -5,6 +5,7 @@
 
 function Runner(opts) {
   this.kind = opts.kind || 'cap';        // cap | gap
+  this.stats = opts.stats || null;
   this.target = opts.target;             // entry 或 gap id
   this.name = opts.name || '';
   this.desc = opts.desc || '';
@@ -14,6 +15,7 @@ function Runner(opts) {
   this.needsData2 = !!opts.needsData2;
   this.data2 = { ref: null, name: '', columns: [], rows: 0 };
   this.onDone = opts.onDone || null;
+  this.runExample = opts.runExample;
   this.example = opts.example || null;   // {data, data2, params}：内置示例，点开即用
   this.data = { ref: opts.dataRef || null, columns: [], rows: 0, name: '' };
   this.initParams = opts.initParams || null;
@@ -25,14 +27,21 @@ function Runner(opts) {
 }
 
 Runner.prototype.applyParams = function (vals) {
+  if (!this.el.isConnected) return;
   Object.keys(vals || {}).forEach((k) => {
     const el = document.getElementById('f-' + k);
     if (!el) return;
     if (el.type === 'checkbox') el.checked = !!vals[k];
     else if (el.classList.contains('columns-picker')) {
       $$('input', el).forEach((x) => { x.checked = (vals[k] || []).includes(x.value); });
+      if (this.stats && Array.isArray(vals[k])) {
+        const labels = new Map($$('input', el).map((x) => [x.value, x.parentElement]));
+        el.prepend(...vals[k].map((name) => labels.get(name)).filter(Boolean));
+        el.dispatchEvent(new Event('change'));
+      }
     } else el.value = vals[k];
   });
+  if (this.applyFilter) this.applyFilter();
 };
 
 Runner.prototype.apiBase = function () {
@@ -42,14 +51,22 @@ Runner.prototype.apiBase = function () {
 Runner.prototype.mount = function (el) {
   this.el = el;
   el.innerHTML = this.html();
+  if (this.stats) this.setupStats();
   this.bind();
   if (this.needsData) {
     const demo = this.example && this.example.data;
     // 有内置示例就直接载入它；服务器表下拉只在没配示例时出现，要扫 data/ 下几百张表，
     // 不能挡在示例前面（早先串行等它，页面前两分钟一直显示"未选择数据"）
-    if (demo) {
-      this.setData({ ref: demo, name: String(demo).split('/').pop() })
-        .then(() => this.applyExample());
+    const initialRef = this.data.ref || demo;
+    if (initialRef) {
+      $('#r-run', this.el).disabled = true;
+      this.setData({ ref: initialRef, name: String(initialRef).split('/').pop() })
+        .then((loaded) => {
+          if (!loaded) return;
+          if (initialRef === demo) this.applyExample();
+          this.applyParams(this.initParams);
+          if (this.runExample) this.run();
+        });
     }
     if ($('#r-demo', this.el) || $('#r-demo2', this.el)) {
       this.loadDemoFiles().then(() => {
@@ -71,6 +88,7 @@ Runner.prototype.mount = function (el) {
     if (meta) meta.innerHTML = '<span class="rd-ok"></span>已载入 <b>' + esc(this.data2.name) + '</b>（内置示例）';
   }
   if (this.initParams) this.applyParams(this.initParams);
+  if (this.runExample && !this.needsData) this.run();
 };
 
 /** 回填内置示例的参数；没有示例就保持表单默认值。 */
@@ -79,7 +97,7 @@ Runner.prototype.applyExample = function () {
   this.applyParams(this.example.params);
   const hint = $('#r-hint', this.el);
   if (hint && !hint.textContent) {
-    hint.textContent = '已载入示例数据与参数，可直接运行';
+    hint.textContent = this.needsData ? '已载入示例数据与参数' : '已载入示例参数';
   }
 };
 
@@ -264,6 +282,7 @@ Runner.prototype.bindActionFilter = function () {
       } else el.value = '';
     });
   };
+  this.applyFilter = apply;
   action.addEventListener('change', apply);
   apply();
 };
@@ -274,7 +293,11 @@ Runner.prototype.bind = function () {
   this.bindActionFilter();
   const g = $('#r-grid', this.el);
   if (g) g.addEventListener('click', () => self.runGrid());
-  $('#r-reset', this.el).addEventListener('click', () => self.mount(self.el));
+  $('#r-reset', this.el).addEventListener('click', () => {
+    if (self.stats?.name === 'samplesize') return;
+    self.job = null;
+    self.mount(self.el);
+  });
   const stop = $('#r-stop', this.el);
   if (stop) stop.addEventListener('click', () => self.stop());
   if (this.needsData2) this.bindData2();
@@ -283,7 +306,8 @@ Runner.prototype.bind = function () {
     if (ex) ex.addEventListener('click', () => {
       const ref = self.example.data;
       self.markSource('', 'example');
-      self.setData({ ref, name: String(ref).split('/').pop() }).then(() => self.applyExample());
+      self.setData({ ref, name: String(ref).split('/').pop() })
+        .then((loaded) => { if (loaded) self.applyExample(); });
     });
     const demo = $('#r-demo', this.el);
     if (demo) demo.addEventListener('change', () => {
@@ -293,13 +317,19 @@ Runner.prototype.bind = function () {
     });
     this.bindDrop('', async (f) => {
       try {
-        self.data = await self.uploadFile(f, 'r-dataset');
+        const data = await self.uploadFile(f, 'r-dataset');
+        if (!self.el.isConnected) return;
+        self.data = data;
+        if (self.stats) {
+          $('#r-run', self.el).disabled = false;
+          $('#r-hint', self.el).textContent = '请核对上传数据的变量与编码';
+        }
         self.markSource('', 'upload');
         self.refreshDataUi();
         self.pruneInvalidColumns();
         toast('已载入 ' + self.data.rows + ' 行 × ' + self.data.columns.length + ' 列');
       } catch (e) {
-        $('#r-dataset').textContent = '上传失败：' + e.message + '。检查文件是否为 CSV / Excel，首行是否为列名。';
+        $('#r-dataset', self.el).textContent = '上传失败：' + e.message + '。检查文件是否为 CSV / Excel，首行是否为列名。';
       }
     });
   }
@@ -307,7 +337,7 @@ Runner.prototype.bind = function () {
 
 Runner.prototype.bindData2 = function () {
   const self = this;
-  const meta = () => $('#r-dataset2');
+  const meta = () => $('#r-dataset2', this.el);
   const ex = $('#r-ex2', this.el);
   if (ex) ex.addEventListener('click', () => {
     const ref = self.example.data2;
@@ -364,17 +394,24 @@ Runner.prototype.loadDemoFiles = async function () {
 
 Runner.prototype.setData = async function (d) {
   this.data = { ref: d.ref, columns: [], rows: 0, name: d.name || '' };
-  $('#r-dataset').textContent = '读取列名…';
+  const current = this.data;
+  const meta = $('#r-dataset', this.el);
+  const run = $('#r-run', this.el);
+  if (this.stats) run.disabled = true;
+  meta.textContent = '读取列名…';
   try {
     const r = await api('/api/harness/profile?data=' + encodeURIComponent(d.ref));
+    if (current !== this.data || !meta.isConnected) return false;
     this.data.columns = r.columns;
     this.data.rows = r.n;
     this.refreshDataUi();
     this.pruneInvalidColumns();
+    run.disabled = false;
+    return true;
   } catch (e) {
-    // 能力页不依赖 harness：列名读不到就让用户手填
-    this.data.columns = [];
-    $('#r-dataset').textContent = d.ref + '（无法读取列名，可手动输入）';
+    if (current !== this.data || !meta.isConnected) return false;
+    meta.textContent = d.name + ' 读取失败，请重新选择数据。' + e.message;
+    return false;
   }
 };
 
@@ -403,7 +440,7 @@ Runner.prototype.pruneInvalidColumns = function () {
 
 Runner.prototype.refreshDataUi = function () {
   const d = this.data;
-  $('#r-dataset').innerHTML = d.ref
+  $('#r-dataset', this.el).innerHTML = d.ref
     ? '<span class="rd-ok"></span>已载入 <b>' + esc(d.name || d.ref) + '</b>'
       + (d.rows ? '，' + d.rows + ' 行' : '') + (d.columns.length ? ' × ' + d.columns.length + ' 列' : '')
       + (d.columns.length ? '<span class="rd-cols">' + d.columns.slice(0, 12).map(esc).join('、')
@@ -422,6 +459,7 @@ Runner.prototype.refreshDataUi = function () {
     const box = holder.closest('.field') || holder;
     const tmp = document.createElement('div');
     tmp.innerHTML = renderField(n, d.columns);
+    if (this.stats && n.type === 'columns') this.setupColumnSearch(tmp.firstElementChild, n.label);
     box.replaceWith(tmp.firstElementChild);
   });
   Object.keys(keep).forEach((k) => {
@@ -430,8 +468,10 @@ Runner.prototype.refreshDataUi = function () {
     if (el.type === 'checkbox') el.checked = !!keep[k];
     else if (Array.isArray(keep[k])) {
       $$('input', el).forEach((x) => { x.checked = keep[k].includes(x.value); });
+      if (this.stats) el.dispatchEvent(new Event('change'));
     } else el.value = keep[k];
   });
+  if (this.applyFilter) this.applyFilter();
 };
 
 Runner.prototype.collect = function () {
@@ -481,14 +521,208 @@ Runner.prototype.payload = function (extra) {
   return body;
 };
 
+Runner.prototype.setupColumnSearch = function (field, label) {
+  const picker = $('.columns-picker', field);
+  const labels = $$('label', picker);
+  const tools = document.createElement('div');
+  tools.className = 'sx-columns';
+  tools.append(field.firstElementChild);
+  const count = document.createElement('span');
+  tools.append(count);
+  const update = () => {
+    count.textContent = '已选 ' + $$('input:checked', picker).length + ' / ' + labels.length;
+  };
+  picker.onchange = update;
+  update();
+  if (labels.length > 10) {
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = '搜索变量';
+    search.setAttribute('aria-label', '搜索' + label);
+    search.oninput = (e) => {
+      e.stopPropagation();
+      const term = search.value.trim().toLowerCase();
+      labels.forEach((item) => { item.hidden = !item.textContent.toLowerCase().includes(term); });
+      picker.scrollTop = 0;
+    };
+    tools.append(search);
+  }
+  field.prepend(tools);
+};
+
+// 各设计分别载入完整假设，切换时清掉上个设计的 JSON、α 和其他参数。
+Runner.prototype.bindSampleSizeExamples = function () {
+  const examples = {
+    means: { delta: 5, sd: 12, ratio: 1 },
+    proportions: { p1: 0.4, p2: 0.25, ratio: 1 },
+    one_proportion: { p: 0.3, precision: 0.04 },
+    one_mean: { sd: 12, precision: 2 },
+    correlation: { params: { r: 0.3 } },
+    case_control: { ratio: 1, params: { p0: 0.2, odds_ratio: 2 } },
+    noninferiority: { p1: 0.85, p2: 0.88, margin: 0.07, alpha: 0.025, ratio: 1 },
+    survival: { hr: 0.7 },
+    diagnostic: { sensitivity: 0.9, specificity: 0.85, precision: 0.05 },
+    one_proportion_test: { p1: 0.4, params: { p0: 0.25 } },
+    one_mean_test: { sd: 12, params: { mu0: 50, mu1: 55 } },
+    cox_total: { hr: 0.7, event_rate: 0.35, ratio: 1 },
+    prediction: { params: { n_candidates: 10, prevalence: 0.2, r2: 0.15, shrinkage: 0.9 } },
+    epv: { event_rate: 0.2, params: { n_candidates: 10, epv: 10, train_ratio: 0.7 } },
+  };
+  const root = this.el;
+  const selector = $('#f-kind', root);
+  const reset = $('#r-reset', root);
+  reset.textContent = '载入当前设计示例';
+  const load = () => {
+    const kind = selector.value;
+    const example = examples[kind];
+    if (!example) return;
+    const values = { alpha: 0.05, power: 0.8, ...example, params: example.params ? JSON.stringify(example.params) : '' };
+    const result = $('#r-result', root);
+    const log = $('#r-console-card', root);
+    if (log && result.contains(log)) root.insertBefore(log, result);
+    result.replaceChildren();
+    this.applyParams(values);
+    $('#r-hint', root).textContent = '已载入本地示例 · ' + selector.selectedOptions[0].textContent;
+    $('#sx-output', root).disabled = true;
+    this.setStatus('idle', '未运行');
+  };
+  selector.addEventListener('change', load);
+  reset.onclick = load;
+};
+
+Runner.prototype.setupStats = function () {
+  const root = this.el;
+  const form = $('.card', root);
+  const header = form.firstElementChild;
+  const actions = $('#r-run', root).parentElement;
+  header.className = 'sx-title';
+  header.firstElementChild.innerHTML = '<h2>' + esc(titleOf(this.stats)) + '</h2>'
+    + '<div class="sub">' + esc(this.name) + '</div>';
+  actions.className = 'sx-actions';
+  actions.removeAttribute('style');
+  const hint = $('#r-hint', root);
+  hint.setAttribute('role', 'status');
+  actions.prepend(hint);
+  $('#r-reset', root).textContent = '恢复示例';
+  if (this.stats.name === 'samplesize') this.bindSampleSizeExamples();
+  const run = $('#r-run', root);
+  run.innerHTML = ic('stats', 17) + '运行分析';
+  actions.append(run);
+  const basic = $('#r-basic', root);
+  if (basic.childElementCount && this.needsData) {
+    basic.insertAdjacentHTML('beforebegin', '<h3>' + ic('tune', 16) + '分析参数</h3>');
+  } else if (!basic.childElementCount) basic.parentElement.hidden = true;
+  const advanced = $('#r-adv', root);
+  if (advanced) $('summary', form).textContent = '高级参数（' + advanced.childElementCount + ' 项）';
+  header.insertAdjacentHTML('afterend', '<div class="sx-tabs">'
+    + '<button type="button" aria-pressed="true" id="sx-edit">' + ic('tune', 15) + '分析设置</button>'
+    + '<button type="button" aria-pressed="false" id="sx-output" disabled>' + ic('chartGrid', 15) + '分析结果</button></div>');
+  const config = document.createElement('fieldset');
+  config.className = 'sx-config';
+  $$('.form-section', form).forEach((section) => config.append(section));
+  form.insertBefore(config, actions);
+  const result = $('#r-result', root);
+  const output = $('#sx-output', root);
+  const edit = $('#sx-edit', root);
+  const show = (results) => {
+    config.hidden = actions.hidden = results;
+    result.hidden = !results;
+    edit.setAttribute('aria-pressed', String(!results));
+    output.setAttribute('aria-pressed', String(results));
+    if (header.getBoundingClientRect().top < 0) header.scrollIntoView?.({block: 'start'});
+  };
+  edit.onclick = () => show(false);
+  output.onclick = () => show(true);
+  result.hidden = true;
+  config.oninput = () => {
+    hint.textContent = '';
+    if (this.stats.name === 'samplesize' && !output.disabled) {
+      const log = $('#r-console-card', root);
+      if (log && result.contains(log)) root.insertBefore(log, result);
+      result.replaceChildren();
+      output.disabled = true;
+      $('#r-status', root).textContent = '设置已修改';
+    } else if (!output.disabled) $('#r-status', root).textContent = '设置已修改';
+  };
+};
+
+Runner.prototype.validateStats = function (params) {
+  const fail = (key, message) => {
+    const el = $('#f-' + key, this.el);
+    const details = el.closest('details');
+    if (details) details.open = true;
+    (el.querySelector('input') || el).focus();
+    $('#r-hint', this.el).textContent = message;
+    toast(message, true);
+    return false;
+  };
+  for (const p of this.params) {
+    const el = $('#f-' + p.name, this.el);
+    if (el.closest('.field').style.display === 'none') continue;
+    if (p.required && params[p.name] == null) return fail(p.name, '请填写' + (p.label || p.name));
+    if (el.validity?.badInput || (p.type === 'int' && el.value && !Number.isInteger(+el.value))) {
+      return fail(p.name, '请检查数值格式');
+    }
+  }
+  if (params.time && params.time === params.event) return fail('event', '随访时间和事件必须使用不同列');
+  if (this.stats.name === 'samplesize') {
+    for (const key of ['alpha', 'power', 'p', 'p1', 'p2', 'sensitivity', 'specificity', 'margin', 'event_rate']) {
+      if (key in params && !(params[key] > 0 && params[key] < 1)) return fail(key, '请输入大于 0 且小于 1 的值');
+    }
+    for (const key of ['ratio', 'sd', 'hr', 'precision']) {
+      if (key in params && params[key] <= 0) return fail(key, '请输入正数');
+    }
+  }
+  return true;
+};
+
+Runner.prototype.statsBusy = function (busy) {
+  for (const el of $$('.sx-config, #r-reset, #r-run', this.el)) el.disabled = busy;
+  if (busy) {
+    $('#sx-output', this.el).disabled = true;
+    $('#r-result', this.el).replaceChildren();
+    $('#r-console-card', this.el).hidden = true;
+    this.setStatus('running', '提交中');
+  }
+};
+
+Runner.prototype.statsResult = function () {
+  const output = $('#sx-output', this.el);
+  const result = $('#r-result', this.el);
+  const log = $('#r-console-card', this.el);
+  const details = document.createElement('details');
+  details.className = 'sx-record';
+  details.innerHTML = '<summary>本次数据、参数与运行日志</summary>' + this.statsRecord;
+  const directory = $('.kv', result);
+  if (directory) details.append(directory);
+  $('#r-stop', log).hidden = true;
+  details.append(log);
+  result.append(details);
+  output.disabled = false;
+  output.click();
+};
+
 Runner.prototype.run = async function (entryOverride) {
   const btn = $('#r-run', this.el);
-  if (btn) btn.disabled = true;
-  $('#r-hint').textContent = '';
+  if (btn && btn.disabled) return;
   const body = this.payload();
+  if (this.stats && !this.validateStats(body.params)) return;
+  if (btn) btn.disabled = true;
+  $('#r-hint', this.el).textContent = '';
+  if (this.stats) {
+    const labels = new Map(this.params.map((p) => [p.name, p.label || p.name]));
+    this.statsRecord = '<dl>' + Object.entries(body).filter(([k]) => k.startsWith('data'))
+      .map(([k, v]) => '<dt>' + (k === 'data' ? '数据' : '第二份数据') + '</dt><dd>' + esc(v) + '</dd>').join('')
+      + Object.entries(body.params).map(([k, v]) => '<dt>' + esc(labels.get(k)) + '</dt><dd>'
+        + esc(Array.isArray(v) ? v.join('、') : String(v)) + '</dd>').join('') + '</dl>';
+    this.el.insertBefore($('#r-console-card', this.el), $('#r-result', this.el));
+    $('#r-stop', this.el).hidden = false;
+    this.statsBusy(true);
+  }
   if (entryOverride) body.entry = entryOverride;
   try {
     const d = await api(this.apiBase() + '/run', { method: 'POST', body: JSON.stringify(body) });
+    if (!this.el.isConnected) return;
     this.job = d.job;
     this.lines = 0;
     this.showConsole();
@@ -496,11 +730,13 @@ Runner.prototype.run = async function (entryOverride) {
     this.startTimer();
     this.poll();
   } catch (e) {
-    $('#r-hint').textContent = '启动失败：' + e.message;
+    if (!this.el.isConnected) return;
+    if (this.stats) this.statsBusy(false);
+    $('#r-hint', this.el).textContent = '启动失败：' + e.message;
     this.setStatus('failed', '启动失败');
     toast(e.message, true);
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn && !this.stats) btn.disabled = false;
   }
 };
 
@@ -559,25 +795,28 @@ Runner.prototype.poll = async function () {
   const self = this;
   try {
     const d = await api(this.apiBase() + '/jobs/' + encodeURIComponent(this.job.id));
+    if (!this.el.isConnected) return;
     const job = d.job;
     this.job = job;
     this.appendLines(job.lines || [], job.line_offset || 0);
-    if (job.status === 'running' || job.status === 'finishing') {
+    if (['queued', 'running', 'finishing'].includes(job.status)) {
       this._poll = setTimeout(() => self.poll(), 700);
       return;
     }
     clearInterval(this._timer);
     clearTimeout(this._poll);
     const ok = job.status === 'succeeded';
+    if (this.stats) this.statsBusy(false);
     this.setStatus(job.status, ok ? '已完成' : job.status === 'stopped' ? '已停止' : '失败');
     if (job.error) this.pushLine('err', job.error);
     if (job.result) this.renderResult(job.result, job);
+    if (this.stats && ok && job.result) this.statsResult();
     if (ok && this.onDone) this.onDone(job);
     const hint = $('#r-hint', this.el);
     if (hint && job.elapsed) hint.textContent = '用时 ' + fmtDur(job.elapsed);
     if (!ok) toast(job.error || '运行失败', true);
   } catch (e) {
-    this._poll = setTimeout(() => self.poll(), 1500);
+    if (this.el.isConnected) this._poll = setTimeout(() => self.poll(), 1500);
   }
 };
 
@@ -621,6 +860,17 @@ Runner.prototype.renderResult = function (m, job) {
   const tables = m.tables || {};
   const figs = m.figures || [];
   const warns = (m.warnings || []).slice(0, 6);
+  const terms = {
+    n_rows: '数据行数', n_total: '总样本量', n_groups: '组数', group: '分组变量',
+    group_sizes: '各组样本量', n: '样本量', n_train: '训练集例数', n_valid: '验证集例数',
+    n_test: '测试集例数', n_events: '事件数', outcome: '结局变量', exposure: '暴露变量',
+    n_missing: '缺失数', family: '模型族', engine: '计算引擎', method: '统计方法',
+    table1: '基线特征表', normality: '正态性检验', coefficients: '回归系数',
+    preview_train: '训练集预览', preview_valid: '验证集预览', preview_test: '测试集预览',
+    roc_points: 'ROC 曲线坐标', interaction: '交互作用检验', distribution: '分布',
+  };
+  const term = (key) => this.stats && Object.hasOwn(terms, key)
+    ? '<span title="' + esc(key) + '">' + terms[key] + '</span>' : esc(key);
 
   let html = '<div class="card"><div class="row spread"><h2 style="margin:0">结果</h2>'
     + '<span class="sub">run_id ' + esc(m.run_id || (job && job.id) || '') + ' · '
@@ -637,7 +887,7 @@ Runner.prototype.renderResult = function (m, job) {
     return parts.length ? parts.join('；') : '';
   };
   html += '<div class="metrics" style="margin-top:12px">'
-    + (keys.length ? keys.map((k) => '<div class="metric"><div class="k">' + esc(k)
+    + (keys.length ? keys.map((k) => '<div class="metric"><div class="k">' + term(k)
       + '</div><div class="v">' + esc(fmtMetric(metrics[k]))
       + '</div></div>').join('') : '<div class="empty" style="grid-column:1/-1">无指标</div>')
     + '</div>';
@@ -668,7 +918,7 @@ Runner.prototype.renderResult = function (m, job) {
         const cols = t.columns || [];
         const rows = t.preview || [];
         return '<div style="margin-bottom:16px"><div class="row spread" style="margin-bottom:6px">'
-          + '<b>' + esc(name) + '</b><span class="sub">' + t.rows + ' 行 × ' + t.cols + ' 列 '
+          + '<b>' + term(name) + '</b><span class="sub">' + t.rows + ' 行 × ' + t.cols + ' 列 '
           + '<a href="' + this.fileUrl(t.csv) + '&download=1" download>下载 CSV</a></span></div>'
           + '<div class="tbl"><table><thead><tr>' + cols.map((c) => '<th>' + esc(c) + '</th>').join('')
           + '</tr></thead><tbody>' + rows.map((r) => '<tr>' + cols.map((c) =>

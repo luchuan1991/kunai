@@ -51,6 +51,8 @@ PUBLIC: dict[str, str] = {
     "/api/account/me": "登录态查询必须能匿名调用，否则门户拿不到「未登录」状态",
     "/api/account/sso": "一次性登录票据换会话：持票人还没会话，要求先登录是死循环",
     "/api/account/signup-policy": "注册页要能匿名判断是否需要邀请码，否则用户填完才被拒",
+    "/api/membership/offer": "邀请页在登录前展示套餐，由接口核验会员卡邀请码",
+    "/api/membership/points-pricing": "积分充值价目表是公开信息，邀请页要给未登录用户看",
     "/api/billing/plans": "价目表是公开信息，门户要给未登录用户看",
     "/api/desktop/releases": "桌面端发布清单，门户下载区要能匿名读到",
     "/api/desktop/platform-stats": "门户首页的板块计数，纯数字、不含任何用户数据",
@@ -62,6 +64,8 @@ PUBLIC: dict[str, str] = {
 #: 只在 `normal`（本地）模式放行的路径。`strict` 模式下照样要登录。
 LOCAL_ONLY: dict[str, str] = {
     "/api/agent/tasks": "本地版允许匿名建任务；云端由 strict 模式收口",
+    "/api/agent/files": "本地单机任务可上传资料，云端按登录账号隔离",
+    "/api/agent/files/inspect": "资料上传前只读检查，与本地单机上传使用相同权限",
     "/api/agent/memories": "本地版允许匿名管理自己的成功经验记忆",
     "/api/repro/run": "本地版允许匿名发起论文复现；云端 strict 模式要求登录",
     "/api/chat": "本地对话匿名可用：单机工具开机就用，不该先弹登录",
@@ -85,6 +89,7 @@ LOCAL_PREFIXES: dict[str, str] = {
 CALC_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/api/tools/", "科研工具箱：统计、富集、绘图、方剂检索等纯计算"),
     ("/api/draw/", "绘图渲染"),
+    ("/api/charts/analysis/", "数据作图的本地表格计算，仅返回数值结果和图表，输入不落盘"),
     ("/api/hd/", "高维数据分析"),
     ("/api/solutions/", "方案库浏览与参数说明"),
     ("/api/syndrome/", "证候辨证推理"),

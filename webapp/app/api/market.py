@@ -10,7 +10,9 @@
 from __future__ import annotations
 
 import shutil
+from collections import Counter
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
@@ -38,7 +40,8 @@ def _is_admin(user: dict) -> bool:
 @router.get("/skills")
 def list_skills(q: str = "", category: str = "", discipline: str = "",
                 status: str = "", limit: int = 500,
-                user: dict = Depends(current_user)):
+                user: dict = Depends(current_user),
+                cards: Literal["", "preview", "all"] = ""):
     """市场列表。默认只返回已上架的；管理员可传 status=all 看全部。"""
     uid = _uid(user)
     adm = _is_admin(user)
@@ -54,8 +57,13 @@ def list_skills(q: str = "", category: str = "", discipline: str = "",
     from .. import skill_categories as sc
 
     is_cn = category in sc.ORDER
-    data = mk.list_skills(q, "" if is_cn else category, discipline, st, uid, adm, limit)
     installed = mk.installed_by(uid)
+    data = mk.list_skills(q, "" if is_cn else category, discipline, st, uid, adm, limit,
+                          hydrate=False, installed=installed)
+    # 管理员隐藏的技能对所有人（含管理员）都不再列出，在「已删除内容」里恢复
+    from .. import hidden_items
+
+    data["rows"] = hidden_items.drop("skills", data["rows"], key="name")
     for r in data["rows"]:
         r["installed"] = r["name"] in installed
         r["mine"] = int(r["submitted_by"] or 0) == uid
@@ -72,17 +80,34 @@ def list_skills(q: str = "", category: str = "", discipline: str = "",
     if is_cn:
         data["rows"] = [r for r in data["rows"] if r["cat_cn"] == category]
     elif category:
-        base = mk.list_skills(q, "", discipline, st, uid, adm, limit)["rows"]
+        base = hidden_items.drop("skills", mk.list_skills(q, "", discipline, st, uid, adm, limit,
+                                 hydrate=False, installed=installed)["rows"], key="name")
     data["total"] = len(data["rows"])
     # 分类按用途+技术领域统一归并（含数据的 discipline 一起传，
     # 否则像 qiskit 这种名字无关键词、只有学科标签的会掉进「其他」）
-    from collections import Counter
-    cnt = Counter(sc.classify(r.get("name", ""), r.get("category", ""),
-                              r.get("discipline", "")) for r in base)
+    cnt = Counter(r.get("cat_cn") or sc.classify(r["name"], r["category"], r["discipline"])
+                  for r in base)
     data["categories_cn"] = [
         {"key": k, "name": k, "desc": sc.describe(k), "n": cnt[k]}
         for k in sc.ORDER if cnt.get(k)
     ]
+    if cards:
+        # 先按权限和合并规则计算全集，再截取首屏。后续完整快照可覆盖并发安装或审核。
+        rows = data["rows"]
+        counts = {
+            "installed": sum(r["installed"] for r in rows),
+            "pending": sum(r["status"] == "uploaded" for r in rows),
+            "mine": sum(r["mine"] and r["source"] in ("upload", "github", "agent") for r in rows),
+        }
+        batch = rows[:12] if cards == "preview" else rows
+        mk.populate_cards(batch)
+        fields = ("name", "title", "description", "category", "cat_cn", "source", "status",
+                  "version", "installs", "installed", "mine", "present", "stage", "display_name",
+                  "workflow_tags", "review_note", "variants")
+        return {"ok": True, "is_admin": adm, "total": len(rows), "tab_counts": counts,
+                "categories_cn": data["categories_cn"],
+                "rows": [{k: r[k] for k in fields if k in r} for r in batch]}
+    mk.populate_cards(data["rows"])
     data["stats"] = mk.stats()
     data["is_admin"] = adm
     return {"ok": True, **data}

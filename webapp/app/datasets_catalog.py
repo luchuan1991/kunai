@@ -20,6 +20,8 @@
 """
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 
 from .config import VAR_DIR  # noqa: F401  （保证 config 先加载，REPO 路径可用）
@@ -308,31 +310,52 @@ PORTALS: list[dict] = [
 ]
 
 
-def _detect(ds_id: str) -> dict | None:
+def _index_data_dirs() -> list[tuple[Path, dict[str, Path], dict[str, Path]]]:
+    """一次枚举每个数据目录，避免每个条目重复 stat 数百个候选路径。"""
+    indexes = []
+    for directory in DATA_DIRS:
+        files: dict[str, Path] = {}
+        folders: dict[str, Path] = {}
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if entry.is_file():
+                        files[entry.name] = directory / entry.name
+                    elif entry.is_dir():
+                        folders[entry.name] = directory / entry.name
+        except OSError:
+            pass
+        indexes.append((directory, files, folders))
+    return indexes
+
+
+def _detect(ds_id: str, *, indexes=None) -> dict | None:
     """看磁盘上有没有这份数据：``<id>.csv`` 或 ``<id>/`` 目录。
 
-    有文件才算「已接入」，并顺手给出形状。这样用户把 CSV 丢进目录后刷新页面
-    就能看到"可用"，不需要改任何代码。
+    有文件才算「已接入」。小 CSV 顺手计数；大表只读表头，避免打开目录时
+    为了显示状态而完整扫描几 GB 的文件。
     """
-    for d in DATA_DIRS:
+    for d, files, folders in (indexes or _index_data_dirs()):
         for ext in (".csv", ".xlsx", ".dta", ".sav", ".parquet"):
-            f = d / f"{ds_id}{ext}"
-            if f.exists():
+            f = files.get(f"{ds_id}{ext}")
+            if f is not None:
                 info = {"path": str(f.relative_to(REPO)).replace("\\", "/"),
                         "format": ext.lstrip("."), "rows": None, "cols": None}
                 if ext == ".csv":
                     try:
-                        import pandas as pd
+                        import csv
 
-                        head = pd.read_csv(f, nrows=5)
-                        info["cols"] = int(head.shape[1])
-                        with open(f, encoding="utf-8", errors="ignore") as fh:
-                            info["rows"] = max(0, sum(1 for _ in fh) - 1)
+                        size = f.stat().st_size
+                        with f.open(encoding="utf-8", errors="ignore", newline="") as fh:
+                            info["cols"] = len(next(csv.reader(fh), []))
+                            # 大表只在首屏读取表头；逐行计数会让每次打开都读完整个文件。
+                            if size <= 16 * 1024 * 1024:
+                                info["rows"] = max(0, sum(1 for _ in fh))
                     except Exception:  # noqa: BLE001  读不了也不该让目录挂掉
                         pass
                 return info
-        folder = d / ds_id
-        if folder.is_dir():
+        folder = folders.get(ds_id)
+        if folder is not None:
             files = sorted(p.name for p in folder.glob("*") if p.is_file())
             if files:
                 return {"path": str(folder.relative_to(REPO)).replace("\\", "/"),
@@ -343,8 +366,20 @@ def _detect(ds_id: str) -> dict | None:
 
 def catalog() -> dict:
     items = []
+    manifest = DATA_DIRS[0] / "kunai-cohort" / "kunai-manifest.json"
+    if manifest.is_file():
+        meta = json.loads(manifest.read_text(encoding="utf-8"))
+        cohort = _db("kunai-cohort", "Kunai 医工研究示例库", "Kunai Research Cohort",
+                     "本机导入", "研究示例", "见配套清单", f"{meta['count']:,} 份文件",
+                     ["CT", "MRI", "病理", "超声", "皮肤影像", "临床", "生存分析"],
+                     "含影像、掩膜、临床变量和结局表。按原始相对路径与 SHA-256 校验，可在研究方案中复算。", "")
+        cohort.update(status="ready", data={"format": "folder", "path": "_data/datasets/kunai-cohort",
+                                            "n_files": meta["count"], "files": ["kunai-manifest.json"],
+                                            "rows": None, "cols": None})
+        items.append(cohort)
+    data_indexes = _index_data_dirs()
     for ds in DATASETS:
-        hit = _detect(ds["id"])
+        hit = _detect(ds["id"], indexes=data_indexes)
         item = dict(ds)
         item["status"] = "ready" if hit else "pending"
         item["data"] = hit

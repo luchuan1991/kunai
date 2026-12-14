@@ -1,0 +1,43 @@
+/* 管理员删除内置卡片：底部操作栏、选中态、确认与恢复弹窗。 */
+.ah-gone { display: none !important; }
+
+/* 素材库弹层是 9650，栏要在它之上才能在弹层里管理素材；低于提示框 9999 */
+#ah-bar { position: fixed; right: 20px; bottom: 20px; z-index: 9800; display: flex; align-items: center;
+  gap: 8px; flex-wrap: wrap; max-width: calc(100vw - 40px); padding: 8px 10px; background: #fff;
+  border: 1px solid #d6dee8; border-radius: 12px; box-shadow: 0 6px 24px rgba(23, 54, 77, .16); }
+#ah-bar[hidden] { display: none; }
+#ah-bar .ah-n { font-size: 13px; color: #36506a; padding: 0 4px; font-variant-numeric: tabular-nums; }
+
+.ah-del { background: #b42335; border-color: #b42335; color: #fff; }
+.ah-del:hover:not(:disabled) { background: #961b2b; border-color: #961b2b; }
+.ah-del:disabled { opacity: .45; cursor: not-allowed; }
+
+/* 管理模式：卡片可点选，点击只切换选中，不打开详情 */
+.ah-card { cursor: pointer !important; outline: 1px dashed #b9c6d6; outline-offset: 2px; }
+.ah-card:hover { outline-color: #b42335; }
+.ah-pick { outline: 2px solid #b42335 !important; outline-offset: 2px; background-color: #fff5f6 !important; }
+.ah-card:focus-visible { outline: 2px solid #b42335; }
+
+.ah-dialog { width: min(520px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(23, 54, 77, .28); color: #1d3446; }
+.ah-dialog::backdrop { background: rgba(18, 32, 46, .42); }
+.ah-dialog form { display: grid; gap: 12px; padding: 22px 22px 18px; }
+.ah-dialog h2 { margin: 0; font-size: 18px; }
+.ah-dialog p { margin: 0; font-size: 13.5px; line-height: 1.6; color: #526e80; }
+.ah-dialog ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 300px;
+  overflow: auto; }
+.ah-dialog li { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 8px 10px; background: #f5f8fb; border-radius: 8px; font-size: 13px; }
+.ah-dialog li span { min-width: 0; overflow-wrap: anywhere; }
+.ah-dialog li small { flex: none; color: #6b7f92; font-size: 12px; }
+.ah-dialog li label { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.ah-dialog .ah-more { justify-content: center; color: #6b7f92; background: none; }
+.ah-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+@media (max-width: 640px) {
+  #ah-bar { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+  .ah-dialog li { flex-direction: column; align-items: flex-start; gap: 2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ah-card { transition: outline-color .12s; }
+}

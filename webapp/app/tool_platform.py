@@ -58,7 +58,8 @@ from . import accounts
 #: 状态与可见性的合法取值（路由层与前端都从这两个常量取，避免各写一份）
 STATUSES = ("draft", "pending", "published", "rejected", "offline")
 VISIBILITIES = ("public", "group", "users")
-KINDS = ("tool", "skill", "database", "model", "pipeline")
+KINDS = ("tool", "skill", "database", "model", "pipeline",
+         "projects", "datasets", "stats", "figures", "figlab")
 
 
 SCHEMA = """
@@ -395,7 +396,11 @@ def unpublish(tool_id: int, note: str = "") -> dict:
 def list_tools(user: dict, status: str | None = None, kind: str | None = None,
                q: str = "", discipline: str | None = None) -> list[dict]:
     """列表：普通用户只看可见范围，管理员可全量（可带状态筛选）。"""
-    sql = ["SELECT * FROM tools WHERE 1=1"]
+    sql = ["""SELECT tools.*,
+              (SELECT nickname FROM users WHERE users.id=tools.owner_id) AS creator,
+              (SELECT f.id FROM tool_releases v JOIN tool_files f ON f.request_id=v.request_id
+               WHERE v.tool_id=tools.id AND f.name='figure.kunai.json' LIMIT 1) AS scene_file
+              FROM tools WHERE 1=1"""]
     args: list = []
     if user.get("role") == "admin":
         if status:
@@ -469,8 +474,8 @@ def submit_request(kind: str, user_id: int, payload: dict, tool_id: int = 0,
         from .notify import notify_admins as _na
 
         _na("tool_request", "submitted", ref_type="tool_request", ref_id=rid,
-            title="有新的工具申请待审核",
-            body=f"用户提交了「{title}」，请到工具开放平台的管理台处理。",
+            title="有新的应用待审核",
+            body=f"用户提交了「{title}」，请到创作中心审核。",
             payload={"tool_id": (tool or {}).get("id") or tool_id})
     except Exception:      # noqa: BLE001
         pass

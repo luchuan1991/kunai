@@ -3,38 +3,110 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>使用政策 · kunai 医学 AI 平台</title>
-<link rel="stylesheet" href="/legal/_base.css">
+<title>使用政策 · kunai 医学科研平台</title>
+<meta name="description" content="从上传资料到发表成果，按研究流程检查数据授权、使用边界和学术规范。">
+<link rel="stylesheet" href="/assets/portal.css">
+<link rel="stylesheet" href="/assets/site-shell.css">
+<link rel="stylesheet" href="/assets/reading.css">
+<script defer src="/assets/reading.js"></script>
 </head>
-<body>
-<div class="wrap">
-  <div class="top"><a class="brand" href="/portal.html">kunai<small>医学 AI 平台</small></a><span class="spacer"></span><a class="back" href="/portal.html"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>返回门户</a></div>
-  <div class="panel">
-    <h1>使用政策</h1>
-    <p class="meta">最后更新：2026-12-08 · 适用于本地部署版与云端版</p>
-
-    <h2>一、允许的用途</h2>
-    <ul>
-      <li>学术研究、临床研究数据分析、教学演示。</li>
-      <li>在合规前提下处理已去标识化的临床数据。</li>
-      <li>生成图表、统计结果、文献综述初稿，供人工核验后使用。</li>
-    </ul>
-
-    <h2>二、禁止的用途</h2>
-    <ul>
-      <li>将本平台输出直接作为医疗诊断依据用于患者诊疗。</li>
-      <li>上传未去标识化的患者可识别信息。</li>
-      <li>批量生成虚假文献、伪造数据或图像，用于投稿。</li>
-      <li>绕过算力与额度限制，或以自动化方式恶意占用资源。</li>
-    </ul>
-
-    <div class="note">科研诚信是底线。本平台所有生成的文献引用均带 DOI / PMID，请在使用前逐条核验——真实引用是可验证的，虚构引用一查即露。</div>
-
-    <h2>三、违规处理</h2>
-    <p>发现违规使用时，平台可暂停账号并保留追责权利。付费账号违规被封停的，不予退款。</p>
-
-    <div class="back-foot"><span>以上条款自 2026-12-08 起生效</span><a class="back" href="/portal.html"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>返回门户</a></div>
+<body id="top">
+<a class="skip-link" href="#content">跳到正文</a>
+<header class="top">
+  <div class="reading-wrap mast">
+    <a class="brandmark" href="/portal.html" aria-label="kunai 门户首页">
+      <svg class="bm-ico" viewBox="0 0 36 36" aria-hidden="true" fill="currentColor">
+        <path d="M2 4a2 2 0 0 1 2-2h7v28a4 4 0 0 1-4 4H2z"/>
+        <path d="M12 17 24 3a3 3 0 0 1 2-1h9L21 18l14 16H24L12 20z"/>
+        <path d="m12 17 6-7 6 4.6-3 3.4 3 3.5L18 27l-6-7z" fill="#54caff"/>
+      </svg>
+      <span class="bm-name">kunai</span><span class="bm-sub">医学科研平台</span>
+    </a>
+    <nav class="documents" aria-label="文档与政策">
+      <a href="/docs">开发者文档</a>
+      <a href="/legal/terms.html">用户协议</a>
+      <a href="/legal/privacy.html">隐私政策</a>
+      <a href="/legal/use.html" aria-current="page">使用政策</a>
+    </nav>
+    <a class="btn" href="/portal.html"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7 7-7-7 7-7"/></svg>返回门户</a>
   </div>
-</div>
+</header>
+<main>
+  <div class="banner">
+    <div class="reading-wrap">
+      <h1>使用政策</h1>
+      <p>从上传资料到发表成果，按研究流程检查数据授权、使用边界和学术规范。</p>
+      <div class="metadata">运营主体 · 横琴实验室 <span>更新于 <time datetime="2026-12-14">2026 年 12 月 14 日</time></span></div>
+    </div>
+  </div>
+  <div class="reading-wrap layout">
+    <aside class="rail">
+      <details open>
+        <summary><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>本页目录</summary>
+        <nav aria-label="本页目录">
+          <a href="#scope">适用场景</a>
+          <a href="#prepare">上传前的检查</a>
+          <a href="#run">模型与计算资源</a>
+          <a href="#publish">成果核验与发表</a>
+          <a href="#limits">禁止行为</a>
+          <a href="#violations">违规处理与反馈</a>
+        </nav>
+      </details>
+      <div class="resources">
+        <button type="button" id="print" hidden>打印 / 保存 PDF</button>
+        <a href="mailto:zoukun@stu.gzucm.edu.cn">联系管理员</a>
+      </div>
+    </aside>
+    <article id="content" tabindex="-1">
+      <section id="scope">
+        <h2>适用场景</h2>
+        <p>本政策适用于通过 kunai 门户、工作台、桌面端和 API 开展研究的用户。横琴实验室支持在授权范围内使用平台开展学术研究、临床研究数据分析及教学演示。</p>
+        <p class="notice"><strong>开始前先检查数据</strong>熟悉流程时，优先使用示例数据。使用真实研究资料时，先核对研究授权、伦理审批和去标识化情况。</p>
+      </section>
+      <section id="prepare">
+        <h2>上传前的检查</h2>
+        <ul>
+          <li><strong>确认用途。</strong>核对数据来源、使用许可、伦理审批及知情同意范围，确认当前研究目的和处理方式在授权范围内。</li>
+          <li><strong>移除身份信息。</strong>检查表格、文件名、自由文本、影像中的文字及 DICOM 头，删除姓名、身份证号、住院号、联系方式等标识。</li>
+          <li><strong>减少识别风险。</strong>评估精确日期、罕见病种和细粒度地址等信息组合后能否指向具体个人。只提交分析必需的字段，将研究编号对照表保存在机构授权的环境中。</li>
+        </ul>
+      </section>
+      <section id="run">
+        <h2>模型与计算资源</h2>
+        <p>任务开始前，确认使用的模型服务商、端点地址及计算节点。需要在机构内处理的数据，请选择获准的运行环境。调用公网服务时，先确认<a href="/legal/privacy.html#sharing">哪些信息会发送给外部服务</a>。</p>
+        <p>使用 API 批量处理任务时，请先小批量验证输入与结果，再按可用额度提交。发生超时，可在任务记录中确认是否已经创建任务，避免重复计费。</p>
+      </section>
+      <section id="publish">
+        <h2>成果核验与发表</h2>
+        <dl class="facts">
+          <div><dt>统计结果</dt><dd>核对纳入排除条件、样本数、缺失值处理、统计方法、效应量和置信区间，保存数据版本与运行记录。</dd></div>
+          <div><dt>图像与图表</dt><dd>逐项核对图例、坐标、单位及分组与原始数据的一致性。公开分享前再次检查影像和图注中的个人信息。</dd></div>
+          <div><dt>文字与引用</dt><dd>回到原文核实作者、题名、年份及结论。有 DOI 或 PMID 时，逐条核对对应文献。按期刊要求披露 AI 辅助工作。</dd></div>
+        </dl>
+      </section>
+      <section id="limits">
+        <h2>禁止行为</h2>
+        <ul>
+          <li>直接根据平台输出作出临床诊断、处方、用药或治疗决策。</li>
+          <li>提交未经去标识化的患者资料，擅自识别研究参与者，或对外披露受限制的数据。</li>
+          <li>编造病例、文献、数据或图像，将模拟结果冒充真实观察，或篡改分析结果用于投稿。</li>
+          <li>使用他人的账号或密钥越权访问数据，绕过用量限制，或恶意批量占用计算资源。</li>
+        </ul>
+      </section>
+      <section id="violations">
+        <h2>违规处理与反馈</h2>
+        <p>发现违规使用时，平台可暂停账号并保留依法追责的权利。<strong>付费账号因违规被封停的，按<a href="/legal/refund.html">付费条款</a>中关于不予退款的约定处理。</strong>如对处理结果有异议，可提交相关记录申请复核。</p>
+        <p>如果误传了患者资料，请立即停止相关任务和共享，记录任务编号，尽快联系部署管理员处理，并遵循所在机构的数据事件报告流程。</p>
+        <p>本政策首次生效于 2026 年 12 月 8 日。使用范围或违规处理规则调整时，请查看本页标注的更新日期及相关通知。</p>
+        <p>请通过<a href="/#/my/tickets?new=1">新建工单</a>说明情况。无法登录时，请发邮件至 <a href="mailto:zoukun@stu.gzucm.edu.cn">zoukun@stu.gzucm.edu.cn</a>。请提供相关时间、任务编号和问题描述，隐去患者信息、密码及密钥。</p>
+      </section>
+      <div class="article-end">
+        <a href="#top">回到顶部 ↑</a>
+        <a href="/legal/terms.html">用户协议 →</a>
+      </div>
+    </article>
+  </div>
+</main>
+<footer><div class="reading-wrap"><span>kunai 医学科研平台 · 横琴实验室</span><a href="/portal.html#access">使用说明</a><a href="/portal.html#enterprise">联系支持</a></div></footer>
 </body>
 </html>

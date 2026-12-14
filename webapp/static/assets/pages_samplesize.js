@@ -1,189 +1,194 @@
-/* 样本量与把握度：四类设计、两个方向（求 n / 求 power）。
- *
- * 存在的理由很具体：标书里「样本量依据」是必填项，而多数人只会贴 G*Power 截图；
- * 更常见的问题是手上只有 60 例，却没人先算过这个研究到底能检出多大效应。
- */
-
+/* 样本量规划与预设效应下的把握度核算 */
 Pages.sampleSize = function (view) {
   setTitle('样本量与把握度',
     '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 样本量与把握度', 'stats');
 
-  const S = { design: 'means2', mode: 'n', res: null, busy: false };
-
-  view.innerHTML = ''
-    + '<div class="card tight">'
-    + '  <div class="row spread" style="gap:12px;align-items:flex-start">'
-    + '    <div style="min-width:0">'
-    + '      <div class="row" style="gap:8px;align-items:center">'
-    + '        <b style="font-size:17px">样本量与把握度</b>'
-    + '        <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地计算 · 四类设计</span>'
-    + '      </div>'
-    + '      <div class="sub" style="margin-top:8px;line-height:1.8;max-width:900px">'
-    + '        两个方向都支持：给定效应求每组例数，或给定例数反算把握度 ——'
-    + '        后者才是「我手上只有这么多病例，这个课题到底能不能做」的答案。'
-    + '        公式一律按零假设下的方差写，避免把 n 低估 20%–40%。'
-    + '      </div>'
-    + '    </div>'
-    + '    <button class="btn sm ghost" id="smp-back">← 返回分析工具</button>'
-    + '  </div>'
-    + '</div>'
-    + '<div class="tabs" id="smp-tabs" style="margin-top:12px">'
-    + [['means2', '两均数'], ['props2', '两率'], ['auc', '诊断 AUC'], ['cox', 'Cox 生存']]
-      .map((x, i) => '<button class="tab' + (i === 0 ? ' on' : '') + '" data-d="' + x[0] + '">'
-        + esc(x[1]) + '</button>').join('')
-    + '</div>'
-    + '<div id="smp-form"></div>'
-    + '<div id="smp-out"></div>';
-
-  const fields = {
-    means2: [['delta', '组间均值差 Δ', '5'], ['sd', '共同标准差 σ', '12']],
-    props2: [['p1', '对照组率 p₁', '0.40'], ['p2', '试验组率 p₂', '0.25']],
-    auc: [['auc', '目标 AUC', '0.75']],
-    cox: [['hr', '风险比 HR', '0.70'], ['event_rate', '随访期事件率', '0.35']],
+  const designs = {
+    means2: { title: '两均数', groups: ['第 1 组', '第 2 组'],
+      fields: [['delta', '均值差 Δ（第 2 组 − 第 1 组）', 5], ['sd', '共同标准差 σ', 12]] },
+    props2: { title: '两率', groups: ['对照组', '试验组'],
+      fields: [['p1', '对照组率 p₁', 0.4], ['p2', '试验组率 p₂', 0.25]] },
+    auc: { title: '诊断 AUC', groups: ['病例组', '对照组'],
+      fields: [['auc', '目标 AUC（与 0.5 比较）', 0.75]] },
+    cox: { title: 'Cox 生存', groups: ['对照组', '试验组'],
+      fields: [['hr', '风险比 HR（试验组 / 对照组）', 0.70], ['event_rate', '随访期总体事件率', 0.35]] },
   };
+  const common = [['alpha', '显著性水平 α', 0.05], ['power', '目标把握度', 0.8],
+    ['loss', '预计失访比例', 0.1]];
+  let design = 'means2';
+  let revision = 0;
+  const el = (key) => view.querySelector('#smp-' + key);
+  const percent = (x) => +(x * 100).toFixed(2) + '%';
+  const input = ([key, label, value]) => '<label>' + esc(label)
+    + '<input class="smp-num" id="smp-' + key + '" type="number" step="any" value="' + value + '"></label>';
 
-  const paintForm = () => {
-    $('#smp-form').innerHTML = ''
-      + '<div class="card tight" style="margin-top:10px">'
-      + '  <div class="row spread"><b>① 参数</b><span class="sub" id="smp-note"></span></div>'
-      + '  <div class="row" style="gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center">'
-      + fields[S.design].map((f) => '<span class="sub">' + esc(f[1]) + '</span>'
-        + '<input class="smp-num" id="smp-' + f[0] + '" value="' + f[2] + '">').join('')
-      + '  </div>'
-      + '  <div class="row" style="gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center">'
-      + '    <span class="sub">α</span><input class="smp-num" id="smp-alpha" value="0.05">'
-      + '    <span class="sub">单/双侧</span><select class="smp-sel" id="smp-sided">'
-      + '      <option value="2">双侧</option><option value="1">单侧</option></select>'
-      + '    <span class="sub">分配比 n₂/n₁</span><input class="smp-num" id="smp-ratio" value="1">'
-      + '    <span class="sub">失访率</span><input class="smp-num" id="smp-loss" value="0.1">'
-      + '  </div>'
-      + '  <div class="row" style="gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center">'
-      + '    <span class="sub">目标把握度</span><input class="smp-num" id="smp-power" value="0.8">'
-      + '    <span class="sub">或：每组已有例数</span><input class="smp-num" id="smp-n1" placeholder="反算时填">'
-      + '  </div>'
-      + '  <div class="row" style="gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap">'
-      + '    <button class="btn" id="smp-run">计算样本量</button>'
-      + '    <button class="btn sm ghost" id="smp-rev">反算把握度</button>'
-      + '    <button class="btn sm ghost" id="smp-demo">载入示例</button>'
-      + '    <span class="sub" id="smp-st"></span>'
-      + '  </div>'
-      + '</div>';
-    $('#smp-out').innerHTML = '';
-    $('#smp-run').onclick = () => run('n');
-    $('#smp-rev').onclick = () => run('power');
-    $('#smp-demo').onclick = loadDemo;
-  };
+  view.innerHTML = '<div class="card tight">'
+    + '<div class="row spread"><b style="font-size:17px">样本量与把握度</b>'
+    + '<button class="btn sm ghost" id="smp-back">← 返回分析工具</button></div>'
+    + '<div class="tabs" id="smp-tabs">'
+    + Object.entries(designs).map(([key, data]) => '<button class="tab" data-d="' + key + '">' + data.title + '</button>').join('')
+    + '</div><div id="smp-form"></div></div><div id="smp-out" aria-live="polite"></div>';
 
-  const loadDemo = async () => {
-    try {
-      const d = await api('/api/tools/sample-size/demo?design=' + S.design);
-      fields[S.design].forEach((f) => { if (d[f[0]] != null) $('#smp-' + f[0]).value = d[f[0]]; });
-      $('#smp-note').textContent = d.note || '';
-    } catch (e) { toast(e.message, true); }
-  };
+  function resetOutput() {
+    revision++;
+    el('out').replaceChildren();
+    el('st').textContent = '';
+    el('note').textContent = '';
+    el('run').disabled = el('rev').disabled = el('demo').disabled = false;
+  }
 
-  const curve = (pts, target) => {
-    const W = 540, H = 200, L = 46, R = 16, T = 16, B = 34;
-    const nmax = Math.max.apply(null, pts.map((p) => p.n1));
-    const X = (n) => L + (n / nmax) * (W - L - R);
-    const Y = (p) => T + (1 - p) * (H - T - B);
-    let d = '';
-    pts.forEach((p, i) => { d += (i ? 'L' : 'M') + X(p.n1).toFixed(1) + ' ' + Y(p.power).toFixed(1) + ' '; });
-    let g = '<g font-size="10.5" fill="#7a8699">';
-    [0.8, 0.9, 0.5].forEach((lv) => {
-      g += '<line x1="' + L + '" y1="' + Y(lv) + '" x2="' + (W - R) + '" y2="' + Y(lv)
-        + '" stroke="' + (lv === target ? '#f0c2c2' : '#eef1f6') + '"' + (lv === target ? ' stroke-dasharray="4 3"' : '') + '/>';
-      g += '<text x="' + (L - 6) + '" y="' + (Y(lv) + 3.5) + '" text-anchor="end">' + (lv * 100) + '%</text>';
+  function paintForm() {
+    const { fields, groups } = designs[design];
+    const [first, second] = groups;
+    view.querySelectorAll('#smp-tabs button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.d === design);
+      b.setAttribute('aria-pressed', b.dataset.d === design);
     });
-    g += '<path d="' + d + '" fill="none" stroke="#2F6BFF" stroke-width="2"/>';
-    pts.forEach((p) => { g += '<circle cx="' + X(p.n1) + '" cy="' + Y(p.power) + '" r="2.6" fill="#2F6BFF"/>'; });
-    g += '<text x="' + ((W + L) / 2) + '" y="' + (H - 8) + '" text-anchor="middle">每组例数</text></g>';
-    return '<svg class="smp-svg" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>';
-  };
+    el('form').innerHTML = '<div class="row spread smp-heading"><b>研究假设</b>'
+      + '<button class="btn sm ghost" id="smp-demo">载入本地示例</button></div>'
+      + '<div class="smp-fields">' + fields.map(input).join('')
+      + input(['ratio', '分配比（' + second + ' / ' + first + '）', 1])
+      + '<label>检验方向<select class="smp-sel" id="smp-sided"><option value="2">双侧</option>'
+      + '<option value="1">单侧（预设方向）</option></select></label>'
+      + common.map(input).join('') + '</div>'
+      + '<div class="sub smp-help">比例按小数填写，例如 0.10 表示 10%。<span id="smp-note"></span></div>'
+      + '<div class="smp-actions"><div><b>规划招募人数</b>'
+      + '<div class="sub">根据目标把握度确定可分析例数，再按组校正失访。</div>'
+      + '<button class="btn primary" id="smp-run">计算样本量</button></div>'
+      + '<div><b>核算现有样本的把握度</b>'
+      + '<div class="sub">填写可分析例数。第二项留空时按分配比向上取整。</div>'
+      + '<div class="smp-reverse"><label>' + first + '<input class="smp-num" id="smp-n1" type="number" min="2" placeholder="例数"></label>'
+      + '<label>' + second + '<input class="smp-num" id="smp-n2" type="number" min="2" placeholder="可选"></label>'
+      + '<button class="btn" id="smp-rev">反算把握度</button></div></div></div>'
+      + '<div class="sub" id="smp-st" role="status"></div>';
+    resetOutput();
+    el('run').onclick = () => run('n');
+    el('rev').onclick = () => run('power');
+    el('demo').onclick = loadDemo;
+    el('form').oninput = resetOutput;
+    el('form').onchange = resetOutput;
+  }
 
-  const paint = (r) => {
-    const unit = r.unit_name;
-    $('#smp-out').innerHTML = ''
-      + '<div class="card tight" data-task="samplesize" style="margin-top:12px">'
-      + '  <div class="row spread"><b>② 结果</b><span class="sub">' + esc(r.design_cn) + ' · α='
-      + r.alpha + ' · ' + (r.sided === 2 ? '双侧' : '单侧') + ' · 分配比 ' + r.ratio + '</span></div>'
-      + '<div class="smp-kpi">'
-      + '  <div><span>' + esc(unit) + '</span><b>' + r.n1 + '</b></div>'
-      + '  <div><span>合计（按分配比）</span><b>' + r.total + '</b></div>'
-      + '  <div><span>把握度</span><b class="' + (r.power >= 0.8 ? 'smp-ok' : 'smp-bad') + '">'
-      + (r.power * 100).toFixed(1) + '%</b></div>'
-      + '  <div><span>含 ' + Math.round(r.loss * 100) + '% 失访</span><b>' + r.total_adj + '</b></div>'
-      + '</div>'
-      + (r.events ? '<div class="smp-warn">按事件率估算，随访期内需要约 <b>' + r.events
-        + '</b> 个终点事件 —— 事件数不够时，加例数不如延长随访。</div>' : '')
-      + '<div class="smp-two"><div><div class="smp-sec">把握度曲线</div>' + curve(r.curve, 0.8) + '</div>'
-      + '<div><div class="smp-sec">说明</div><ul class="smp-notes">'
-      + r.notes.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div></div>'
-      + '<div class="sub" style="margin-top:10px;line-height:1.8">' + esc(r.caveat) + '</div>'
-      + '</div>'
-      + methodCard();
-
-    const out = $('#smp-out');
-    if (out && typeof out.scrollIntoView === 'function') out.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  };
-
-  const methodCard = () => ''
-    + '<div class="card tight" style="margin-top:12px"><details class="smp-method">'
-    + '<summary>公式与口径（点开）</summary><div class="smp-mtd">'
-    + '<p><b>两均数</b>：n₁ = (1+1/r)(z₁₋α/₂+z₁₋β)²σ²/Δ²。</p>'
-    + '<p><b>两率</b>：两组方差分开算，零假设下用合并率 p̄（这就是「按零假设方差」的意思；'
-    + '只用备择方差会把 n 算小）。</p>'
-    + '<p><b>诊断 AUC</b>：Hanley–McNeil 的方差 Q₁=A/(2−A)、Q₂=2A²/(1+A)；'
-    + '比较对象是 0.5，不是另一个指标的 AUC。若要比两个 AUC，公式不同。</p>'
-    + '<p><b>Cox</b>：Schoenfeld 事件数 E=(z₁₋α/₂+z₁₋β)²/(lnHR)²/(p₁p₂)，'
-    + '再除以事件率得到总例数。它算的是事件，不是人 —— 这是最容易写错的一处。</p>'
-    + '<p><b>失访校正</b>：每组 n/(1−失访率)，是粗略做法；若失访与结局相关，应按竞争风险处理。</p>'
-    + '<p><b>出处</b>：《2026_DeepSeek 临床医学 SCI 项目申请及标书撰写实战指南》'
-    + '（样本量依据与把握度）、《2026_AI 赋能临床科研》研究方法篇。</p>'
-    + '</div></details></div>';
-
-  const run = async (mode) => {
-    if (S.busy) return;
-    S.busy = true;
-    $('#smp-st').textContent = '计算中…';
+  async function loadDemo() {
+    resetOutput();
+    const request = revision;
+    el('demo').disabled = true;
     try {
-      const body = {
-        design: S.design, mode,
-        alpha: parseFloat($('#smp-alpha').value) || 0.05,
-        sided: parseInt($('#smp-sided').value, 10) || 2,
-        ratio: parseFloat($('#smp-ratio').value) || 1,
-        loss: parseFloat($('#smp-loss').value) || 0,
-        power: parseFloat($('#smp-power').value) || 0.8,
-      };
-      fields[S.design].forEach((f) => {
-        const v = parseFloat($('#smp-' + f[0]).value);
-        if (!isNaN(v)) body[f[0]] = v;
-      });
-      if (mode === 'power') {
-        const n1 = parseInt($('#smp-n1').value, 10);
-        if (!n1 || n1 < 2) throw new Error('反算把握度需要填「每组已有例数」');
-        body.n1 = n1;
-      }
-      const d = await api('/api/tools/sample-size/run', { method: 'POST', body: JSON.stringify(body) });
-      S.res = d;
-      paint(d);
-      $('#smp-st').textContent = mode === 'power'
-        ? '完成 · ' + d.n1 + ' 例/组时把握度 ' + (d.power * 100).toFixed(1) + '%'
-        : '完成 · 每组 ' + d.n1 + ' 例，合计 ' + d.total;
-    } catch (e) {
-      $('#smp-st').textContent = '失败';
-      toast(e.message, true);
-    } finally {
-      S.busy = false;
+      const demo = await api('/api/tools/sample-size/demo?design=' + design);
+      if (request !== revision || !el('demo')) return;
+      paintForm();
+      designs[design].fields.forEach(([key]) => { el(key).value = demo[key]; });
+      el('n1').value = 60;
+      el('note').textContent = demo.note + ' 反算示例以第一组 60 例起算。';
+    } catch (error) {
+      if (request !== revision || !el('demo')) return;
+      el('demo').disabled = false;
+      el('st').textContent = error.message;
     }
-  };
+  }
 
-  $('#smp-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
-  $('#smp-tabs').onclick = (e) => {
-    const b = e.target.closest('button[data-d]');
-    if (!b) return;
-    S.design = b.getAttribute('data-d');
-    $$('#smp-tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  function curve(r) {
+    const max = r.curve.at(-1).n1;
+    const x = (n) => 52 + 394 * n / max;
+    const y = (p) => 168 - 146 * p;
+    const path = r.curve.map((p, i) => (i ? 'L' : 'M') + x(p.n1) + ' ' + y(p.power)).join(' ');
+    const ref = y(r.target_power);
+    const ticks = [0, 0.25, 0.5, 0.75, 1].filter((p) => Math.abs(p - r.target_power) > 0.09);
+    const sizes = [...new Set([0, r.n1, max])];
+    return '<svg class="smp-svg" role="img" aria-label="把握度随' + r.groups[0] + '例数变化" viewBox="0 0 470 216">'
+      + '<g fill="#54677e" font-size="12">'
+      + ticks.map((p) => '<path stroke="#dee7f1" d="M52 ' + y(p) + 'H446"/>'
+        + '<text x="46" text-anchor="end" y="' + (y(p) + 4) + '">' + percent(p) + '</text>').join('')
+      + '<path stroke="#137f73" stroke-dasharray="5 4" d="M52 ' + ref + 'H446"/>'
+      + '<text fill="#137f73" x="46" y="' + (ref + 4) + '" text-anchor="end">' + percent(r.target_power) + '</text>'
+      + '<path stroke="#99b6d6" stroke-dasharray="3 3" d="M' + x(r.n1) + ' 168V' + y(r.power) + '"/>'
+      + '<path d="' + path + '" stroke="#2463cd" stroke-width="2.5" fill="none"/>'
+      + r.curve.map((p) => '<circle fill="#2463cd" cx="' + x(p.n1) + '" cy="' + y(p.power)
+        + '" r="' + (p.n1 === r.n1 ? 5 : 2.5) + '"><title>' + p.n1 + ' / ' + p.n2 + ' 例 · ' + percent(p.power) + '</title></circle>').join('')
+      + sizes.map((n) => '<text x="' + x(n) + '" y="186" text-anchor="middle">' + n + '</text>').join('')
+      + '<text x="249" y="209" text-anchor="middle">' + r.groups[0] + '可分析例数</text></g></svg>';
+  }
+
+  function download(r) {
+    const keys = Object.keys(r.parameters);
+    const head = ['设计', '计算方向', ...keys, 'alpha', '检验侧数', '目标把握度', '分配比', '失访率',
+      ...r.groups, '分析总数', '实际把握度', '第一组招募', '第二组招募', '招募总数', '所需事件数', '预计事件数',
+      '曲线第一组', '曲线第二组', '曲线把握度', '计算方法'];
+    const summary = [r.design_cn, r.mode === 'n' ? '样本量' : '把握度', ...Object.values(r.parameters),
+      r.alpha, r.sided, r.target_power, r.ratio, r.loss, r.n1, r.n2, r.total, r.power, r.n1_adj, r.n2_adj,
+      r.total_adj, r.events, r.expected_events];
+    const rows = [head, ...r.curve.map((p) => [...summary, p.n1, p.n2, p.power, r.method])];
+    const csv = rows.map((row) => row.map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = '样本量与把握度_' + r.design + '_' + r.mode + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function paint(r) {
+    const counts = r.groups.map((g, i) => [g + '可分析例数', i ? r.n2 : r.n1]);
+    const title = r.mode === 'n' ? '招募计划' : '把握度核算';
+    const details = designs[r.design].fields.map(([key, name]) => name + ' = ' + r.parameters[key]);
+    el('out').innerHTML = '<div class="card tight" data-task="samplesize" style="margin-top:12px">'
+      + '<div class="row spread"><b>' + title + '</b><button class="btn sm ghost" id="smp-csv">下载结果与曲线 CSV</button></div>'
+      + '<div class="sub">' + esc(r.design_cn) + ' · α = ' + r.alpha + ' · ' + (r.sided === 2 ? '双侧' : '单侧')
+      + ' · 分配比 ' + +r.ratio.toPrecision(5) + ' · 目标把握度 ' + percent(r.target_power) + '</div>'
+      + '<div class="smp-kpi">'
+      + [...counts, ['计划招募总数', r.total_adj]].map(([label, n]) => '<div><span>' + label + '</span><b>' + n + '</b></div>').join('')
+      + '<div><span>把握度 · ' + (r.target_met ? '已达目标' : '低于目标') + '</span>'
+      + '<b class="' + (r.target_met ? 'smp-ok' : 'smp-bad') + '">' + percent(r.power) + '</b></div></div>'
+      + (r.events != null ? '<div class="smp-warn">目标所需终点事件 <b>' + r.events
+        + '</b> 个，按当前样本量预计发生 <b>' + +r.expected_events.toFixed(2) + '</b> 个。</div>' : '')
+      + '<div class="smp-two"><div><div class="smp-sec">把握度曲线 · 虚线为目标值</div>' + curve(r) + '</div>'
+      + '<div><div class="smp-sec">计算依据</div><ul class="smp-notes">'
+      + [details.join('，'), ...r.notes].map((note) => '<li>' + esc(note) + '</li>').join('')
+      + '</ul><details class="smp-method"><summary>方法与适用条件</summary><div class="smp-mtd">'
+      + esc(r.method) + '<p>' + esc(r.caveat) + '</p></div></details></div></div></div>';
+    el('csv').onclick = () => download(r);
+    el('out').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function number(key) {
+    const field = el(key);
+    if (field.value === '' || !Number.isFinite(field.valueAsNumber)) {
+      field.focus();
+      throw new Error('请填写有效数值 · ' + field.parentElement.firstChild.textContent);
+    }
+    return field.valueAsNumber;
+  }
+
+  async function run(mode) {
+    el('out').replaceChildren();
+    const request = ++revision;
+    el('run').disabled = el('rev').disabled = true;
+    el('st').textContent = '计算中…';
+    try {
+      const body = { design, mode, sided: Number(el('sided').value), ratio: number('ratio') };
+      [...designs[design].fields, ...common].forEach(([key]) => { body[key] = number(key); });
+      if (mode === 'power') {
+        body.n1 = number('n1');
+        if (el('n2').value !== '' || el('n2').validity.badInput) body.n2 = number('n2');
+        if (![body.n1, body.n2 ?? 2].every((n) => Number.isSafeInteger(n) && n >= 2)) {
+          throw new Error('可分析例数须为至少 2 的整数');
+        }
+      }
+      const data = await api('/api/tools/sample-size/run', { method: 'POST', body: JSON.stringify(body) });
+      if (request !== revision || !el('out')) return;
+      el('st').textContent = '';
+      paint(data);
+    } catch (error) {
+      if (request === revision && el('st')) el('st').textContent = error.message;
+    } finally {
+      if (request === revision && el('run')) el('run').disabled = el('rev').disabled = false;
+    }
+  }
+
+  el('back').onclick = () => { location.hash = '#/market?sec=analysis'; };
+  el('tabs').onclick = (e) => {
+    const button = e.target.closest('button[data-d]');
+    if (!button || button.dataset.d === design) return;
+    design = button.dataset.d;
     paintForm();
   };
   paintForm();

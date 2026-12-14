@@ -1,9 +1,6 @@
 /* 肿瘤生信：图库（按分析目的选）→ 工作台（载 MAF、设参、出图/出表）
  *
- * 与微生物模块同构，但数据只有一种：MAF / 长表。
- * 计算全部在前端（tb_engine.js）：几百到几千条突变、几十个样本，
- * 瀑布图与聚类都在 100 ms 量级；只有 CNV / NMF / 克隆演化这类要额外输入或迭代的
- * 分析标了「需后端」，写清缺什么与替代路径。
+ * 常规突变分析读取 MAF，进阶分析使用各自的表格输入。
  */
 'use strict';
 
@@ -146,7 +143,6 @@ Pages.tumor = function (view) {
     + '  <input class="search" id="tb-search" placeholder="搜分析名，如 瀑布图 / TMB / 棒棒糖 / 共突变…" value="' + esc(TB.kw) + '">'
     + '</div><div class="row" style="gap:6px">'
     + '  <span class="chip ok">可计算 ' + tbReady() + '</span>'
-    + '  <span class="chip warn">需后端 ' + (items.length - tbReady()) + '</span>'
     + '  <span class="chip">' + (TB.model ? (TB.model.nS + ' 样本 / ' + TB.model.nMutations + ' 条突变') : '未载入数据') + '</span>'
     + '</div></div>'
     + '<div class="figwrap"><aside class="figcats" id="tb-cats"></aside><div class="figmain" id="tb-main"></div></div>';
@@ -167,7 +163,7 @@ Pages.tumor = function (view) {
       + '<div class="figmeta"><b>' + esc(it.name) + '</b><span class="en">' + esc(it.en) + '</span></div>'
       + '<div class="figdesc">' + esc(it.desc) + '</div>'
       + '<div class="figfoot"><span class="chip ' + (ready ? 'ok' : 'warn') + '">'
-      + (ready ? '可计算' : '需后端') + '</span><span class="sub" style="font-size:10.5px">MAF</span></div></div>';
+      + (ready ? '可计算' : '需后端') + '</span><span class="sub" style="font-size:10.5px">' + (it.analysis ? '专用表格' : 'MAF') + '</span></div></div>';
   };
 
   const paint = () => {
@@ -210,6 +206,7 @@ Pages.tumor = function (view) {
 /* ============================ 工作台 ============================ */
 Pages.tumorItem = function (view, id) {
   const it = tbItem(id);
+  if (it?.analysis) return openOmicsAnalysis(it);
   if (!it) {
     view.innerHTML = '<div class="empty">没有这个分析：' + esc(id) + '</div>';
     return;

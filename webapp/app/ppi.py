@@ -339,10 +339,22 @@ def draw_network(G: nx.Graph, deg: dict, out: Path, extra: dict) -> None:
     plt.close(fig)
 
 
-def run(csv_text: str, level: str = "medium", top: int = 100, species: int = 9606) -> dict:
+def run(csv_text: str, level: str = "medium", top: int = 100, species: int = 9606,
+        *, local_example: bool = False) -> dict:
     genes, extra = parse_gene_csv(csv_text)
-    score = LEVELS.get(level, 400)
-    edges = fetch_network(genes, score, species)
+    if level not in LEVELS:
+        raise ValueError("未知置信度等级")
+    score = LEVELS[level]
+    source = "STRING"
+    if local_example:
+        from .analysis_examples import snapshot
+        db = snapshot("ppi")
+        if set(genes) != set(db["genes"]) or species != 9606:
+            raise ValueError("示例快照仅覆盖内置人类基因列表，请重新载入示例")
+        edges = [e for e in db["edges"] if e["score"] >= score / 1000]
+        source = db["source"] + " · 本地快照"
+    else:
+        edges = fetch_network(genes, score, species)
     G = build_graph(edges, genes)
 
     deg = dict(G.degree())
@@ -385,7 +397,7 @@ def run(csv_text: str, level: str = "medium", top: int = 100, species: int = 960
 
     return {**tensor, "rows": rows, "top": [g for g, _ in top_n],
             "figures": figs, "token": token,
-            "note": "degree 为直接互作数；betweenness 见明细表。"
+            "source": source, "note": source + "。degree 为直接互作数；betweenness 见明细表。"
                     "Top N 取 degree 降序且 degree>0 的节点，孤立节点不入选。"}
 
 

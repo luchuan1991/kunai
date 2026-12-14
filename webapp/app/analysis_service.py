@@ -64,17 +64,18 @@ def _resolve_upload(file_id: str, uid: int | None = 0) -> Path:
     return hit
 
 
-def _load_df(path: Path) -> pd.DataFrame:
+def _load_df(path: Path, *, dtype=None, keep_default_na=True, nrows=None) -> pd.DataFrame:
     suffix = path.suffix.lower()
+    options = {"dtype": dtype, "keep_default_na": keep_default_na, "nrows": nrows}
     try:
         if suffix == ".csv":
             try:
                 # utf-8-sig 同时兼容「有 BOM」和「无 BOM」的 UTF-8
-                return pd.read_csv(path, encoding="utf-8-sig")
+                return pd.read_csv(path, encoding="utf-8-sig", **options)
             except UnicodeDecodeError:
-                return pd.read_csv(path, encoding="gbk")
+                return pd.read_csv(path, encoding="gbk", **options)
         if suffix in (".xlsx", ".xls"):
-            return pd.read_excel(path)
+            return pd.read_excel(path, **options)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=400, detail=f"文件解析失败：{exc}") from exc
     raise HTTPException(status_code=400, detail=f"不支持的文件类型：{suffix}")

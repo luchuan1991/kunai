@@ -2447,7 +2447,7 @@ function chatShowConfig() {
   const curId = pv.provider || pack.default || 'deepseek';
   const cur = list.filter((x) => x.id === curId)[0] || list[0] || {};
   const models = cur.models || [];
-  const keyPh = pv.has_key ? ('已保存 ' + pv.key_hint + '，留空表示不修改') : '粘贴该服务商的 API Key';
+  const keyPh = pv.has_key ? '已设置，保留原地址时可留空' : '粘贴该服务商的 API Key';
 
   const head = ''
     + '<div class="row spread" style="align-items:center">'
@@ -2469,7 +2469,7 @@ function chatShowConfig() {
     + '<div class="k">模型</div><div><input class="input" id="cfg-model" style="width:100%" value="'
     + esc(pv.model || models[0] || '') + '" list="cfg-models" placeholder="可从下拉选，也可手填">'
     + '<datalist id="cfg-models">' + models.map((m) => '<option value="' + esc(m) + '">').join('') + '</datalist></div>'
-    + '<div class="k">API Key</div><div><input class="input" id="cfg-key" type="password" style="width:100%" placeholder="'
+    + '<div class="k">API Key</div><div><input class="input" id="cfg-key" type="password" autocomplete="off" style="width:100%" placeholder="'
     + esc(keyPh) + '"></div>'
     + '</div>'
     + (cur.note ? '<div class="hint" style="margin-top:6px">' + esc(cur.note) + '</div>' : '')
@@ -2478,8 +2478,7 @@ function chatShowConfig() {
     + '<button class="btn sm" id="cfg-test">测试连接</button>'
     + (cur.key_url ? '<a class="btn sm ghost" target="_blank" rel="noopener" href="' + esc(cur.key_url) + '">去申请 Key</a>' : '')
     + '</div>'
-    + '<div class="hint" style="margin-top:8px">密钥只存在本机 <span class="mono">' + esc(pv.path || 'var/llm_settings.json')
-    + '</span>（明文），接口不会回传；不要把 var/ 放进共享盘。</div>';
+    + '<div class="hint" style="margin-top:8px">平台密钥由服务端保护，更换地址时需重新填写。</div>';
 
   const warn = ''
     + '<div class="note warn" style="margin-top:10px"><b>数据出境提醒</b>'
@@ -2502,6 +2501,7 @@ function chatShowConfig() {
     if (sel) sel.onchange = () => {
       const x = (pack.providers || []).filter((v) => v.id === sel.value)[0] || {};
       const b = $('#cfg-base'), m = $('#cfg-model'), dl = $('#cfg-models');
+      if ($('#cfg-key')) $('#cfg-key').value = '';
       if (b) b.value = x.base_url || '';
       if (m) m.value = (x.models || [])[0] || '';
       if (dl) dl.innerHTML = (x.models || []).map((v) => '<option value="' + esc(v) + '">').join('');

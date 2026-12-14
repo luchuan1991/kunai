@@ -28,7 +28,14 @@ async function loadPage(BASE, hash, opts) {
       pretendToBeVisual: true,
       virtualConsole: vc,
       beforeParse(win) {
-        win.fetch = (u, o) => fetch(new URL(u, BASE).href, o);
+        // KUNAI_SMOKE_TOKEN：管理员会话令牌，给需要管理员身份的检查用（如外链编辑与删除）
+        const token = process.env.KUNAI_SMOKE_TOKEN;
+        win.fetch = (u, o) => {
+          if (!token) return fetch(new URL(u, BASE).href, o);
+          const headers = new Headers((o && o.headers) || {});
+          headers.set('Authorization', 'Bearer ' + token);
+          return fetch(new URL(u, BASE).href, { ...(o || {}), headers });
+        };
         // jsdom 不实现 matchMedia，而侧边栏高亮会用它判断窄屏；补一个恒 false 的桩，
         // 否则切换到带 data-line 的页面时路由会抛 TypeError。
         if (!win.matchMedia) {

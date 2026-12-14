@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from .. import papers_catalog
+from .. import hidden_items, papers_catalog
 
 router = APIRouter(prefix="/api/papers", tags=["papers"])
 
@@ -15,6 +15,14 @@ router = APIRouter(prefix="/api/papers", tags=["papers"])
 @router.get("/catalog")
 def catalog(series: str | None = None, sort: str = "default"):
     data = papers_catalog.catalog()
+    # 管理员隐藏的论文不出现在目录里，系列计数与总数按剩余条目重算
+    visible = hidden_items.drop("papers", data["papers"])
+    counts: dict[str, int] = {}
+    for p in visible:
+        counts[p["series"]] = counts.get(p["series"], 0) + 1
+    data = {**data, "papers": visible, "n_total": len(visible),
+            "n_verified": sum(1 for p in visible if p["verified"]),
+            "series": [{**s, "count": counts.get(s["id"], 0)} for s in data["series"]]}
     items = data["papers"]
     if series and series != "all":
         items = [p for p in items if p["series"] == series]

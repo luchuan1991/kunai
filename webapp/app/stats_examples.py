@@ -219,7 +219,7 @@ STATS_EXAMPLES: dict[str, dict] = {
         strata="事件", ratio=0.7, seed=2026),
     "kunai_std.stats.predflow:fit_cox_prediction": _e(
         MAIN, time="随访月", event="事件", xs=["年龄", "C反应蛋白", "组别"],
-        times="12,36,60"),
+        times="12,36,48"),
     "kunai_std.stats.predflow:cox_prediction_flow": _e(
         MAIN, time="随访月", event="事件",
         xs=["年龄", "C反应蛋白", "组别", "性别"], strata="事件",

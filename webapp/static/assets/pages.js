@@ -91,35 +91,48 @@ const STATS_R = new Set(['rmice', 'rtable1', 'rsurvey', 'rlogistic', 'rsvyglm', 
  * 后端 catalog 的 group 是方法学分类，医生不按它找；这里没登记的入口
  * 会收进末尾「其他方法」，不会从页面上消失。 */
 const STATS_STAGES = [
-  { k: 'design', cn: '研究设计', hint: '开题前定样本量与验证方案',
-    names: ['samplesize', 'g13_rct', '前瞻性验证设计'] },
+  { k: 'design', cn: '研究设计', hint: '样本量与验证方案',
+    names: ['samplesize', '前瞻性验证设计'] },
   { k: 'prep', cn: '整理数据', hint: '合并、缺失、异常值、标准化',
     names: ['dataops', 'merge', 'missing', 'mi', 'rmice', 'outlier', 'winsor', 'standardize', 'gbd'] },
-  { k: 'base', cn: '描述与基线表', hint: '论文表 1 从这里出',
+  { k: 'base', cn: '描述与基线表', hint: '人群特征与分布',
     names: ['table1', 'rtable1', 'describe', 'three_line', 'survey', 'rsurvey', 'lifetable', 'viz'] },
-  { k: 'cmp', cn: '组间比较', hint: '两组或多组差异、前后变化、一致性',
+  { k: 'cmp', cn: '组间比较', hint: '独立组、配对与一致性',
     names: ['test', 'quant', 'batch', 'rates', 'rank', 'change', 'prepost', 'agreement'] },
-  { k: 'reg', cn: '相关与回归', hint: '单因素到多因素，找独立危险因素',
+  { k: 'reg', cn: '相关与回归', hint: '相关性与调整后关联',
     names: ['correlate', 'uni_multivar', 'logistic', 'logistic_reg', 'logistic_adjust', 'rlogistic',
       'linear', 'linear_adjust', 'multimodel', 'adjust_cov', 'poisson', 'multinom', 'rsvyglm',
       'screen', 'penalized', 'vselect'] },
   { k: 'surv', cn: '生存分析', hint: 'KM、Cox 与竞争风险',
     names: ['survival', 'km', 'cox_reg', 'rcox', 'cox_adjust', 'zph', 'cox_tv', 'cox_count',
       'cox_strata', 'competing', 'rfinegray', 'cg_ph', 'surveval'] },
-  { k: 'pred', cn: '预测模型', hint: '拆分、建模、验证、列线图、DCA',
+  { k: 'pred', cn: '预测模型', hint: '模型开发、验证与评价',
     names: ['pred_flow', 'pred_split', 'sets_cmp', 'pred_fit', 'pred_val', 'cox_pred_flow',
       'cox_pred_fit', 'cox_pred_val', 'prediction', 'nomogram', 'nomogram_ex', 'nomogram_cox',
       'rnomogram', 'calibration', 'rcalib', 'dca', 'rdca', 'nri', 'auc_compare', 'internal_val',
       'diagnostic'] },
-  { k: 'effect', cn: '混杂控制与效应解释', hint: 'PSM、IPTW、亚组、中介、剂量反应',
+  { k: 'effect', cn: '混杂控制与效应解释', hint: '匹配、加权与效应异质性',
     names: ['psm', 'psm_flow', 'psm_reg', 'psm_surv', 'psm_km', 'rpsm', 'rpsmeff', 'riptw',
       'subgroup', 'forest', 'mediation', 'trend', 'ptrend', 'threshold', 'scatter'] },
   { k: 'long', cn: '纵向、降维与量表', hint: '重复测量、轨迹、聚类、信效度',
     names: ['mixed', 'rglmm', 'trajectory', 'pca', 'cluster', 'discriminant', 'radv',
       'scale', 'reliability'] },
-  { k: 'meta', cn: 'Meta 分析', hint: '合并多项研究的证据',
+  { k: 'meta', cn: 'Meta 分析', hint: '多项研究的证据合成',
     names: ['meta', 'rmeta', 'meta_bias', 'meta_sens', 'nma'] },
 ];
+
+const STATS_GUIDE = {
+  design: ['note', '预先明确主要结局、效应量、显著性水平与把握度。记录估计依据和预计失访比例。', ['prep']],
+  prep: ['data', '核对分析单位、唯一标识、变量编码和缺失模式。记录纳排标准及每步样本量。', ['base']],
+  base: ['chartGrid', '按变量类型与分布选择描述指标，报告各组分母和缺失数。随机试验的基线平衡宜用描述性指标评价。', ['cmp', 'reg', 'surv', 'pred']],
+  cmp: ['layers', '先区分独立组、配对或重复测量，再依据结局类型选择检验。报告组间差异与置信区间，多重比较需考虑校正。', ['reg', 'long']],
+  reg: ['stats', '按结局类型选择模型，预先确定调整变量。检查共线性与模型假设，报告效应估计和置信区间。', ['effect', 'base']],
+  surv: ['survival', '明确随访起点、时间单位、事件和删失编码。检查竞争事件，使用 Cox 模型时核对比例风险假设。', ['zph', 'competing', 'surveval']],
+  pred: ['viz', '先定义预测时点与结局。插补、筛选和调参应在训练数据内完成，验证时报告区分度和校准度。', ['internal_val', 'calibration', 'dca']],
+  effect: ['causal', '明确目标人群、暴露和目标效应，依据研究设计选取混杂因素。匹配或加权后核对重叠性与协变量平衡。', ['psm_reg', 'psm_surv', 'subgroup']],
+  long: ['longitudinal', '重复测量需核对受试者标识、时间点和组内相关性。量表分析需核对计分方向、维度及缺失条目。', ['mixed', 'reliability']],
+  meta: ['library', '预先确定纳入标准与效应量，统一效应方向并核对研究独立性。报告异质性、偏倚风险和敏感性分析。', ['meta_sens', 'meta_bias']],
+};
 
 /* ---------------- 能力线的分组 ----------------
  * 19 条线平铺成网格时，医生看不出「先做哪个、后做哪个」。这里按论文推进顺序归成五组：
@@ -1782,62 +1795,78 @@ Pages.stats = function (view, entry) {
   const cap = caps.find((c) => c.entry === entry) || stages[0].items[0];
   const si = Math.max(0, stages.findIndex((s) => s.items.includes(cap)));
   const st = stages[si];
-  const next = stages[si + 1];
-
-  const chip = (c) => '<button type="button" class="sx-m' + (c === cap ? ' on' : '') + '" data-entry="'
-    + esc(c.entry) + '" title="' + esc(c.desc || c.name) + '"' + (c === cap ? ' aria-current="true"' : '') + '>'
-    + esc(titleOf(c)) + (STATS_R.has(c.name) ? '<i class="sx-r" title="由 R 计算">R</i>' : '') + '</button>';
+  const [, guidance, follow] = STATS_GUIDE[st.k] || ['misc', st.hint, []];
+  const section = { design: '研究准备', cmp: '按研究目的选择', meta: '证据合成' };
+  const chip = (c, group) => '<button type="button" class="sx-m' + (c === cap ? ' on' : '')
+    + '" data-entry="' + esc(c.entry) + '" title="' + esc(c.desc || c.name) + '"'
+    + (c === cap ? ' aria-current="true"' : '') + '>' + esc(titleOf(c))
+    + (STATS_R.has(c.name) ? '<i class="sx-r" title="R 实现">R</i>' : '')
+    + (group ? '<small class="sx-in">' + esc(group) + '</small>' : '') + '</button>';
+  const links = follow.map((key) => {
+    const stage = stages.find((s) => s.k === key);
+    const item = stage ? stage.items[0] : caps.find((c) => c.name === key);
+    if (!item || item === cap) return '';
+    return '<button type="button" data-entry="' + esc(item.entry) + '">'
+      + esc(stage ? stage.cn : titleOf(item)) + ic('arrowRight', 14) + '</button>';
+  });
 
   view.innerHTML = '<div class="sx" data-tone="meth">'
-    + '<nav class="sx-rail" id="stats-tree" aria-label="研究步骤">'
-    + '  <label class="sx-find"><input type="search" id="sx-q" autocomplete="off"'
-    + '    placeholder="搜方法：Cox、基线表、PSM"></label>'
-    + '  <ol class="sx-steps">'
-    + stages.map((s, i) => '<li><button type="button" class="sx-step' + (i === si ? ' on' : '')
-      + (i < si ? ' past' : '') + '" data-stage="' + i + '"' + (i === si ? ' aria-current="step"' : '') + '>'
-      + '<span class="sx-n">' + (s.k === 'other' ? '·' : i + 1) + '</span>'
+    + '<nav class="sx-rail" id="stats-tree" aria-label="研究流程">'
+    + '<div class="sx-label"><strong>研究流程</strong><span>' + caps.length + ' 种方法</span></div>'
+    + '<input type="search" id="sx-q" aria-label="搜索全部统计方法" placeholder="搜索方法、缩写或关键词">'
+    + '<ol class="sx-steps">'
+    + stages.map((s, i) => '<li>' + (section[s.k] ? '<div class="sx-group">' + section[s.k] + '</div>' : '')
+      + '<button type="button" class="sx-step' + (i === si ? ' on' : '') + '" data-stage="' + i
+      + '"' + (i === si ? ' aria-current="step"' : '') + ' title="' + esc(s.hint) + '">'
+      + ic((STATS_GUIDE[s.k] || ['misc'])[0], 17)
       + '<span class="sx-t"><b>' + esc(s.cn) + '</b><small>' + esc(s.hint) + '</small></span>'
       + '<span class="sx-c">' + s.items.length + '</span></button></li>').join('')
-    + '  </ol>'
-    + '  <div class="sx-rstat" id="stats-rbadge"><span class="sx-dot"></span>R 引擎检测中</div>'
-    + '</nav>'
-    + '<section class="sx-main">'
-    + '  <header class="sx-head" id="sx-head">'
-    + '    <div class="sx-hl"><h2>' + esc(st.cn) + '</h2><span class="sub">' + esc(st.hint)
-    + '      ，共 ' + st.items.length + ' 个方法</span></div>'
-    + '    <div class="sx-ms" id="sx-ms">' + st.items.map(chip).join('') + '</div>'
-    + '  </header>'
-    + '  <div id="stats-runner"></div>'
-    + '  <footer class="sx-next">'
-    + (next ? '<span class="sub">这一步做完，接着做</span><button type="button" class="btn sm" data-stage="'
-      + (si + 1) + '">' + esc(next.cn) + '</button>'
-      : '<span class="sub">统计做完，把结果画成投稿图</span><a class="btn sm" href="#/figures">去数据作图</a>')
-    + '  </footer>'
-    + '</section></div>';
+    + '</ol><div class="sx-rstat" id="stats-rbadge">R 引擎检测中</div></nav>'
+    + '<section class="sx-main"><header class="sx-head" id="sx-head">'
+    + '<div class="sx-hl"><h2>' + esc(st.cn) + '</h2><span id="sx-count" aria-live="polite"></span>'
+    + '<button type="button" id="sx-more" aria-controls="sx-ms"></button></div>'
+    + '<div class="sx-ms" id="sx-ms"></div>'
+    + '<div class="sx-guide">' + ic('approve', 17) + '<span>' + esc(guidance) + '</span></div>'
+    + '</header><div id="stats-runner"></div>'
+    + '<footer class="sx-next"><span>可接着做</span>' + links.join('')
+    + '<a href="#/figures">数据作图' + ic('arrowRight', 14) + '</a></footer></section></div>';
 
-  const go = (c) => { if (c) location.hash = '#/stats/' + encodeURIComponent(c.entry); };
-  const byEntry = {};
-  caps.forEach((c) => { byEntry[c.entry] = c; });
-  // 挂在本页根节点上而不是 #view：#view 跨页面常驻，onclick 留着会串到别的页面
-  $('.sx', view).addEventListener('click', (e) => {
-    const m = e.target.closest('[data-entry]');
-    if (m) { go(byEntry[m.dataset.entry]); return; }
-    const s = e.target.closest('[data-stage]');
-    if (s) go(stages[+s.dataset.stage].items[0]);
-  });
-
-  /* 搜索跨全部步骤：结果替换方法条，并标出各自属于哪一步；清空后回到当前步骤 */
   const ms = $('#sx-ms');
-  const stageOf = (c) => stages.find((s) => s.items.includes(c));
-  $('#sx-q').addEventListener('input', (e) => {
-    const kw = e.target.value.trim().toLowerCase();
-    if (!kw) { ms.innerHTML = st.items.map(chip).join(''); return; }
-    const hit = caps.filter((c) => (titleOf(c) + ' ' + c.name + ' ' + (c.desc || '')).toLowerCase().includes(kw));
-    ms.innerHTML = hit.length
-      ? hit.map((c) => chip(c).replace('</button>', '<small class="sx-in">' + esc(stageOf(c).cn)
-        + '</small></button>')).join('')
-      : '<span class="sub">没有匹配的方法。换个叫法试试，比如「生存」「回归」「插补」。</span>';
+  const search = $('#sx-q');
+  const more = $('#sx-more');
+  let expanded = false;
+  function drawMethods() {
+    const kw = search.value.trim().toLowerCase();
+    const matches = kw ? caps.filter((c) => [titleOf(c), c.name, c.desc, c.entry.split(':').pop()]
+      .join(' ').toLowerCase().includes(kw)) : st.items;
+    const collapse = !kw && matches.length > 8;
+    more.hidden = !collapse;
+    more.textContent = expanded ? '收起' : '全部方法';
+    more.setAttribute('aria-expanded', String(expanded));
+    $('#sx-count').textContent = kw ? '搜索结果 · ' + matches.length : matches.length + ' 种方法';
+    ms.classList.toggle('searching', !!kw);
+    ms.innerHTML = matches.map((c, i) => {
+      const html = chip(c, kw && stages.find((s) => s.items.includes(c)).cn);
+      return collapse && !expanded && i >= 7 && c !== cap ? html.replace('<button ', '<button hidden ') : html;
+    }).join('') || '<span class="sub">没有匹配的方法，请尝试其他名称或缩写。</span>';
+    ms.scrollTop = 0;
+    $('.sx-guide', view).hidden = !!kw;
+  }
+  drawMethods();
+  more.onclick = () => { expanded = !expanded; drawMethods(); };
+  search.oninput = drawMethods;
+  search.onkeydown = (e) => {
+    if (e.key === 'Escape') { search.value = ''; drawMethods(); }
+    if (e.key === 'Enter') ms.querySelector('button')?.click();
+  };
+  $('.sx', view).addEventListener('click', (e) => {
+    const button = e.target.closest('[data-entry], [data-stage]');
+    if (!button) return;
+    const target = button.dataset.entry || stages[+button.dataset.stage].items[0].entry;
+    if (target === cap.entry) { search.value = ''; drawMethods(); return; }
+    location.hash = '#/stats/' + encodeURIComponent(target);
   });
+
 
   // R 状态：让用户知道这批方法是 R 算的还是 Python 兜底
   const rb = $('#stats-rbadge');
@@ -1897,13 +1926,19 @@ function mountCapRunner(host, cap, query) {
   if (hasQuery && query.get('p')) {
     try { Object.assign(initParams, JSON.parse(query.get('p'))); } catch (e) { /* 忽略坏参数 */ }
   }
+  const runExample = hasQuery && query.get('demo') === '1' && !!cap.example && !query.get('data');
+  // 一键试跑只提交目录预设值。自定义参数在表单中确认后运行。
+  const presetModel = cap.entry === 'kunai_std.ml.train:train_classifier'
+    && ['xgb', 'svm', 'knn', 'lgbm', 'rf'].includes(initParams.model);
   App.runner = new Runner({
     kind: 'cap', target: cap.entry, name: cap.desc || cap.name,
+    stats: host.id === 'stats-runner' ? cap : null,
     desc: (cap.group || '') + ' · ' + cap.line_cn,
     params: cap.params || [], needsData: !!cap.needs_data,
     needsData2: !!cap.needs_data2, onDone: () => loadJobs(),
     dataRef: hasQuery ? query.get('data') : null, initParams,
     example: cap.example || null,
+    runExample: runExample && Object.keys(initParams).every((key) => key === 'model' && presetModel),
   });
   App.runner.mount(holder);
 }
@@ -1955,36 +1990,44 @@ Pages.assistant = function (view, query, opts) {
     { k: 'text', ico: 'library', cn: '文本数据', hint: '病历、报告、主诉等自由文本' },
   ];
   const state = {
-    kind: (query && query.get && query.get('kind')) || 'table',
+    kind: KINDS.find(item => item.k === query?.get('kind'))?.k || 'table',
     files: [],
   };
 
   view.innerHTML = ''
-    + '<div class="card">'
-    + '  <h2>先说清手上是什么数据，再定用什么方法</h2>'
-    + '  <div class="field"><label class="fl">研究问题</label>'
+    + '<div class="card harness-planner">'
+    + '  <div class="harness-head"><div><span class="harness-kicker">研究设计向导</span>'
+    + '    <h2>从研究问题到可执行方案</h2>'
+    + '    <p>选好数据类型，填入数据位置，系统会按结局和数据结构推荐分析方法。</p></div>'
+    + '    <button class="btn sm" id="h-demo">载入本地示例</button></div>'
+    + '  <ol class="harness-steps" aria-label="方案生成流程">'
+    + '    <li class="current"><i>1</i><span>研究问题</span></li>'
+    + '    <li><i>2</i><span>选择数据</span></li>'
+    + '    <li><i>3</i><span>生成建议</span></li></ol>'
+    + '  <div class="field harness-question"><label class="fl" for="h-q">你想回答什么问题？</label>'
     + '    <textarea id="h-q" placeholder="例如：CRP 与 90 天预后相关吗？想做一个能上线的预测模型">'
     + '我想评估 CRP 与结局的关系，并做一个能上线的预测模型</textarea></div>'
-    + '  <div class="row" id="h-kinds" style="margin:14px 0 8px;gap:8px"></div>'
-    + '  <div class="sub" id="h-kind-hint"></div>'
-    + '  <div id="h-form" style="margin-top:12px"></div>'
-    + '  <div class="row" style="margin-top:16px;gap:8px">'
-    + '    <button class="btn primary" id="h-plan">生成方案</button>'
-    + '    <span class="sub" id="h-hint">规则推荐（可审计），LLM 只润色措辞</span></div>'
+    + '  <div class="harness-data-head"><div><b>你手头的数据是什么？</b>'
+    + '    <span class="sub">选择最接近的一类</span></div></div>'
+    + '  <div class="harness-kinds" id="h-kinds"></div>'
+    + '  <p class="sub harness-kind-hint" id="h-kind-hint"></p>'
+    + '  <div class="harness-input" id="h-form"></div>'
+    + '  <div class="harness-submit"><span class="sub" id="h-hint">根据问题、数据结构和结局匹配方法</span>'
+    + '    <button class="btn primary" id="h-plan">生成方案建议 <span aria-hidden="true">→</span></button></div>'
     + '</div>'
     + '<div id="h-out"></div>';
 
   const paintKinds = () => {
     $('#h-kinds').innerHTML = KINDS.map((x) => ''
-      + '<button class="tab' + (x.k === state.kind ? ' on' : '') + '" data-kind="' + x.k + '">'
-      + '<span class="ic-in">' + ic(x.ico, 15) + '</span>' + x.cn + '</button>').join('');
+      + '<button class="tab' + (x.k === state.kind ? ' on' : '') + '" data-kind="' + x.k + '" aria-pressed="' + (x.k === state.kind) + '">'
+      + '<span class="ic-in">' + ic(x.ico, 18) + '</span><b>' + x.cn + '</b><small>' + x.hint + '</small></button>').join('');
     const cur = KINDS.find((x) => x.k === state.kind);
     $('#h-kind-hint').textContent = cur ? cur.hint : '';
   };
 
   const FORM = {
     table: () => ''
-      + '<div class="grid3">'
+    + '<div class="grid3">'
       + '  <div class="field"><label class="fl">数据文件</label><select id="h-data"></select></div>'
       + '  <div class="field"><label class="fl">结局变量</label><select id="h-outcome"></select></div>'
       + '  <div class="field"><label class="fl">候选自变量（可多选）</label>'
@@ -2009,7 +2052,7 @@ Pages.assistant = function (view, query, opts) {
       + '多序列先在「影像工具 → 多模态配准」对齐；勾画质量决定上限。</div>',
     text: () => ''
       + '<div class="grid2">'
-      + '  <div class="field"><label class="fl">文本目录 <b>*</b></label>'
+      + '  <div class="field"><label class="fl">文本文件或目录 <b>*</b></label>'
       + '    <input id="h-text" type="text" placeholder="D:/data/notes（txt / csv 均可）"></div>'
       + '  <div class="field"><label class="fl">要抽取的字段（可空）</label>'
       + '    <input id="h-field" type="text" placeholder="主诉、诊断、检验、用药"></div>'
@@ -2019,42 +2062,98 @@ Pages.assistant = function (view, query, opts) {
   };
 
   const renderForm = () => {
+    $('#h-plan').disabled = false;
     $('#h-form').innerHTML = FORM[state.kind]();
     if (state.kind === 'table') wireTable();
   };
 
   const wireTable = () => {
     const sel = $('#h-data');
-    if (!sel) return;
-    const paint = (files) => {
-      sel.innerHTML = files.map((f) => '<option value="' + esc(f.ref) + '">'
-        + esc(f.name) + '（' + f.rows + ' 行）</option>').join('')
-        || '<option value="">无可用数据</option>';
-      if (files.length) loadProfile(files[0].ref);
+    const clinic = '_data/demo/clinic.csv';
+    // 先读取与默认研究问题匹配的示例，其他文件在目录扫描完成后加入。
+    sel.add(new Option('clinic.csv（本地示例）', clinic));
+    sel.onchange = () => loadProfile(sel);
+    loadProfile(sel);
+    const appendFiles = files => {
+      if (!sel.isConnected) return;
+      for (const f of files) {
+        if (f.ref !== clinic) sel.add(new Option(f.name + '（' + f.rows + ' 行）', f.ref));
+      }
     };
-    if (state.files.length) { paint(state.files); return; }
-    api('/api/caps/demo-files').then((d) => {
+    if (state.files.length) appendFiles(state.files);
+    else api('/api/caps/demo-files').then(d => {
       state.files = d.files || [];
-      paint(state.files);
-    }).catch(() => { sel.innerHTML = '<option value="">读取失败</option>'; });
-    sel.addEventListener('change', () => loadProfile(sel.value));
+      appendFiles(state.files);
+    }).catch(() => {
+      if (sel.isConnected) toast('数据目录读取失败，可继续使用本地示例', true);
+    });
   };
 
-  async function loadProfile(ref) {
-    if (!ref) return;
+  async function loadProfile(sel) {
+    const ref = sel.value;
+    const outSel = $('#h-outcome');
+    const featSel = $('#h-features');
+    const button = $('#h-plan');
+    outSel.replaceChildren();
+    featSel.replaceChildren();
+    button.disabled = true;
     try {
       const p = await api('/api/harness/profile?data=' + encodeURIComponent(ref));
+      if (!sel.isConnected || ref !== sel.value) return;
       const num = p.numeric || [];
-      const outSel = $('#h-outcome');
-      const featSel = $('#h-features');
-      if (!outSel || !featSel) return;
-      outSel.innerHTML = num.map((c) => '<option value="' + esc(c) + '"'
-        + (c === p.profile.outcome ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
-      featSel.innerHTML = p.columns.map((c) => '<option value="' + esc(c) + '">'
-        + esc(c) + '</option>').join('');
-      Array.from(featSel.options).forEach((o) => { o.selected = num.includes(o.value); });
-    } catch (e) { /* 画像失败不该挡住推荐 */ }
+      const clinical = ref === '_data/demo/clinic.csv';
+      const outcome = clinical && num.includes('y') ? 'y' : p.profile.outcome;
+      for (const name of num) outSel.add(new Option(name, name, false, name === outcome));
+      const predictors = clinical ? ['age', 'bmi', 'sbp', 'crp', 'egfr'] : num;
+      for (const name of p.columns) {
+        featSel.add(new Option(name, name, false, predictors.includes(name) && name !== outSel.value));
+      }
+      outSel.onchange = () => {
+        for (const item of featSel.options) {
+          item.disabled = item.value === outSel.value;
+          if (item.disabled) item.selected = false;
+        }
+      };
+      outSel.onchange();
+    } catch (e) {
+      if (sel.isConnected && ref === sel.value) toast('数据画像读取失败，' + e.message, true);
+    } finally {
+      if (sel.isConnected && ref === sel.value) button.disabled = false;
+    }
   }
+
+  $('#h-demo').onclick = async e => {
+    const button = e.currentTarget;
+    const kind = state.kind;
+    $('#h-out').innerHTML = '';
+    if (kind === 'table') {
+      $('#h-q').value = '评估 CRP 与结局的关系，并构建预测模型';
+      $('#h-data').value = '_data/demo/clinic.csv';
+      return loadProfile($('#h-data'));
+    }
+    button.disabled = true;
+    try {
+      const p = await api('/api/harness/profile?data=_data/demo/clinic.csv');
+      if (!button.isConnected || state.kind !== kind) return;
+      const root = p.data.replaceAll('\\', '/').split('/_data/demo/')[0];
+      if (kind === 'imaging') {
+        const folder = root + '/solutions/sol39.radiomics-3D_deep_learning-single_multi_center-survival_analysis-clinical/demo_data';
+        $('#h-img').value = folder;
+        $('#h-mask').value = '1';
+        $('#h-clin').value = folder + '/survival.csv';
+        $('#h-imgout').value = 'OS';
+        $('#h-q').value = '使用配对的影像与勾画，提取影像组学特征并预测二分类结局 OS';
+      } else {
+        $('#h-text').value = root + '/webapp/static/sample/research_notes.csv';
+        $('#h-field').value = '主诉、持续时间';
+        $('#h-q').value = '从模拟就诊记录中提取主诉和持续时间，统计症状分布';
+      }
+    } catch (e) {
+      toast('示例路径读取失败，' + e.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  };
 
   const collect = () => {
     const body = { question: $('#h-q').value, kind: state.kind, top_k: 6 };
@@ -2083,7 +2182,7 @@ Pages.assistant = function (view, query, opts) {
     paintKinds();
     renderForm();
     $('#h-out').innerHTML = '';
-    $('#h-hint').textContent = '规则推荐（可审计），LLM 只润色措辞';
+    $('#h-hint').textContent = '根据研究问题和数据类型匹配方法';
   });
 
   $('#h-plan').addEventListener('click', async () => {
@@ -2094,15 +2193,18 @@ Pages.assistant = function (view, query, opts) {
     if (state.kind === 'text' && !String(body.text_dir || '').trim()) {
       toast('请先填文本目录', true); return;
     }
-    $('#h-hint').textContent = '推理中…';
+    const output = $('#h-out');
+    const form = $('#h-form').firstElementChild;
+    $('#h-hint').textContent = '正在匹配方法…';
     try {
       const r = await api('/api/harness/plan', { method: 'POST', body: JSON.stringify(body) });
+      if (!form.isConnected || !output.isConnected) return;
       const n = (r.candidates || []).length;
       $('#h-hint').textContent = n ? ('已生成 ' + n + ' 条候选') : '没有候选，检查数据是否填对';
       renderPlan(r);
     } catch (e) {
-      $('#h-hint').textContent = '失败：' + e.message;
-      toast(e.message, true);
+      if (!form.isConnected || !output.isConnected) return;
+      $('#h-hint').textContent = /^401\b/.test(e.message) ? '请先在门户登录，再返回此页生成方案。' : e.message;
     }
   });
 

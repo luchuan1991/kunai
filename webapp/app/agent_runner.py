@@ -33,10 +33,11 @@ import sys
 import threading
 import time
 import traceback
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import accounts, agent_collab, agent_config, agent_memory, agent_store
+from . import accounts, agent_collab, agent_config, agent_memory, agent_research, agent_store
 from .sandbox import SandboxError, SandboxPolicy, make_driver
 
 #: 白名单已上移到 sandbox.py（driver 层强制），这里保留别名只为兼容旧引用。
@@ -141,8 +142,7 @@ def _scheduler_loop() -> None:
 threading.Thread(target=_scheduler_loop, daemon=True, name="kunai-scheduler").start()
 
 
-class SkipStep(Exception):
-    """当前环境下无从执行（缺依赖 / 无网络 / 未装 TeX）。记为 skipped，不算失败。"""
+SkipStep = agent_research.MissingInput
 
 
 # ---------------------------------------------------------------------------
@@ -214,7 +214,7 @@ def _run_inner(task_id: str) -> None:
     plan = {} if rerun else (task.get("plan") or {})
     if not plan.get("steps"):
         seq = agent_store.next_seq(task_id)
-        specs = build_plan(task["prompt"], task["mode"])
+        specs = build_plan(task["prompt"], task["mode"], task=task)
         agent_store.start_step(
             task_id, "plan", "理解任务并拆解步骤",
             detail=(task["prompt"] or "")[:200], seq=seq,
@@ -340,6 +340,7 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
     prev = agent_store.get_task(task_id) or {}
     rerun = prev.get("status") == "done"
     was_waiting = prev.get("status") == "waiting"
+    planner = partial(build_plan, task=task)
     if rerun:
         agent_store.archive_steps(task_id)
     agent_store.set_status(task_id, "running")
@@ -348,7 +349,7 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
     plan = {} if rerun else (task.get("plan") or {})
     if not plan.get("steps"):
         mems = _planner_memories(task)
-        plan = agent_collab.build_plan(task, build_plan, mems)
+        plan = agent_collab.build_plan(task, planner, mems)
         _record_plan_step(task_id, plan, f"目标：{task.get('prompt') or ''}", mems)
         agent_store.save_plan(task_id, plan)
         if not _charge(task, 2, "任务拆解"):
@@ -375,7 +376,7 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
                 if fb.get("action") == "replan":
                     mems = _planner_memories(task)
                     plan = agent_collab.revise_plan(plan, fb.get("message") or "", task,
-                                                    build_plan, mems)
+                                                    planner, mems)
                     _record_replan(task_id, plan, fb, mems)
                 plan["confirmed"] = True
                 _close_waiting(task_id, plan)
@@ -416,7 +417,7 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
             if fb and fb.get("action") == "replan":
                 mems = _planner_memories(task)
                 plan = agent_collab.revise_plan(plan, fb.get("message") or "", task,
-                                                build_plan, mems)
+                                                planner, mems)
                 _record_replan(task_id, plan, fb, mems)
                 agent_store.save_plan(task_id, plan)
                 changed = True
@@ -440,9 +441,11 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
             spec["coder_seq"] = coder_seq
 
             exec_seq = agent_store.next_seq(task_id)
+            prepared["seq"] = exec_seq
             agent_store.start_step(
                 task_id, prepared.get("kind") or "tool", prepared.get("name") or "执行",
                 detail=prepared.get("detail", ""), seq=exec_seq, role="executor",
+                input_sha=_hash(json.dumps(prepared, ensure_ascii=False, sort_keys=True)),
                 handoff=coder_ho, memory_refs=prepared.get("memory_refs") or [],
             )
             status = "ok"
@@ -474,7 +477,8 @@ def _run_collab(task_id: str, task: dict, ws: Path, started: float) -> None:
             spec["last_status"] = status
             agent_store.set_step_meta(
                 task_id, exec_seq,
-                handoff=agent_collab.executor_handoff(prepared, status, payload),
+                handoff=agent_collab.executor_handoff(prepared, status, payload, [
+                    a["name"] for a in agent_store.artifacts(task_id) if a["seq"] == exec_seq]),
             )
             agent_store.save_plan(task_id, plan)
             if not charged:
@@ -505,7 +509,7 @@ def _exec_step(task: dict, ws: Path, seq: int, spec: dict) -> bool:
                            input_sha=inp, seq=seq)
     t0 = time.time()
     try:
-        payload, compute = _dispatch(task, ws, spec)
+        payload, compute = _dispatch(task, ws, {**spec, "seq": seq})
         agent_store.finish_step(task_id, seq, "ok", payload=payload, compute=compute,
                                 output_sha=_hash(json.dumps(payload, ensure_ascii=False,
                                                             default=str, sort_keys=True)),
@@ -562,39 +566,16 @@ def _balance_exhausted_message() -> str:
 # ---------------------------------------------------------------------------
 # 计划编排（规则版）
 # ---------------------------------------------------------------------------
-def build_plan(prompt: str, mode: str = "loop") -> list[dict]:
-    """按关键词决定步骤。刻意不用模型：第一次跑通全链路必须可预测。"""
-    p = prompt or ""
-    want_lit = bool(re.search(r"文献|综述|检索|PubMed|证据|引文|[Mm]eta|系统评价", p))
-    want_data = bool(re.search(r"数据|统计|回归|模型|预测|建模|csv|xlsx|生存|队列|ROC|分析|差异", p))
-    want_fig = bool(re.search(r"图|[Ff]igure|可视化|绘图|森林图|箱线|热图|曲线|图表", p))
-    want_tex = bool(re.search(r"论文|初稿|写|稿|LaTeX|投稿|摘要|讨论|结果|综述", p)) or want_lit
-
-    steps: list[dict] = []
-    if want_lit:
-        steps.append({"kind": "tool", "name": "检索 PubMed（去重并追溯引文）",
-                      "tool": "pubmed", "detail": _query_of(p)})
-    if want_data:
-        steps.append({"kind": "tool", "name": "准备分析数据表",
-                      "tool": "make_dataset", "detail": "生成可跑通的样例表（synthetic）"})
-        steps.append({"kind": "tool", "name": "统计分析（组间比较 + 效应量）",
-                      "tool": "stats", "detail": "Welch t / 卡方 / 95%CI"})
-        steps.append({"kind": "tool", "name": "稳健性检验（Bootstrap）",
-                      "tool": "robust", "detail": "1000 次重抽样"})
-    elif want_fig:
-        # 只要图不要统计：仍然得先有数据，否则绘图步骤必然失败（踩过）
-        steps.append({"kind": "tool", "name": "准备分析数据表",
-                      "tool": "make_dataset", "detail": "出图所需的样例表"})
-    if want_fig:
-        steps.append({"kind": "artifact", "name": "绘制期刊标准图",
-                      "tool": "figure", "detail": "300dpi PNG/PDF/SVG + 源码"})
-    if want_tex:
-        steps.append({"kind": "artifact", "name": "撰写 LaTeX 初稿",
-                      "tool": "latex", "detail": "IMRaD 结构，引用回指文献条目"})
-        steps.append({"kind": "artifact", "name": "编译 PDF",
-                      "tool": "compile", "detail": "xelatex 优先，回退 pdflatex"})
-    steps.append({"kind": "artifact", "name": "打包可复现交付物",
-                  "tool": "bundle", "detail": "代码 + 数据 + 环境 + 种子"})
+def build_plan(prompt: str, mode: str = "loop", *, task: dict | None = None) -> list[dict]:
+    inputs = (task or {}).get("inputs") or {}
+    context = ""
+    if task and inputs.get("materials"):
+        # 参考资料只辅助匹配方案，不能用文档里的命令触发工具。
+        context = " ".join(m.get("text", "")[:1500] for m in agent_store.task_materials(task["id"]))
+    steps = agent_research.plan(prompt, inputs, context)
+    for step in steps:
+        if step["tool"] == "pubmed":
+            step["detail"] = _query_of(step["detail"])
     return steps
 
 
@@ -609,7 +590,12 @@ def _query_of(prompt: str) -> str:
 # 步骤执行
 # ---------------------------------------------------------------------------
 def _dispatch(task: dict, ws: Path, spec: dict):
-    fn = {"pubmed": _step_pubmed, "make_dataset": _step_make_dataset, "stats": _step_stats,
+    if spec.get("engine") and spec["tool"] in ("figure", "stats"):
+        return agent_research.run_analysis(task, ws, spec)
+    fn = {"materials": agent_research.read_materials, "structure": agent_research.structure_materials,
+          "batch": agent_research.run_batch, "skill": agent_research.read_skill,
+          "solution": agent_research.build_solution, "synthesis": agent_research.synthesize,
+          "pubmed": _step_pubmed, "make_dataset": _step_make_dataset, "stats": _step_stats,
           "robust": _step_robust, "figure": _step_figure, "latex": _step_latex,
           "compile": _step_compile, "bundle": _step_bundle}.get(spec.get("tool") or spec["kind"])
     if fn is None:
@@ -659,7 +645,7 @@ def _step_pubmed(task: dict, ws: Path, spec: dict):
     out = ws / "literature.json"
     out.write_text(json.dumps({"query": query, "count": len(records), "records": records},
                               ensure_ascii=False, indent=2), encoding="utf-8")
-    agent_store.register_artifact(task["id"], out, "search", "literature.json")
+    agent_store.register_artifact(task["id"], out, "search", "literature.json", seq=spec["seq"])
     if not records:
         raise SkipStep("PubMed 无命中或网络受限；检索式已存档见 literature.json")
     return {"query": query, "hits": len(records),
@@ -684,10 +670,11 @@ def _step_make_dataset(task: dict, ws: Path, spec: dict):
              + rng.normal(0, 9, n)).round(1)
     event = (rng.random(n) < np.where(group == "干预组", 0.12, 0.28)).astype(int)
     df = pd.DataFrame({"id": [f"P{i:04d}" for i in range(1, n + 1)], "group": group,
-                       "age": age, "score": score, "event": event})
+                       "age": age, "score": score, "event": event,
+                       "time": rng.integers(1, 72, n), "prob": rng.uniform(.02, .6, n).round(3)})
     path = ws / "analysis_dataset.csv"
     df.to_csv(path, index=False, encoding="utf-8-sig")
-    agent_store.register_artifact(task["id"], path, "data", "analysis_dataset.csv")
+    agent_store.register_artifact(task["id"], path, "data", "analysis_dataset.csv", seq=spec["seq"])
     return {"rows": int(len(df)), "cols": list(df.columns),
             "note": "synthetic 样例数据，仅用于跑通流程"}, 3
 
@@ -717,7 +704,7 @@ def _step_stats(task: dict, ws: Path, spec: dict):
     }
     out = ws / "stats_result.json"
     out.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    agent_store.register_artifact(task["id"], out, "data", "stats_result.json")
+    agent_store.register_artifact(task["id"], out, "data", "stats_result.json", seq=spec["seq"])
     return res, 6
 
 
@@ -737,7 +724,7 @@ def _step_robust(task: dict, ws: Path, spec: dict):
                          round(float(np.percentile(diffs, 97.5)), 2)]}
     out = ws / "robust_result.json"
     out.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    agent_store.register_artifact(task["id"], out, "data", "robust_result.json")
+    agent_store.register_artifact(task["id"], out, "data", "robust_result.json", seq=spec["seq"])
     return res, 4
 
 
@@ -760,7 +747,7 @@ def _step_figure(task: dict, ws: Path, spec: dict):
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.2), dpi=300)
     g = [df.loc[df.group == "干预组", "score"], df.loc[df.group == "对照组", "score"]]
     bp = axes[0].boxplot(g, tick_labels=labels, patch_artist=True, widths=0.5)
-    for patch, color in zip(bp["boxes"], ["#2f6bff", "#c9d2e3"]):
+    for patch, color in zip(bp["boxes"], ["#2f6bff", "#c9d2e3"], strict=True):
         patch.set_facecolor(color)
         patch.set_alpha(0.55)
     axes[0].set_ylabel("评分" if cn else "Score")
@@ -779,10 +766,10 @@ def _step_figure(task: dict, ws: Path, spec: dict):
         fig.savefig(ws / name, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     for name in ("figure1.png", "figure1.pdf", "figure1.svg"):
-        agent_store.register_artifact(task["id"], ws / name, "figure", name)
+        agent_store.register_artifact(task["id"], ws / name, "figure", name, seq=spec["seq"])
     code = ws / "figure1_code.py"
     code.write_text(_FIGURE_CODE, encoding="utf-8")
-    agent_store.register_artifact(task["id"], code, "code", "figure1_code.py")
+    agent_store.register_artifact(task["id"], code, "code", "figure1_code.py", seq=spec["seq"])
     return {"files": ["figure1.png", "figure1.pdf", "figure1.svg"], "dpi": 300,
             "font": cn or "latin-only"}, 5
 
@@ -850,8 +837,8 @@ Bootstrap 复算 95\% CI 为 {bci[0]} 至 {bci[1]}。
 \end{{document}}
 """
     (ws / "main.tex").write_text(body, encoding="utf-8")
-    agent_store.register_artifact(task["id"], ws / "main.tex", "tex", "main.tex")
-    agent_store.register_artifact(task["id"], ws / "refs.bib", "tex", "refs.bib")
+    agent_store.register_artifact(task["id"], ws / "main.tex", "tex", "main.tex", seq=spec["seq"])
+    agent_store.register_artifact(task["id"], ws / "refs.bib", "tex", "refs.bib", seq=spec["seq"])
     return {"tex": "main.tex", "refs": len(refs)}, 6
 
 
@@ -896,12 +883,12 @@ def _step_compile(task: dict, ws: Path, spec: dict):
                             cwd=ws, timeout=240)
             undef = _undefined_cites(ws)
             for name, kind in (("main.pdf", "pdf"), ("compile.log", "log")):
-                agent_store.register_artifact(task["id"], ws / name, kind, name)
+                agent_store.register_artifact(task["id"], ws / name, kind, name, seq=spec["seq"])
             info = {"engine": engine, "pdf": "main.pdf", "log_tail": out[-600:]}
             if undef:
                 info["warning"] = f"{undef} 条引用未能解析（bib 缺条目）"
             return info, 6
-    agent_store.register_artifact(task["id"], log, "log", "compile.log")
+    agent_store.register_artifact(task["id"], log, "log", "compile.log", seq=spec["seq"])
     raise SkipStep(f"编译未成功。{last_err or '未找到 TeX'}｜详见 compile.log；"
                    "可用 KUNAI_TEX_BIN 指定 TeX 的 bin 目录")
 
@@ -927,26 +914,35 @@ def _undefined_cites(ws: Path) -> int:
 def _step_bundle(task: dict, ws: Path, spec: dict):
     import zipfile
 
+    arts = [a for a in agent_store.artifacts(task["id"])
+            if a["name"] not in ("README.md", "deliverable.zip")]
+    records = [s for s in agent_store.steps(task["id"]) if s["kind"] in ("tool", "artifact")
+               and s["seq"] != spec["seq"]]
     manifest = {
         "task_id": task["id"], "goal": task["prompt"],
         "created_at": time.strftime("%F %T"), "python": sys.version.split()[0],
         "seeds": {"numpy": 20261206, "bootstrap": 7},
-        "notice": "可复现包：代码 + 数据 + 结果 + 环境。原始临床数据不包含，需自行放置。",
+        "steps": [{"seq": s["seq"], "name": s["name"], "status": s["status"],
+                   "result": s["error"] or s["payload"]} for s in records],
+        "files": [{"name": a["name"], "seq": a["seq"], "sha256": a["sha256"]} for a in arts],
     }
     (ws / "REPRODUCE.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2),
                                        encoding="utf-8")
     readme = ws / "README.md"
-    readme.write_text("# 可复现包\n\n1. `python figure1_code.py` 重画图\n"
-                      "2. `xelatex main.tex` 重新编译\n3. 数字逐项核对 `stats_result.json`\n",
-                      encoding="utf-8")
+    lines = ["# " + task["title"], "", "步骤、参数与文件校验值见 REPRODUCE.json。", ""]
+    lines += [f"- {s['name']} · {s['status']}" for s in records]
+    if any(a["name"] == "analysis_dataset.csv" for a in arts):
+        lines.append("\n本任务使用模拟数据，仅供演示。")
+    readme.write_text("\n".join(lines), encoding="utf-8")
     zip_path = ws / "deliverable.zip"
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-        for p in sorted(ws.iterdir()):
-            if p.is_file() and p.name != "deliverable.zip" and p.stat().st_size < 60 * 1024 * 1024:
-                z.write(p, p.name)
-    n = len(zipfile.ZipFile(zip_path).namelist())
+        z.write(readme, readme.name)
+        z.write(ws / "REPRODUCE.json", "REPRODUCE.json")
+        for art in arts:
+            z.write(art["path"], art["name"])
+        n = len(z.namelist())
     for name, kind in (("deliverable.zip", "data"), ("README.md", "report")):
-        agent_store.register_artifact(task["id"], ws / name, kind, name)
+        agent_store.register_artifact(task["id"], ws / name, kind, name, seq=spec["seq"])
     return {"zip": "deliverable.zip", "files": n}, 2
 
 

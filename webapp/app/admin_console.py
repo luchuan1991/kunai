@@ -27,6 +27,28 @@ from . import accounts, rewards
 from .agent_store import DB_PATH as AGENT_DB
 
 
+def record_cloud_access(admin_id: int, owner_id: int, file_id: str = "") -> None:
+    """空文件 ID 表示读取列表。仅记录账号与文件标识，避免将资料名称写进日志。"""
+    with accounts._conn() as conn:
+        conn.execute(
+            "INSERT INTO admin_cloud_access(admin_id, owner_id, file_id, created_at) VALUES(?,?,?,?)",
+            (admin_id, owner_id, file_id, time.time()),
+        )
+
+
+def cloud_access_history(limit: int) -> list[dict]:
+    with accounts._conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM admin_cloud_access ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [
+        {"at": row["created_at"], "kind": "cloud", "who": f"管理员 #{row['admin_id']}",
+         "to": f"用户 #{row['owner_id']}", "ref": row["file_id"],
+         "text": "请求下载云空间文件" if row["file_id"] else "查看云空间列表"}
+        for row in rows
+    ]
+
+
 def _agent_conn():
     """智能体库是**另一个文件**（agent.db），不能和账号库 join。
 
@@ -150,7 +172,7 @@ def grant_summary(user_id: int | None = None) -> dict[int, dict[str, Any]]:
     return out
 
 
-def user_rows(keyword: str = "", limit: int = 200) -> list[dict[str, Any]]:
+def user_rows(keyword: str = "", limit: int = 200, *, include_balances: bool = True) -> list[dict[str, Any]]:
     """管理台主表：一个用户一行，把四类事实拼在一起。
 
     为什么在这里拼而不让前端连调 4 个接口
@@ -207,6 +229,9 @@ def user_rows(keyword: str = "", limit: int = 200) -> list[dict[str, Any]]:
             hay = f"{row['nickname']} {row.get('phone_tail','')} {row.get('email','')} {row['plan']}".lower()
             if kw not in hay:
                 continue
+        if not include_balances:
+            rows.append(row)
+            continue
         # 头像与会员余额：列表直接显示，不让前端每行再发两个请求
         try:
             from . import avatars, membership

@@ -31,6 +31,7 @@ DATA = ROOT / "data"
 DB_DIR = Path(__file__).resolve().parents[1] / "var" / "db"
 DB_PATH = DB_DIR / "zhongyao.db"
 HERB_XLSX = DATA / "tcm" / "chinesemed.xlsx"
+HERB_TSV = DATA / "herb" / "HERB_herb_info_v2.txt"
 MATERIALS = DATA / "TCMSP中药网络药理学资料"
 RZIP = DATA / "misc" / "双样本安装包.zip"
 
@@ -65,14 +66,15 @@ def ensure_herbs() -> dict:
     """建立/刷新中药库。源表没变就不重建。"""
     if not HERB_XLSX.exists():
         raise LocalDBFailed(f"源表不存在：{HERB_XLSX}")
-    stamp = HERB_XLSX.stat().st_mtime
+    stamp = max(HERB_XLSX.stat().st_mtime, HERB_TSV.stat().st_mtime if HERB_TSV.exists() else 0)
     DB_DIR.mkdir(parents=True, exist_ok=True)
     if DB_PATH.exists():
         try:
             con = _connect()
             row = con.execute("select value from meta where key='source_mtime'").fetchone()
+            version = con.execute("select value from meta where key='schema_version'").fetchone()
             con.close()
-            if row and abs(float(row["value"]) - stamp) < 1:
+            if row and version and version["value"] == "2" and abs(float(row["value"]) - stamp) < 1:
                 return stats()
         except sqlite3.Error:
             pass  # 表结构不认识，直接重建
@@ -100,11 +102,13 @@ def ensure_herbs() -> dict:
             id integer primary key,
             name text, pinyin text, abbr text, alias text,
             origin text, part text, flavor text, nature text,
-            meridian text, category text, function text
+            meridian text, category text, function text,
+            indication text, toxicity text, source_id text
         );
         create table meta(key text primary key, value text);
     """)
     rows = []
+    names = set()
     for _, r in df.iterrows():
         def g(col):
             if col is None:
@@ -115,14 +119,51 @@ def ensure_herbs() -> dict:
             return str(v).strip()
 
         hid = g(c_id)
+        name = g(c_name)
+        if not name or name in names:
+            continue
+        names.add(name)
         rows.append((
             int(float(hid)) if hid.replace(".", "").isdigit() else len(rows) + 1,
-            g(c_name), g(pick("全拼")), g(pick("拼音缩写")), g(pick("别名")),
+            name, g(pick("全拼")), g(pick("拼音缩写")), g(pick("别名")),
             g(pick("来源种类", "来源")), g(pick("药用部位")), g(pick("药味")),
             g(pick("药性")), g(pick("归经")), g(pick("功能类别")), g(pick("功能")),
+            g(pick("主治")), g(pick("毒性")), "chinesemed",
         ))
-    con.executemany("insert or replace into herbs values (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    # HERB v2 supplies a much wider searchable catalog. Its English descriptors are
+    # kept as source values when the curated Chinese table has no matching herb.
+    if HERB_TSV.exists():
+        import csv
+        taste = {"sweet": "甘", "bitter": "苦", "acrid": "辛", "pungent": "辛",
+                 "sour": "酸", "salty": "咸", "astringent": "涩", "bland": "淡"}
+        nature = {"cold": "寒", "cool": "凉", "warm": "温", "hot": "热", "neutral": "平"}
+        meridian = {"liver": "肝", "lung": "肺", "spleen": "脾", "stomach": "胃",
+                    "kidney": "肾", "heart": "心", "bladder": "膀胱", "large intestine": "大肠",
+                    "small intestine": "小肠", "gallbladder": "胆", "pericardium": "心包"}
+        with HERB_TSV.open(encoding="utf-8", errors="ignore", newline="") as fh:
+            for item in csv.DictReader(fh, delimiter="\t"):
+                name = (item.get("Herb_cn_name") or "").strip()
+                if not name or name == "NA" or name in names:
+                    continue
+                props = [x.strip() for x in (item.get("Properties") or "").split(";") if x.strip() and x.strip() != "NA"]
+                flavors = [taste[x.lower()] for x in props if x.lower() in taste]
+                natures = [nature[x.lower().replace("slightly ", "")] for x in props if x.lower().replace("slightly ", "") in nature]
+                mer = [meridian[x.strip().lower()] for x in (item.get("Meridians") or "").split(";") if x.strip().lower() in meridian]
+                alias = (item.get("Herb_alias_name") or "").replace(";", "、")
+                rows.append((
+                    100000 + len(rows), name, (item.get("Herb_pinyin_name") or "").strip(), "",
+                    alias if alias != "NA" else "", "HERB v2", (item.get("UsePart") or "").replace("NA", ""),
+                    "、".join(dict.fromkeys(flavors)), "、".join(dict.fromkeys(natures)),
+                    "归" + "、".join(dict.fromkeys(mer)) + "经" if mer else "",
+                    (item.get("Therapeutic_cn_class") or "").replace("NA", ""),
+                    (item.get("Function") or "").replace("NA", ""),
+                    (item.get("Indication") or "").replace("NA", ""),
+                    (item.get("Toxicity") or "").replace("NA", ""), item.get("Herb_id") or "",
+                ))
+                names.add(name)
+    con.executemany("insert or replace into herbs values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
     con.execute("insert or replace into meta values ('source_mtime', ?)", (str(stamp),))
+    con.execute("insert or replace into meta values ('schema_version', '2')")
     con.execute("insert or replace into meta values ('built_at', ?)", (str(int(time.time())),))
     con.execute("create index if not exists idx_herb_name on herbs(name)")
     con.commit()
@@ -177,8 +218,9 @@ def search(q: str = "", category: str = "", nature: str = "",
     if q:
         like = f"%{q}%"
         where.append("(name like ? or alias like ? or pinyin like ? or abbr like ?"
-                     " or function like ? or meridian like ? or category like ?)")
-        args += [like] * 7
+                     " or function like ? or indication like ? or meridian like ? or category like ?"
+                     " or source_id like ? or origin like ?)")
+        args += [like] * 10
     if category:
         where.append("category = ?")
         args.append(category)
@@ -226,11 +268,11 @@ def export_csv() -> str:
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["ID", "药名", "拼音", "拼音缩写", "别名", "来源", "药用部位",
-                "药味", "药性", "归经", "功能类别", "功能"])
+                "药味", "药性", "归经", "功能类别", "功能", "主治", "毒性", "来源ID"])
     for r in rows:
-        w.writerow([r["id"], r["name"], r["pinyin"], r["abbr"], r["alias"], r["origin"],
-                    r["part"], r["flavor"], r["nature"], r["meridian"], r["category"],
-                    r["function"]])
+        w.writerow([r[k] for k in ("id", "name", "pinyin", "abbr", "alias", "origin", "part",
+                                   "flavor", "nature", "meridian", "category", "function",
+                                   "indication", "toxicity", "source_id")])
     return buf.getvalue()
 
 

@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     mode        TEXT NOT NULL DEFAULT 'loop',        -- loop | graph
     status      TEXT NOT NULL DEFAULT 'queued',
     plan_json   TEXT NOT NULL DEFAULT '{}',
+    inputs_json TEXT NOT NULL DEFAULT '{}',
     model       TEXT NOT NULL DEFAULT '',
     compute_spent INTEGER NOT NULL DEFAULT 0,
     resume_seq  INTEGER NOT NULL DEFAULT 0,
@@ -160,6 +161,7 @@ _MIGRATIONS = [
     ("tasks", "resume_seq", "INTEGER NOT NULL DEFAULT 0"),
     ("tasks", "compute_spent", "INTEGER NOT NULL DEFAULT 0"),
     ("tasks", "interactive", "INTEGER NOT NULL DEFAULT 0"),
+    ("tasks", "inputs_json", "TEXT NOT NULL DEFAULT '{}'"),
     ("steps", "role", "TEXT NOT NULL DEFAULT ''"),
     ("steps", "handoff_json", "TEXT NOT NULL DEFAULT '{}'"),
     ("steps", "memory_refs", "TEXT NOT NULL DEFAULT '[]'"),
@@ -185,16 +187,16 @@ def new_task_id() -> str:
 
 def create_task(user_id: int, prompt: str, title: str = "", mode: str = "loop",
                 model: str = "", project_id: int | None = None,
-                interactive: bool = False) -> dict:
+                interactive: bool = False, inputs: dict | None = None) -> dict:
     tid = new_task_id()
     now = time.time()
     title = (title or prompt or "").strip().splitlines()[0][:60] or "未命名任务"
     with _conn() as conn:
         conn.execute(
             "INSERT INTO tasks(id,user_id,project_id,title,prompt,mode,status,model,"
-            "interactive,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "interactive,created_at,inputs_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             (tid, user_id, project_id, title, prompt, mode, "queued", model,
-             1 if interactive else 0, now),
+             1 if interactive else 0, now, json.dumps(inputs or {}, ensure_ascii=False)),
         )
         conn.commit()
     workspace(tid)
@@ -207,6 +209,10 @@ def get_task(task_id: str) -> dict | None:
     if not row:
         return None
     d = dict(row)
+    inputs = json.loads(d.pop("inputs_json"))
+    for item in inputs.get("materials", []):
+        item.pop("text", None)
+    d["inputs"] = inputs
     try:
         d["plan"] = json.loads(d.pop("plan_json") or "{}")
     except ValueError:
@@ -214,8 +220,16 @@ def get_task(task_id: str) -> dict | None:
     return d
 
 
+def task_materials(task_id: str) -> list[dict]:
+    """仅任务执行器读取参考原文。列表、计划和进度流只使用摘要。"""
+    with _conn() as conn:
+        row = conn.execute("SELECT inputs_json FROM tasks WHERE id=?", (task_id,)).fetchone()
+    return json.loads(row["inputs_json"]).get("materials", []) if row else []
+
+
 def list_tasks(user_id: int | None = None, limit: int = 50) -> list[dict]:
-    sql = "SELECT * FROM tasks"
+    sql = ("SELECT id,user_id,project_id,title,prompt,mode,status,model,compute_spent,"
+           "resume_seq,interactive,error,created_at,started_at,ended_at FROM tasks")
     args: tuple = ()
     if user_id is not None:
         sql += " WHERE user_id=?"
@@ -226,7 +240,6 @@ def list_tasks(user_id: int | None = None, limit: int = 50) -> list[dict]:
     out = []
     for r in rows:
         d = dict(r)
-        d.pop("plan_json", None)
         d["steps_total"] = _count(task_id=r["id"])
         d["steps_done"] = _count(task_id=r["id"], done=True)
         out.append(d)
@@ -567,6 +580,16 @@ def upsert_catalog(item: dict) -> dict:
         )
         conn.commit()
     return {"ok": True}
+
+
+def resource_counts(user_id: int) -> dict[str, int]:
+    """Same visible tools/models as the unfiltered catalog, without parsing manifests."""
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT kind,COUNT(*) AS n FROM catalog_items WHERE enabled=1"
+            " AND kind IN ('tool','model') AND (source='shelf' OR owner_id=?)"
+            " AND (status='approved' OR ? > 0) GROUP BY kind", (user_id, user_id))
+        return {"tool": 0, "model": 0, **{r["kind"]: r["n"] for r in rows}}
 
 
 def list_catalog(kind: str | None = None, discipline: str | None = None,

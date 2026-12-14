@@ -1,4 +1,4 @@
-/* 研究方案页（#/projects）模板库冒烟：类型筛选、模板列表、详情三栏齐全。
+/* 研究方案页（#/projects）模板库、搜索与本地示例冒烟。
  *
  * 运行：node webapp/tests/projects_tpl_smoke.js http://127.0.0.1:8000
  * 需要 jsdom：JSDOM_PATH=<node_modules/jsdom 路径> node ...
@@ -19,13 +19,11 @@ const PROJECT_BIO_TPL = 4;      // 生物力学与仿真：有限元 / CFD / 内
     console.log((ok ? '  ok   ' : '  FAIL ') + n + (d ? '  → ' + d : ''));
   };
   const q = (s) => doc.querySelectorAll(s).length;
-  // 版式：左「类型」栏 + 中「模板列表」+ 右「详情」。一次只展开一个模板，
-  // 所以阶段/参数/工具都只在详情报文里出现，不在列表项里重复。
   const TPL = '#pt-list .rp-tpl';
 
   check('模板库渲染', await waitFor(doc, TPL, sleep, 240));
   const nTpl = q(TPL);
-  check('模板齐全（≥ 9 套）', nTpl >= 9, nTpl + ' 个');
+  check('模板齐全（≥ 24 套）', nTpl >= 24, nTpl + ' 个');
   check('类型栏齐全（≥ 4 类）', q('#pt-tabs button[data-cat]') >= 4, q('#pt-tabs button[data-cat]') + ' 个');
   check('默认选中第一个模板', q('#pt-list .rp-tpl.on') === 1, q('#pt-list .rp-tpl.on') + ' 个选中');
   check('详情给出该模板的阶段清单', q('.rp-d-steps li') >= 4, q('.rp-d-steps li') + ' 步');
@@ -54,6 +52,21 @@ const PROJECT_BIO_TPL = 4;      // 生物力学与仿真：有限元 / CFD / 内
   await sleep(200);
   check('切回全部恢复全量', q(TPL) === nTpl, q(TPL) + ' 个');
   check('我的方案有表体', !!doc.querySelector('#proj-body'));
+
+  const search = doc.querySelector('#rp-find');
+  search.value = 'CFD';
+  search.oninput();
+  check('按方法搜索', q(TPL) > 0 && q(TPL) < nTpl && !!doc.querySelector('[data-tpl="cfd_hemo"]'));
+  search.value = '';
+  search.oninput();
+  for (const button of doc.querySelectorAll(TPL)) {
+    button.click();
+    doc.querySelector('#rp-run').click();
+    const finished = await waitFor(doc, '#rp-run:enabled', sleep, 120);
+    check(button.dataset.tpl + ' 示例计算与导出入口',
+      finished && q('.rp-outcome > .rp-scroll tbody tr') > 0 && q('#rp-csv') && q('#rp-paper'),
+      doc.querySelector('.rp-status').textContent);
+  }
 
   check('无脚本错误', errors.length === 0, errors.slice(0, 2).join(' | '));
   const bad = out.filter((x) => !x).length;

@@ -129,6 +129,13 @@ Pages.vko = function (view) {
       + esc(s) + '（' + esc(ds.name) + '）</option>').join('');
     $('#vk-genes').value = m.default_genes || 300;
     $('#vk-cells').value = m.default_cells || 500;
+    analysisExample('vk', 'virtual-ko', (data) => {
+      $('#vk-sample').value = data.sample;
+      if (!$('#vk-sample').value) throw new Error('本地示例样本不可用');
+      $('#vk-genes').value = 200;
+      $('#vk-cells').value = 400;
+      setAnalysisInput('vk-gene', data.gene);
+    });
     sync();
   }).catch(() => sync());
 };

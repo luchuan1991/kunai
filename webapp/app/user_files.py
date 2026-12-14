@@ -52,6 +52,11 @@ def ensure_user_upload_dir(uid: int) -> Path:
     return d
 
 
+def cloud_dir(uid: int) -> Path:
+    """用户主动保存的资料独立于临时上传区，按账号持久化。"""
+    return UPLOADS_DIR.parent / "cloud" / f"u{int(uid)}"
+
+
 def _dir_bytes(path: Path) -> int:
     total = 0
     if not path.exists():
@@ -69,7 +74,8 @@ def usage_bytes(uid: int) -> int:
     """该用户已用字节数（上传 + 分析产物）。"""
     from .config import ANALYSIS_DIR
 
-    return _dir_bytes(user_upload_dir(uid)) + _dir_bytes(ANALYSIS_DIR / f"u{int(uid or 0)}")
+    return (_dir_bytes(user_upload_dir(uid)) + _dir_bytes(cloud_dir(uid))
+            + _dir_bytes(ANALYSIS_DIR / f"u{int(uid or 0)}"))
 
 
 def quota_bytes(uid: int) -> int:
@@ -107,6 +113,12 @@ def find_upload(uid: int, file_id: str) -> Path | None:
     legacy 数据只对 uid=0（本地匿名）和迁移后的管理员可见——
     普通用户查别人上传的文件会落到"不存在"，不会越权。
     """
+    if len(file_id) == 12 and all(c in "0123456789abcdef" for c in file_id):
+        folder = cloud_dir(uid) / file_id
+        for suffix in (".csv", ".xlsx", ".xls"):
+            table = folder / ("data" + suffix)
+            if table.is_file():
+                return table
     own = user_upload_dir(uid)
     if own.is_dir():
         hits = sorted(own.glob(f"{file_id}.*"))

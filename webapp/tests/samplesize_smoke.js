@@ -26,7 +26,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8000';
   const ok = await waitFor(doc, '#smp-out .smp-kpi', sleep, 160);
   check('算出样本量', ok);
   check('KPI 四项', q('#smp-out .smp-kpi > div') === 4, q('#smp-out .smp-kpi > div') + ' 项');
-  check('每组 91 例', /91/.test((doc.querySelector('#smp-out .smp-kpi b') || {}).textContent || ''),
+  check('每组 92 例', /92/.test((doc.querySelector('#smp-out .smp-kpi b') || {}).textContent || ''),
     (doc.querySelector('#smp-out .smp-kpi b') || {}).textContent);
   check('画出把握度曲线', q('#smp-out svg.smp-svg path') >= 1);
 

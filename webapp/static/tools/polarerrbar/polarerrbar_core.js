@@ -289,16 +289,15 @@
           out.push('<line x1="' + n2(pa[0]) + '" y1="' + n2(pa[1]) + '" x2="' + n2(pb[0]) + '" y2="'
             + n2(pb[1]) + '" stroke="' + st.errColor + '" stroke-width="' + st.errWidth + '"/>');
           const capHalf = (slot * Math.PI / 180) * r1 * (+st.capLen || 0.34);
-          [[r1, pa], [r2, pb]].forEach((q) => {
-            const rr = q[0];
+          [[r1, pa], [r2, pb]].forEach(([rr, point]) => {
             const q1 = pt(mid - 2.2, rr);
             const q2 = pt(mid + 2.2, rr);
             const dx = q2[0] - q1[0];
             const dy = q2[1] - q1[1];
             const len = Math.sqrt(dx * dx + dy * dy) || 1;
             const k = capHalf / len;
-            out.push('<line x1="' + n2(q[0][0] - dx * k) + '" y1="' + n2(q[0][1] - dy * k)
-              + '" x2="' + n2(q[0][0] + dx * k) + '" y2="' + n2(q[0][1] + dy * k) + '" stroke="'
+            out.push('<line x1="' + n2(point[0] - dx * k) + '" y1="' + n2(point[1] - dy * k)
+              + '" x2="' + n2(point[0] + dx * k) + '" y2="' + n2(point[1] + dy * k) + '" stroke="'
               + st.errColor + '" stroke-width="' + st.errWidth + '"/>');
           });
         }

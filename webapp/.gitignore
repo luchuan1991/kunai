@@ -4,8 +4,10 @@ __pycache__/
 venv/
 data/
 *.csv
+!static/sample/research_notes.csv
 *.xlsx
 *.png
+!static/assets/img/providers/*.png
 *.jpg
 .DS_Store
 

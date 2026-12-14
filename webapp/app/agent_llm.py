@@ -29,18 +29,21 @@ def effective(user_id: int = 0) -> dict:
     if user_id:
         from . import user_llm
         own = user_llm.active_config(int(user_id))
-        if own and own.get("protocol", "openai") == "openai":
+        if own and own.get("protocol", "openai") != "openai":
+            return {"base_url": "", "model": own["model"], "key": "", "ready": False, "own": True}
+        if own:
             base = (own["base_url"] or "").rstrip("/")
             return {"base_url": base, "model": own["model"] or DEFAULT_MODEL, "key": own["key"],
                     "ready": bool(base), "own": True}
-    base = (llm_config.effective("base_url") or "").rstrip("/")
-    model = llm_config.effective("model") or DEFAULT_MODEL
+    cfg = llm_config.connection()
+    base = cfg["base_url"]
+    model = cfg["model"] or DEFAULT_MODEL
     if user_id:
         # 用户在输入区选过版本时，按他选的走（没选就用服务商默认）
         from . import user_model
 
         model = user_model.get(int(user_id)) or model
-    key = llm_config.effective("api_key") or ""
+    key = cfg["api_key"]
     if key == "EMPTY":
         key = ""
     ready = bool(base) and "chat/completions" not in base

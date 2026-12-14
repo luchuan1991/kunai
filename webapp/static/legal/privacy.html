@@ -3,42 +3,117 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>隐私政策 · kunai 医学 AI 平台</title>
-<link rel="stylesheet" href="/legal/_base.css">
+<title>隐私政策 · kunai 医学科研平台</title>
+<meta name="description" content="了解平台如何处理账号和研究资料、数据存在哪里，以及如何管理个人信息。">
+<link rel="stylesheet" href="/assets/portal.css">
+<link rel="stylesheet" href="/assets/site-shell.css">
+<link rel="stylesheet" href="/assets/reading.css">
+<script defer src="/assets/reading.js"></script>
 </head>
-<body>
-<div class="wrap">
-  <div class="top"><a class="brand" href="/portal.html">kunai<small>医学 AI 平台</small></a><span class="spacer"></span><a class="back" href="/portal.html"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>返回门户</a></div>
-  <div class="panel">
-    <h1>隐私政策</h1>
-    <p class="meta">最后更新：2026-12-13 · 适用于本地部署版与云端版</p>
-
-    <h2>一、我们收集什么</h2>
-    <ul>
-      <li><strong>账号信息</strong>：昵称、手机号或邮箱（以哈希形式存储，不保存明文）、密码（PBKDF2-HMAC-SHA256 加盐哈希）。</li>
-      <li><strong>微信扫码</strong>：选择微信登录时，浏览器会前往微信授权页。确认授权后，平台将微信返回的网站用户标识（OpenID）与网站应用标识一起做加密哈希，用于创建、识别或绑定账号。平台仅在授权过程中使用微信访问令牌。</li>
-      <li><strong>使用记录</strong>：任务执行记录、算力消耗流水、登录时间。用于计费与服务改进。</li>
-      <li><strong>你上传的文件</strong>：仅存放在你指定或系统分配的工作目录中。</li>
-    </ul>
-
-    <h2>二、我们不做什么</h2>
-    <ul>
-      <li>不将你的研究数据用于训练模型。</li>
-      <li>不向第三方出售或共享你的数据。</li>
-      <li>不在你不知情的情况下导出你的分析结果。</li>
-    </ul>
-
-    <h2>三、本地部署版的数据边界</h2>
-    <p>本地部署版的所有数据（账号库、任务记录、上传文件、生成产物）均存放在本机 <code>var/</code> 与 <code>_data/</code> 目录下，<strong>不上传至任何外部服务器</strong>。你可以随时备份或删除。</p>
-
-    <h2>四、你的权利</h2>
-    <p>你可以随时导出自己的分析产物、申请注销账号。注销后账号信息将被删除，已开具的发票记录按税务要求保留法定期限。</p>
-
-    <h2>五、联系</h2>
-    <p>数据相关问询请发邮件至 <a class="inline" href="mailto:zoukun@stu.gzucm.edu.cn">zoukun@stu.gzucm.edu.cn</a>。</p>
-
-    <div class="back-foot"><span>以上条款自 2026-12-08 起生效</span><a class="back" href="/portal.html"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>返回门户</a></div>
+<body id="top">
+<a class="skip-link" href="#content">跳到正文</a>
+<header class="top">
+  <div class="reading-wrap mast">
+    <a class="brandmark" href="/portal.html" aria-label="kunai 门户首页">
+      <svg class="bm-ico" viewBox="0 0 36 36" aria-hidden="true" fill="currentColor">
+        <path d="M2 4a2 2 0 0 1 2-2h7v28a4 4 0 0 1-4 4H2z"/>
+        <path d="M12 17 24 3a3 3 0 0 1 2-1h9L21 18l14 16H24L12 20z"/>
+        <path d="m12 17 6-7 6 4.6-3 3.4 3 3.5L18 27l-6-7z" fill="#54caff"/>
+      </svg>
+      <span class="bm-name">kunai</span><span class="bm-sub">医学科研平台</span>
+    </a>
+    <nav class="documents" aria-label="文档与政策">
+      <a href="/docs">开发者文档</a>
+      <a href="/legal/terms.html">用户协议</a>
+      <a href="/legal/privacy.html" aria-current="page">隐私政策</a>
+      <a href="/legal/use.html">使用政策</a>
+    </nav>
+    <a class="btn" href="/portal.html"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7 7-7-7 7-7"/></svg>返回门户</a>
   </div>
-</div>
+</header>
+<main>
+  <div class="banner">
+    <div class="reading-wrap">
+      <h1>隐私政策</h1>
+      <p>了解平台如何处理账号和研究资料、数据存在哪里，以及如何管理个人信息。</p>
+      <div class="metadata">运营主体 · 横琴实验室 <span>更新于 <time datetime="2026-12-14">2026 年 12 月 14 日</time></span></div>
+    </div>
+  </div>
+  <div class="reading-wrap layout">
+    <aside class="rail">
+      <details open>
+        <summary><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>本页目录</summary>
+        <nav aria-label="本页目录">
+          <a href="#scope">适用范围</a>
+          <a href="#collection">处理的信息与用途</a>
+          <a href="#sharing">外部服务与数据传输</a>
+          <a href="#retention">存储位置与保存期限</a>
+          <a href="#protection">访问权限与密钥</a>
+          <a href="#rights">管理信息与注销账号</a>
+        </nav>
+      </details>
+      <div class="resources">
+        <button type="button" id="print" hidden>打印 / 保存 PDF</button>
+        <a href="mailto:zoukun@stu.gzucm.edu.cn">联系管理员</a>
+      </div>
+    </aside>
+    <article id="content" tabindex="-1">
+      <section id="scope">
+        <h2>适用范围</h2>
+        <p>横琴实验室负责运营 kunai 医学科研平台。本政策说明你使用门户、工作台、桌面端和 API 时，我们如何处理个人信息，以及你可以如何管理这些信息。机构自行部署时，系统管理员负责本地环境的访问与存储配置。</p>
+        <p class="notice"><strong>上传研究资料前</strong>医疗健康信息属于敏感个人信息。病历、影像和日期等资料组合后可能暴露患者身份与病情。请先确认研究授权和伦理审批范围，移除患者身份标识，只提供分析必需的字段，并核对模型端点与计算环境。</p>
+        <p>需要处理敏感个人信息时，应明确必要性和对个人权益的影响，采取严格保护措施，并依法取得单独同意。涉及不满十四周岁未成年人的个人信息时，还须依法取得父母或其他监护人的同意并遵守专门处理规则。</p>
+      </section>
+      <section id="collection">
+        <h2>处理的信息与用途</h2>
+        <dl class="facts">
+          <div><dt>注册与登录</dt><dd>手机号或邮箱用于识别账号、验证身份和找回密码。账号库以带密钥的哈希值匹配登录标识，保留部分字符供你核对。密码以加盐哈希形式保存。</dd></div>
+          <div><dt>微信授权</dt><dd>选择微信登录或绑定时，浏览器前往微信授权页。平台对网站应用标识和微信返回的 OpenID 一起计算哈希，用于创建、识别或绑定账号。微信访问令牌仅用于授权流程。</dd></div>
+          <div><dt>资料与支持</dt><dd>昵称和头像用于账户展示。工单内容、联系方式及附件用于处理你提出的问题。申请开票时，按申请信息处理发票抬头、税号和接收邮箱。</dd></div>
+          <div><dt>研究与计算</dt><dd>你提交的任务描述、文件、参数和选用的模型用于执行分析。任务步骤、产物及用量记录用于复核结果、查看进度和核算费用。</dd></div>
+          <div><dt>访问与安全</dt><dd>会话 Cookie 用于维持登录。设备信息、访问时间及被拒绝请求的 IP 地址和路径等记录用于排查异常。浏览器本地存储还可保存对话历史及自定义工作流。</dd></div>
+        </dl>
+      </section>
+      <section id="sharing">
+        <h2>外部服务与数据传输</h2>
+        <p>我们不出售你的数据，不将你的研究数据用于训练模型，也不在你不知情的情况下导出分析结果。使用以下功能时，完成请求所需的信息可能离开当前设备。</p>
+        <ul>
+          <li><strong>外部模型</strong>会收到请求中的提示词、对话上下文以及任务引用的资料内容。请查看「连接大模型」中的服务商与端点。使用个人密钥或平台密钥均可能调用外部服务。</li>
+          <li><strong>远程计算</strong>可能将任务所需文件和参数传至所选计算节点。调用在线文献或数据库检索时，检索词会发送给相应服务。</li>
+          <li><strong>身份验证</strong>可能通过邮件服务发送验证码，或在你选择微信登录时由微信完成授权。</li>
+        </ul>
+        <p>具体接收方取决于部署配置和你启用的功能。使用境外端点前，请向部署管理员确认接收方、处理地点和授权范围。</p>
+        <p>我们向其他个人信息处理者提供个人信息时，会依法告知接收方名称、联系方式、处理目的、处理方式和信息种类，并依法取得单独同意。向境外提供个人信息时，还会依法开展个人信息保护影响评估，满足适用的跨境条件，并告知你向境外接收方行使权利的方式和程序。</p>
+      </section>
+      <section id="retention">
+        <h2>存储位置与保存期限</h2>
+        <p>本地部署的工作文件保存在部署设备或指定存储位置，云端任务由相应服务器处理。本地部署也可以连接外部服务，数据传输取决于实际使用的功能。</p>
+        <dl class="facts">
+          <div><dt>分析文件</dt><dd>分析工作台的上传文件和分析产物默认按最后修改时间保留 14 天，到期后在清理时处理。可恢复的资料默认再进入回收站 15 天。标记为仍含未处理准标识或风险未知的资料可能直接销毁。实际期限和处理方式以部署设置及文件提示为准。</dd></div>
+          <div><dt>课题与任务</dt><dd>课题元数据、智能体任务记录和其他独立存储的资料有各自的管理方式。上述 14 天规则仅覆盖分析工作台的指定目录。请及时导出所需产物。</dd></div>
+          <div><dt>账号与账单</dt><dd>为维持账号、提供服务和处理争议，在必要范围内保留相关记录。注销后删除账号信息，依法需要留存的发票等记录按相应法定期限处理。</dd></div>
+          <div><dt>浏览器记录</dt><dd>可在浏览器中清除本网站存储的历史和 Cookie。清除前请导出所需内容，清除后可能需要重新登录。服务器上的任务记录需要另行管理。</dd></div>
+        </dl>
+      </section>
+      <section id="protection">
+        <h2>访问权限与密钥</h2>
+        <p>平台按账号与角色管理访问权限。授权管理员可在处理任务问题或提供技术支持时查看相应记录。个人模型密钥加密保存在服务端，配置列表仅显示脱敏提示，管理员可经审计查看完整密钥。</p>
+        <p>你可以在「连接大模型」中切回平台模型，或删除已保存的个人连接。若密钥泄露，请同时在原服务商处撤销或轮换该密钥。</p>
+      </section>
+      <section id="rights">
+        <h2>管理信息与注销账号</h2>
+        <p>你可以在<a href="/#/my/profile">资料与安全</a>查看账号资料、更换头像和管理登录设备，在任务详情下载分析结果。需要查阅、复制、更正、删除个人信息，撤回同意或注销账号时，请向横琴实验室提出申请，并说明涉及的账号、资料范围和期望的处理方式。</p>
+        <p>我们会核验申请人身份，并依法处理及反馈。撤回同意可能影响依赖该信息的功能。若有依法必须保留的记录，我们将按相应要求限制处理。对处理结果有异议时，可通过原工单申请复核。</p>
+        <p>本政策首次生效于 2026 年 12 月 8 日。处理目的、方式或信息种类发生变化时，我们会说明变化及影响，并在依法需要时重新征得同意。</p>
+        <p>请通过<a href="/#/my/tickets?new=1">新建工单</a>说明情况。无法登录时，请发邮件至 <a href="mailto:zoukun@stu.gzucm.edu.cn">zoukun@stu.gzucm.edu.cn</a>。请提供相关时间、任务编号和问题描述，隐去患者信息、密码及密钥。</p>
+      </section>
+      <div class="article-end">
+        <a href="#top">回到顶部 ↑</a>
+        <a href="/legal/use.html">使用政策 →</a>
+      </div>
+    </article>
+  </div>
+</main>
+<footer><div class="reading-wrap"><span>kunai 医学科研平台 · 横琴实验室</span><a href="/portal.html#access">使用说明</a><a href="/portal.html#enterprise">联系支持</a></div></footer>
 </body>
 </html>

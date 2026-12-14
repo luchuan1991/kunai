@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from .. import datasets_catalog
+from .. import datasets_catalog, hidden_items
 
 router = APIRouter(prefix="/api/datasets", tags=["datasets"])
 
@@ -16,6 +16,15 @@ router = APIRouter(prefix="/api/datasets", tags=["datasets"])
 @router.get("/catalog")
 def catalog():
     data = datasets_catalog.catalog()
+    # 管理员隐藏的数据集不出现在目录里，分类计数、总数和已接入数按剩余条目重算
+    items = hidden_items.drop("datasets", data["items"])
+    counts: dict[str, int] = {}
+    for it in items:
+        counts[it["kind"]] = counts.get(it["kind"], 0) + 1
+    data = {**data, "items": items, "n_total": len(items),
+            "n_ready": sum(1 for it in items if it["status"] == "ready"),
+            "kinds": [{**k, "count": counts.get(k["id"], 0)} for k in data["kinds"]],
+            "local": hidden_items.drop("datasets", data.get("local") or [])}
     return {"ok": True, **data}
 
 

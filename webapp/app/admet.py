@@ -327,12 +327,13 @@ def calc(smiles_text: str, keys: list[str] | None = None) -> dict:
     if ok == 0 and smis:
         warnings.append("没有可解析的分子，请检查 SMILES 语法")
 
+    computed = {k for k in pending_sel if any(row.get(k) is not None for row in rows)}
     columns = [
         {"key": "input", "label": "Input SMILES", "cn": "输入", "src": "meta"},
         {"key": "canonical", "label": "Canonical SMILES", "cn": "标准结构", "src": "meta"},
         {"key": "inchikey", "label": "InChIKey", "cn": "结构键", "src": "meta"},
         *[{"key": k, "label": FIELD_MAP[k]["en"], "cn": FIELD_MAP[k]["cn"],
-           "src": FIELD_MAP[k]["src"]} for k in keys],
+           "src": "model" if k in computed else FIELD_MAP[k]["src"]} for k in keys],
         {"key": "pains", "label": "PAINS alerts", "cn": "泛筛干扰警报数", "src": "rule"},
     ]
     notes = {k: r[k + "_note"] for r in rows[:1] for k in keys if r.get(k + "_note")}
@@ -341,9 +342,9 @@ def calc(smiles_text: str, keys: list[str] | None = None) -> dict:
     return {
         "columns": columns,
         "rows": rows,
-        "local_keys": [k for k in keys if FIELD_MAP[k]["src"] != "pending" and (k != "herg" or model)],
+        "local_keys": [k for k in keys if (k not in pending_sel or k in computed) and (k != "herg" or model)],
         "models": {"herg": model} if model else {},
-        "pending_keys": [k for k in keys if FIELD_MAP[k]["src"] == "pending"],
+        "pending_keys": [k for k in pending_sel if k not in computed],
         "warnings": warnings,
         "n_total": len(rows),
         "n_ok": ok,

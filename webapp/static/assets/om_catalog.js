@@ -4,7 +4,7 @@
  * 靠 `omics` 字段区分阈值含义（log2 强度差 / Δβ）与可用图。
  *
  * ready  = 前端真能算：差异检验、火山、热图、PCA、PLS-DA、代谢通路富集、PPI 绘图、KSEA。
- * planned= 需要外部库或专门算法：GO、OPLS-DA、染色体密度、模型评估。
+ * analysis = 本地表格分析接口计算染色体密度。
  */
 'use strict';
 
@@ -87,14 +87,6 @@ const OM_ITEMS = [
       + '不等于在你的疾病里更重要，枢纽蛋白要结合差异显著性再解读。',
   },
   {
-    id: 'prot-go', cat: 'prot', omics: 'prot', name: 'GO 富集', en: 'GO enrichment',
-    desc: '差异蛋白映射到 GO 三个本体',
-    thumb: 'barh', status: 'planned',
-    need: '完整 GO 注释（clusterProfiler / org.Hs.eg.db）',
-    why: 'GO 注释库数万条、版本更新频繁，塞进前端既大又易过期；平台统一走「组学与富集」页的后端。',
-    alt: '先用「差异蛋白火山图」拿到蛋白列表，再到「组学与富集」页做 GO/KEGG。',
-  },
-  {
     id: 'prot-ksea', cat: 'prot', omics: 'prot', name: 'KSEA 激酶富集', en: 'KSEA',
     desc: '用激酶-底物关系推断上游激酶活性',
     thumb: 'barh', status: 'ready',
@@ -171,11 +163,9 @@ const OM_ITEMS = [
   {
     id: 'meta-opls', cat: 'meta', omics: 'meta', name: 'OPLS-DA', en: 'OPLS-DA',
     desc: '正交偏最小二乘，分离与分组相关的变异和正交噪声',
-    thumb: 'scatter', status: 'planned',
-    need: 'R（ropls / muma）+ 交叉验证确定正交成分数',
-    why: 'OPLS 要先做 OSC 滤波再建 PLS，正交成分数靠交叉验证选，'
-      + '前端实现容易给出过拟合的 R2Y/Q2。',
-    alt: '先用本页 PLS-DA 看分离趋势；OPLS-DA 与置换检验在 R 里跑（ropls），结果可直接贴回画图。',
+    thumb: 'scatter', status: 'ready', tool: 'plsda', fields: [],
+    need: '变量 × 样本矩阵和分组表',
+    note: '用内置 OPLS-DA 模型查看得分、交叉验证和置换检验。',
   },
 
   /* ---------------- 基因组 ---------------- */
@@ -268,12 +258,8 @@ const OM_ITEMS = [
   {
     id: 'genome-circos', cat: 'genome', omics: 'genome', name: '染色体密度图', en: 'Circos density',
     desc: '把 DMP 按染色体位置画成环形密度轨道',
-    thumb: 'circle', status: 'planned',
-    need: 'CpG 染色体坐标（chr:pos）+ 染色体长度表',
-    why: '需要基因组坐标与染色体长度，且环图轨道多、可读性差；'
-      + '本页的 β 矩阵只有 CpG 名字，没有位置信息。',
-    alt: '先在「甲基化差异分析」拿到 DMP 表；只要看「按染色体的位置与密度」用「染色体结构图」即可，'
-      + '要环形轨道再在 R（circlize）里画。',
+    thumb: 'circle', status: 'ready', analysis: true, fields: [],
+    need: '每行一个位点。填写染色体 chrom、位置 position 和染色体长度 length，单位 bp。',
   },
 
   /* ---------------- 机器学习 ---------------- */
@@ -298,11 +284,8 @@ const OM_ITEMS = [
   },
   {
     id: 'ml-eval', cat: 'ml', name: '模型评估（ROC / 校准）', en: 'Model evaluation',
-    desc: '对已训练模型的预测概率出 ROC、校准与 DCA',
-    thumb: 'curve', status: 'planned',
-    need: '预测概率表 + 真实标签（或直接用「机器学习」页）',
-    why: '评估必须作用在独立验证集上，且要与训练时的划分一致；'
-      + '零散上传一张预测表很容易算出乐观的 AUC。',
-    alt: '直接走「机器学习」（#/ml）或「研究方案」页，那里有完整划分、交叉验证与校准曲线。',
+    desc: '用预测概率与真实标签计算 ROC、校准与决策曲线',
+    thumb: 'curve', status: 'ready', chart: 'roc', fields: [],
+    need: '预测概率表与真实标签',
   },
 ];

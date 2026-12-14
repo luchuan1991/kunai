@@ -10,7 +10,9 @@ Pages.uncertainty = function (view) {
   setTitle('LLM 不确定性与证据融合',
     '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 不确定性与证据融合', 'llm');
 
-  const S = { mode: 'fuse', busy: false };
+  const S = { mode: 'fuse', revision: 0 };
+  const $ = (selector) => view.querySelector(selector);
+  const $$ = (selector) => view.querySelectorAll(selector);
 
   view.innerHTML = ''
     + '<div class="card tight">'
@@ -21,9 +23,7 @@ Pages.uncertainty = function (view) {
     + '        <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地计算 · 融合 / 一致性 / 校准</span>'
     + '      </div>'
     + '      <div class="sub" style="margin-top:8px;line-height:1.8;max-width:920px">'
-    + '        模型给的答案到底有多可信，不能只看它说得多肯定。这里做三件事：'
-    + '        把多个来源的 <b>mass</b> 用 Dempster 规则融合并看冲突 K；把同一问题的多次采样聚成语义簇看稳定性；'
-    + '        检验概率是否校准，并用共形预测给出有覆盖率保证的预测集。'
+    + '        融合多来源证据，比较重复采样的一致性，或用独立验证数据评估概率校准和预测集覆盖率。'
     + '      </div>'
     + '    </div>'
     + '    <button class="btn sm ghost" id="un-back">← 返回分析工具</button>'
@@ -86,7 +86,8 @@ Pages.uncertainty = function (view) {
 
   const paintForm = () => {
     $('#un-form').innerHTML = forms[S.mode]();
-    $('#un-out').innerHTML = '';
+    reset();
+    $('#un-form').oninput = reset;
     $('#un-run').onclick = run;
     $('#un-demo').onclick = loadDemo;
   };
@@ -123,12 +124,12 @@ Pages.uncertainty = function (view) {
         + s.mass.map((x) => esc(x.set) + ' ' + x.m).join('；') + '</td></tr>').join('');
       const foc = r.combined.map((x) => '<tr><td>' + esc(x.set) + '</td><td class="un-n">' + x.m + '</td></tr>').join('');
       const bp = r.classes.map((c) => '<tr><td class="un-n">' + esc(c) + '</td><td>' + r.bel[c]
-        + '</td><td>' + r.pl[c] + '</td><td class="' + (c === r.decision ? 'un-hl' : '') + '">'
+        + '</td><td>' + r.pl[c] + '</td><td class="' + (r.leaders.includes(c) ? 'un-hl' : '') + '">'
         + r.betp[c] + '</td></tr>').join('');
       body = '<div class="card tight" data-task="unc" style="margin-top:12px">'
         + '  <div class="row spread"><b>② 融合结果</b><span class="sub">' + r.sources.length + ' 个来源</span></div>'
-        + kpi([['决策（pignistic）', esc(r.decision), 'un-hl'],
-          ['BetP', String(r.betp[r.decision])],
+        + kpi([['决策（最高 BetP）', r.decision == null ? '并列' : esc(r.decision), 'un-hl'],
+          ['BetP', String(r.betp[r.leaders[0]])],
           ['冲突 K', String(r.conflict), r.conflict >= 0.3 ? 'un-bad' : 'un-ok'],
           ['与次优差距', String(r.margin)]])
         + '<div class="un-two"><div><div class="un-sec">各来源的 mass</div>'
@@ -151,7 +152,7 @@ Pages.uncertainty = function (view) {
         + kpi([['语义簇', String(r.n_clusters)],
           ['语义熵', String(r.entropy_sem)],
           ['自一致性', (r.top_share * 100).toFixed(1) + '%', r.consistent ? 'un-ok' : 'un-bad'],
-          ['建议答案', esc(String(r.answer).slice(0, 12))]])
+          ['最大簇代表', r.answer == null ? '并列' : esc(String(r.answer).slice(0, 12))]])
         + '<div class="un-sec">分簇</div>'
         + '<table class="un-tbl"><thead><tr><th>#</th><th>次数</th><th>代表答案</th></tr></thead><tbody>' + cl + '</tbody></table>'
         + notes(r.notes)
@@ -162,13 +163,13 @@ Pages.uncertainty = function (view) {
       body = '<div class="card tight" data-task="unc" style="margin-top:12px">'
         + '  <div class="row spread"><b>② 结果</b><span class="sub">' + r.n + ' 例 · 阳性 ' + r.pos + '</span></div>'
         + kpi([['AUC', String(r.auc)],
-          ['ECE', String(r.ece), r.ece > 0.05 ? 'un-bad' : 'un-ok'],
+          ['ECE', String(r.ece)],
           ['Brier', String(r.brier)],
-          ['共形覆盖', (co.coverage * 100).toFixed(1) + '%', co.coverage >= co.target - 0.03 ? 'un-ok' : 'un-bad']])
+          ['共形覆盖', (co.coverage * 100).toFixed(1) + '%']])
         + '<div class="un-two"><div><div class="un-sec">可靠性曲线</div>' + relChart(r.curve) + '</div>'
-        + '<div><div class="un-sec">共形预测（α=' + co.alpha + '，目标覆盖 ' + (co.target * 100).toFixed(0) + '%）</div>'
+        + '<div><div class="un-sec">共形预测（α=' + co.alpha + '，目标覆盖 ' + +(co.target * 100).toFixed(3) + '%）</div>'
         + '<table class="un-tbl"><tbody>'
-        + [['分位数 q', co.q], ['校准集 / 测试集', co.n_cal + ' / ' + co.n_test],
+        + [['阈值 q', +co.q.toPrecision(6)], ['校准顺位 k', co.rank], ['随机种子', co.seed], ['校准集 / 测试集', co.n_cal + ' / ' + co.n_test],
           ['实测覆盖率', (co.coverage * 100).toFixed(1) + '%'],
           ['平均集合大小', co.avg_size], ['单点集比例', co.single_pct + '%']]
           .map((x) => '<tr><td>' + esc(String(x[0])) + '</td><td class="un-n">' + esc(String(x[1])) + '</td></tr>').join('')
@@ -176,7 +177,7 @@ Pages.uncertainty = function (view) {
         + '<div class="un-sec">分箱明细</div>'
         + '<table class="un-tbl"><thead><tr><th>概率区间</th><th>n</th><th>预测均值</th><th>实际发生率</th><th>偏差</th></tr></thead><tbody>'
         + r.curve.map((b) => '<tr><td>' + esc(b.bin) + '</td><td>' + b.n + '</td><td>' + b.conf
-          + '</td><td>' + b.acc + '</td><td class="' + (b.gap > 0.08 ? 'un-bad' : '') + '">' + b.gap + '</td></tr>').join('')
+          + '</td><td>' + b.acc + '</td><td>' + b.gap + '</td></tr>').join('')
         + '</tbody></table>'
         + notes(r.notes)
         + '<div class="sub" style="margin-top:8px;line-height:1.8">' + esc(r.caveat) + '</div>'
@@ -207,20 +208,28 @@ Pages.uncertainty = function (view) {
         + '<p><b>出处</b>：《基于证据理论的大模型不确定性估计》第 5.1、5.3 节。</p>',
       calibrate: '<p><b>ECE</b>：把预测概率分箱，比较每箱的「预测均值」与「实际发生率」，按样本量加权平均。</p>'
         + '<p><b>Brier</b>：概率预测的均方误差，比分类型指标更能反映「概率本身准不准」。</p>'
-        + '<p><b>共形预测</b>：在校准集上算非一致性分数，取 ⌈(n+1)(1−α)⌉/n 分位数作为阈值，'
-        + '测试时把分数不超过阈值的类别都放进预测集。它的覆盖率保证是<b>边际</b>的'
-        + '（平均覆盖 1−α），不保证每个病人、每个亚组都覆盖。</p>'
-        + '<p><b>为什么医疗场景要看这个</b>：把 0.8 当成「八成会得病」直接写进风险沟通，'
-        + '在过度自信的模型上就是误导。校准不过关，概率只能当排序用。</p>'
-        + '<p><b>出处</b>：《基于证据理论的大模型不确定性估计》第 2.5 节、第 5.2 节。</p>',
+        + '<p>按随机种子打乱样本，前 70% 用于校准，其余用于测试。对 n 个校准分数（1 − 真实类别的预测概率）从小到大排序，'
+        + '取第 k = ⌈(n+1)(1−α)⌉ 个作为阈值。若 k 超过 n，则纳入两个类别。'
+        + '在测试集中统计真实结局落入预测集的比例。</p>',
     }[mode];
     return '<div class="card tight" style="margin-top:12px"><details class="un-method">'
       + '<summary>方法依据与边界（点开）</summary><div class="un-mtd">' + txt + '</div></details></div>';
   };
 
+  function reset() {
+    S.revision++;
+    $('#un-out').replaceChildren();
+    $('#un-st').textContent = '';
+    $('#un-run').disabled = $('#un-demo').disabled = false;
+  }
+
   const loadDemo = async () => {
+    reset();
+    const request = S.revision;
+    $('#un-run').disabled = $('#un-demo').disabled = true;
     try {
       const d = await api('/api/tools/uncertainty/demo?mode=' + S.mode);
+      if (request !== S.revision || !$('#un-form')) return;
       if (S.mode === 'fuse') {
         $('#un-classes').value = d.classes;
         $('#un-table').value = d.table;
@@ -233,12 +242,17 @@ Pages.uncertainty = function (view) {
         $('#un-bins').value = d.bins;
       }
       if (d.note) toast(d.note);
-    } catch (e) { toast(e.message, true); }
+    } catch (e) {
+      if (request === S.revision && $('#un-st')) $('#un-st').textContent = e.message;
+    } finally {
+      if (request === S.revision && $('#un-run')) $('#un-run').disabled = $('#un-demo').disabled = false;
+    }
   };
 
   const run = async () => {
-    if (S.busy) return;
-    S.busy = true;
+    reset();
+    const request = S.revision;
+    $('#un-run').disabled = true;
     $('#un-st').textContent = '计算中…';
     try {
       const body = { mode: S.mode };
@@ -249,23 +263,27 @@ Pages.uncertainty = function (view) {
       } else if (S.mode === 'consistency') {
         body.answers = ($('#un-answers').value || '').trim();
         if (!body.answers) throw new Error('先贴采样答案');
-        body.threshold = parseFloat($('#un-thr').value) || 0.6;
-        body.agree_threshold = parseFloat($('#un-agree').value) || 0.8;
+        body.threshold = Number($('#un-thr').value);
+        body.agree_threshold = Number($('#un-agree').value);
+        if (!(body.threshold >= 0.2 && body.threshold <= 1)) throw new Error('聚类阈值应在 0.2–1 之间');
+        if (!(body.agree_threshold > 0 && body.agree_threshold <= 1)) throw new Error('自一致性门槛应大于 0 且不超过 1');
       } else {
         body.table = ($('#un-table').value || '').trim();
         if (!body.table) throw new Error('先贴 prob,label 表');
-        body.bins = parseInt($('#un-bins').value, 10) || 10;
-        body.alpha = parseFloat($('#un-alpha').value) || 0.1;
+        body.bins = Number($('#un-bins').value);
+        body.alpha = Number($('#un-alpha').value);
+        if (!Number.isInteger(body.bins) || body.bins < 3 || body.bins > 20) throw new Error('分箱数应为 3–20 的整数');
+        if (!(body.alpha >= 0.01 && body.alpha <= 0.3)) throw new Error('α 应在 0.01–0.3 之间');
       }
       const d = await api('/api/tools/uncertainty/run', { method: 'POST', body: JSON.stringify(body) });
+      if (request !== S.revision || !$('#un-out')) return;
       paint(d);
       $('#un-st').textContent = S.mode === 'fuse' ? ('完成 · K=' + d.conflict)
         : (S.mode === 'consistency' ? ('完成 · ' + d.n_clusters + ' 簇') : ('完成 · ECE=' + d.ece));
     } catch (e) {
-      $('#un-st').textContent = '失败';
-      toast(e.message, true);
+      if (request === S.revision && $('#un-st')) $('#un-st').textContent = e.message;
     } finally {
-      S.busy = false;
+      if (request === S.revision && $('#un-run')) $('#un-run').disabled = false;
     }
   };
 

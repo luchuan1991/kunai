@@ -33,14 +33,16 @@ from . import accounts
 #: 北京时间。签到按这个时区划"今天"，不按服务器时区。
 TZ_CN = timezone(timedelta(hours=8))
 
-#: 签到奖励：基础 + 连续加成（第 7 天封顶）
-CHECKIN_BASE = 10
+#: 签到奖励：基础 + 连续加成（第 7 天封顶）。按 1 元 = 50 积分，每天 2 积分约 0.04 元，
+#: 一个月约够跑 1 个完整任务，避免多开账号刷积分。
+CHECKIN_BASE = 2
 CHECKIN_STREAK_BONUS = 0
 CHECKIN_STREAK_MAX = 7
 
-#: 邀请奖励：双方各得
-INVITE_BONUS_INVITER = 1500
-INVITE_BONUS_INVITEE = 1500
+#: 邀请奖励：好友首次付费后双方各得。按 1 元 = 50 积分折合约 3 元，
+#: 与改价前的价值一致（原 1500 积分按 1 元 = 500 积分也是 3 元）。
+INVITE_BONUS_INVITER = 150
+INVITE_BONUS_INVITEE = 150
 
 
 SCHEMA = """

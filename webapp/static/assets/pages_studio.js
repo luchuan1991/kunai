@@ -11,7 +11,7 @@
  * 2. 实验室目录 = 现有科研工具箱（后端 cap_catalog + static/tools），前端只渲染，
  *    不做第二份清单。
  * 3. 技能上传与审核：普通用户看自己上传的（含待审核），管理员在「审核」页签处理。
- * 4. 手机：<=760px 时侧栏收进抽屉，任务轨迹与产物保留（这才是用户在手机上想看的）。
+ * 4. 首页和窄屏使用任务抽屉。宽屏查看任务详情时常驻任务列表。
  */
 'use strict';
 
@@ -20,6 +20,8 @@ const Studio = {
   task: null,
   steps: [],
   artifacts: [],
+  materials: [],
+  request: 0,
   collab: null,      // 多角色协作摘要（角色、交接、路径修订）
   es: null,          // EventSource
   catalogTab: 'skill',
@@ -73,8 +75,10 @@ Pages.studio = function (view) {
   sPaintShell(view);
   // 运行记录页的「打开」会带 ?task=<id> 进来：直接打开那条任务
   const want = new URLSearchParams((location.hash.split('?')[1] || '')).get('task');
-  if (want) Studio.task = { id: want };
-  sLoadAll();
+  Studio.task = want ? { id: want } : null;
+  if (want) sOpenTask(want, true);
+  else sResetCompose();
+  sLoadAll(view.querySelector('.studio'));
 };
 
 function sPaintShell(view) {
@@ -105,7 +109,9 @@ function sPaintShell(view) {
     + '  </aside>'
     + '  <main class="st-main">'
     + '    <header class="st-top">'
-    + '      <button class="btn ghost sm" id="st-drawer" type="button" aria-label="打开任务列表">☰</button>'
+    + '      <button class="st-top-btn" id="st-drawer" type="button" aria-label="任务历史"'
+    + ' aria-controls="st-side" aria-expanded="false" data-tip="搜索历史任务、查看进度或创建新任务">'
+    + KWF.icon('jobs', 18) + '<span>任务历史</span></button>'
     + '      <div class="st-top-l">'
     + '        <span class="st-top-ico">' + (window.KWF ? KWF.icon('studio', 16) : '') + '</span>'
     + '        <b id="st-title">科研工作台</b>'
@@ -113,9 +119,9 @@ function sPaintShell(view) {
     + '      </div>'
     + '      <div class="st-top-r">'
     + '        <button class="st-top-btn" id="st-lab" type="button"'
-    + ' title="技能市场：技能、分析工具、软件环境与模型">'
+    + ' data-tip="浏览技能、分析工具和预训练模型" aria-label="技能市场">'
     + (window.KWF ? KWF.icon('market', 15) : '') + '<span class="st-top-btn-t">技能市场</span></button>'
-    + '        <button class="st-top-btn" id="st-acct" type="button">'
+    + '        <button class="st-top-btn" id="st-acct" type="button" aria-label="账户" data-tip="查看账户、会员与剩余额度">'
     + (window.KWF ? KWF.icon('account', 15) : '') + '<span class="st-top-btn-t">账户</span></button>'
     + '      </div>'
     + '    </header>'
@@ -126,7 +132,13 @@ function sPaintShell(view) {
     + '</div>'
     + '<div class="st-drawer-mask" id="st-mask" hidden></div>';
 
-  $('#st-new').onclick = () => sResetCompose();
+  $('#st-new').onclick = () => {
+    sResetCompose();
+    $('#st-prompt').focus();
+  };
+  view.querySelector('.studio').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && $('#st-side').classList.contains('open')) sDrawer(false);
+  });
   $('#st-drawer').onclick = () => sDrawer(true);
   $('#st-mask').onclick = () => sDrawer(false);
   $('#st-lab').onclick = () => { location.hash = '#/market'; };
@@ -145,7 +157,11 @@ function sPaintShell(view) {
   let c0 = false;
   try { c0 = localStorage.getItem('kunai.st.side') === '1'; } catch (e) { /* 忽略 */ }
   applySide(c0);
-  if (tg) tg.onclick = () => applySide(!$('#st-side').classList.contains('collapsed'));
+  if (tg) tg.onclick = () => {
+    const side = $('#st-side');
+    if (side.classList.contains('open')) sDrawer(false);
+    else applySide(!side.classList.contains('collapsed'));
+  };
   sDrawer(false);
 }
 
@@ -153,32 +169,74 @@ function sDrawer(open) {
   const side = $('#st-side');
   const mask = $('#st-mask');
   if (!side) return;
+  const wasOpen = side.classList.contains('open');
   side.classList.toggle('open', !!open);
+  const drawer = $('#st-drawer');
+  drawer.setAttribute('aria-expanded', String(open));
+  const tg = $('#st-side-tg');
+  if (open) {
+    tg.setAttribute('aria-label', '关闭任务历史');
+    tg.title = '关闭任务历史';
+    tg.setAttribute('aria-expanded', 'true');
+    $('#st-q-task').focus({ preventScroll: true });
+  } else if (wasOpen) {
+    const collapsed = side.classList.contains('collapsed');
+    tg.setAttribute('aria-label', collapsed ? '展开任务列表' : '折叠任务列表');
+    tg.title = '折叠 / 展开任务列表';
+    tg.setAttribute('aria-expanded', String(!collapsed));
+    drawer.focus({ preventScroll: true });
+  }
   if (mask) mask.hidden = !open;
 }
 
 /* ============================ 数据加载 ============================ */
-async function sLoadAll() {
-  try {
-    Studio.me = await api('/api/account/me');
-  } catch (e) { Studio.me = null; }
-  try {
-    Studio.env = await api('/api/agent/env');
-  } catch (e) { Studio.env = null; }
-  sPaintMe();
-  await sLoadTasks();
-  if (Studio.task) await sOpenTask(Studio.task.id, true);
-  else sResetCompose();
+function sLoadAll(shell) {
+  // Only replace small status elements. The user may already be typing or uploading.
+  fetchCurrentAccount().catch(() => null).then(me => {
+    if (!shell.isConnected) return;
+    Studio.me = me;
+    const logged = !!me?.logged_in;
+    const space = logged ? '我的云空间' : '本机资料空间';
+    const label = shell.querySelector('#st-space-name');
+    if (label) label.textContent = space;
+    const cloud = shell.querySelector('#st-cloud');
+    if (cloud) cloud.dataset.tip = '从' + space + '选择已上传的文件';
+    const upload = shell.querySelector('#st-add-files');
+    if (upload) upload.dataset.tip = '检查并上传表格、影像、标注或参考文档到' + space;
+    const note = shell.querySelector('#st-login-note');
+    if (note) note.hidden = logged;
+  });
+  sLoadEnvironment(shell);
+  sLoadTasks(shell);
+  if (!App.catalog) ensureCatalog().then(() => {
+    const links = shell.querySelector('.st-quick-grid');
+    if (shell.isConnected && links) links.innerHTML = stQuickLinks();
+  }).catch(() => { /* links work without counts */ });
 }
 
-async function sLoadTasks() {
-  try {
-    const d = await api('/api/agent/tasks?limit=40');
-    Studio.tasks = d.tasks || [];
-  } catch (e) {
-    Studio.tasks = [];
-  }
+let environmentVersion = 0;
+async function sLoadEnvironment(shell) {
+  const version = ++environmentVersion;
+  const env = await api('/api/agent/env').catch(() => null);
+  if (!shell.isConnected || version !== environmentVersion) return;
+  Studio.env = env;
+  sPaintMe();
+  if (shell.querySelector('#st-model-hint')) sPaintModelHint();
+}
+
+document.addEventListener('kunai-model-changed', () => {
+  const shell = document.querySelector('.studio');
+  if (shell) sLoadEnvironment(shell);
+});
+
+let taskListVersion = 0;
+async function sLoadTasks(shell = document.querySelector('.studio')) {
+  const version = ++taskListVersion;
+  const data = await api('/api/agent/tasks?limit=40').catch(() => null);
+  if (!shell?.isConnected || version !== taskListVersion) return;
+  Studio.tasks = data?.tasks || [];
   sPaintTaskList();
+  if (shell.querySelector('#st-prompt')) sPaintRecent();
 }
 
 /* 工作台侧栏底部的环境信息。
@@ -248,11 +306,116 @@ function sPaintTaskList(q) {
 }
 
 /* ============================ 撰写区 ============================ */
+// 静态双螺旋插画。以深度决定两条链的遮挡与亮度，避免缩放后出现锯齿。
+function stPaintHelix(canvas) {
+  if (!window.CanvasRenderingContext2D) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(2, 2);
+  const gradient = ctx.createLinearGradient(0, 0, 446, 0);
+  gradient.addColorStop(0, '#adaaff');
+  gradient.addColorStop(0.3, '#865bff');
+  gradient.addColorStop(0.61, '#3672ff');
+  gradient.addColorStop(1, '#1bc9cf');
+  ctx.fillStyle = ctx.strokeStyle = gradient;
+  ctx.lineCap = 'round';
+
+  function bead(x, y, radius, alpha) {
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  function line(a, b, width, alpha) {
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  // 稀疏的分子网格位于双链后方。
+  const nodes = [];
+  for (let i = 1; i <= 86; i++) {
+    const point = { x: (i * 163) % 448, y: 72 + 65 * Math.sin(i * 8.13) };
+    for (const node of nodes) {
+      if (Math.hypot(point.x - node.x, point.y - node.y) < 48) line(point, node, 0.75, 0.16);
+    }
+    bead(point.x, point.y, i % 7 === 0 ? 3 : 1.6, i % 7 === 0 ? 0.54 : 0.28);
+    nodes.push(point);
+  }
+  function strand(x, phase, offset = 0) {
+    const angle = x / 34 + phase + offset;
+    const z = Math.cos(angle);
+    return { x: x + 13 * z, y: 80 - 0.09 * (x - 224) + 39 * Math.sin(angle), z };
+  }
+  for (let x = 0; x <= 460; x += 7) {
+    const a = strand(x, 0);
+    const b = strand(x, Math.PI);
+    line(a, b, 2, 0.36);
+    bead(a.x, a.y, 2.6, 0.7);
+    bead(b.x, b.y, 2.6, 0.7);
+  }
+  for (const phase of [0, Math.PI]) {
+    for (let x = 0; x < 456; x += 2) {
+      const point = strand(x, phase);
+      line(point, strand(x + 2, phase), 3 + point.z, 0.72 + point.z * 0.26);
+      for (let j = -4; j <= 4; j++) {
+        const p = strand(x, phase, j * 0.074);
+        bead(p.x + j * 0.4, p.y, 1.05 + p.z * 0.28, 0.64 - Math.abs(j) * 0.1);
+      }
+    }
+  }
+}
+
+function stWorkflow() {
+  return KWF.STAGES.filter(stage => stage.flow).map(stage => {
+    const item = stage.items[0];
+    return `<a data-tone="${stage.tone}" href="${item.href}" data-tip="${sEsc(item.desc)}">
+      <span>${KWF.icon(item.ico, 19)}</span>${sEsc(stage.cn)}
+    </a>`;
+  }).join(ic('chevron', 15));
+}
+
+function stQuickLinks() {
+  const catalog = App.catalog || {};
+  const tools = [
+    ['临床统计', 'stats', 'stats', 'meth', '生成基线表，进行回归、生存分析和统计检验'],
+    ['影像组学', 'radiomics', 'scan', 'prus', '处理医学影像，提取和筛选影像组学特征'],
+    ['机器学习', 'ml', 'ml', 'hema', '选择模型、训练并评估预测性能'],
+    ['因果推断', 'causal', 'wizard', 'eosin', '选择混杂因素，估计干预效应'],
+  ];
+  return tools.map(([title, key, icon, tone, tip]) => {
+    const line = (catalog.lines || []).find(item => item.key === key);
+    const count = key === 'stats'
+      ? (catalog.caps || []).filter(cap => cap.line === key).length
+      : line?.count;
+    const label = count ? count + (key === 'stats' ? ' 种方法' : ' 项工具') : '打开工作台';
+    return `<a class="st-chip-link" href="#/line/${key}" data-tone="${tone}" data-tip="${tip}">
+      <span class="st-chip-ico">${ic(icon, 24)}</span>
+      <span class="st-chip-t"><b>${title}</b><small>${label}</small></span>
+      ${ic('arrowUpRight', 15)}
+    </a>`;
+  }).join('');
+}
+
+const ST_PROMPTS = [
+  ['chartGrid', '基线表', '按组比较患者的基线特征，汇总连续变量和分类变量，生成基线三线表。'],
+  ['survival', '生存分析', '根据随访时间、结局事件和分组绘制 Kaplan–Meier 生存曲线，并比较各组生存情况。'],
+  ['figures', '相关性热图', '选取表格中的数值变量，计算相关系数，绘制带变量标签和色标的相关性热图。'],
+];
+
 function sResetCompose() {
+  sDrawer(false);
   sCloseStream();
+  Studio.request++;
+  Studio.materials = [];
   Studio.task = null;
   Studio.steps = [];
   Studio.artifacts = [];
+  sPaintFiles();
+  sClosePreview();
+  if (location.hash.includes('?task=')) history.replaceState(null, '', '#/studio');
   const t = $('#st-title');
   if (t) t.textContent = '新任务';
   const st = $('#st-state');
@@ -260,76 +423,115 @@ function sResetCompose() {
   const body = $('#st-body');
   if (!body) return;
   const logged = Studio.me && Studio.me.logged_in;
-  /* 常用工作台 = 四条能力线。计数按能力目录实时算，不写死「106 法 / 11 项」。
-   * 版式从「一排 chip」改成「能力卡」：图标、名称、数量，色调与流程脊一一对应，
-   * 让「这是另一条进入研究的路」一眼可辨，而不是像示例提示词。 */
-  const lines = (App.catalog && App.catalog.lines) || [];
-  const quick = [
-    ['影像组学', 'radiomics', 'figures', 'eosin'],
-    ['临床统计', 'stats', 'stats', 'meth'],
-    ['机器学习', 'ml', 'tools', 'prus'],
-    ['因果推断', 'causal', 'planner', 'hema'],
-  ].map(([txt, key, ico, tone]) => {
-    const l = lines.find((x) => x.key === key);
-    const n = key === 'stats'
-      ? ((App.catalog && App.catalog.caps) || []).filter((c) => c.line === 'stats').length
-      : (l ? l.count : 0);
-    return '<a class="st-chip st-chip-link" data-tone="' + tone + '" href="#/line/' + key + '">'
-      + '<span class="st-chip-ico">' + (window.KWF ? KWF.icon(ico, 17) : '') + '</span>'
-      + '<span class="st-chip-t"><b>' + sEsc(txt) + '</b><small>'
-      + (n ? n + (key === 'stats' ? ' 种方法' : ' 项工具') : '打开工作台')
-      + '</small></span></a>';
-  }).join('');
-  const modeIco = (n) => (window.KWF ? KWF.icon(n, 18) : '');
-  body.innerHTML = ''
-    + '<div class="st-hub">'
-    + '  <header class="st-hub-hero st-hero">'
-    + '    <span class="st-hub-eyebrow">研究工作台</span>'
-    + '    <h2>交一个研究问题，kunai 替你跑完全流程</h2>'
-    + '    <p class="sub">五个阶段依次推进，每一步都留下命令与产物，可重放审计。'
-    + '也可以点任一阶段，自己动手做。</p>'
-    + '  </header>'
-    + '  <div class="st-hub-grid">'
-    + '    <section class="st-brief" aria-label="新建任务">'
-    + '      <div class="st-mode" id="st-mode" role="tablist" aria-label="使用方式">'
-    + '        <button class="st-mode-b on" data-m="task" type="button" role="tab" aria-selected="true">'
-    + modeIco('run') + '<span class="st-mode-t"><b>跑任务</b><small>多步骤 · 出产物</small></span></button>'
-    + '        <button class="st-mode-b" data-m="chat" type="button" role="tab" aria-selected="false">'
-    + modeIco('chat') + '<span class="st-mode-t"><b>问一句</b><small>直接对话 · 不建任务</small></span></button>'
-    + '      </div>'
-    + '      <div id="st-chat-pane" hidden></div>'
-    + '      <div class="st-composer">'
-    + '        <div class="st-composer-hd"><span>研究目标</span>'
-    + '          <small>Ctrl / ⌘ + Enter 开始 · 输入 @ 引用技能</small></div>'
-    + '        <textarea id="st-prompt" rows="5" placeholder="例如：调研 SGLT2 抑制剂延缓糖尿病肾病进展的文献，'
-    + '做统计分析与图，并起草论文初稿"></textarea>'
-    + '        <div class="st-composer-bar">'
-    + '          <div class="st-opts">'
-    + '            <label class="st-opt"><input type="checkbox" id="st-collab" checked><span>多角色协作</span></label>'
-    + '            <label class="st-opt"><input type="checkbox" id="st-confirm"><span>先确认路径</span></label>'
-    + '          </div>'
-    + '          <span class="st-bar-sep"></span>'
-    + '          <span class="hint" id="st-model-hint"></span>'
-    + '          <button class="st-go" id="st-go" type="button"><span class="st-go-t">开始任务</span>'
-    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"'
-    + ' stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg></button>'
-    + '        </div>'
-    + '      </div>'
-    + (!logged ? '<div class="st-note warn">当前未登录：任务会记在本机「匿名」名下。'
-      + '<a href="/portal.html">登录</a>后才能看到自己的历史与算力。</div>' : '')
-    + '      <div class="st-quick">'
-    + '        <div class="st-quick-hd"><b>常用工作台</b><span>跳过拆解，直接进入</span></div>'
-    + '        <div class="st-quick-grid">' + quick + '</div>'
-    + '      </div>'
-    + '    </section>'
-    + '    <aside class="st-rail" aria-label="研究流程">'
-    + '      <div class="st-rail-hd"><b>研究流程</b><small>点任一阶段进入</small></div>'
-    + (window.KWF && KWF.stageRail ? KWF.stageRail() : '')
-    + '      <div class="st-rail-foot"><span class="dot ok"></span>每一步留痕，可随时重放</div>'
-    + '    </aside>'
-    + '  </div>'
-    + '  <section class="st-recent" id="st-recent"></section>'
-    + '</div>';
+  body.closest('.studio').classList.add('is-composing');
+  const space = logged ? '我的云空间' : '本机资料空间';
+  const prompts = ST_PROMPTS.map(([icon, name, prompt]) => `
+    <button type="button" data-prompt data-tip="${sEsc(prompt)}">${ic(icon, 16)}${name}</button>`).join('');
+  body.innerHTML = `
+    <div class="st-hub">
+      <header class="st-hero">
+        <canvas width="896" height="300" aria-hidden="true"></canvas>
+        <h2>从一个研究问题开始</h2>
+        <p>添加数据与文献，Kunai 会匹配分析方法，生成图表与报告。</p>
+      </header>
+      <section class="st-brief" aria-label="新建研究">
+        <div class="st-modes">
+          <div id="st-mode" role="tablist" aria-label="使用方式">
+            <button class="st-mode-b on" id="st-task-tab" data-m="task" type="button" role="tab"
+              aria-selected="true" aria-controls="st-task-pane" data-tip="拆解研究目标，分步执行分析并保存产物">
+              ${KWF.icon('studio', 20)}研究任务
+            </button>
+            <button class="st-mode-b" id="st-chat-tab" data-m="chat" type="button" role="tab" tabindex="-1"
+              aria-selected="false" aria-controls="st-chat-pane" data-tip="结合资料回答问题，不创建计算任务">
+              ${KWF.icon('chat', 20)}科研问答
+            </button>
+          </div>
+          <button id="st-mention-btn" type="button" data-tip="选择技能或批处理工具">
+            ${ic('mention', 17)}技能与工具
+          </button>
+        </div>
+        <div id="st-chat-pane" role="tabpanel" aria-labelledby="st-chat-tab" hidden></div>
+        <div id="st-task-pane" class="st-composer" role="tabpanel" aria-labelledby="st-task-tab">
+          <div class="st-writing">
+            <textarea id="st-prompt" rows="3" aria-label="研究目标" placeholder="描述你的研究目标，或将数据表、参考文献拖到这里…"></textarea>
+            <div class="st-examples" aria-label="示例提示词"><span>试试</span>${prompts}</div>
+          </div>
+          <div class="st-inputs" id="st-inputs">
+            <div class="st-input-tools">
+              <button type="button" id="st-add-files" data-tip="检查并上传表格、影像、标注或参考文档到${space}">
+                ${ic('upload', 17)}上传文件</button>
+              <input type="file" id="st-file" multiple accept=".csv,.xlsx,.docx,.pdf,.pptx,.txt,.md,.markdown,.json,.jsonl,.tsv,.xml,.r,.py,.log,.dcm,.nii,.nii.gz,.nrrd,.jpg,.jpeg,.png,.bmp,.tiff,.tif,.svs" hidden>
+              <button type="button" id="st-cloud" aria-expanded="false" aria-controls="st-cloud-panel"
+                data-tip="从${space}选择已上传的文件">${ic('cloud', 18)}<span id="st-space-name">${space}</span></button>
+              <button type="button" id="st-paste-ref" aria-expanded="false" aria-controls="st-ref-panel"
+                data-tip="粘贴研究背景、文献摘录或审稿意见">${ic('note', 17)}参考文本</button>
+              <label class="st-opt" id="st-sample-opt" data-tip="用模拟表格演示分析流程。添加自己的数据表后自动关闭">
+                <input type="checkbox" id="st-sample"><span>模拟数据</span>
+              </label>
+            </div>
+            <div id="st-materials" aria-live="polite"></div>
+            <section id="st-pairs" aria-label="影像与掩膜配对" hidden></section>
+            <div id="st-upload-state" role="status"></div>
+            <div class="st-file-panel" id="st-cloud-panel" hidden></div>
+            <div class="st-file-panel" id="st-ref-panel" hidden>
+              <textarea rows="3" id="st-ref-text" maxlength="30000" aria-label="参考文本" placeholder="粘贴参考段落、审稿意见或研究背景"></textarea>
+              <button type="button" class="btn sm primary" id="st-ref-add">加入本次任务</button>
+            </div>
+          </div>
+          <div class="st-composer-bar">
+            <div id="st-model-hint"></div>
+            <div class="st-opts">
+              <label class="st-opt" data-tip="由不同角色协作规划、分析和复核。关闭后按顺序执行">
+                <input type="checkbox" id="st-collab" checked>${ic('team', 17)}多角色协作
+              </label>
+              <label class="st-opt" data-tip="先检查分析方案，确认后继续执行。需开启多角色协作">
+                <input type="checkbox" id="st-confirm">${ic('approve', 17)}先确认方案
+              </label>
+            </div>
+            <button id="st-go" class="st-go" type="button" aria-keyshortcuts="Control+Enter Meta+Enter"
+              data-tip="开始执行研究任务 · Ctrl / ⌘ + Enter">开始任务${ic('arrowRight', 18)}</button>
+          </div>
+        </div>
+      </section>
+      <div class="st-note warn" id="st-login-note" ${logged || !Studio.me ? 'hidden' : ''}>当前使用本机匿名空间。<a href="/portal.html">登录</a>后可使用个人资料和任务记录。</div>
+      <section class="st-flow">
+        <h3>研究流程</h3>
+        <nav aria-label="研究流程">${stWorkflow()}</nav>
+      </section>
+      <section class="st-quick">
+        <div class="st-quick-hd"><h3>常用工作台</h3>
+          <a href="#/market?sec=analysis" data-tip="查看技能市场中的分析工具">全部工具${ic('chevron', 14)}</a>
+        </div>
+        <div class="st-quick-grid">${stQuickLinks()}</div>
+      </section>
+      <section class="st-recent" id="st-recent"></section>
+    </div>`;
+  stPaintHelix(body.querySelector('.st-hero canvas'));
+  const prompt = $('#st-prompt');
+  const mention = $('#st-mention-btn');
+  mention.onclick = () => {
+    prompt.focus();
+    prompt.setRangeText('@', prompt.selectionStart, prompt.selectionEnd, 'end');
+    prompt.dispatchEvent(new Event('input'));
+  };
+  body.querySelectorAll('[data-prompt]').forEach(button => {
+    button.onclick = () => {
+      const example = button.dataset.tip;
+      if (ST_PROMPTS.some(([, , text]) => text === prompt.value)) prompt.value = '';
+      prompt.value += (prompt.value.trim() ? '\n' : '') + example;
+      prompt.focus();
+      prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+      prompt.dispatchEvent(new Event('input'));
+    };
+  });
+  $('#st-mode').onkeydown = event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? $('#st-task-tab') : event.key === 'End'
+      ? $('#st-chat-tab') : body.querySelector('.st-mode-b:not(.on)');
+    next.click();
+    next.focus();
+  };
 
   body.querySelectorAll('.st-mode-b').forEach((b) => {
     b.onclick = () => {
@@ -337,32 +539,39 @@ function sResetCompose() {
         const on = x === b;
         x.classList.toggle('on', on);
         x.setAttribute('aria-selected', on ? 'true' : 'false');
+        x.tabIndex = on ? 0 : -1;
       });
       const chat = b.dataset.m === 'chat';
+      mention.hidden = chat;
       const ta = $('#st-prompt');
       const pane = $('#st-chat-pane');
       const comp = body.querySelector('.st-composer');
+      const inputs = $('#st-inputs');
       if (chat) {
         // 对话模式：隐藏任务输入，显示聊天面板（复用 pages_chat 的能力）
         if (comp) comp.hidden = true;
         if (pane) { pane.hidden = false; stMountChat(pane); }
+        pane.querySelector('.stc-in').before(inputs);
       } else {
+        comp.querySelector('.st-composer-bar').before(inputs);
         if (comp) comp.hidden = false;
         if (pane) pane.hidden = true;
         if (ta) ta.focus();
       }
+      inputs.classList.toggle('chat', chat);
+      inputs.querySelector('#st-ref-add').textContent = chat ? '加入参考' : '加入本次任务';
+      inputs.querySelector('#st-sample-opt').hidden = chat || Studio.materials.some(stMainTable);
+      inputs.querySelectorAll('[data-pick]').forEach((btn) => {
+        if (!btn.disabled) btn.textContent = chat ? '加入参考' : '加入任务';
+      });
     };
   });
-  // 快捷入口已是导航链接（href 到对应工作台），不再往输入框填示例：
-  // 旧的 onclick 会把 undefined 写进 textarea，这里只给仍带 data-q 的示例 chip 绑定。
-  body.querySelectorAll('.st-chip[data-q]').forEach((b) => {
-    b.onclick = () => {
-      const ta = $('#st-prompt');
-      ta.value = b.dataset.q;
-      ta.focus();
-    };
-  });
-  $('#st-go').onclick = sStartTask;
+  $('#st-go').onclick = () => sStartTask();
+  stBindMaterials();
+  $('#st-collab').onchange = () => {
+    $('#st-confirm').disabled = !$('#st-collab').checked;
+    if ($('#st-confirm').disabled) $('#st-confirm').checked = false;
+  };
   $('#st-prompt').addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') sStartTask();
   });
@@ -370,38 +579,35 @@ function sResetCompose() {
   // 模型行同时是**入口**：点一下打开模型配置弹窗。
   // 这功能一直存在（pages_chat.js 的 chatShowConfig），只是工作台这行是纯文本，
   // 用户看到「模型 deepseek-flash」却点不动，以为不支持接入自有模型。
-  const hint = $('#st-model-hint');
-  if (hint) {
-    const env = Studio.env || {};
-    const ready = !!(env.llm && env.llm.ready);
-    hint.innerHTML = '<button type="button" class="st-m-pick" id="st-model-pick" aria-haspopup="listbox"'
-      + (ready ? '' : ' disabled') + '><span class="st-m-k">模型</span> <b id="st-model-name">'
-      + sEsc(Studio.model || (env.llm && env.llm.model) || '未配模型') + '</b>'
-      + (ready ? '<i aria-hidden="true">▾</i>' : '')
-      + '</button><div class="st-m-menu" id="st-model-menu" role="listbox" hidden></div>'
-      + '<span class="st-m-sep">·</span>'
-      + '<span class="st-m-k">沙箱</span> ' + sEsc((env.sandbox && env.sandbox.kind) || 'local')
-      + '<button class="st-m-cfg" id="st-model-cfg" title="接入自己的模型 Key">'
-      + (window.KWF ? KWF.icon('gear', 13) : '') + '配置</button>';
-    sBindModelPick();
-    const b = $('#st-model-cfg');
-    if (b) {
-      b.onclick = () => {
-        if (typeof chatShowConfig === 'function') chatShowConfig();
-        else toast('配置面板未加载，请刷新页面', true);
-      };
-    }
-  }
+  sPaintModelHint();
   sPaintRecent();
   const params = new URLSearchParams(location.hash.split('?')[1]);
   const skill = params.get('skill');
-  if (params.get('create') === 'skill') {
+  if (params.get('create') === 'prompt' && App.creatorPrompt) {
+    history.replaceState(null, '', '#/studio');
+    prompt.value = App.creatorPrompt;
+    delete App.creatorPrompt;
+    prompt.dispatchEvent(new Event('input'));
+    prompt.focus();
+  } else if (params.get('create') === 'skill') {
     history.replaceState(null, '', '#/studio');
     const editor = $('#st-prompt');
     editor.value = '请帮我制作一个可复用的技能包，包含 SKILL.md、使用说明与示例。\n用途：\n输入：\n预期输出：';
     editor.focus();
     const start = editor.value.indexOf('用途：') + 3;
     editor.setSelectionRange(start, start);
+  } else if (params.has('batch')) {
+    const batch = params.get('batch');
+    history.replaceState(null, '', '#/studio');
+    const editor = $('#st-prompt');
+    stBatchTools().then(tools => {
+      if (!editor.isConnected || editor.value) return;
+      const selected = tools.find(t => t.name === batch);
+      if (!selected) return toast('这个批处理工具暂时无法使用', true);
+      editor.value = '@' + selected.name + ' ';
+      editor.focus();
+      editor.dispatchEvent(new Event('input'));
+    }).catch(() => toast('批处理目录读取失败，请重试', true));
   } else if (skill) {
     history.replaceState(null, '', '#/studio');
     const editor = $('#st-prompt');
@@ -425,6 +631,21 @@ async function sBindModelPick() {
   const menu = $('#st-model-menu');
   if (!btn || !menu) return;
   let data = null;
+  const close = () => {
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside);
+    document.removeEventListener('keydown', escape);
+  };
+  const outside = event => {
+    if (!menu.contains(event.target) && !btn.contains(event.target)) close();
+  };
+  const escape = event => {
+    if (event.key === 'Escape') {
+      close();
+      btn.focus();
+    }
+  };
   const paintName = (d) => {
     const n = $('#st-model-name');
     if (!n) return;
@@ -435,6 +656,7 @@ async function sBindModelPick() {
   const load = async () => {
     if (data) return data;
     try { data = await api('/api/my/model'); } catch (e) { data = { choices: [] }; }
+    if (!btn.isConnected) return data;
     Studio.model = (data.model || '');
     paintName(data);
     return data;
@@ -442,14 +664,18 @@ async function sBindModelPick() {
   load();
   btn.onclick = async (e) => {
     e.stopPropagation();
-    if (!menu.hidden) { menu.hidden = true; return; }
+    if (!menu.hidden) { close(); return; }
     const d = await load();
     const cur = d.model || (d.effective || '');
     menu.innerHTML = (d.choices || []).map((c) => '<button type="button" class="st-m-item'
       + (c.id === cur ? ' on' : '') + '" role="option" data-m="' + sEsc(c.id) + '">'
-      + '<span>' + sEsc(c.name) + '</span><small>' + (c.tag || '') + (c.factor ? ' · ' + c.factor + '× 积分' : '')
+      + '<span>' + sEsc(c.name) + '</span><small>' + sEsc(c.tag || '') + (c.factor ? ' · ' + c.factor + '× 积分' : '')
       + '</small></button>').join('') || '<div class="st-m-item">没有可选模型</div>';
+    if (!btn.isConnected) return;
     menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
     menu.querySelectorAll('[data-m]').forEach((b) => {
       b.onclick = async (ev) => {
         ev.stopPropagation();
@@ -460,11 +686,33 @@ async function sBindModelPick() {
           paintName(r);
           toast('已切换到 ' + (($('#st-model-name') || {}).textContent || r.effective));
         } catch (err) { toast(err.message, true); }
-        menu.hidden = true;
+        close();
       };
     });
   };
-  document.addEventListener('click', () => { if (menu) menu.hidden = true; }, { once: false });
+}
+
+function sPaintModelHint() {
+  const hint = $('#st-model-hint');
+  if (!hint) return;
+  const env = Studio.env || {};
+  const ready = !!env.llm?.ready;
+  const model = sEsc(Studio.model || env.llm?.model || (Studio.env ? '未配置模型' : '读取模型…'));
+  const source = env.llm?.own ? '个人模型' : env.llm?.vip_ai ? 'VIP · 平台 AI' : '';
+  hint.innerHTML = `
+    <button type="button" class="st-m-pick" id="st-model-pick" aria-haspopup="listbox"
+      aria-controls="st-model-menu" aria-expanded="false" data-tip="选择任务模型，查看积分倍率" ${ready ? '' : 'disabled'}>
+      ${ic('cpu', 17)}${source ? '<span>' + source + '</span>' : ''}<b id="st-model-name">${model}</b>${ic('chevron', 13)}
+    </button>
+    <div class="st-m-menu" id="st-model-menu" role="listbox" aria-label="选择模型" hidden></div>
+    <button type="button" id="st-model-cfg" aria-label="模型配置" data-tip="配置模型与 API Key · 沙箱 ${sEsc(env.sandbox?.kind || 'local')}">
+      ${ic('tune', 17)}
+    </button>`;
+  if (ready) sBindModelPick();
+  $('#st-model-cfg').onclick = () => {
+    if (typeof chatShowConfig === 'function') chatShowConfig();
+    else toast('配置面板未加载，请刷新页面', true);
+  };
 }
 
 function sPaintRecent() {
@@ -474,7 +722,7 @@ function sPaintRecent() {
   if (!rows.length) { host.innerHTML = ''; return; }
   // 首屏的「继续上次」是回到未完成任务的主入口：给进度条与「打开」，
   // 不用侧栏那种压缩排版——这里空间够，值得把状态说清楚。
-  host.innerHTML = '<div class="st-recent-hd"><b>继续上次</b>'
+  host.innerHTML = '<div class="st-recent-hd"><h3>最近任务</h3>'
     + '<a href="#/jobs">全部运行记录 →</a></div>'
     + '<div class="st-recent-list">' + rows.map((t) => {
       const st = S_STATUS[t.status] || ['—', 'wait'];
@@ -495,10 +743,16 @@ function sPaintRecent() {
   });
 }
 
-/* @ 引用技能：输入 @ 就列出已安装技能，选中后插入 @slug。
- * 只做"插入名字"，不改任务语义——智能体按 @slug 解析技能，与技能市场「使用」一致。
- * 列表来自 /api/market/installed；没装过技能时给出「去技能市场」的提示，而不是空框。
- */
+async function stBatchTools() {
+  const catalog = await api('/api/tools/catalog');
+  return catalog.categories.flatMap(group => group.tools)
+    .filter(tool => tool.agent && tool.ready)
+    .map(tool => ({
+      name: tool.id, title: tool.title,
+      formats: (tool.agent_formats || []).join(' / ') || '表格、文档、影像与标注',
+    })).sort((a, b) => Number(b.name === 'structure_data') - Number(a.name === 'structure_data'));
+}
+
 function stBindMention() {
   const ta = $('#st-prompt');
   if (!ta || ta.dataset.mention === '1') return;
@@ -514,10 +768,11 @@ function stBindMention() {
   });
   const load = async () => {
     if (items) return items;
-    try {
-      const d = await api('/api/market/installed');
-      items = d.rows || [];
-    } catch (e) { items = []; }
+    const [skills, tools] = await Promise.all([
+      api('/api/market/installed').then(d => d.rows.filter(s => s.present)).catch(() => []),
+      stBatchTools().catch(() => []),
+    ]);
+    items = [...tools.slice(0, 1), ...skills, ...tools.slice(1)];
     return items;
   };
   ta.addEventListener('input', async () => {
@@ -528,16 +783,19 @@ function stBindMention() {
     const all = await load();
     if (document.activeElement !== ta || ta.selectionStart !== caret
         || !ta.value.slice(0, caret).endsWith(m[0])) return;
-    const list = all.filter((s) => !k || (s.name + ' ' + (s.title || '')).toLowerCase().includes(k));
+    const list = all.filter(s => !k || [s.name, s.title, s.formats, s.formats ? '批处理' : '技能']
+      .join(' ').toLowerCase().includes(k));
     if (!list.length) {
-      box.innerHTML = '<div class="st-mention-empty">没有匹配的已安装技能。'
-        + '<a href="#/market">去技能市场安装</a></div>';
+      box.innerHTML = '<div class="st-mention-empty">没有匹配的技能或工具。'
+        + '<a href="#/market">查看技能市场</a></div>';
       box.hidden = false;
       return;
     }
-    box.innerHTML = list.slice(0, 8).map((s, i) => '<button type="button" data-mi="' + i + '">'
+    box.innerHTML = list.map((s, i) => '<button type="button" data-mi="' + i + '">'
       + '<b>' + sEsc(s.title || s.name) + '</b><span>@' + sEsc(s.name)
+      + (s.formats ? ' · 批处理 · ' + sEsc(s.formats) : '')
       + (s.version ? ' · v' + sEsc(s.version) : '') + '</span></button>').join('');
+    box.scrollTop = 0;
     box.hidden = false;
     box.querySelectorAll('[data-mi]').forEach((b) => {
       b.onmousedown = event => event.preventDefault();
@@ -548,6 +806,7 @@ function stBindMention() {
         ta.focus();
         ta.selectionStart = ta.selectionEnd = at.length;
         close();
+        ta.dispatchEvent(new Event('input'));
       };
     });
   });
@@ -559,29 +818,487 @@ function stBindMention() {
 }
 
 
-async function sStartTask() {
+function stMainTable(m) {
+  return m.kind === 'table' && m.analysis_table !== false;
+}
+
+function sFileMeta(m) {
+  if (m.kind === 'original') return '原始文件 · ' + (m.size / 1024).toFixed(1) + ' KB';
+  if (m.structure) return (m.structure.schema === 'COCO' ? 'COCO 标注' : stMainTable(m) ? '结构化表格' : '参考索引')
+    + ' · ' + m.structure.rows + ' 条 · 已保留原件'
+    + (m.redacted?.length ? ' · 已脱敏 ' + m.redacted.join('、') : '');
+  if (m.kind === 'table') return m.rows + ' 行 × ' + m.columns + ' 列'
+    + (m.redacted && m.redacted.length ? ' · 已脱敏 ' + m.redacted.join('、') : '');
+  return (m.chars || 0) + ' 字' + (m.used_chars < m.chars ? ' · 引用前 ' + m.used_chars + ' 字' : '');
+}
+
+function stNeedsPairs(prompt) {
+  return !/不要|无需|禁止|取消|仅上传|只上传|不执行/.test(prompt)
+    && /(?:^|[^A-Za-z0-9])@(?:crop_max_roi|gen_roi_rad_features(?:_mt)?)(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])/.test(prompt);
+}
+
+function stBindPairs(items) {
+  const panel = $('#st-pairs');
+  const prompt = $('#st-prompt');
+  const pairs = [{}];
+  let mainId = '';
+  let columns = [];
+  let column = '';
+  let enabled = false;
+  let loadError = '';
+  let checked = null;
+  let checking = false;
+  function clearCheck() {
+    checked = null;
+    panel.querySelectorAll('.st-pair-result').forEach(el => el.remove());
+    panel.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+    const check = panel.querySelector('[data-check-pairs]');
+    if (check) check.querySelector('span').textContent = '检查配对';
+  }
+  function resultLine(i) {
+    const row = checked?.rows[i];
+    if (!row) return '';
+    if (row.error) return '<div class="st-pair-result error" role="alert">' + sEsc(row.error) + '</div>';
+    const parts = ['检查通过', row.size.join(' × '), '间距 ' + row.spacing.map(x => +x.toFixed(4)).join(' × ') + ' mm',
+      '前景 ' + row.voxels.toLocaleString('zh-CN') + ' 体素'];
+    if (row.clinical_row) parts.push('主表数据行 ' + row.clinical_row);
+    return '<div class="st-pair-result">' + sEsc(parts.join(' · ')) + '</div>';
+  }
+  function resetCodes() {
+    for (const pair of pairs) delete pair.code;
+  }
+  async function loadColumns() {
+    const id = mainId;
+    loadError = '';
+    try {
+      const data = await api('/api/agent/files/' + encodeURIComponent(id) + '/columns');
+      if (mainId === id) columns = data.columns;
+    } catch (error) {
+      if (mainId === id) loadError = error.message;
+    }
+    if (mainId === id && panel.isConnected) render();
+  }
+  function render() {
+    panel.hidden = !stNeedsPairs(prompt.value);
+    const main = items.find(stMainTable);
+    const canLink = !panel.hidden && main
+      && /(?:^|[^A-Za-z0-9])@gen_roi_rad_features(?:_mt)?(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])/.test(prompt.value);
+    const id = canLink ? main.file_id : '';
+    if (id !== mainId) {
+      clearCheck();
+      mainId = id;
+      enabled = false;
+      columns = [];
+      column = '';
+      loadError = '';
+      resetCodes();
+    }
+    if (panel.hidden) return;
+    const files = items.filter(m => m.file_id && /\.nii(?:\.gz)?$/i.test(m.original_name || m.name));
+    const valid = new Set(files.map(m => m.file_id));
+    const used = new Set();
+    for (const pair of pairs) {
+      for (const role of ['image_id', 'mask_id']) {
+        if (!valid.has(pair[role])) {
+          if (pair[role]) {
+            clearCheck();
+            delete pair.code;
+          }
+          delete pair[role];
+        }
+        else used.add(pair[role]);
+      }
+    }
+    const select = (i, role, label) => {
+      const current = pairs[i][role];
+      return '<label>' + label + '<select aria-label="病例 ' + (i + 1) + ' ' + label
+        + '" data-pair="' + i + '" data-role="' + role + '"><option value="">请选择</option>'
+        + files.map(m => '<option value="' + sEsc(m.file_id) + '"'
+          + (current === m.file_id ? ' selected' : used.has(m.file_id) ? ' disabled' : '')
+          + '>' + sEsc(m.original_name || m.name) + ' · ' + m.file_id.slice(-5) + '</option>').join('')
+        + '</select></label>';
+    };
+    const completed = pairs.filter(p => p.image_id && p.mask_id).length;
+    panel.classList.toggle('st-linked', enabled);
+    const controls = canLink ? '<div class="st-clinical-link"><label><input type="checkbox" id="st-link-main"'
+      + (enabled ? ' checked' : '') + '>关联临床主表</label><span>' + sEsc(main.name) + ' · ' + main.rows + ' 行</span>'
+      + (enabled ? '<label>编号列<select id="st-link-column"><option value="">'
+        + (columns.length ? '请选择' : loadError ? '读取失败' : '正在读取…') + '</option>'
+        + columns.map(c => '<option value="' + sEsc(c) + '"' + (column === c ? ' selected' : '') + '>'
+          + sEsc(c) + '</option>').join('') + '</select></label>'
+        + (loadError ? '<button type="button" data-retry-columns>重新读取</button>' : '') : '')
+      + '</div>' : '';
+    panel.innerHTML = '<header><strong>影像与掩膜配对</strong><span>'
+      + (files.length < 2 ? '需添加 .nii 或 .nii.gz 影像和掩膜' : '已配对 ' + completed
+        + ' 组 · ' + (files.length - used.size) + ' 份未选')
+      + '</span><button type="button" data-check-pairs' + (checking ? ' disabled' : '') + '>'
+      + ic('scan', 15) + '<span>' + (checking ? '检查中…' : checked ? '重新检查' : '检查配对')
+      + '</span></button></header>' + controls
+      + pairs.map((pair, i) => '<div class="st-pair"><b>病例 ' + String(i + 1).padStart(2, '0') + '</b>'
+        + select(i, 'image_id', '影像') + select(i, 'mask_id', '掩膜')
+        + (enabled ? '<label>编号<input type="text" autocomplete="off" data-code="' + i
+          + '" aria-label="病例 ' + (i + 1) + ' 主表编号" placeholder="主表编号" value="'
+          + sEsc(pair.code || '') + '"></label>' : '')
+        + '<button type="button" data-drop-pair="' + i + '" aria-label="移除病例 ' + (i + 1)
+        + '" title="移除配对">×</button></div>' + resultLine(i)).join('')
+      + (pairs.length < 6 && files.length >= 2 * (pairs.length + 1)
+        ? '<button type="button" data-add-pair>＋ 添加病例</button>' : '');
+  }
+  panel.oninput = event => {
+    clearCheck();
+    if (event.target.hasAttribute('data-code')) pairs[+event.target.dataset.code].code = event.target.value;
+  };
+  panel.onchange = event => {
+    if (event.target.id === 'st-link-main') {
+      enabled = event.target.checked;
+      if (enabled && !columns.length) loadColumns();
+      render();
+      return;
+    }
+    if (event.target.id === 'st-link-column') {
+      column = event.target.value;
+      resetCodes();
+      render();
+      return;
+    }
+    const { pair, role } = event.target.dataset;
+    if (pair == null) return;
+    if (pairs[+pair][role]) delete pairs[+pair].code;
+    pairs[+pair][role] = event.target.value;
+    render();
+    panel.querySelector('[data-pair="' + pair + '"][data-role="' + role + '"]').focus();
+  };
+  panel.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.hasAttribute('data-check-pairs')) {
+      sStartTask(true);
+      return;
+    }
+    if (button.hasAttribute('data-retry-columns')) {
+      loadColumns();
+      return;
+    }
+    clearCheck();
+    if (button.hasAttribute('data-add-pair')) pairs.push({});
+    else pairs.splice(+button.dataset.dropPair, 1);
+    if (!pairs.length) pairs.push({});
+    render();
+  };
+  prompt.addEventListener('input', () => { clearCheck(); render(); });
+  Studio.pairError = (message, field) => {
+    clearCheck();
+    const error = document.createElement('div');
+    error.className = 'st-pair-result error';
+    error.setAttribute('role', 'alert');
+    error.textContent = message;
+    const row = field?.closest('.st-pair, .st-clinical-link');
+    if (row) row.after(error);
+    else panel.append(error);
+    field?.setAttribute('aria-invalid', 'true');
+    field?.focus();
+    error.scrollIntoView({ block: 'nearest' });
+  };
+  Studio.checkPairs = async (body, force) => {
+    if (!force && checked?.valid && checked.body === body) return true;
+    checking = true;
+    checked = null;
+    render();
+    try {
+      const result = await api('/api/agent/tasks/roi-check', { method: 'POST', body });
+      if (!panel.isConnected) return false;
+      checked = { ...result, body };
+      return result.valid;
+    } finally {
+      checking = false;
+      render();
+      panel.querySelector('.st-pair-result.error')?.scrollIntoView({ block: 'nearest' });
+    }
+  };
+  Studio.roiPairs = pairs;
+  Studio.clinicalLink = () => enabled ? {
+    file_id: mainId, column, codes: pairs.map(pair => (pair.code || '').trim()),
+  } : null;
+  return render;
+}
+
+function stBindMaterials() {
+  const items = Studio.materials;
+  const renderPairs = stBindPairs(items);
+  const input = $('#st-file');
+  const zone = $('#st-inputs');
+  const list = $('#st-materials');
+  const cloud = $('#st-cloud-panel');
+  const status = $('#st-upload-state');
+  const start = $('#st-go');
+  const toggle = $('#st-cloud');
+  const sample = $('#st-sample');
+  let refreshCloud = null;
+  const closeCloud = () => {
+    cloud.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    refreshCloud = null;
+  };
+  function render() {
+    renderPairs();
+    const primary = items.find(stMainTable);
+    if (primary) sample.checked = false;
+    $('#st-sample-opt').hidden = !!primary || zone.classList.contains('chat');
+    list.innerHTML = items.map((m, i) => '<div class="st-file-row">'
+      + '<span class="st-file-purpose">' + (m === primary ? '主分析表' : m.kind === 'table' ? '参考表' : m.kind === 'original' ? '原件' : '参考资料') + '</span>'
+      + '<span class="st-file-title">' + sEsc(m.name) + '<small>' + sEsc(sFileMeta(m)) + '</small></span>'
+      + (stMainTable(m) && m !== primary ? '<button type="button" data-main="' + i + '">设为主表</button>' : '')
+      + '<button type="button" data-remove="' + i + '" title="从本次任务移除" aria-label="移除 ' + sEsc(m.name) + '">移除</button></div>').join('');
+  }
+  function add(item) {
+    if (items.length >= 12) { toast('单次任务最多添加 12 份资料', true); return false; }
+    if (item.file_id && items.some((m) => m.file_id === item.file_id)) {
+      toast('这份资料已加入任务'); return false;
+    }
+    items.push(item);
+    render();
+    return true;
+  }
+  list.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.main != null) items.unshift(items.splice(+b.dataset.main, 1)[0]);
+    if (b.dataset.remove != null) items.splice(+b.dataset.remove, 1);
+    render();
+    if (refreshCloud) refreshCloud();
+  };
+  async function sendFile(file, choice) {
+    const body = new FormData();
+    body.append('file', file);
+    if (choice) body.append('choice', choice);
+    const path = '/api/agent/files' + (choice ? '' : '/inspect');
+    const res = await fetch(path, { method: 'POST', body });
+    const data = await res.json();
+    if (!res.ok || (choice && !data.item)) {
+      throw new Error(data.detail?.message || data.detail || '无法处理文件');
+    }
+    return data;
+  }
+
+  function confirmBatch(batch) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'st-check';
+    dialog.setAttribute('aria-labelledby', 'st-check-title');
+    const ready = batch.filter(({ report }) => !report.standard && report.tool).length;
+    dialog.innerHTML = '<form method="dialog"><h2 id="st-check-title">上传前检查</h2>'
+      + '<p>共 ' + batch.length + ' 份文件，' + ready + ' 份可结构化。处理后保留原件和分析副本。</p>'
+      + '<ul>' + batch.map(({ file, report }) => '<li><strong>' + sEsc(file.name) + '</strong>'
+        + '<span>' + (report.standard ? (report.schema === 'COCO' ? 'COCO 标注' : '表格结构正常') : sEsc(report.title)) + '</span>'
+        + '<small>' + sEsc(report.issues.join(' · ')) + '</small></li>').join('') + '</ul>'
+      + '<footer><button type="submit" value="cancel">取消</button>'
+      + '<button type="submit" value="raw">仅上传原始文件</button>'
+      + (ready ? '<button type="submit" value="structure">同意批量结构化</button>' : '')
+      + '</footer></form>';
+    zone.append(dialog);
+    return new Promise(resolve => {
+      dialog.onclose = () => {
+        dialog.remove();
+        resolve(dialog.returnValue || 'cancel');
+      };
+      dialog.showModal();
+    });
+  }
+
+  async function upload(files, retryModes = new Map()) {
+    if (!files.length || start.disabled) return;
+    if (files.length + items.length > 12) { toast('单次任务最多添加 12 份资料', true); return; }
+    closeCloud();
+    const controls = [start, toggle, $('#st-add-files'), $('#st-paste-ref')];
+    controls.forEach(button => { button.disabled = true; });
+    const failed = [];
+    const batch = [];
+    let saved = 0;
+    try {
+      for (const file of files) {
+        if (!zone.isConnected) return;
+        if (retryModes.has(file)) {
+          batch.push({ file, mode: retryModes.get(file) });
+          continue;
+        }
+        status.textContent = '正在检查 ' + file.name;
+        try {
+          const report = await sendFile(file);
+          batch.push({ file, report });
+        } catch (err) { failed.push({ file, message: err.message }); }
+      }
+      if (!zone.isConnected || !batch.length) return;
+      const pending = batch.filter(entry => entry.report);
+      const choice = pending.some(entry => !entry.report.standard) ? await confirmBatch(pending) : 'default';
+      if (choice === 'cancel') {
+        failed.push(...batch.filter(entry => entry.mode).map(entry => ({ ...entry, message: '等待重试' })));
+        return;
+      }
+      for (const entry of batch) {
+        if (!zone.isConnected) return;
+        const { file, report } = entry;
+        let mode = entry.mode;
+        if (report) {
+          const keepOriginal = choice === 'raw' || !report.tool || (report.standard && report.schema === 'COCO');
+          mode = keepOriginal ? 'raw' : report.standard ? 'default' : choice;
+        }
+        status.textContent = (mode === 'structure' ? '正在结构化 ' : '正在上传 ') + file.name;
+        try {
+          const data = await sendFile(file, mode);
+          if (zone.isConnected) add(data.item);
+          saved++;
+        } catch (err) { failed.push({ file, mode, message: err.message }); }
+      }
+    } finally {
+      status.textContent = saved ? '已保存 ' + saved + ' 份文件' : '';
+      if (failed.length) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = '重试失败文件（' + failed.length + '）';
+        retry.onclick = () => upload(failed.map(item => item.file),
+          new Map(failed.filter(item => item.mode).map(item => [item.file, item.mode])));
+        status.append(retry);
+        for (const item of failed) {
+          const row = document.createElement('div');
+          row.textContent = item.file.name + ' · ' + item.message;
+          status.append(row);
+        }
+      }
+      controls.forEach(button => { button.disabled = false; });
+    }
+  }
+  $('#st-add-files').onclick = () => input.click();
+  input.onchange = () => { upload(Array.from(input.files)); input.value = ''; };
+  const composer = zone.closest('.st-brief');
+  composer.ondragover = (e) => { e.preventDefault(); zone.classList.add('drag'); };
+  composer.ondragleave = () => zone.classList.remove('drag');
+  composer.ondrop = (e) => {
+    e.preventDefault();
+    zone.classList.remove('drag');
+    upload(Array.from(e.dataTransfer.files));
+  };
+  const paste = $('#st-paste-ref');
+  const setReference = open => {
+    $('#st-ref-panel').hidden = !open;
+    paste.setAttribute('aria-expanded', String(open));
+  };
+  paste.onclick = () => {
+    closeCloud();
+    const pane = $('#st-ref-panel');
+    setReference(pane.hidden);
+    if (!pane.hidden) $('#st-ref-text').focus();
+  };
+  $('#st-ref-add').onclick = () => {
+    const box = $('#st-ref-text');
+    const text = box.value.trim();
+    if (!text) { box.focus(); return; }
+    if (add({ name: '参考文本 · ' + text.slice(0, 18), text, chars: text.length, kind: 'reference' })) {
+      box.value = '';
+      setReference(false);
+    }
+  };
+  toggle.onclick = async () => {
+    if (!cloud.hidden) { closeCloud(); return; }
+    setReference(false);
+    cloud.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    cloud.textContent = '正在读取资料…';
+    try {
+      const d = await api('/api/agent/files');
+      cloud.innerHTML = '<div class="st-cloud-info"><input type="search" placeholder="搜索文件名" aria-label="搜索文件名">'
+        + '<small>已用 ' + (d.used / 1048576).toFixed(1) + ' MB / ' + (d.quota / 1073741824).toFixed(1)
+        + ' GB</small></div><div class="st-cloud-list"></div>';
+      const search = cloud.querySelector('input');
+      const rows = cloud.querySelector('.st-cloud-list');
+      const paint = () => {
+        rows.innerHTML = d.items.map((m, i) => {
+          if (!m.name.toLowerCase().includes(search.value.toLowerCase())) return '';
+          const on = items.some((a) => a.file_id === m.file_id);
+          return '<div class="st-file-row"><span class="st-file-title">' + sEsc(m.name)
+            + '<small>' + sEsc(sFileMeta(m)) + ' · ' + sAgo(m.created_at) + '</small></span>'
+            + '<a href="/api/agent/files/' + encodeURIComponent(m.file_id) + '" download>下载</a>'
+            + (m.original_name ? '<a href="/api/agent/files/' + encodeURIComponent(m.file_id) + '?original=true" download>原件</a>' : '')
+            + '<button type="button" data-pick="' + i + '"' + (on ? ' disabled>已加入'
+              : zone.classList.contains('chat') ? '>加入参考' : '>加入任务') + '</button></div>';
+        }).join('') || '<small>' + (d.items.length ? '没有匹配的资料' : '上传后，文件会保存在这里。') + '</small>';
+      };
+      rows.onclick = (e) => {
+        const b = e.target.closest('[data-pick]');
+        if (b && add(d.items[+b.dataset.pick])) paint();
+      };
+      search.oninput = paint;
+      refreshCloud = paint;
+      paint();
+    } catch (err) { cloud.textContent = '读取失败 · ' + err.message; }
+  };
+}
+
+function stCommitReference() {
+  const box = $('#st-ref-text');
+  if (box.value.trim()) $('#st-ref-add').click();
+  return !box.value.trim();
+}
+
+async function sStartTask(checkOnly = false) {
   const ta = $('#st-prompt');
   if (!ta) return;
   const prompt = (ta.value || '').trim();
   if (!prompt) { toast('先写一句任务描述', true); return; }
   const btn = $('#st-go');
-  btn.disabled = true;
+  if (!btn || btn.disabled) return;
+  if (!stCommitReference()) return;
+  const pairs = stNeedsPairs(prompt) ? Studio.roiPairs : [];
+  if (pairs.some(pair => !pair.image_id || !pair.mask_id)) {
+    Studio.pairError('请为每个病例选择影像和掩膜',
+      Array.from($('#st-pairs').querySelectorAll('[data-pair]')).find(el => !el.value));
+    return;
+  }
+  const link = pairs.length ? Studio.clinicalLink() : null;
+  if (link && !link.column) {
+    Studio.pairError('请选择临床主表的病例编号列', $('#st-link-column'));
+    return;
+  }
+  if (link) {
+    const invalid = link.codes.findIndex((code, i) => !code || link.codes.indexOf(code) !== i);
+    if (invalid >= 0) {
+      Studio.pairError('请为每个病例填写唯一的主表编号', $('#st-pairs [data-code="' + invalid + '"]'));
+      return;
+    }
+  }
   const collab = $('#st-collab') ? $('#st-collab').checked : true;
   const confirmFirst = $('#st-confirm') ? $('#st-confirm').checked : false;
+  const body = JSON.stringify({
+    prompt,
+    materials: Studio.materials.map(({ name, file_id, text }) => ({ name, file_id, text })),
+    roi_pairs: pairs.map(({ image_id, mask_id }) => ({ image_id, mask_id })),
+    clinical_link: link,
+    use_sample: $('#st-sample').checked,
+    mode: collab ? 'collab' : 'loop',
+    interactive: confirmFirst,
+    model: Studio.model || '',
+  });
+  btn.disabled = true;
+  const zone = $('#st-inputs');
   try {
-    const d = await api('/api/agent/tasks', {
-      method: 'POST',
-      body: JSON.stringify({
-        prompt: prompt,
-        mode: collab ? 'collab' : 'loop',
-        interactive: confirmFirst,
-        model: (Studio.model || ''),
-      }),
-    });
+    if (pairs.length) {
+      zone.inert = true;
+      ta.readOnly = true;
+      const valid = await Studio.checkPairs(body, checkOnly);
+      if (!valid || !ta.isConnected || ta.value.trim() !== prompt) return;
+    }
+    if (checkOnly) return;
+    const d = await api('/api/agent/tasks', { method: 'POST', body });
     await sLoadTasks();
     sOpenTask(d.task.id);
   } catch (e) {
-    toast(e.message, true);
+    if (pairs.length && ta.isConnected) {
+      zone.inert = false;
+      const caseNumber = e.message.match(/病例\s*(\d+)/)?.[1];
+      const field = caseNumber ? $('#st-pairs [data-code="' + (Number(caseNumber) - 1) + '"]') : null;
+      Studio.pairError(e.message, field);
+    } else toast(e.message, true);
+  } finally {
+    zone.inert = false;
+    ta.readOnly = false;
     btn.disabled = false;
   }
 }
@@ -589,20 +1306,26 @@ async function sStartTask() {
 /* ============================ 任务详情 ============================ */
 async function sOpenTask(id, quiet) {
   sCloseStream();
+  const request = ++Studio.request;
   let d;
   try {
     d = await api('/api/agent/tasks/' + encodeURIComponent(id));
   } catch (e) {
-    if (!quiet) toast(e.message, true);
+    if (request !== Studio.request || !$('#st-body')) return;
+    if (quiet && !Studio.task?.status) sResetCompose();
+    toast(e.message, true);
     return;
   }
+  if (request !== Studio.request || !$('#st-body')) return;
+  if (!Studio.task || Studio.task.id !== id) sClosePreview();
   Studio.task = d.task;
+  history.replaceState(null, '', '#/studio?task=' + encodeURIComponent(id));
   Studio.steps = d.steps || [];
   Studio.artifacts = d.artifacts || [];
   Studio.collab = d.collaboration || null;
   sPaintTaskList();
   sPaintTask();
-  if (['queued', 'running', 'waiting'].includes(d.task.status) || d.running) sOpenStream(id);
+  if (['queued', 'running'].includes(d.task.status) || d.running) sOpenStream(id);
 }
 
 function sOpenStream(id) {
@@ -616,6 +1339,7 @@ function sOpenStream(id) {
   const es = new EventSource('/api/agent/tasks/' + encodeURIComponent(id) + '/stream');
   Studio.es = es;
   es.addEventListener('step', (ev) => {
+    if (Studio.es !== es) return;
     let s;
     try { s = JSON.parse(ev.data); } catch (e) { return; }
     const i = Studio.steps.findIndex((x) => x.id === s.id);
@@ -624,25 +1348,31 @@ function sOpenStream(id) {
     sPaintStepsOnly();
   });
   es.addEventListener('state', (ev) => {
+    if (Studio.es !== es) return;
     let s = {};
     try { s = JSON.parse(ev.data); } catch (e) { /* 忽略 */ }
     if (Studio.task) {
       Studio.task.status = s.status || Studio.task.status;
       Studio.task.compute_spent = s.compute_spent;
-      if (s.error) Studio.task.error = s.error;
+      Studio.task.error = s.error || '';
+      if (s.plan) Studio.task.plan = s.plan;
+      if (s.artifacts) Studio.artifacts = s.artifacts;
     }
     sPaintStateChip();
-    if (['done', 'failed', 'cancelled', 'paused'].includes(s.status)) {
+    sPaintStepsOnly();
+    sPaintArts();
+    sPaintFiles();
+    if (['done', 'failed', 'cancelled', 'paused', 'waiting'].includes(s.status)) {
       sCloseStream();
-      // 终态后整份重取：产物列表与步骤详情都要补全（SSE 只推增量）
       sOpenTask(id, true);
+      sLoadTasks();
     }
   });
-  es.addEventListener('end', () => sCloseStream());
+  es.addEventListener('end', () => { if (Studio.es === es) sCloseStream(); });
   es.onerror = () => {
-    // EventSource 自带重连；只在任务已终态时收掉
-    const st = Studio.task && Studio.task.status;
-    if (['done', 'failed', 'cancelled', 'paused'].includes(st)) sCloseStream();
+    if (Studio.es !== es) return;
+    sCloseStream();
+    sPollStream(id);
   };
 }
 
@@ -659,14 +1389,16 @@ function sCloseStream() {
 
 /* 轮询兜底：与 SSE 拉同一份数据，只是频率低。终态到达后自动停。 */
 function sPollStream(id) {
+  const request = Studio.request;
   const tick = async () => {
     let d;
     try {
       d = await api('/api/agent/tasks/' + encodeURIComponent(id));
     } catch (e) {
-      Studio.poll = setTimeout(tick, 3000);
+      if (request === Studio.request) Studio.poll = setTimeout(tick, 3000);
       return;
     }
+    if (request !== Studio.request || !$('#st-body')) return;
     Studio.task = d.task;
     Studio.steps = d.steps || [];
     Studio.artifacts = d.artifacts || [];
@@ -674,10 +1406,13 @@ function sPollStream(id) {
     sPaintRoles();
     sPaintStepsOnly();
     sPaintArts();
+    sPaintFiles();
     sPaintStateChip();
     sPaintTaskList();
-    if (['done', 'failed', 'cancelled', 'paused'].includes(d.task.status)) {
+    if (['done', 'failed', 'cancelled', 'paused', 'waiting'].includes(d.task.status)) {
       Studio.poll = null;
+      sPaintTask();
+      sLoadTasks();
       return;
     }
     Studio.poll = setTimeout(tick, 1500);
@@ -689,7 +1424,8 @@ function sPaintStateChip() {
   const el = $('#st-state');
   if (!el) return;
   const t = Studio.task || {};
-  const st = S_STATUS[t.status] || ['—', 'wait'];
+  const skipped = t.status === 'done' && Studio.steps.some((s) => s.status === 'skipped');
+  const st = skipped ? ['部分完成', 'warn'] : S_STATUS[t.status] || ['—', 'wait'];
   el.textContent = st[0] + (t.compute_spent ? ' · ' + t.compute_spent + ' 算力' : '');
   el.className = 'chip ' + st[1];
 }
@@ -698,6 +1434,7 @@ function sPaintTask() {
   const t = Studio.task;
   const body = $('#st-body');
   if (!t || !body) return;
+  body.closest('.studio').classList.remove('is-composing');
   $('#st-title').textContent = t.title || '任务';
   sPaintStateChip();
   body.innerHTML = ''
@@ -708,12 +1445,14 @@ function sPaintTask() {
       : t.mode === 'collab' ? '多角色协作' : 'Loop 顺序')
     + (t.interactive ? ' · 人工确认' : '')
     + (t.compute_spent ? ' · 消耗 ' + t.compute_spent + ' 算力' : '') + '</div></div>'
+    + sTaskMaterials(t)
     + '  <div class="st-actions">'
     + sTaskActions(t)
     + '  </div>'
-    + (t.mode === 'collab' ? sFeedbackBox(t) : '')
-    + (t.mode === 'collab' ? '  <div class="st-sec"><h3>协作角色</h3><div id="st-roles"></div></div>' : '')
-    + '  <div class="st-sec"><h3>执行轨迹</h3><div id="st-steps"></div></div>'
+    + (t.mode === 'collab' && ['running', 'waiting', 'paused'].includes(t.status) ? sFeedbackBox(t) : '')
+    + '  <div class="st-sec st-plan" id="st-plan" aria-live="polite"></div>'
+    + (t.mode === 'collab' ? '  <details class="st-sec"><summary>协作角色与交接</summary><div id="st-roles"></div></details>' : '')
+    + '  <details class="st-sec"><summary>执行轨迹与审计</summary><div id="st-steps"></div></details>'
     + '  <div class="st-sec" id="st-repro-wrap"><h3>复现报告</h3><div id="st-repro"></div></div>'
     + '  <div class="st-sec"><h3>产物</h3><div id="st-arts"></div></div>'
     + '  <div class="st-sec" id="st-audit-wrap"></div>'
@@ -762,7 +1501,7 @@ function sTaskActions(t) {
   return ''
     + (live ? '<button class="btn sm ghost" data-act="pause">暂停</button>'
       : '<button class="btn sm primary" data-act="resume">'
-        + (t.status === 'done' ? '重跑（跳过已完成步骤）' : '断点续跑') + '</button>')
+        + (t.status === 'done' ? '重新运行' : '断点续跑') + '</button>')
     + (t.status === 'waiting'
       ? '<button class="btn sm primary" data-act="fb-continue">按当前计划继续</button>' : '')
     + '<button class="btn sm ghost" data-act="zip">下载可复现包</button>';
@@ -787,13 +1526,14 @@ function sFeedbackBox(t) {
 }
 
 function bindTaskActions(t) {
-  document.querySelectorAll('.st-actions [data-act]').forEach((b) => {
+  document.querySelectorAll('.st-actions [data-act], .st-feedback [data-act]').forEach((b) => {
     b.onclick = async () => {
       const act = b.dataset.act;
       try {
         if (act === 'pause') {
           await api('/api/agent/tasks/' + t.id + '/pause', { method: 'POST' });
           toast('已请求暂停');
+          sOpenTask(t.id);
         } else if (act === 'resume') {
           await api('/api/agent/tasks/' + t.id + '/resume', { method: 'POST' });
           toast('已继续，从上次完成处接着跑');
@@ -827,7 +1567,81 @@ const STEP_ICON = { plan: 'misc', code: 'misc', tool: 'tools', artifact: 'figure
 
 const ROLE_LABEL = { planner: '规划者', coder: '编码者', executor: '执行者' };
 
+function sClosePreview() {
+  const pane = $('#st-prev');
+  if (pane) { pane.hidden = true; pane.innerHTML = ''; }
+  const studio = $('.studio');
+  if (studio) studio.classList.remove('has-prev');
+}
+
+function sTaskMaterials(t) {
+  const input = t.inputs || {};
+  const labels = { data: '主分析表', table: '参考表', reference: '参考资料', original: '原件' };
+  const pairs = new Map();
+  (input.roi_pairs || []).forEach((pair, index) => {
+    const prefix = '病例 ' + String(index + 1).padStart(2, '0');
+    pairs.set(pair.image_id, prefix + ' · 影像');
+    pairs.set(pair.mask_id, prefix + ' · 掩膜');
+  });
+  const rows = (input.materials || []).map((m) => {
+    const name = m.file_id ? '<a href="/api/agent/files/' + encodeURIComponent(m.file_id)
+      + '" download>' + sEsc(m.name) + '</a>' : sEsc(m.name);
+    return '<div class="st-file-row"><span class="st-file-purpose">' + (pairs.get(m.file_id) || labels[m.role]) + '</span>'
+      + '<span class="st-file-title">' + name + '</span><small>'
+      + (m.role === 'original' ? '原始文件' : m.role === 'reference' ? m.chars + ' 字' : m.rows + ' 行 × ' + m.columns + ' 列') + '</small></div>';
+  });
+  if (input.use_sample && ((t.plan || {}).steps || []).some((s) => s.tool === 'make_dataset')) {
+    rows.push('<div class="st-note warn">模拟数据 · 本次分析仅供演示</div>');
+  }
+  if (input.clinical_link) {
+    const link = input.clinical_link;
+    rows.push('<div class="st-file-row">临床主表 · ' + sEsc(link.column) + ' · '
+      + link.rows.map((row, i) => '病例 ' + (i + 1) + ' 对应数据行 ' + (row + 1)).join('，') + '</div>');
+  }
+  return rows.length ? '<div class="st-task-inputs">' + rows.join('') + '</div>' : '';
+}
+
+function sPaintPlan() {
+  const host = $('#st-plan');
+  if (!host || !Studio.task) return;
+  const specs = (Studio.task.plan || {}).steps || [];
+  if (!specs.length) {
+    host.textContent = Studio.task.error || (Studio.task.status === 'queued' ? '任务排队中' : '正在规划研究步骤…');
+    return;
+  }
+  const labels = { pending: '待执行', running: '执行中', ok: '已完成', done: '已完成',
+    failed: '失败', skipped: '已跳过' };
+  const executed = Studio.steps.filter((s) => s.kind === 'tool' || s.kind === 'artifact');
+  const used = new Set();
+  let complete = 0;
+  const rows = specs.map((p) => {
+    const step = executed.find((s) => !used.has(s.seq) && (p.seq != null ? p.seq === s.seq : s.name === p.name));
+    if (step) used.add(step.seq);
+    const status = (step && step.status) || p.status || 'pending';
+    if (['done', 'ok', 'failed', 'skipped'].includes(status)) complete++;
+    let detail = p.skip_reason || p.detail || '';
+    if (step && step.status === 'ok') {
+      try {
+        const result = JSON.parse(step.payload);
+        detail = result.summary || result.note || detail;
+      } catch (e) { /* 兼容旧任务的文本结果 */ }
+    } else if (step) detail = step.error || step.payload || detail;
+    const files = step ? Studio.artifacts.filter((a) => a.seq === step.seq) : [];
+    return '<div class="st-plan-row" data-state="' + sEsc(status) + '"><span>' + sEsc(labels[status] || status)
+      + '</span><div><b>' + sEsc(p.name) + '</b><small>' + sEsc(detail) + '</small>'
+      + (files.length ? '<div class="st-plan-arts">' + files.map((a) => '<button type="button" data-aid="' + a.id + '">'
+        + sEsc(a.name) + '</button>').join('') + '</div>' : '') + '</div></div>';
+  });
+  host.innerHTML = '<h3>执行计划 · ' + complete + ' / ' + specs.length + '</h3>'
+    + '<progress max="' + specs.length + '" value="' + complete + '"></progress>' + rows.join('');
+  host.onclick = (e) => {
+    const button = e.target.closest('[data-aid]');
+    if (button) sPreviewArtifact(+button.dataset.aid);
+  };
+}
+
 function sPaintStepsOnly() {
+  sPaintPlan();
   const host = $('#st-steps');
   if (!host) return;
   if (!Studio.steps.length) {
@@ -985,10 +1799,7 @@ async function sPreviewArtifact(id) {
     + '<div class="st-prev-a"><a class="btn sm ghost" href="' + a.url + '?download=1">下载</a>'
     + '<button type="button" class="st-prev-x" id="st-prev-x" aria-label="关闭预览">×</button></div></header>';
   pane.innerHTML = head + '<div class="st-prev-b"><div class="st-empty-sm">读取中…</div></div>';
-  $('#st-prev-x').onclick = () => {
-    pane.hidden = true;
-    if (studio) studio.classList.remove('has-prev');
-  };
+  $('#st-prev-x').onclick = sClosePreview;
   const box = pane.querySelector('.st-prev-b');
   if (/^image\//.test(mime)) {
     box.innerHTML = '<img class="st-prev-img" src="' + a.url + '" alt="' + sEsc(a.name) + '">';
@@ -1196,9 +2007,11 @@ function sPaintCatalog() {
  * 长得不一样，用户以为是三个不同的库。统一到一处，样式只维护一份。
  */
 async function sOpenPkg(slug, kind) {
-  if ((kind || 'skill') === 'skill'
-      && window.Pages && typeof Pages.pkgDetail === 'function') {
-    Pages.pkgDetail(slug);
+  if ((kind || 'skill') === 'skill') {
+    try {
+      if (!Pages.pkgDetail) await EnsureRoute('pkg');
+      Pages.pkgDetail(slug);
+    } catch (e) { toast(e.message, true); }
     return;
   }
   // 非技能条目（软件 / 数据库 / 模型）没有包文件，只有登记信息，
@@ -1825,8 +2638,8 @@ async function sPaintRepro() {
     + oEsc2(rep.content_level_cn || '—') + '</span>'
     + '<span class="chip ' + (concCls[rep.conclusion_cn] || 'wait') + '">'
     + oEsc2(rep.conclusion_cn || '—') + '</span>'
-    + (rep.solution ? '<span class="chip">sol' + rep.solution.no + ' · '
-      + oEsc2((rep.solution.design || '').slice(0, 34)) + '</span>' : '')
+    + (rep.solution?.design ? '<span class="chip">'
+      + oEsc2(rep.solution.design.replace(/^sol\s*\d+[ .·-]*/i, '').slice(0, 34)) + '</span>' : '')
     + '</div></div>'
     + (rep.blocking_reason ? '<div class="rp-block">🚧 ' + oEsc2(rep.blocking_reason) + '</div>' : '')
     + (rep.solution_reason ? '<div class="rp-reason"><b>方案选择理由</b><p>'
@@ -1867,19 +2680,23 @@ function stMountChat(host) {
     + '  <div class="stc-in">'
     + '    <textarea id="stc-input" rows="2" placeholder="直接问，例如：'
     + 'LASSO 和 Elastic Net 在我这种 n=180、p=1200 的数据上该怎么选？"></textarea>'
-    + '    <button class="btn primary" id="stc-go">发送</button>'
+    + '    <button class="btn primary" id="stc-go" data-tip="发送问题，结合本次资料回答">发送 ' + ic('arrowRight', 16) + '</button>'
     + '  </div>'
-    + '  <div class="hint" id="stc-hint">回答仅供研究参考；文献与数字请回原文核对。</div>'
+    + '  <div class="hint" id="stc-hint">问答会参考文档摘录和表格字段。需要计算或出图时，请切换到「研究任务」。</div>'
     + '</div>';
   const input = host.querySelector('#stc-input');
   const go = host.querySelector('#stc-go');
   const log = host.querySelector('#stc-log');
   const send = async () => {
     const text = (input.value || '').trim();
-    if (!text) return;
+    if (!text || go.disabled) return;
+    if ($('#st-go').disabled) { toast('请等待文件上传完成'); return; }
+    if (!stCommitReference()) return;
+    const items = Studio.materials;
     input.value = '';
     go.disabled = true;
-    log.innerHTML += '<div class="stc-q">' + sEsc(text) + '</div>';
+    log.innerHTML += '<div class="stc-q">' + sEsc(text)
+      + (items.length ? '<br><small>' + sEsc(items.map((m) => m.name).join('、')) + '</small>' : '') + '</div>';
     const ans = document.createElement('div');
     ans.className = 'stc-a';
     ans.textContent = '…';
@@ -1888,7 +2705,11 @@ function stMountChat(host) {
       const res = await fetch('/api/chat/stream', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: text }] }),
+        body: JSON.stringify({
+          messages: [{ role: 'user', content: text }],
+          file_ids: items.filter((m) => m.file_id).map((m) => m.file_id),
+          attachment: items.filter((m) => m.text).map((m) => m.text).join('\n\n'),
+        }),
       });
       if (!res.ok || !res.body) throw new Error('对话接口不可用（' + res.status + '）');
       const reader = res.body.getReader();
@@ -1909,6 +2730,7 @@ function stMountChat(host) {
           if (payload === '[DONE]') continue;
           try {
             const j = JSON.parse(payload);
+            if (j.error) { ans.textContent = j.error; continue; }
             const d = (j.choices && j.choices[0] && j.choices[0].delta
               && j.choices[0].delta.content) || j.delta || j.text || '';
             if (d) ans.textContent += d;

@@ -1,6 +1,6 @@
 /* 本地数据库：中药属性库（SQLite 真表）。
  *
- * 这一页只做一件事：275 味中药的属性表可搜可查可导出——
+ * 中药属性表可搜可查可导出——
  * 按药名 / 别名 / 拼音 / 归经 / 类别检索，点一行出完整属性，整表导出 CSV。
  */
 Pages.database = function (view) {
@@ -55,7 +55,8 @@ Pages.database = function (view) {
     + '  <div class="am-wrap" style="max-height:58vh"><table class="am-tab-tbl"><thead><tr>'
     + '<th><b>#</b></th><th><b>药名</b></th><th><b>拼音</b></th><th><b>药性</b></th>'
     + '<th><b>药味</b></th><th><b>归经</b></th><th><b>类别</b></th><th><b>功能</b></th>'
-    + '</tr></thead><tbody id="db-tbody"></tbody></table></div>'
+    + '</tr></thead><tbody id="db-tbody"><tr><td colspan="8" class="sub" style="padding:20px">'
+    + '正在读取中药库第一页…</td></tr></tbody></table></div>'
     + '  <div class="row spread" style="margin-top:10px">'
     + '    <span class="sub" id="db-pageinfo"></span>'
     + '    <div class="row" style="gap:8px">'
@@ -126,16 +127,19 @@ Pages.database = function (view) {
       + '<span class="sub" style="margin-left:8px">' + esc(r.pinyin) + ' · ' + esc(r.abbr) + '</span></div>'
       + '<button class="btn sm ghost" id="db-closesel">收起</button></div>'
       + '<div class="db-kv">'
-      + [['别名', r.alias], ['来源', r.origin], ['药用部位', r.part],
+      + [['别名', r.alias], ['来源', r.origin], ['来源 ID', r.source_id], ['药用部位', r.part],
         ['药性', r.nature], ['药味', r.flavor], ['归经', r.meridian],
-        ['功能类别', r.category], ['功能', r.function]]
+        ['功能类别', r.category], ['功能', r.function], ['主治', r.indication], ['毒性', r.toxicity]]
         .map(([k, v]) => '<div><span>' + k + '</span><b>' + (esc(v) || '—') + '</b></div>').join('')
       + '</div></div>';
     $('#db-closesel').onclick = () => { S.sel = null; paintDetail(); paintRows(); };
   };
 
+  let herbRequest = 0;
   const loadHerbs = async () => {
-    if (S.busy) return;
+    const request = ++herbRequest;
+    const resultBody = view.querySelector('#db-tbody');
+    if (!resultBody) return;
     S.busy = true;
     try {
       const qs = new URLSearchParams({
@@ -143,27 +147,33 @@ Pages.database = function (view) {
         page: String(S.page), size: String(S.size),
       });
       const r = await api('/api/db/herbs?' + qs.toString());
+      if (request !== herbRequest || !resultBody.isConnected) return;
       S.rows = r.rows; S.total = r.total;
       paintFacets(); paintRows(); paintDetail();
     } catch (e) {
-      const body = $('#db-tbody');
-      if (body) body.innerHTML = '<tr><td colspan="8" style="padding:16px;color:#C0392B">'
+      if (request === herbRequest && resultBody.isConnected) resultBody.innerHTML = '<tr><td colspan="8" style="padding:16px;color:#C0392B">'
         + esc(e.message) + '</td></tr>';
-    } finally { S.busy = false; }
+    } finally {
+      if (request === herbRequest) S.busy = false;
+    }
   };
 
   const paintHerb = async () => {
-    $('#db-body').innerHTML = herbShell();
+    const host = view.querySelector('#db-body');
+    host.innerHTML = herbShell();
     const inp = $('#db-q');
     let t = null;
     inp.oninput = () => {
       clearTimeout(t);
       t = setTimeout(() => { S.q = inp.value.trim(); S.page = 1; loadHerbs(); }, 300);
     };
+    // 先让第一页落到表格，再异步补筛选统计；筛选栏变慢不再挡住可读数据。
+    await loadHerbs();
+    if (!host.isConnected || S.facets) return;
     try {
-      if (!S.facets) S.facets = await api('/api/db/herbs/facets');
-      await loadHerbs();
-    } catch (e) { toast(e.message, true); }
+      S.facets = await api('/api/db/herbs/facets');
+      if (host.isConnected) paintFacets();
+    } catch (e) { toast('中药库筛选项加载失败：' + e.message, true); }
   };
 
   /* ---------------------------------------------------------- 调度 */

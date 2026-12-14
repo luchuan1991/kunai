@@ -16,32 +16,48 @@ Pages.caseslib = function (view) {
   };
 
   view.innerHTML = ''
-    + '<div class="card tight">'
+    + '<section class="cl-hero">'
+    + '  <div class="cl-hero-main"><span class="cl-eyebrow">DATA · COHORT · EVIDENCE</span>'
+    + '    <h2>本地病案库</h2><p>从检索与病例核查开始，形成可复核的研究队列，再进入医案数据挖掘。</p></div>'
+    + '  <div class="cl-flow"><span class="on"><i>1</i>定义队列</span><b>→</b>'
+    + '    <span><i>2</i>核查病例</span><b>→</b><span><i>3</i>选择分析方法</span><b>→</b>'
+    + '    <span><i>4</i>导出结果</span></div>'
+    + '</section>'
+    + '<section class="cl-methods">'
+    + '  <div class="cl-methods-title"><span class="cl-step">02 · ANALYSIS PLAN</span>'
+    + '    <b>适合这类病例资料的分析</b><small>探索性处方模式研究 · 结果需结合临床与外部数据验证</small></div>'
+    + '  <div class="cl-method-grid">'
+    + '    <article><b>描述性统计</b><span>疾病、证候、药味频数与构成比</span></article>'
+    + '    <article><b>关联规则</b><span>Support、Confidence、Lift；报告阈值与规则数</span></article>'
+    + '    <article><b>共现网络</b><span>药物共现、网络中心性与模块结构</span></article>'
+    + '    <article><b>处方聚类</b><span>Jaccard 距离与层次聚类，结合临床解释</span></article>'
+    + '  </div><p>观察性研究报告可对照 STROBE；若使用常规诊疗数据，再核对 RECORD 扩展。频数和共现用于提出假设，不能单独证明疗效或因果。论文需交代来源、纳排、去重、缺失和敏感性分析。</p>'
+    + '</section>'
+    + '<div class="card tight cl-overview">'
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">本地病案库</b>'
     + '      <span class="badge" id="cl-badge" style="background:#ECFDF5;color:#047857">读取中…</span></div>'
     + '    <button class="btn sm ghost" id="cl-back">← 返回数据集</button>'
     + '  </div>'
-    + '  <div class="sub" style="margin-top:9px;line-height:1.8">'
-    + '    来源 <b>data/tcm/病案2026-2总.xlsx</b>（Sheet1），导入后落在 webapp/var/db/local.db 的 cases 表。'
-    + '    疾病取「诊断：」、证候取「辨证：」，取不到留空，不拿标题兜底。'
-    + '  </div>'
+    + '  <div class="cl-provenance"><span>数据来源</span><b>data/tcm/病案2026-2总.xlsx · Sheet1</b>'
+    + '    <i>疾病、证候按原始诊断字段提取，缺失项保留为空</i></div>'
     + '  <div class="cs-kpi" id="cl-kpi" style="grid-template-columns:repeat(4,1fr);margin-top:12px"></div>'
     + '</div>'
-    + '<div class="card tight" style="margin-top:12px">'
-    + '  <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">'
-    + '    <input id="cl-q" class="dz-input" style="max-width:230px;height:34px" placeholder="全文关键词，如 失眠 / 柴胡">'
-    + '    <input id="cl-dis" class="dz-input" style="max-width:150px;height:34px" placeholder="疾病，如 眩晕">'
-    + '    <input id="cl-syn" class="dz-input" style="max-width:160px;height:34px" placeholder="证候，如 气虚血瘀">'
-    + '    <input id="cl-herb" class="dz-input" style="max-width:140px;height:34px" placeholder="含某味药，如 黄芪">'
-    + '    <span class="sub">最少药味</span>'
-    + '    <input id="cl-min" class="cs-num" value="0">'
-    + '    <button class="btn" id="cl-go">检索</button>'
-    + '    <button class="btn sm ghost" id="cl-reset">重置</button>'
-    + '    <span id="cl-xp"></span>'
+    + '<section class="cl-search card tight">'
+    + '  <div class="cl-section-head"><div><span class="cl-step">01 · COHORT</span>'
+    + '    <h3>定义检索队列</h3><p>组合全文、诊断、证候和药味条件，查看命中病例后再进入分析。</p></div>'
+    + '    <button class="btn sm ghost" id="cl-reset">清空条件</button></div>'
+    + '  <div class="cl-filters">'
+    + '    <label class="cl-field wide"><span>全文关键词</span><input id="cl-q" class="dz-input" placeholder="症状、治法或原文关键词"></label>'
+    + '    <label class="cl-field"><span>疾病 / 诊断</span><input id="cl-dis" class="dz-input" placeholder="如 眩晕"></label>'
+    + '    <label class="cl-field"><span>证候 / 辨证</span><input id="cl-syn" class="dz-input" placeholder="如 气虚血瘀"></label>'
+    + '    <label class="cl-field"><span>包含药味</span><input id="cl-herb" class="dz-input" placeholder="如 黄芪"></label>'
+    + '    <label class="cl-field min"><span>最少药味数</span><input id="cl-min" class="cs-num" type="number" min="0" value="0"></label>'
+    + '    <div class="cl-search-actions"><button class="btn primary" id="cl-go">检索病例</button>'
+    + '      <button class="btn" id="cl-analysis">按当前筛选进入分析 →</button><span id="cl-xp"></span></div>'
     + '  </div>'
-    + '  <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px" id="cl-chips"></div>'
-    + '</div>'
+    + '  <div class="cl-popular"><span>常见疾病</span><div id="cl-chips"></div></div>'
+    + '</section>'
     + '<div id="cl-detail"></div>'
     + '<div id="cl-list"></div>';
 
@@ -91,21 +107,16 @@ Pages.caseslib = function (view) {
     ];
     $('#cl-kpi').innerHTML = cells.map((x) => '<div class="cs-k"><b>' + x[1]
       + '</b><span>' + x[0] + '</span></div>').join('');
-    $('#cl-badge').textContent = st.cases.toLocaleString() + ' 例 · SQLite 本地';
+    $('#cl-badge').textContent = st.cases.toLocaleString() + ' 例';
   };
 
   const paintChips = () => {
     const st = S.stat;
     const box = $('#cl-chips');
     if (!st || !box) return;
-    const block = (title, list, key) => '<div style="width:100%"><span class="sub" style="margin-right:6px">'
-      + title + '</span>' + list.slice(0, 10).map((x) => '<button class="btn sm ghost"'
-        + ' style="margin:2px 4px 2px 0;font-size:11.5px;padding:3px 9px"'
-        + ' data-k="' + key + '" data-v="' + esc(x.name) + '">'
-        + esc(x.name.length > 12 ? x.name.slice(0, 12) + '…' : x.name)
-        + ' <i style="font-style:normal;color:#a9b2bf">' + x.n + '</i></button>').join('') + '</div>';
-    box.innerHTML = block('疾病', (st.disease || []).filter((x) => x.name.length <= 8), 'disease')
-      + block('证候', (st.syndrome || []).filter((x) => x.name.length <= 12), 'syndrome');
+    box.innerHTML = (st.disease || []).filter((x) => x.name.length <= 8).slice(0, 7).map((x) =>
+      '<button class="cl-chip" data-k="disease" data-v="' + esc(x.name) + '">' + esc(x.name)
+      + '<i>' + x.n + '</i></button>').join('');
     box.querySelectorAll('button[data-k]').forEach((el) => {
       el.onclick = () => {
         if (el.dataset.k === 'disease') $('#cl-dis').value = el.dataset.v;
@@ -126,6 +137,8 @@ Pages.caseslib = function (view) {
       + '<th><b>摘要</b></th><th><b></b></th></tr>';
     const picked = new Set((S.picked || []).map(String));
     const body = r.rows.map((x) => '<tr data-id="' + x.id + '" style="cursor:pointer">'
+      + '<td><input class="cl-pick" type="checkbox" data-id="' + x.id + '"'
+      + (picked.has(String(x.id)) ? ' checked' : '') + '></td>'
       + '<td style="color:#94a3b8;font-variant-numeric:tabular-nums">' + x.id + '</td>'
       + '<td class="am-sticky" style="max-width:180px;white-space:normal"><b>' + esc(x.title || '—') + '</b></td>'
       + '<td style="max-width:110px;white-space:normal">' + esc(x.disease || '—') + '</td>'
@@ -206,6 +219,13 @@ Pages.caseslib = function (view) {
   };
 
   $('#cl-go').onclick = () => { S.page = 1; read(); load(); };
+  $('#cl-analysis').onclick = () => {
+    read();
+    localStorage.setItem('kunai-case-cohort', JSON.stringify({
+      q: S.q, disease: S.disease, syndrome: S.syndrome, herb: S.herb, min_herbs: S.min,
+    }));
+    location.hash = '#/consilia';
+  };
   $('#cl-reset').onclick = () => {
     ['cl-q', 'cl-dis', 'cl-syn', 'cl-herb'].forEach((k) => { $('#' + k).value = ''; });
     $('#cl-min').value = '0';
@@ -223,7 +243,7 @@ Pages.caseslib = function (view) {
     read();
     Exporter.mount($('#cl-xp'), {
       resource: 'case',
-      query: { disease: S.disease, syndrome: S.syndrome, herb: S.herb, min_herbs: S.min },
+      query: { q: S.q, disease: S.disease, syndrome: S.syndrome, herb: S.herb, min_herbs: S.min },
       selected: S.picked || [],
     });
   };

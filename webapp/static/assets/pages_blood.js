@@ -1,7 +1,7 @@
 /* 入血成分预测（blood_entry_default_v1）：TCMSP 9.01 的六项规则，本地真算。
  *
  * 与旧版的差别：判据从「Lipinski 五规则凑 6 条」换成官方那 6 项
- *（OB ≥ 7、DL ≥ 0.08、Caco-2 ≥ 1、0 ≤ AlogP ≤ 6、Hdon ≥ 1、Hacc ≥ 1），
+ *（OB ≥ 7、DL 依所选口径、Caco-2 中或高、0 ≤ AlogP ≤ 6、Hdon ≥ 1、Hacc ≥ 1），
  * 批量上限 50，逐项列 pass / fail，并输出 2D 结构图、3D 结构图与 SDF。
  *
  * DL 单独给一个口径开关，原因写在界面上：TCMSP 的 DL 是它自己模型的尺度（0.01–0.4），
@@ -22,8 +22,8 @@ Pages.absorbed = function (view) {
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
     + '    输入化合物 SMILES（单次最多 <b>50</b> 个），本地完成结构校验与标准化，'
-    + '按官方六项 ADME 判据逐条评估：<b>OB ≥ 7、DL ≥ 0.08、Caco-2 ≥ 1、0 ≤ AlogP ≤ 6、'
-    + 'Hdon ≥ 1、Hacc ≥ 1</b>。六项全过才是入血候选，每一条的通过情况都列在表里。'
+    + '按下方六项条件初筛。Caco-2 使用经验分级，DL 默认未评估，可选 HERB 尺度。'
+    + '六项均满足才通过，任一项不满足即未通过，其余缺项记录列为待评估。是否实际入血需实验验证。'
     + '  </div>'
     + '</div>'
 
@@ -77,9 +77,17 @@ Pages.absorbed = function (view) {
     if (st) st.textContent = n > 50 ? '超过 50 个，只取前 50 个' : '';
   };
 
-  $('#bl-smi').addEventListener('input', sync);
+  $('#bl-smi').addEventListener('input', () => {
+    $('#bl-valbox').replaceChildren();
+    $('#bl-result').replaceChildren();
+    sync();
+  });
   $('#bl-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
-  $('#bl-dl').onchange = (e) => { S.dl = e.target.value; };
+  $('#bl-dl').onchange = (e) => {
+    S.dl = e.target.value;
+    $('#bl-result').replaceChildren();
+    if (S.man) paintRules();
+  };
 
   /* ---------------------------------------------------------- 校验 */
 
@@ -114,10 +122,10 @@ Pages.absorbed = function (view) {
 
   const paintResult = (r) => {
     const rules = r.rules;
-    const head = '<tr><th><b>#</b></th><th><b>SMILES</b></th><th><b>入血</b><small>六项全过</small></th>'
+    const head = '<tr><th><b>#</b></th><th><b>SMILES</b></th><th><b>筛选结论</b><small>六项全过</small></th>'
       + '<th><b>通过项</b></th><th><b>未通过</b></th>'
       + rules.map((x) => '<th><b>' + esc(x.label) + '</b><small>' + esc(x.cn)
-        + (x.op === 'range' ? ' ' + x.lo + '–' + x.hi : ' ≥ ' + x.thr)
+        + (x.skipped ? ' 未评估' : x.key === 'caco2' ? ' 中或高' : x.op === 'range' ? ' ' + x.lo + '–' + x.hi : ' ≥ ' + x.thr)
         + (x.note ? ' · ' + esc(x.note) : '') + '</small></th>').join('')
       + '<th><b>状态</b></th></tr>';
 
@@ -129,9 +137,8 @@ Pages.absorbed = function (view) {
         + '<td>' + x.id + '</td>'
         + '<td class="am-sticky" style="max-width:260px" title="' + esc(x.smiles) + '">'
         + esc(x.smiles) + '</td>'
-        + '<td>' + (failed ? '—' : (x.blood_entry
-          ? '<b style="color:#2E7D32">✓ 是</b>'
-          : '<b style="color:#C0392B">✗ 否</b>')) + '</td>'
+        + '<td>' + (failed ? '解析失败' : x.blood_entry === null ? '待评估'
+          : x.blood_entry ? '通过' : '未通过') + '</td>'
         + '<td style="color:#2E7D32;font-size:11px">' + esc((x.passed || []).join('、') || '—') + '</td>'
         + '<td style="color:#C0392B;font-size:11px">' + esc((x.failed || []).join('、') || '—')
         + ((x.pending || []).length ? '<span style="color:#B4882F">（' + esc(x.pending.join('、'))
@@ -173,7 +180,8 @@ Pages.absorbed = function (view) {
       + '<div class="card tight" style="margin-top:4px">'
       + '  <div class="row spread" style="margin-bottom:8px">'
       + '    <b>表 1 入血成分预测结果 <span class="sub">' + r.n_pass + ' / ' + r.n_total
-      + ' 个判定通过' + (r.n_pending ? '（其中 ' + r.n_pending + ' 个 DL 未评估）' : '') + '</span></b>'
+      + ' 个通过 · 未通过 ' + r.n_fail + ' · 待评估 ' + r.n_pending
+      + ' · 解析失败 ' + r.n_invalid + '</span></b>'
       + '    <button class="btn sm ghost" id="bl-csv">下载 CSV</button></div>'
       + '  <div class="am-note">' + esc(r.note) + '</div>'
       + '  <div class="am-wrap" style="max-height:52vh"><table class="am-tab-tbl"><thead>' + head
@@ -185,21 +193,20 @@ Pages.absorbed = function (view) {
       + figHost;
 
     $('#bl-csv').onclick = () => {
-      const cols = ['id', 'smiles', 'blood_entry', 'passed', 'failed'];
-      const lines = ['input_id,smiles,blood_entry_passed,passed_rules,failed_rules,OB,DL,Caco-2,AlogP,Hdon,Hacc,status'];
+      const lines = ['input_id,smiles,blood_entry_passed,passed_rules,failed_rules,OB,DL,Caco-2_grade,AlogP,Hdon,Hacc,status,pending_rules,dl_mode,source'];
       r.rows.forEach((x) => {
         const c = [
-          x.id, x.smiles, x.blood_entry ? 'TRUE' : 'FALSE',
+          x.id, x.smiles, x.blood_entry === null ? '' : x.blood_entry ? 'TRUE' : 'FALSE',
           (x.passed || []).join(';'), (x.failed || []).join(';'),
           fmt(x.ob), fmt(x.dl), fmt(x.caco2), fmt(x.alogp), fmt(x.hdon), fmt(x.hacc),
           x.status === 'failed' ? 'failed: ' + (x.error || '') : 'succeeded',
+          (x.pending || []).join(';'), r.dl_mode, x.src,
         ];
         lines.push(c.map((v) => {
           const s = String(v === undefined || v === null ? '' : v).replace(/"/g, '""');
           return /[,"\n]/.test(s) ? '"' + s + '"' : s;
         }).join(','));
       });
-      void cols;
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -226,14 +233,21 @@ Pages.absorbed = function (view) {
     finally { S.busy = false; b.textContent = '立即开始'; sync(); }
   };
 
-  api('/api/tools/blood-entry/fields').then((m) => {
-    S.man = m;
+  const paintRules = () => {
+    const m = S.man;
     $('#bl-man').textContent = '单次上限 ' + m.max_molecules + ' 个分子';
     $('#bl-rules').innerHTML = m.rules.map((r) => '<div class="bl-rule">'
       + '<b>' + esc(r.label) + '</b>'
       + '<span>' + esc(r.cn) + '</span>'
-      + '<i>' + (r.op === 'range' ? r.lo + ' ≤ AlogP ≤ ' + r.hi : '≥ ' + r.thr) + '</i>'
+      + '<i>' + (r.key === 'dl' ? (S.dl === 'herb' ? 'HERB ≥ 0.18' : '未评估')
+        : r.key === 'caco2' ? '中或高' : r.op === 'range' ? r.lo + ' ≤ AlogP ≤ ' + r.hi : '≥ ' + r.thr) + '</i>'
       + '</div>').join('');
+  };
+  api('/api/tools/blood-entry/fields').then((m) => {
+    S.man = m;
+    paintRules();
     sync();
   }).catch((e) => { toast(e.message, true); sync(); });
+
+  analysisExample('bl', 'absorbed', (data) => setAnalysisInput('bl-smi', data.smiles));
 };

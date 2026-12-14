@@ -11,14 +11,14 @@ Pages.disease = function (view) {
   setTitle('疾病-靶点预测', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 疾病-靶点', 'tools');
 
   const S = {
-    tab: 'dt', limit: 1000, picked: [], taPicked: [],
-    status: null, busy: false, res: null, resTab: null, sug: [],
+    tab: 'dt', limit: 1000, picked: [],
+    busy: false, res: null, resTab: null, sug: [],
   };
 
   const TABS = [
     ['dt', '疾病靶点', '疾病 → 靶点'],
     ['td', '靶点与疾病', '靶点 → 疾病'],
-    ['ov', '关联预测', '成分靶点 ∩ 疾病靶点'],
+    ['ov', '交集检验', '成分靶点 ∩ 疾病靶点'],
     ['ev', '多源证据', '一对多关系按证据拆分'],
   ];
 
@@ -30,9 +30,7 @@ Pages.disease = function (view) {
     + '    <button class="btn sm ghost" id="dz-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
-    + '    疾病名先做标准化：中文经内置词典转英文，再按同义词扩展命中 Open Targets 的标准实体'
-    + '（MONDO / EFO），然后取该实体的全部关联靶点，汇总去重。'
-    + '    靶点侧支持基因符号或 Ensembl ID，三个以内可作为一个集合一起查。'
+    + '    支持中文和英文疾病名、基因符号及 Ensembl ID。关联评分表示数据库证据强度。'
     + '  </div>'
     + '  <div class="dz-tabs">' + TABS.map((t) => ''
       + '<button class="dz-tab' + (t[0] === 'dt' ? ' on' : '') + '" data-t="' + t[0] + '">'
@@ -45,7 +43,15 @@ Pages.disease = function (view) {
   $('#dz-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   view.querySelectorAll('.dz-tab').forEach((b) => {
     b.onclick = () => {
+      if (S.busy || S.tab === b.dataset.t) return;
+      const keepSnapshot = example.isLocal() && S.tab !== 'td' && b.dataset.t !== 'td';
+      if ((S.tab === 'td') !== (b.dataset.t === 'td')) S.picked = [];
       S.tab = b.dataset.t;
+      if (S.tab === 'ov' || S.tab === 'ev') S.picked = S.picked.slice(0, 1);
+      clearTimeout(sugTimer);
+      S.sug = [];
+      if (!keepSnapshot) example.clear();
+      $('#dz-result').replaceChildren();
       view.querySelectorAll('.dz-tab').forEach((x) => x.classList.toggle('on', x === b));
       paintPanel();
     };
@@ -103,9 +109,9 @@ Pages.disease = function (view) {
     } else if (tab === 'ov') {
       body = ''
         + '<div class="card tight" style="margin-top:12px">'
-        + '  <b>关联预测：成分靶点 ∩ 疾病靶点</b>'
+        + '  <b>成分靶点与疾病靶点的交集</b>'
         + '  <div class="sub">左边一个疾病，右边你自己的靶点表（一行一个，或逗号分隔）。'
-        + '输出交集、期望值、倍数与超几何 p 值——交集是不是「撞上的」，看这个 p。</div>'
+        + '按基因符号去重后，用单侧超几何检验评估交集富集程度。</div>'
         + '  <div class="dz-ov">'
         + '    <div><div class="dz-lb">疾病</div>'
         + '      <div class="dz-sug-wrap"><input id="dz-input" class="dz-input" autocomplete="off"'
@@ -116,9 +122,12 @@ Pages.disease = function (view) {
         + '      <textarea id="dz-targets" class="am-ta" style="min-height:112px" spellcheck="false"'
         + '        placeholder="PPARG&#10;TNF&#10;IL6&#10;VEGFA"></textarea></div>'
         + '  </div>'
+        + '  <details style="margin-top:12px"><summary style="cursor:pointer">背景基因集 · 默认使用 HGNC 蛋白编码基因，可自定义</summary>'
+        + '    <label for="dz-background" class="sub">如果研究使用限定面板，请粘贴全部可测基因，每行一个或用逗号分隔。两组都将限定在此背景中。</label>'
+        + '    <textarea id="dz-background" class="am-ta" style="min-height:88px" spellcheck="false" placeholder="留空使用默认背景"></textarea></details>'
         + '</div>'
-        + '<div class="card tight" style="margin-top:12px"><b>疾病靶点取多少</b>'
-        + '  <div class="sub">取前 N 个关联靶点作为疾病侧集合，N 越大检验越保守</div>'
+        + '<div class="card tight" style="margin-top:12px"><b>疾病靶点范围</b>'
+        + '  <div class="sub">按关联评分取前 N 条，再限定到所选背景。请根据研究设计预先确定范围。</div>'
         + limitHtml() + '</div>';
     } else {
       body = ''
@@ -132,7 +141,7 @@ Pages.disease = function (view) {
         + '    style="display:none"></div></div>'
         + '  <div class="dz-chips" id="dz-chips"></div>'
         + '  <div class="dz-ov" style="margin-top:10px">'
-        + '    <div><div class="dz-lb">指定靶点（可留空）</div>'
+        + '    <div><div class="dz-lb">指定靶点（最多 8 个，留空时按排名选取）</div>'
         + '      <input id="dz-targets" class="dz-input" placeholder="PPARG, PCSK9, TNF"></div>'
         + '    <div><div class="dz-lb">取前几个靶点</div>'
         + '      <div class="dz-limits" id="dz-top">'
@@ -146,9 +155,7 @@ Pages.disease = function (view) {
     $('#dz-panel').innerHTML = body
       + '<div class="row spread" style="margin:14px 2px">'
       + '<span class="sub" id="dz-status">'
-      + (S.status === null ? '正在检测 Open Targets 接口…'
-        : (S.status.ok ? '<span class="dz-ok">●</span> 预测服务可用'
-          : '<span class="dz-bad">●</span> ' + esc(S.status.msg))) + '</span>'
+      + '示例可离线运行。查询其他疾病或靶点时，使用 Open Targets 在线接口。</span>'
       + '<button class="btn" id="dz-go">立即开始</button></div>';
 
     wirePanel();
@@ -158,25 +165,29 @@ Pages.disease = function (view) {
     // 模式卡片与页签联动
     view.querySelectorAll('.dz-mode').forEach((el) => {
       el.onclick = () => {
-        S.tab = el.dataset.m;
-        view.querySelectorAll('.dz-tab').forEach((x) => x.classList.toggle('on', x.dataset.t === S.tab));
-        paintPanel();
+        view.querySelector('.dz-tab[data-t="' + el.dataset.m + '"]').click();
       };
     });
     view.querySelectorAll('.dz-limits button').forEach((b) => {
       b.onclick = () => {
         const host = b.parentElement;
-        if (host.id === 'dz-top') {
-          host.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-        } else {
-          S.limit = Number(b.dataset.v);
-          host.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-        }
+        if (host.id !== 'dz-top') S.limit = Number(b.dataset.v);
+        host.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+        $('#dz-result').replaceChildren();
+      };
+    });
+    view.querySelectorAll('#dz-targets, #dz-background').forEach((input) => {
+      input.oninput = () => {
+        $('#dz-result').replaceChildren();
+        view.querySelectorAll('#dz-top button').forEach((b) => { b.disabled = !!input.value.trim(); });
       };
     });
     const inp = $('#dz-input');
     if (inp) {
-      inp.oninput = () => sug(inp.value);
+      inp.oninput = () => {
+        $('#dz-result').replaceChildren();
+        sug(inp.value);
+      };
       inp.onkeydown = (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -189,22 +200,12 @@ Pages.disease = function (view) {
       };
       inp.onblur = () => setTimeout(() => hideSug(), 160);
     }
-    syncChips();
+    syncChips(false);
     $('#dz-go').onclick = run;
     api('/api/tools/disease-target/fields').then((m) => {
       const n = $('#dz-dictn');
       if (n) n.textContent = m.dict_size;
     }).catch(() => {});
-    if (!S.status) {
-      api('/api/tools/disease-target/status').then((s) => {
-        S.status = s;
-        const el = $('#dz-status');
-        if (el) el.innerHTML = s.ok ? '<span class="dz-ok">●</span> 预测服务可用'
-          : '<span class="dz-bad">●</span> ' + esc(s.msg);
-      }).catch((e) => {
-        S.status = { ok: false, msg: e.message };
-      });
-    }
   };
 
   /* ------------------------------------------------------------ 联想与选择 */
@@ -213,12 +214,16 @@ Pages.disease = function (view) {
   const hideSug = () => { const s = $('#dz-sug'); if (s) s.style.display = 'none'; };
   const sug = (q) => {
     clearTimeout(sugTimer);
-    if ((q || '').trim().length < 2) { S.sug = []; hideSug(); return; }
+    S.sug = [];
+    hideSug();
+    const input = $('#dz-input');
+    if ((q || '').trim().length < 2) return;
     sugTimer = setTimeout(async () => {
       try {
         const kind = (S.tab === 'dt' || S.tab === 'ov' || S.tab === 'ev') ? 'disease' : 'target';
         const r = await api('/api/tools/disease-target/search?kind=' + kind
           + '&q=' + encodeURIComponent(q.trim()));
+        if (!input.isConnected || input.value !== q) return;
         S.sug = r.hits || [];
         const box = $('#dz-sug');
         if (!box) return;
@@ -236,6 +241,8 @@ Pages.disease = function (view) {
   const pick = (name) => {
     name = (name || '').trim();
     if (!name) return;
+    clearTimeout(sugTimer);
+    if (S.tab === 'ov' || S.tab === 'ev') S.picked = [];
     if (S.picked.length >= 3) { toast('最多 3 个', true); return; }
     if (!S.picked.some((x) => x.toLowerCase() === name.toLowerCase())) S.picked.push(name);
     const inp = $('#dz-input');
@@ -243,7 +250,8 @@ Pages.disease = function (view) {
     S.sug = []; hideSug(); syncChips();
   };
 
-  const syncChips = () => {
+  const syncChips = (changed = true) => {
+    if (changed) example.clear();
     const host = $('#dz-chips');
     if (host) host.innerHTML = chipHtml(S.picked, 'picked');
     const c = $('#dz-count');
@@ -258,6 +266,15 @@ Pages.disease = function (view) {
   const run = async () => {
     if (S.busy) return;
     const b = $('#dz-go');
+    if ($('#dz-input').value.trim()) {
+      toast('请先按回车确认输入，或从联想列表中选择', true);
+      return;
+    }
+    $('#dz-result').replaceChildren();
+    const panel = $('#dz-panel');
+    panel.inert = true;
+    const snapshot = $('#dz-demo').parentElement.querySelector('input');
+    snapshot.disabled = true;
     try {
       if (S.tab === 'dt' || S.tab === 'td') {
         if (!S.picked.length) { toast('请先选择至少 1 个' + (S.tab === 'dt' ? '疾病' : '靶点'), true); return; }
@@ -268,9 +285,10 @@ Pages.disease = function (view) {
             mode: S.tab === 'dt' ? 'disease_to_targets' : 'targets_to_diseases',
             names: S.tab === 'dt' ? S.picked : [],
             symbols: S.tab === 'td' ? S.picked : [],
-            limit: S.limit,
+            limit: S.limit, local_example: example.isLocal(),
           }),
         });
+        if (!panel.isConnected) return;
         S.res = r; S.resTab = S.tab; paintResult();
       } else if (S.tab === 'ov') {
         const dis = S.picked[0];
@@ -279,26 +297,30 @@ Pages.disease = function (view) {
         if (!txt.trim()) { toast('请粘贴成分靶点', true); return; }
         S.busy = true; b.textContent = '计算交集…'; b.disabled = true;
         const r = await api('/api/tools/disease-target/overlap', {
-          method: 'POST', body: JSON.stringify({ disease: dis, targets: txt, limit: S.limit || 5000 }),
+          method: 'POST', body: JSON.stringify({ disease: dis, targets: txt, limit: S.limit,
+            background: $('#dz-background').value, local_example: example.isLocal() }),
         });
+        if (!panel.isConnected) return;
         S.res = r; S.resTab = 'ov'; paintResult();
       } else {
         const dis = S.picked[0];
         if (!dis) { toast('请先选一个疾病', true); return; }
         const raw = ($('#dz-targets') && $('#dz-targets').value) || '';
-        const syms = raw.split(/[\s,;]+/).filter(Boolean).slice(0, 8);
+        const syms = [...new Set(raw.toUpperCase().split(/[\s,;，；]+/).filter(Boolean))];
+        if (syms.length > 8) { toast('一次最多指定 8 个靶点', true); return; }
         const top = Number($('#dz-top').querySelector('button.on').dataset.v) || 10;
         S.busy = true; b.textContent = '取证据…'; b.disabled = true;
         const r = await api('/api/tools/disease-target/evidence', {
-          method: 'POST', body: JSON.stringify({ disease: dis, symbols: syms, top }),
+          method: 'POST', body: JSON.stringify({ disease: dis, symbols: syms, top, local_example: example.isLocal() }),
         });
+        if (!panel.isConnected) return;
         S.res = r; S.resTab = 'ev'; paintResult();
       }
       $('#dz-result').scrollIntoView && $('#dz-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
+      if (!panel.isConnected) return;
       toast(e.message, true);
       const box = $('#dz-result');
-      // 只追加提示，不覆盖已经画出来的结果（查询失败时旧表还能看）
       if (box) {
         const warn = document.createElement('div');
         warn.className = 'am-warn';
@@ -307,6 +329,8 @@ Pages.disease = function (view) {
         box.appendChild(warn);
       }
     } finally {
+      panel.inert = false;
+      snapshot.disabled = false;
       S.busy = false;
       if (b) { b.textContent = '立即开始'; b.disabled = false; }
     }
@@ -422,39 +446,47 @@ Pages.disease = function (view) {
       const pTxt = p < 1e-300 ? '<1e-300' : (p < 0.001 ? p.toExponential(2) : p.toFixed(4));
       box.innerHTML = ''
         + '<div class="card tight" style="margin-top:4px">'
-        + '  <div class="row spread" style="margin-bottom:8px"><b>关联预测结果'
-        + '<span class="sub">疾病 ' + esc(r.disease.name) + '（' + esc(r.disease.id) + '）</span></b>'
+        + '  <div class="row spread" style="margin-bottom:8px"><div><b>交集检验结果</b>'
+        + '<div class="sub">' + esc(r.disease.name) + '（' + esc(r.disease.id) + '）</div></div>'
         + '  <button class="btn sm ghost" id="dz-csv">下载交集表</button></div>'
         + '  <div class="dz-stats">'
-        + [['成分靶点', r.n_input, '你给的集合'],
-          ['疾病靶点', r.n_disease, '库内取前 ' + r.n_disease],
-          ['交集', r.n_shared, '两边都有的'],
-          ['期望交集', r.expected, '随机情况下的期望'],
-          ['倍数', r.fold + '×', '高于随机'],
-          ['超几何 p', pTxt, p < 0.05 ? '显著' : '不显著']]
+        + [['成分靶点', r.n_input, '背景内去重'],
+          ['疾病靶点', r.n_disease, '背景内去重'],
+          ['交集', r.n_shared, '共有基因'],
+          ['期望交集', +r.expected.toPrecision(4), '随机抽取'],
+          ['富集倍数', +r.fold.toPrecision(4) + '×', '观察值 / 期望值'],
+          ['超几何 p', pTxt, '单侧 · 原始值']]
           .map((x) => '<div class="dz-stat"><b>' + esc(String(x[1])) + '</b>'
             + '<span>' + x[0] + '</span><small>' + x[2] + '</small></div>').join('')
         + '  </div>'
-        + '  <div class="am-wrap" style="max-height:40vh"><table class="am-tab-tbl"><thead><tr>'
-        + '<th><b>#</b></th><th><b>基因符号</b></th><th><b>靶点名称</b></th>'
-        + '<th><b>疾病关联评分</b></th></tr></thead><tbody>'
+        + '<p class="sub">背景外排除成分靶点 ' + r.excluded_input.length + ' 个，疾病靶点 ' + r.excluded_disease + ' 个。'
+        + (r.excluded_input.length ? '排除的输入为 ' + esc(r.excluded_input.slice(0, 30).join('、')) + (r.excluded_input.length > 30 ? ' 等' : '') : '') + '</p>'
+        + (!r.n_shared ? '<p>当前范围内没有共同靶点。</p>' : '')
+        + '  <div class="am-wrap" style="max-height:40vh"><table class="am-tab-tbl" style="width:100%"><thead><tr>'
+        + '<th><b>#</b></th><th><b>基因符号</b></th><th><b>关联评分</b></th>'
+        + '<th><b>靶点名称</b></th></tr></thead><tbody>'
         + r.rows.map((x, i) => '<tr><td>' + (i + 1) + '</td>'
           + '<td class="am-sticky"><b>' + esc(x.gene) + '</b></td>'
-          + '<td>' + esc(x.target_name) + '</td><td>' + x.score.toFixed(4) + '</td></tr>').join('')
+          + '<td>' + x.score.toFixed(4) + '</td><td style="white-space:normal;overflow-wrap:anywhere">' + esc(x.target_name) + '</td></tr>').join('')
         + '</tbody></table></div>'
         + '  <div class="am-src">' + esc(r.note) + '</div></div>';
       $('#dz-csv').onclick = () => dlCsv('疾病靶点交集',
-        ['基因符号', '靶点ID', '靶点名称', '疾病关联评分'],
-        r.rows.map((x) => [x.gene, x.target_id, x.target_name, x.score]));
+        ['基因符号', '靶点ID', '靶点名称', '疾病关联评分', '疾病ID', '疾病名称', '数据来源', '条数上限',
+          '背景', '背景数', '成分靶点数', '疾病靶点数', '交集数', '期望交集', '富集倍数', '单侧原始p', '排除成分数', '排除疾病靶点数'],
+        (r.rows.length ? r.rows : [{}]).map((x) => [x.gene, x.target_id, x.target_name, x.score,
+          r.disease.id, r.disease.name, r.source, r.limit || '全部', r.background, r.universe, r.n_input,
+          r.n_disease, r.n_shared, r.expected, r.fold, r.p_value, r.excluded_input.length, r.excluded_disease]));
       return;
     }
 
     // 多源证据
     box.innerHTML = ''
       + '<div class="card tight" style="margin-top:4px">'
-      + '  <div class="row spread" style="margin-bottom:8px"><b>多源证据拆分'
-      + '<span class="sub">' + esc(r.disease.name) + '（' + esc(r.disease.id) + '）· '
-      + r.targets.length + ' 个靶点</span></b></div>'
+      + '  <div class="row spread" style="margin-bottom:8px"><div><b>多源证据拆分</b>'
+      + '<div class="sub">' + esc(r.disease.name) + '（' + esc(r.disease.id) + '）· '
+      + r.targets.length + ' 个靶点</div></div>'
+      + '<button class="btn sm ghost" id="dz-csv">下载证据表</button></div>'
+      + (!r.targets.length ? '<p>未检索到关联靶点。</p>' : '')
       + r.targets.map((t) => '<div class="dz-ev">'
         + '<div class="dz-ev-h"><b>' + esc(t.gene) + '</b>'
         + '<span class="sub">' + esc(t.target_name || '') + '</span>'
@@ -462,12 +494,24 @@ Pages.disease = function (view) {
         + (t.found
           ? '<div class="dz-bars">' + t.datasources.map((d) => ''
             + '<div class="dz-bar"><span>' + esc(d.label) + '</span>'
-            + '<i style="width:' + Math.max(2, Math.round(d.score * 100)) + '%"></i>'
+            + '<i style="width:' + (d.score * 100).toFixed(2) + '%"></i>'
             + '<small>' + d.score.toFixed(3) + '</small></div>').join('') + '</div>'
-          : '<div class="sub">该靶点的关联疾病前 500 名里没有此病，说明两者的关联很弱或不成立。</div>')
+          : '<div class="sub">当前检索范围内未命中，无法据此排除关联。</div>')
         + '</div>').join('')
       + '  <div class="am-src">' + esc(r.note) + '</div></div>';
+    $('#dz-csv').onclick = () => dlCsv('疾病靶点证据',
+      ['疾病ID', '疾病名称', '靶点ID', '基因符号', '关联评分', '命中', '证据来源ID', '证据来源', '证据评分', '数据库'],
+      r.targets.flatMap((t) => (t.datasources.length ? t.datasources : [{}]).map((d) =>
+        [r.disease.id, r.disease.name, t.target_id, t.gene, t.score, t.found, d.id, d.label, d.score, r.source])));
   };
 
+  const example = analysisExample('dz', 'disease-target', (data) => {
+    clearTimeout(sugTimer);
+    S.limit = 1000;
+    S.sug = [];
+    S.picked = S.tab === 'td' ? data.symbols : [data.name];
+    paintPanel();
+    if (S.tab === 'ov') $('#dz-targets').value = data.genes.join('\n');
+  }, true);
   paintPanel();
 };

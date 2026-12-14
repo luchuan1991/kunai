@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import re
@@ -26,6 +27,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,9 +37,17 @@ CACHE_DAYS = 7
 
 OT_URL = "https://api.platform.opentargets.org/api/v4/graphql"
 MAX_INPUT = 3
-PAGE = 500                     # Open Targets 单页上限内取值，超过就翻页
 LIMITS = [1000, 2000, 5000, 0]  # 0 = 无限制
-UNIVERSE = 20000               # 超几何背景：人类蛋白编码基因数（约 2 万）
+
+
+# HGNC protein-coding_gene.txt，2026-12-14 下载，取 Approved 记录的 symbol 列。
+@lru_cache(maxsize=1)
+def _coding_genes() -> frozenset[str]:
+    with gzip.open(DICT_PATH.with_name("hgnc_protein_coding.txt.gz"), "rt", encoding="utf8") as f:
+        return frozenset(line.strip().upper() for line in f if line.strip())
+
+
+
 CJK = re.compile(r"[\u4e00-\u9fff]")
 
 
@@ -151,7 +161,7 @@ def status() -> dict:
 
 # ---------------------------------------------------------------- 实体解析
 
-def resolve_disease(name: str) -> dict:
+def resolve_disease(name: str, *, hits: list[dict] | None = None) -> dict:
     en, via = to_english(name)
     en = en.strip()
     if re.match(r"^(MONDO|EFO|Orphanet|DOID|HP)_?\d", en, re.I):
@@ -163,7 +173,8 @@ def resolve_disease(name: str) -> dict:
         return {"input": name, "query": en, "via": via, "id": dis["id"],
                 "name": dis["name"], "score": 1.0, "candidates": []}
 
-    hits = _search(en, "disease")
+    if hits is None:
+        hits = _search(en, "disease")
     if not hits:
         raise ValueError(f"Open Targets 找不到与「{en}」匹配的疾病，换个标准英文名试试")
     # 英文检索词与命中名完全一致时直接用，避免「atherosclerosis」被更长的近义词抢走
@@ -189,7 +200,9 @@ def resolve_target(symbol: str) -> dict:
     if not hits:
         raise ValueError(f"Open Targets 找不到基因符号「{sym}」")
     exact = [x for x in hits if (x.get("name") or "").upper() == sym.upper()]
-    best = exact[0] if exact else hits[0]
+    if not exact:
+        raise ValueError(f"未精确匹配基因符号 {sym}，请从联想列表选择标准符号")
+    best = exact[0]
     d = _post("query($id:String!){ target(ensemblId:$id){ id approvedSymbol approvedName } }",
               {"id": best["id"]})
     t = (d.get("data") or {}).get("target")
@@ -198,43 +211,87 @@ def resolve_target(symbol: str) -> dict:
     return t
 
 
+def _associations(entity: str, identifier: str, limit: int, pages: list | None) -> tuple[list, int]:
+    """固定页宽查询。评分相同的记录有时跨页重复，按稳定 ID 补齐并核对总量。"""
+    if limit < 0:
+        raise ValueError("返回条数不能为负数")
+    if pages is not None:
+        rows = [r for page in pages for r in page["rows"]]
+        count = pages[0]["count"]
+        if len(rows) != count:
+            raise ValueError("本地关联数据不完整，请更新快照")
+        return rows[:limit or None], count
+
+    if entity == "disease":
+        field, relation = "target", "associatedTargets"
+        query = ("query($id:String!,$i:Int!,$n:Int!){ disease(efoId:$id){"
+                 " associatedTargets(page:{index:$i,size:$n}){ count"
+                 " rows { score target { id approvedSymbol approvedName } } } } }")
+    else:
+        field, relation = "disease", "associatedDiseases"
+        query = ("query($id:String!,$i:Int!,$n:Int!){ target(ensemblId:$id){"
+                 " associatedDiseases(page:{index:$i,size:$n}){ count"
+                 " rows { score disease { id name } } } } }")
+    unique = {}
+    total = None
+    for width in (2500, 2100, 3000):
+        size = min(width, limit or width)
+        page = 0
+        while True:
+            result = _post(query, {"id": identifier, "i": page, "n": size})
+            block = ((result.get("data") or {}).get(entity) or {}).get(relation)
+            if not block or "count" not in block:
+                raise DiseaseTargetFailed("关联查询缺少记录总数，请重试")
+            if total is not None and total != block["count"]:
+                raise DiseaseTargetFailed("分页期间数据总量发生变化，请重新查询")
+            total = block["count"]
+            wanted = min(limit or total, total)
+            for row in block["rows"]:
+                unique[row[field]["id"]] = row
+            page += 1
+            if page * size >= wanted:
+                break
+        if len(unique) >= wanted:
+            rows = sorted(unique.values(), key=lambda r: (-r["score"], r[field]["id"]))
+            return rows[:wanted], total
+    raise DiseaseTargetFailed(f"关联数据分页不完整，去重后仅 {len(unique)} 条，请缩小范围重试")
+
+
+def _local_disease(name: str) -> dict:
+    from .analysis_examples import snapshot
+
+    db = snapshot("disease")
+    if name != db["name"]:
+        raise ValueError("本地快照仅覆盖示例疾病，请重新载入示例")
+    return db
+
+
 # ---------------------------------------------------------------- 疾病 → 靶点
 
-def disease_targets(names: list[str], limit: int = 1000) -> dict:
-    names = [n for n in (names or []) if str(n).strip()][:MAX_INPUT]
+def disease_targets(names: list[str], limit: int = 1000, *, local_example: bool = False) -> dict:
+    names = list(dict.fromkeys(n.strip() for n in names if n.strip()))
+    if len(names) > MAX_INPUT:
+        raise ValueError("最多选择 3 个疾病")
+    if limit < 0:
+        raise ValueError("返回条数不能为负数")
     if not names:
         raise ValueError("至少选择 1 个疾病")
 
+    if local_example and len(names) != 1:
+        raise ValueError("本地快照仅支持示例疾病")
+    db = _local_disease(names[0]) if local_example else None
     resolved, failed = [], []
     for n in names:
         try:
-            resolved.append(resolve_disease(n))
+            resolved.append(resolve_disease(n, hits=db["hits"] if db else None))
         except (ValueError, DiseaseTargetFailed) as exc:
             failed.append({"input": n, "error": str(exc)})
     if not resolved:
         raise ValueError("；".join(x["error"] for x in failed) or "疾病名无法解析")
 
     per, pool = [], {}
-    cap = limit if limit else 100000
     for dis in resolved:
-        got, start = [], 0
-        while len(got) < cap:
-            size = min(PAGE, cap - len(got))
-            d = _post(
-                "query($id:String!,$i:Int!,$n:Int!){ disease(efoId:$id){"
-                " associatedTargets(page:{index:$i,size:$n}){ count"
-                " rows { score target { id approvedSymbol approvedName } } } } }",
-                {"id": dis["id"], "i": start // PAGE, "n": size})
-            block = (((d.get("data") or {}).get("disease") or {})
-                     .get("associatedTargets") or {})
-            rows = block.get("rows") or []
-            got.extend(rows)
-            if len(rows) < size:
-                break
-            start += size
-        n_total = (((d.get("data") or {}).get("disease") or {})
-                   .get("associatedTargets") or {}).get("count", len(got))
-
+        got, n_total = _associations("disease", dis["id"], limit, db["pages"] if db else None)
         rows = []
         for i, r in enumerate(got, 1):
             t = r.get("target") or {}
@@ -267,8 +324,8 @@ def disease_targets(names: list[str], limit: int = 1000) -> dict:
         "rows": summary,
         "n_rows": len(summary),
         "n_tables": sum(p["count"] for p in per),
-        "sources": ["Open Targets Platform"],
-        "note": ("score 为 Open Targets overall association score（0–1，已综合遗传关联、"
+        "sources": [db["source"] if db else "Open Targets Platform"],
+        "note": ((db["source"] + " · 本地快照。" if db else "") + "score 为 Open Targets overall association score（0–1，已综合遗传关联、"
                  "表达、文献、通路、已知药物等证据）。同一基因在多个疾病下出现时取最高分，"
                  "命中疾病数给出交集线索。"),
     }
@@ -276,41 +333,32 @@ def disease_targets(names: list[str], limit: int = 1000) -> dict:
 
 # ---------------------------------------------------------------- 靶点 → 疾病
 
-def target_diseases(symbols: list[str], limit: int = 1000) -> dict:
-    symbols = [s.strip() for s in (symbols or []) if str(s).strip()][:MAX_INPUT]
+def target_diseases(symbols: list[str], limit: int = 1000, *, local_example: bool = False) -> dict:
+    symbols = list(dict.fromkeys(s.strip().upper() for s in symbols if s.strip()))
+    if limit < 0 or len(symbols) > MAX_INPUT:
+        raise ValueError("最多选择 3 个靶点，返回条数须为非负数")
     if not symbols:
         raise ValueError("至少输入 1 个靶点")
 
+    db = None
+    if local_example:
+        from .analysis_examples import snapshot
+        db = snapshot("disease")
+        if not set(symbols) <= db["reverse"].keys():
+            raise ValueError("本地快照仅覆盖示例靶点，请重新载入示例")
     resolved, failed = [], []
     for s in symbols:
         try:
-            resolved.append(resolve_target(s))
+            resolved.append(db["reverse"][s]["target"] if db else resolve_target(s))
         except (ValueError, DiseaseTargetFailed) as exc:
             failed.append({"input": s, "error": str(exc)})
     if not resolved:
         raise ValueError("；".join(x["error"] for x in failed) or "靶点无法解析")
 
     per, pool = [], {}
-    cap = limit if limit else 100000
     for t in resolved:
-        got, start = [], 0
-        while len(got) < cap:
-            size = min(PAGE, cap - len(got))
-            d = _post(
-                "query($id:String!,$i:Int!,$n:Int!){ target(ensemblId:$id){"
-                " associatedDiseases(page:{index:$i,size:$n}){ count"
-                " rows { score disease { id name } } } } }",
-                {"id": t["id"], "i": start // PAGE, "n": size})
-            block = (((d.get("data") or {}).get("target") or {})
-                     .get("associatedDiseases") or {})
-            rows = block.get("rows") or []
-            got.extend(rows)
-            if len(rows) < size:
-                break
-            start += size
-        n_total = (((d.get("data") or {}).get("target") or {})
-                   .get("associatedDiseases") or {}).get("count", len(got))
-
+        pages = db["reverse"][t["approvedSymbol"]]["pages"] if db else None
+        got, n_total = _associations("target", t["id"], limit, pages)
         rows = []
         for i, r in enumerate(got, 1):
             dis = r.get("disease") or {}
@@ -340,8 +388,8 @@ def target_diseases(symbols: list[str], limit: int = 1000) -> dict:
         "rows": summary,
         "n_rows": len(summary),
         "n_tables": sum(p["count"] for p in per),
-        "sources": ["Open Targets Platform"],
-        "note": ("score 为 Open Targets overall association score。命中靶点数 = 该疾病在本次输入"
+        "sources": [db["source"] if db else "Open Targets Platform"],
+        "note": ((db["source"] + " · 本地快照。" if db else "") + "score 为 Open Targets overall association score。命中靶点数 = 该疾病在本次输入"
                  "的靶点里出现过几次，用于判读多靶点共同指向的疾病。"),
     }
 
@@ -376,38 +424,43 @@ def _label(ds: str) -> str:
     return ds.replace("_", " ").title()
 
 
-def evidence(disease_name: str, symbols: list[str] | None = None, top: int = 10) -> dict:
-    """疾病-靶点对的多源证据：按 Open Targets 的数据集拆分展示。
-
-    `symbols` 为空时取该疾病关联度最高的前 `top` 个靶点。
-    """
-    dis = resolve_disease(disease_name)
-    if symbols:
-        targets = []
-        for s in symbols[:8]:
-            try:
-                targets.append(resolve_target(s))
-            except ValueError:
-                continue
+def evidence(disease_name: str, symbols: list[str] | None = None, top: int = 10,
+             *, local_example: bool = False) -> dict:
+    db = _local_disease(disease_name) if local_example else None
+    dis = resolve_disease(disease_name, hits=db["hits"] if db else None)
+    symbols = list(dict.fromkeys(s.strip().upper() for s in symbols or [] if s.strip()))
+    if len(symbols) > 8:
+        raise ValueError("一次最多指定 8 个靶点")
+    top = max(1, min(top, 25))
+    if db:
+        rows = [r for page in db["pages"] for r in page["rows"]]
+        by_key = {}
+        for row in rows:
+            t = row["target"]
+            by_key[t["id"]] = t
+            by_key.setdefault(t["approvedSymbol"].upper(), t)
+        unknown = [s for s in symbols if s not in by_key]
+        if unknown:
+            raise ValueError("本地快照未收录以下靶点，请核对符号或切换在线查询：" + "、".join(unknown))
+        targets = [by_key[s] for s in symbols] if symbols else [r["target"] for r in rows[:top]]
     else:
-        d = _post(
-            "query($id:String!,$n:Int!){ disease(efoId:$id){ associatedTargets("
-            "page:{index:0,size:$n}){ rows { score target { id approvedSymbol "
-            "approvedName } } } } }", {"id": dis["id"], "n": max(1, min(top, 25))})
-        rows = (((d.get("data") or {}).get("disease") or {})
-                .get("associatedTargets") or {}).get("rows") or []
-        targets = [{"id": r["target"]["id"], "approvedSymbol": r["target"]["approvedSymbol"],
-                    "approvedName": r["target"].get("approvedName", "")} for r in rows]
-
+        targets = [resolve_target(s) for s in symbols]
+        # 直接在疾病关联中按 Ensembl ID 筛选，避免截断靶点的反向疾病列表。
+        query = ("query($id:String!,$ids:[String!],$n:Int!){ disease(efoId:$id){ "
+                 "associatedTargets(Bs:$ids,page:{index:0,size:$n}){ rows { score "
+                 "target { id approvedSymbol approvedName } datasourceScores { id score } } } } }")
+        result = _post(query, {"id": dis["id"], "ids": [t["id"] for t in targets] or None,
+                               "n": len(targets) or top})
+        block = ((result.get("data") or {}).get("disease") or {}).get("associatedTargets")
+        if not block:
+            raise DiseaseTargetFailed("未收到疾病关联证据，请稍后重试")
+        rows = block["rows"]
+        if not targets:
+            targets = [row["target"] for row in rows]
+    hits = {r["target"]["id"]: r for r in rows}
     out = []
-    for t in targets:
-        d = _post(
-            "query($id:String!,$n:Int!){ target(ensemblId:$id){ associatedDiseases("
-            "page:{index:0,size:$n}){ rows { score disease { id name } "
-            "datasourceScores { id score } } } } }", {"id": t["id"], "n": 500})
-        rows = (((d.get("data") or {}).get("target") or {})
-                .get("associatedDiseases") or {}).get("rows") or []
-        hit = next((r for r in rows if (r.get("disease") or {}).get("id") == dis["id"]), None)
+    for t in {t["id"]: t for t in targets}.values():
+        hit = hits.get(t["id"])
         out.append({
             "gene": t["approvedSymbol"], "target_id": t["id"],
             "target_name": t.get("approvedName", ""),
@@ -419,50 +472,51 @@ def evidence(disease_name: str, symbols: list[str] | None = None, top: int = 10)
                  for x in (hit or {}).get("datasourceScores", []) if x.get("score")],
                 key=lambda x: -x["score"]),
         })
-    return {"mode": "evidence", "disease": dis, "targets": out,
-            "note": ("每一行是一个靶点，右侧是 Open Targets 按证据类型拆分的分数："
-                     "同一疾病-靶点关系由哪几类证据支撑，一眼能看出来。"
-                     "未在该靶点前 500 个关联疾病中找到此病时标为未命中，不参与打分。")}
+    source = db["source"] if db else "Open Targets Platform"
+    return {"mode": "evidence", "disease": dis, "targets": out, "source": source,
+            "note": source + "。关联评分和各来源证据分数分别展示。未命中表示本次查询未返回该关联。"}
 
 
-# ---------------------------------------------------------------- 靶点交集（关联预测）
+def _gene_set(text: str) -> set[str]:
+    tokens = re.split(r"[\s,;，；]+", text.strip("\ufeff \r\n\t").upper())
+    if tokens[0] in {"GENE", "GENES", "SYMBOL", "GENE_SYMBOL", "基因符号"}:
+        tokens = tokens[1:]
+    return {s for s in tokens if s}
 
-def overlap(disease_name: str, target_text: str, limit: int = 5000) -> dict:
-    """把用户自己的成分靶点表与疾病相关靶点取交集，并做超几何检验。
 
-    这是网络药理学的关键一步：成分靶点一大堆，真正落在疾病靶点集里的才可能是核心靶点。
-    """
-    genes = []
-    for tok in re.split(r"[\s,;\t]+", (target_text or "").strip()):
-        g = tok.strip().upper()
-        if g and re.match(r"^[A-Z0-9][A-Z0-9\-\.]{1,20}$", g) and g not in genes:
-            genes.append(g)
-    if not genes:
-        raise ValueError("靶点表为空：请粘贴基因符号，一行一个或用逗号分隔")
-
-    dis = disease_targets([disease_name], limit or 5000)
-    d_genes = {r["gene"].upper(): r for r in dis["rows"]}
-    mine = set(genes)
-    shared = sorted(mine & set(d_genes), key=lambda g: -d_genes[g]["score"])
-
+def overlap(disease_name: str, target_text: str, limit: int = 5000, *,
+            background: str = "", local_example: bool = False) -> dict:
+    """在同一可测背景中，按基因符号去重，进行单侧超几何富集检验。"""
     from scipy.stats import hypergeom
-    M, n, N, k = UNIVERSE, len(d_genes), len(mine), len(shared)
-    p = float(hypergeom.sf(k - 1, M, n, N)) if k else 1.0
-    exp = n * N / M if M else 0
+
+    custom = bool(background.strip())
+    universe = _gene_set(background) if custom else _coding_genes()
+    if not universe or (custom and any(not re.fullmatch(r"[A-Z0-9][A-Z0-9_.-]*", g) for g in universe)):
+        raise ValueError("请提供有效的背景基因符号，每行一个或用逗号分隔")
+    genes = _gene_set(target_text)
+    mine = genes & universe
+    if not mine:
+        raise ValueError("输入靶点与背景基因没有交集，请检查基因符号和背景范围")
+    dis = disease_targets([disease_name], limit, local_example=local_example)
+    d_genes = {r["gene"].upper(): r for r in dis["rows"] if r["gene"].upper() in universe}
+    if not d_genes:
+        raise ValueError("所选背景内没有疾病关联基因，请检查背景或调整疾病靶点范围")
+    shared = sorted(mine & d_genes.keys(), key=lambda g: (-d_genes[g]["score"], g))
+    M, n, N, k = len(universe), len(d_genes), len(mine), len(shared)
+    expected = n * N / M
+    label = "自定义可测基因" if custom else "HGNC 蛋白编码基因（2026-12-14）"
     return {
-        "mode": "overlap",
-        "disease": dis["resolved"][0],
-        "n_input": len(mine), "n_disease": n, "n_shared": k,
-        "expected": round(exp, 1),
-        "fold": round((k / N) / (n / M), 2) if k and n and N else 0.0,
-        "p_value": p,
-        "rows": [{"gene": g, "target_id": d_genes[g]["target_id"],
-                  "target_name": d_genes[g]["target_name"],
-                  "score": d_genes[g]["score"]} for g in shared],
+        "mode": "overlap", "disease": dis["resolved"][0],
+        "source": dis["sources"][0], "limit": limit, "universe": M, "background": label,
+        "excluded_input": sorted(genes - universe), "excluded_disease": dis["n_rows"] - n,
+        "n_input": N, "n_disease": n, "n_shared": k,
+        "expected": expected, "fold": k / expected,
+        "p_value": float(hypergeom.sf(k - 1, M, n, N)),
+        "rows": [dict(gene=g, target_id=d_genes[g]["target_id"],
+                      target_name=d_genes[g]["target_name"], score=d_genes[g]["score"]) for g in shared],
         "only_disease": n - k, "only_mine": N - k,
-        "note": (f"超几何检验背景 {UNIVERSE} 个人类蛋白编码基因；"
-                 "fold = 交集占比 ÷ 疾病靶点占比。p 未经多重校正——这里只有一次检验，"
-                 "不需要 BH。"),
+        "note": (f"{dis['sources'][0]}。背景为{label}，共 {M:,} 个。两组均限于背景内并按符号去重。"
+                 "倍数为观察交集与期望交集之比。单侧超几何检验给出本次富集的原始 p 值。"),
     }
 
 
@@ -473,7 +527,7 @@ def manifest() -> dict:
         "max_input": MAX_INPUT,
         "limits": LIMITS,
         "dict_size": dict_size(),
-        "universe": UNIVERSE,
+        "universe": len(_coding_genes()),
         "sources": [
             {"id": "opentargets", "name": "Open Targets Platform", "ok": True,
              "detail": "GraphQL 公开接口，无需 key；结果缓存 7 天"},

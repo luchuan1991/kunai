@@ -1,23 +1,5 @@
-"""入血成分预测（blood_entry_default_v1）：TCMSP 9.01 的六项规则集，本地执行。
-
-官方口径（PDF + 面板原文）：
-    OB ≥ 7、DL ≥ 0.08、Caco-2 ≥ 1、0 ≤ AlogP ≤ 6、Hdon ≥ 1、Hacc ≥ 1
-    六项全部满足 → is_blood_entry_candidate = true；单次最多 50 个分子。
-
-本机能真算的四项，和自己补的两项，分得很清楚：
-| 指标 | 来源 | 说明 |
-|---|---|---|
-| AlogP | RDKit Crippen | 与 TCMSP 同名的脂水分配系数 |
-| Hdon | N/O 上的氢原子数 | 与 TCMSP 口径一致（不是 Lipinski 的「供体基团数」）|
-| Hacc | N+O 原子数 | 同上 |
-| OB / DL | HERB 真值优先，否则本地模型 | 模型只作参照，来源逐行标注（HERB 查表 / 本地模型）|
-| Caco-2 | 经验分级（高/中/低）| **没有回归模型**：按 TPSA/MW/可旋转键/LogP 分级，
-  高与中视为「≥1 等效通过」，低视为不通过。TCMSP 的数值来自它自己的模型，本机没有权重。|
-
-不做的一件事：不给 Caco-2 编一个假数值。分级就是分级，表里写「高/中/低」，
-不写成 1.32 这种看着精确的数。
-
-输出：表 1（逐项 pass/fail）、图 2（2D 结构）、图 3（3D 结构，SDF 导出）、CSV。
+"""本地 ADME 六项初筛。Caco-2 按经验分级评估，DL 可选 HERB 尺度。
+缺少任一指标且其余全部满足时，判为待评估。结构文件与表格共用输入编号。
 """
 
 from __future__ import annotations
@@ -50,7 +32,8 @@ RULESET_ID = "blood_entry_default_v1"
 RULES = [
     {"key": "ob", "label": "OB", "cn": "口服生物利用度", "unit": "%", "op": "gte", "thr": 7.0},
     {"key": "dl", "label": "DL", "cn": "类药性", "unit": "", "op": "gte", "thr": 0.08},
-    {"key": "caco2", "label": "Caco-2", "cn": "细胞通透性", "unit": "", "op": "gte", "thr": 1.0},
+    {"key": "caco2", "label": "Caco-2", "cn": "通透性经验分级", "unit": "",
+     "op": "in", "accepted": ["中", "高"]},
     {"key": "alogp", "label": "AlogP", "cn": "脂水分配系数", "unit": "", "op": "range",
      "lo": 0.0, "hi": 6.0},
     {"key": "hdon", "label": "Hdon", "cn": "氢键供体", "unit": "", "op": "gte", "thr": 1},
@@ -77,7 +60,7 @@ def manifest() -> dict:
         "dl_model": bool(trained.get("dl")),
         "caco2_model": False,
         "caco2_note": ("Caco-2 无本地回归模型：按 TPSA / MW / 可旋转键 / LogP 分高、中、低三级，"
-                       "高与中视为达到 ≥1 的等效通过。分级值不等同于 TCMSP 的回归数值。"),
+                       "中、高两级通过本地初筛。"),
     }
 
 
@@ -115,6 +98,8 @@ def _rule_state(rule: dict, vals: dict) -> bool | None:
     v = vals.get(k)
     if v is None:
         return None
+    if rule["op"] == "in":
+        return v in rule["accepted"]
     if rule["op"] == "gte":
         return float(v) >= float(rule["thr"])
     return float(rule["lo"]) <= float(v) <= float(rule["hi"])
@@ -221,7 +206,7 @@ def screen(text: str, with_figures: bool = True, dl_mode: str = "off") -> dict:
                 r["note"] = "HERB 尺度（非 TCMSP 口径）"
             else:
                 r["skipped"] = True
-                r["note"] = "本地无 TCMSP 尺度模型，本项不参与判定"
+                r["note"] = "本地缺少 TCMSP 尺度模型，记为待评估"
     smis = split_smiles(text)[:MAX_MOLECULES]
     if not smis:
         raise ValueError("没有可解析的 SMILES")
@@ -231,16 +216,16 @@ def screen(text: str, with_figures: bool = True, dl_mode: str = "off") -> dict:
     outdir.mkdir(parents=True, exist_ok=True)
 
     rows, sdf_parts = [], []
-    n_pass = n_fail = n_pend = 0
+    n_pass = n_fail = n_pend = n_invalid = 0
     for i, s in enumerate(smis, 1):
         mol, err = _standardize(s)
         if mol is None:
             rows.append({"id": i, "smiles": s, "status": "failed", "error": err or "无法解析",
-                         "blood_entry": False, "passed": [], "failed": [], "pending": [],
+                         "blood_entry": None, "passed": [], "failed": [], "pending": [],
                          "ob": None, "dl": None, "caco2": None, "alogp": None,
                          "hdon": None, "hacc": None, "src": "", "formula": "", "mw": None,
                          "fig2d": "", "fig3d": "", "herb": ""})
-            n_fail += 1
+            n_invalid += 1
             continue
 
         canonical = Chem.MolToSmiles(mol)
@@ -248,8 +233,7 @@ def screen(text: str, with_figures: bool = True, dl_mode: str = "off") -> dict:
         grade, grade_why = _caco2(mol)
         vals = {
             "ob": od["ob"], "dl": od["dl"],
-            # 分级转「等效通过」：高 / 中 视作 ≥1，低视作不通过；数值列仍显示分级
-            "caco2": {"高": 2.0, "中": 1.2, "低": 0.5}.get(grade),
+            "caco2": grade if grade in {"高", "中", "低"} else None,
             "alogp": round(Crippen.MolLogP(mol), 2),
             "hdon": _hbd_h(mol),
             "hacc": _hba_no(mol),
@@ -264,15 +248,15 @@ def screen(text: str, with_figures: bool = True, dl_mode: str = "off") -> dict:
             else:
                 failed.append(rule["label"])
 
-        # 判定只看「已评估且未通过」的项；被跳过的项（默认是 DL）不制造假阴性，
-        # 但在行内列出 pending，界面上标成「5/6 项已评估」，不假装六项都算过。
-        verdict = not failed
-        if verdict:
-            n_pass += 1
-            if pending:
-                n_pend += 1
-        else:
+        if failed:
+            verdict = False
             n_fail += 1
+        elif pending:
+            verdict = None
+            n_pend += 1
+        else:
+            verdict = True
+            n_pass += 1
 
         f2 = f3 = ""
         if with_figures:
@@ -314,12 +298,9 @@ def screen(text: str, with_figures: bool = True, dl_mode: str = "off") -> dict:
         "n_pass": n_pass,
         "n_fail": n_fail,
         "n_pending": n_pend,
+        "n_invalid": n_invalid,
         "sdf": sdf_name,
         "trimmed": len(split_smiles(text)) > MAX_MOLECULES,
-        "note": ("规则集 blood_entry_default_v1：OB ≥ 7、DL ≥ 0.08、Caco-2 ≥ 1、0 ≤ AlogP ≤ 6、"
-                 "Hdon ≥ 1、Hacc ≥ 1，六项全过才算入血候选。OB / DL 优先取 HERB 真值，"
-                 "缺值时用本地模型并逐行标注；Caco-2 为经验分级（高/中/低），"
-                 "高与中按达到 ≥1 处理，不是 TCMSP 的回归数值。"
-                 "TCMSP 面板里的 synthetic pathway / superclass / class 来自 ClassyFire 词表，"
-                 "本机未接入，故不列这几列——不拿空列冒充分类结果。"),
+        "note": (f"DL 口径为{DL_MODES[dl_mode]}。通过要求六项均满足。任一项未达标即未通过，"
+                 "其余有缺项的记录列为待评估。Caco-2 使用经验分级，结果用于初筛。"),
     }

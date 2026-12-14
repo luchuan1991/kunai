@@ -112,7 +112,7 @@ const WF_STAGES = [
           'admet', 'disease-target', 'heritage', 'consilia', 'scrna', 'pbpk',
           'formula', 'target-calc', 'virtual-ko', 'net', 'omics', 'causal',
           'rad-mech', 'cfd', 'md-bind', 'mr', 'sample-size', 'uncertainty', 'fairness',
-          'syndrome', 'tcm', 'compute', 'hd', 'gaps', 'code', 'cleanup'],
+          'syndrome', 'tcm', 'hd', 'gaps', 'code', 'cleanup'],
         cnt: '', cntKey: 'stats', desc: '基线表、检验、回归、生存、预测模型' },
     ] },
   { key: 'figure', n: 4, cn: '作图', hint: '把结果变成可投稿的图', tone: 'eosin', flow: true,
@@ -135,10 +135,10 @@ const WF_STAGES = [
       // 实验室、科研工具页都已并入技能市场：#/lab、#/tools 归到这一项下，侧栏不再单独列
       { ico: 'market', name: '技能市场', href: '#/market', route: ['market', 'lab', 'tools'], line: 'market',
         cntId: 'nav-mk-cnt', desc: '技能、分析工具、批处理、在线平台、软件环境与预训练模型' },
-      { ico: 'opentools', name: '工具开放平台', href: '#/opentools', route: ['opentools'],
-        line: 'opentools', cnt: '社区', desc: '提交和浏览社区工具' },
+      { ico: 'opentools', name: '创作中心', href: '#/opentools', route: ['opentools'],
+        line: 'opentools', cnt: '', desc: '浏览官方应用、提交创作与跟进审核' },
       // 自己的 AutoDL 实例（SSH）：登记后任务可直接在它上面跑，不占平台 GPU 额度
-      { ico: 'serving', name: 'GPU 节点', href: '#/gpu', route: ['gpu'], line: 'gpu',
+      { ico: 'serving', name: 'GPU 节点', href: '#/gpu', route: ['gpu', 'compute'], line: 'gpu',
         cnt: '', desc: '登记自己的 AutoDL 实例 SSH，任务可直接在它上面跑' },
     ] },
   { key: 'me', n: 0, cn: '账号', hint: '', tone: 'slate', flow: false,

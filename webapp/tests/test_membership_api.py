@@ -86,12 +86,30 @@ def test_user_cannot_self_order(client, user):
     assert r.status_code == 403
 
 
+def test_admin_lookup_matches_registration_identity(client, admin, user):
+    headers, uid = user
+    path = "/api/admin/console/users/lookup"
+    assert client.post(path, json={"account": f"#{uid}"}, headers=headers).status_code == 403
+    email_user = _acc.create_user(phone="", nickname="邮箱测试", password="kunai123",
+                                  email="lookup@example.test")
+    for account, expected in ((f"#{uid}", uid), ("+86 13900002001", uid),
+                              ("LOOKUP@example.test", email_user["id"])):
+        result = client.post(path, json={"account": account}, headers=admin)
+        assert result.status_code == 200, result.text
+        assert result.json() == {"ok": True, "user_id": expected}
+    assert client.post(path, json={"account": "missing@example.test"},
+                       headers=admin).status_code == 404
+
+
 def test_admin_open_card_and_recharge(client, admin, user):
     _, uid = user
     r = client.post(f"/api/membership/users/{uid}/card", json={"card": "quarter", "note": "微信收款"},
                     headers=admin)
     assert r.status_code == 200, r.text
-    assert r.json()["result"]["balance"]["member"] == 50000 + 15000
+    from app import membership
+    quarter = membership.CARDS["quarter"]
+    assert r.json()["result"]["balance"]["member"] == (quarter["per_period"]["member"]
+                                                       + quarter["bonus"]["member"])
     before = _acc.get_user(uid)["compute"]
     r = client.post(f"/api/membership/users/{uid}/recharge", json={"points": 2000, "paid": 20},
                     headers=admin)
@@ -103,9 +121,15 @@ def test_offer_visible_only_with_card_invite(client, admin):
     assert client.get("/api/membership/offer").json()["offer"] is None
     assert client.get("/api/membership/offer?invite=NOPE").json()["offer"] is None
     inv = client.post("/api/membership/invites", json={"card": "year"}, headers=admin).json()["invite"]
-    assert inv["link"].endswith("?invite=" + inv["code"])
+    assert inv["link"] == "/invite.html?invite=" + inv["code"]
     offer = client.get("/api/membership/offer?invite=" + inv["code"]).json()["offer"]
     assert offer["card"] == "year" and len(offer["cards"]) == 3
+    page = client.get(inv["link"])
+    assert page.status_code == 200 and "/assets/invite.js?v=" in page.text
+    legacy = client.get("/portal.html?invite=" + inv["code"], follow_redirects=False)
+    assert legacy.status_code == 302 and legacy.headers["location"] == inv["link"]
+    ordinary = client.get("/portal.html?invite=NOPE", follow_redirects=False)
+    assert ordinary.status_code == 200 and "/assets/invite.js" not in ordinary.text
     assert client.get("/api/membership/cards").status_code in (401, 403), "卡价表不对匿名开放"
 
 

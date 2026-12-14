@@ -1503,7 +1503,37 @@ const DrawCore = (function () {
     return s;
   }
 
+  function kidneyOverview() {
+    const { s, box, icon, label, rule } = figure('kidney_overview', 470);
+    label(40, 48, '肾脏的多尺度结构', 25, 4, true, 'start');
+    label(798, 50, '器官  /  细胞  /  细胞器', 15, 1, false, 'end');
+    rule(40, 82, 800, 82, 4, { opacity: .25, width: 1 });
+    const nodes = [
+      [150, 'kidney', '肾脏', '器官', '#FFF1ED', '#EFB4AB'],
+      [420, 'podocyte', '足细胞', '细胞', '#F3EEFC', '#CBB9E5'],
+      [690, 'mitochondrion', '线粒体', '细胞器', '#E4F6F2', '#9CD5CB'],
+    ];
+    for (const [x, asset, name, level, fill, stroke] of nodes) {
+      box(x, 225, 212, 212, '', 0, { shape: 'circle', fill, stroke });
+      icon(x, 225, asset, asset === 'podocyte' ? 136 : 166);
+      label(x, 376, name, 21, 4, true);
+      label(x, 414, level, 16, 1);
+    }
+    for (const x of [150, 420]) {
+      const line = { stroke: '#7093A1', width: 1.5, dash: true };
+      rule(x + 88, 214, x + 190, 155, 4, line);
+      rule(x + 88, 236, x + 190, 295, 4, line);
+      box(x + 76, 225, 32, 32, '', 4, { shape: 'circle', fill: 'none', stroke: line.stroke });
+    }
+    return s;
+  }
+
   const TEMPLATES = [
+    ['kidney_overview', 'layout', '图形摘要 · 肾脏的多尺度结构', '从肾脏、足细胞到线粒体的局部放大图', kidneyOverview],
+    ['flow_experiment', 'flow', '实验流程 · 样本分析', '样本、检测、分析与结果汇总', () => iconSequence('样本分析流程', [
+      ['flow_sample', '样本', '样本信息'], ['flow_assay', '检测', '观测指标'],
+      ['flow_model', '分析', '数据与模型'], ['flow_report', '报告', '结果与图表'],
+    ])],
     ['ml_unet', 'ml', '模型结构 · U-Net', '四级下采样、裁剪拼接与上采样', unetScene],
     ['layout_ga', 'layout', '版式 · 图文摘要', '研究问题、分析方法和结局', () => panels('研究设计概览', [
       ['研究对象', 'flow_patient', '入组人群与来源'], ['分析方法', 'flow_model', '特征提取与建模'], ['主要结果', 'flow_report', '效应量与不确定性'],
@@ -1663,7 +1693,12 @@ const DrawCore = (function () {
     scene.meta.poster = { margin: o.margin, gap: o.gap, headerH: o.headerH,
       colWeights: o.colWeights.slice() };
 
-    const NAVY = '#12395f', BLUE = '#2f7fc1', PALE = '#eaf2f9';
+    const NAVY = '#123749', BLUE = '#107971', PALE = '#EBF6F5';
+    const sections = {
+      ABSTRACT: '摘要', INTRODUCTION: '研究背景', METHODS: '研究方法',
+      RESULTS: '研究结果', CONCLUSION: '结论', ACKNOWLEDGEMENTS: '致谢',
+    };
+    const zh = o.lang === 'zh';
     const m = o.margin, g = o.gap, hh = o.headerH;
 
     /* 三栏：按权重分（内容宽 - 两个栏间距） */
@@ -1683,10 +1718,10 @@ const DrawCore = (function () {
     scene.objects.push({ id: uid(), type: 'shape', shape: 'rect', x: 0, y: 0, w: W2, h: hh,
       fill: NAVY, stroke: NAVY, width: 1, z: z++ });
     scene.objects.push({ id: uid(), type: 'text', x: W2 / 2, y: hh * 0.44, z: z++,
-      text: o.title || 'Your Poster Title Goes Here', size: Math.max(22, Math.round(hh * 0.3)),
+      text: o.title || (zh ? '双击填写研究标题' : 'Your Poster Title Goes Here'), size: Math.max(22, Math.round(hh * 0.3)),
       stroke: '#ffffff', bold: true });
     scene.objects.push({ id: uid(), type: 'text', x: W2 / 2, y: hh * 0.76, z: z++,
-      text: o.authors || 'Author & Affiliations', size: 16, stroke: '#dbe9f6' });
+      text: o.authors || (zh ? '作者姓名  ·  所属单位' : 'Author & Affiliations'), size: 16, stroke: '#dbe9f6' });
 
     /* 章节：每列独立按权重分配高度 */
     const top = hh + g;
@@ -1703,14 +1738,15 @@ const DrawCore = (function () {
         scene.objects.push({ id: uid(), type: 'shape', shape: 'rect', x: c.x, y, w: c.w, h: o.sectionH,
           fill: BLUE, stroke: BLUE, width: 1, z: z++ });
         scene.objects.push({ id: uid(), type: 'text', x: c.x + c.w / 2, y: y + o.sectionH / 2, z: z++,
-          text: sec.title, size: 15, stroke: '#ffffff', bold: true });
+          text: zh ? sections[sec.title] + '   ' + sec.title : sec.title, size: 15, stroke: '#ffffff', bold: true });
         scene.objects.push({ id: uid(), type: 'shape', shape: 'rect', x: c.x, y: y + o.sectionH, w: c.w,
           h: Math.max(40, h - o.sectionH), fill: '#fbfdff', stroke: '#b9cfe3', width: 1,
           dash: true, dashLen: 6, dashGap: 5, z: z++ });
         scene.objects.push({ id: uid(), type: 'text', x: c.x + c.w / 2,
           y: y + o.sectionH + (h - o.sectionH) / 2, z: z++,
-          text: sec.title === 'RESULTS' ? '拖入图片或数据图' : '拖入图片 / 文字',
-          size: 12, stroke: '#9db4c9' });
+          text: sec.title === 'RESULTS' && o.withPlaceholders !== false
+            ? '' : (zh ? '双击填写内容' : 'Double-click to edit'),
+          size: 14, stroke: '#577788' });
         y += h + g;
       });
     });
@@ -1723,14 +1759,14 @@ const DrawCore = (function () {
     if (o.withPlaceholders !== false) {
       const res = cols[1];
       const topRes = top + o.sectionH + 6;
-      const gw = (res.w - 8) / 2, gh = 180;
+      const gw = (res.w - 8) / 2, gh = (bottom - topRes - 14) / 2;
       [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j], k) => {
         const gx = res.x + i * (gw + 8), gy = topRes + j * (gh + 8);
         scene.objects.push({ id: uid(), type: 'shape', shape: 'round', radius: 6,
           x: gx, y: gy, w: gw, h: gh,
           fill: PALE, stroke: '#c9dcee', width: 1, dash: true, dashLen: 5, dashGap: 4, z: z++ });
         scene.objects.push({ id: uid(), type: 'text', x: gx + gw / 2, y: gy + gh / 2, z: z++,
-          text: '图 ' + (k + 1), size: 11, stroke: '#9db4c9' });
+          text: (zh ? '图 ' : 'Fig. ') + (k + 1), size: 15, stroke: '#51797C' });
       });
     }
     return scene;
@@ -1741,3 +1777,18 @@ const DrawCore = (function () {
     shapePath, parseSpec, buildModelScene, buildResidualScene, buildFigureCombo,
     TEMPLATES, buildPoster, POSTER_DEFAULTS, JOURNAL_PRESETS, OP_MAP };
 })();
+
+
+/* 二次回归和插图排版共用的数值表解析。 */
+function dParseTable(text) {
+  const lines = String(text || '').trim().split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.length) return null;
+  const sep = lines[0].indexOf('\t') >= 0 ? '\t' : (lines[0].indexOf(',') >= 0 ? ',' : /\s+/);
+  const cells = lines.map((l) => l.split(sep).map((s) => s.trim().replace(/^"|"$/g, '')));
+  const header = cells[0];
+  const rows = cells.slice(1).map((r) => {
+    const nums = r.slice(1).map((v) => Number(String(v).replace(/[%,]/g, '')));
+    return [r[0]].concat(nums);
+  }).filter((r) => r.slice(1).some((v) => Number.isFinite(v)));
+  return rows.length ? { header, rows } : null;
+}

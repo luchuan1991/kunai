@@ -26,6 +26,7 @@ import pickle
 import re
 import subprocess
 import time
+from uuid import uuid4
 from pathlib import Path
 
 import numpy as np
@@ -218,6 +219,7 @@ def _enrich(genes: set[str], sets: dict[str, set[str]], labels: dict[str, str],
         return []
     M = len(universe)
     rows = []
+    pvals = []
     for key, members in sets.items():
         mem = members & universe
         n = len(mem)
@@ -225,12 +227,14 @@ def _enrich(genes: set[str], sets: dict[str, set[str]], labels: dict[str, str],
             continue
         hit = genes & mem
         k = len(hit)
+        # 先按预设大小确定检验族，展示所需的最小命中数不能缩小 BH 分母。
+        p = float(hypergeom.sf(k - 1, M, n, N)) if k else 1.0
+        pvals.append(p)
         if k < 2:
             continue
-        p = float(hypergeom.sf(k - 1, M, n, N))
         row = {"id": key, "term": labels.get(key, key), "overlap": k,
                "term_size": n, "input_size": N, "p": p,
-               "genes": sorted(hit)[:40],
+               "genes": sorted(hit),
                # clusterProfiler 同名的四个衍生列，公式写在这里，便于逐格核对
                "gene_ratio": f"{k}/{N}",
                "bg_ratio": f"{n}/{M}",
@@ -238,25 +242,25 @@ def _enrich(genes: set[str], sets: dict[str, set[str]], labels: dict[str, str],
                "fold_enrichment": round((k / N) / (n / M), 3) if n and N and M else 0.0}
         if ns_filter:
             row["namespace"] = ns_filter.get(key, "")
-        rows.append(row)
-    qs = _bh([r["p"] for r in rows])
-    for r, q in zip(rows, qs):
-        r["fdr"] = q
+        rows.append((len(pvals) - 1, row))
+    qs = _bh(pvals)
+    rows = [dict(row, fdr=qs[index], n_tested=len(pvals)) for index, row in rows]
     rows.sort(key=lambda r: (r["p"], -r["overlap"]))
     return rows
 
 
 def run(genes: list[str], kind: str = "kegg", max_terms: int = 60) -> dict:
+    if kind not in {"go", "kegg"}:
+        raise ValueError("请选择 GO 或 KEGG")
     st = library_status()
     if kind == "kegg" and not st["kegg"]:
         raise RuntimeError("KEGG 注释库未就绪，请先初始化")
     if kind == "go" and not (st["go"] and st["parsed"]):
         raise RuntimeError("GO 注释库未就绪，请先初始化")
 
-    gl = [g.strip().upper() for g in genes if g and g.strip()][:MAX_GENES]
-    gl = [g for g in dict.fromkeys(gl)]
-    if not gl:
-        raise ValueError("请至少输入一个基因符号")
+    gl = list(dict.fromkeys(g.strip().upper() for g in genes if g and g.strip()))
+    if not 2 <= len(gl) <= MAX_GENES:
+        raise ValueError(f"请输入 2 至 {MAX_GENES} 个不同的基因符号")
 
     lib = load_library()
     data = set(gl)
@@ -265,8 +269,8 @@ def run(genes: list[str], kind: str = "kegg", max_terms: int = 60) -> dict:
         labels = lib["kegg"]["names"]
         universe = set().union(*sets.values()) if sets else set()
         rows = _enrich(data, sets, labels, universe)
-        job = time.strftime("%Y%m%d-%H%M%S")
-        return {"kind": "kegg", "rows": rows[:max_terms], "n_terms": len(rows),
+        job = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:10]
+        return {"kind": "kegg", "rows": rows[:max_terms], "all_rows": rows, "n_terms": len(rows),
                 "n_input": len(gl), "n_mapped": len(data & universe),
                 "universe": len(universe), "built": lib.get("built", ""),
                 "job": job, "figures": _plot("kegg", rows[:max_terms], job)}
@@ -280,7 +284,7 @@ def run(genes: list[str], kind: str = "kegg", max_terms: int = 60) -> dict:
     by_ns = {}
     for r in rows:
         by_ns.setdefault(r["namespace"] or "other", []).append(r)
-    job = time.strftime("%Y%m%d-%H%M%S")
+    job = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:10]
     return {"kind": "go", "by_namespace": by_ns, "rows": rows[:max_terms],
             "n_terms": len(rows), "n_input": len(gl), "n_mapped": len(data & universe),
             "universe": len(universe), "built": lib.get("built", ""),
@@ -298,7 +302,7 @@ def _plot(kind: str, rows: list[dict], job: str) -> dict:
     import matplotlib.pyplot as plt
     import networkx as nx
 
-    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+    plt.rcParams["font.family"] = ["Microsoft YaHei", "DejaVu Sans"]
     plt.rcParams["axes.unicode_minus"] = False
 
     out = FIGDIR / job

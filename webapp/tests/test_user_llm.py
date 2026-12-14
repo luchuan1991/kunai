@@ -53,7 +53,6 @@ def client():
 
     isolate(_TMP)
     _acc.init_db()
-    user_llm._SECRET = None
     return TestClient(create_app())
 
 
@@ -104,13 +103,15 @@ def test_deactivate_and_delete(client):
     assert client.get("/api/my/llm", headers=h).json()["configs"] == []
 
 
-def test_tampered_blob_falls_back(client):
+def test_tampered_blob_does_not_use_platform_key(client):
     _, uid = _reg(client, "13600000006")
     user_llm.save(uid, "deepseek", KEY)
     with _acc._conn() as conn:
         conn.execute("UPDATE user_llm SET key_enc='AAAA' || substr(key_enc,5) WHERE user_id=?", (uid,))
         conn.commit()
-    assert user_llm.active_config(uid) is None, "解密失败不能抛到上层"
+    from kunai_std.llm.vault import KeyProtectionError
+    with pytest.raises(KeyProtectionError):
+        agent_llm.effective(uid)
 
 
 def test_requires_login(client):

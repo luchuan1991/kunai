@@ -51,14 +51,18 @@ Pages.enrich = function (view) {
     if (!cnt || !go) return;
     const n = parseGenes().length;
     cnt.textContent = n + ' 个';
-    go.disabled = n < 2 || !S.ready || S.busy;
+    go.disabled = n < 2 || n > 2000 || !S.ready || S.busy;
     cnt.style.color = n > 2000 ? '#E5484D' : '';
   };
 
-  $$('#en-genes ~ .am-tabs .am-tab, .am-tabs .am-tab').forEach(() => {});
+  analysisExample('en', 'enrich', (data) => setAnalysisInput('en-genes', data.genes.join('\n')));
+  let manifest = null;
   view.querySelectorAll('.am-tab').forEach((b) => {
     b.onclick = () => {
+      if (S.busy) return;
       S.kind = b.dataset.k;
+      $('#en-result').replaceChildren();
+      if (manifest) paintStatus(manifest);
       view.querySelectorAll('.am-tab').forEach((x) => x.classList.toggle('on', x === b));
     };
   });
@@ -66,9 +70,11 @@ Pages.enrich = function (view) {
   $('#en-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   const paintStatus = (m) => {
+    if (!$('#en-status')) return;
+    manifest = m;
     const st = m.status || {};
     S.ready = S.kind === 'kegg' ? st.kegg : (st.go && st.parsed);
-    const ok = st.kegg && st.go;
+    const ok = S.ready;
     $('#en-status').innerHTML = ok
       ? '<span class="sub">注释库已就绪' + (st.parsed ? '（已解析缓存）' : '') + '</span>'
       : '<span class="sub">注释库未就绪：需要下载 KEGG 三份注释 + GO 注释 11 MB + 本体 31 MB + HGNC 17 MB</span>'
@@ -141,7 +147,8 @@ Pages.enrich = function (view) {
       + '<div class="card tight" style="margin-top:4px">'
       + '  <div class="row spread" style="margin-bottom:8px">'
       + '    <b>富集结果 <span class="sub">输入 ' + r.n_input + ' 个 · 映射 ' + r.n_mapped
-      + ' 个 · 命中条目 ' + r.n_terms + ' · 背景 ' + r.universe + '</span></b>'
+      + ' 个 · BH 校正条目 ' + (rows[0]?.n_tested ?? '—')
+      + ' · 命中至少 2 个基因的条目 ' + r.n_terms + ' · 背景 ' + r.universe + '</span></b>'
       + '    <button class="btn sm ghost" id="en-csv">下载 CSV</button></div>'
       + (r.n_mapped < r.n_input * 0.5
         ? '<div class="am-warn">只有 ' + r.n_mapped + ' / ' + r.n_input
@@ -157,7 +164,7 @@ Pages.enrich = function (view) {
       const base = ['id', 'term', 'overlap', 'term_size', 'gene_ratio', 'bg_ratio',
         'rich_factor', 'fold_enrichment', 'p', 'fdr', 'genes'];
       const cols = goMode ? ['namespace'].concat(base) : base;
-      const all = goMode ? groups.flatMap((ns) => r.by_namespace[ns] || []) : rows;
+      const all = goMode ? Object.values(r.by_namespace).flat() : (r.all_rows || rows);
       const lines = [cols.join(',')];
       all.forEach((x) => lines.push(cols.map((c) => {
         const v = (c === 'genes' ? (x.genes || []).join(';') : x[c]);

@@ -92,6 +92,24 @@ window.WbExt = (function () {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 满了就算了 */ }
   }
 
+  // Legacy keys must not be reused across sessions or account changes.
+  function modelMetadata(records) {
+    if (!Array.isArray(records)) return [];
+    return records.filter((m) => m && typeof m === 'object')
+      .map(({ id, name, proto, base, model }) => ({ id, name, proto, base, model }));
+  }
+  {
+    const legacyModels = read(K.m, null);
+    if (legacyModels) {
+      try {
+        localStorage.removeItem(K.m);
+        write(K.m, modelMetadata(legacyModels));
+      } catch (e) { /* storage disabled */ }
+    }
+  }
+  const temporaryKeys = new Map();
+  window.addEventListener('pagehide', () => temporaryKeys.clear());
+
   function load() {
     const g = read(K.g, null) || {
       gid: 'g_default',
@@ -102,7 +120,7 @@ window.WbExt = (function () {
     if (!S.groups.length) {
       S.groups = [{ id: 'g_default', name: '科研工作台', dir: '', state: 'ready', perm: 'full' }];
     }
-    S.models = read(K.m, []);
+    S.models = modelMetadata(read(K.m, []));
     S.tasks = read(K.t, []);
     S.assets = read(K.a, [
       { id: 'a1', kind: 'assistant', name: '数据评审助理', desc: '检查表格口径与缺失，指出不可复现的步骤', prompt: '你是临床数据评审助理，先核对变量定义与缺失，再给结论。', uses: 12 },
@@ -352,7 +370,7 @@ window.WbExt = (function () {
     return {
       model: m.model || undefined,
       base_url: m.base || undefined,
-      api_key: m.key || undefined,
+      api_key: temporaryKeys.get(m.id) || undefined,
       protocol: m.proto || 'openai',
     };
   }
@@ -364,9 +382,9 @@ window.WbExt = (function () {
       + '<option value="openai">OpenAI 兼容</option><option value="anthropic">Anthropic</option></select></label></div>'
       + '<label class="wbx-f">Base URL<input id="wbx-m-base" placeholder="https://api.deepseek.com/v1"></label>'
       + '<div class="wbx-row2"><label class="wbx-f">模型 ID<input id="wbx-m-id" placeholder="deepseek-chat / claude-sonnet-4"></label>'
-      + '<label class="wbx-f">API Key<input id="wbx-m-key" type="password" placeholder="sk-..."></label></div>'
+      + '<label class="wbx-f">API Key<input id="wbx-m-key" type="password" autocomplete="off" placeholder="sk-..."></label></div>'
       + '<div class="wbx-note">协议差异在服务端吸收：Anthropic 的 max_tokens 必填、system 在顶层、流式事件是 content_block_delta。'
-      + '密钥只存在本机浏览器，随请求发给本机后端。</div>'
+      + '密钥仅本页有效。长期使用请在「模型接入」中保存。</div>'
       + '<div id="wbx-m-test" class="wbx-note"></div>', {
       ok: '保存',
       onOk(m) {
@@ -378,8 +396,10 @@ window.WbExt = (function () {
           proto: m.querySelector('#wbx-m-proto').value,
           base: m.querySelector('#wbx-m-base').value.trim(),
           model: id,
-          key: m.querySelector('#wbx-m-key').value.trim(),
         };
+        const key = m.querySelector('#wbx-m-key').value.trim();
+        if (key && !rec.base) { toast('请填写密钥对应的模型地址', true); return false; }
+        if (key) temporaryKeys.set(rec.id, key);
         S.models.push(rec);
         S.model = rec.id;
         write(K.m, S.models);

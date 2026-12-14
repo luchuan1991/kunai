@@ -7,7 +7,7 @@
 Pages.ppi = function (view) {
   setTitle('蛋白互作网络', '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / PPI', 'tools');
 
-  const S = { mode: 'ppi', level: 'medium', top: 100, rows: [], res: null, busy: false };
+  const S = { mode: 'ppi', level: 'medium', top: 100, csv: '', rows: [], res: null, busy: false };
 
   view.innerHTML = ''
     + '<div class="card tight">'
@@ -103,7 +103,13 @@ Pages.ppi = function (view) {
   };
 
   const loadText = (txt, name) => {
-    S.rows = parseCsv(txt);
+    S.csv = txt.replace(/^\uFEFF/, '');
+    S.rows = parseCsv(S.csv);
+    if (S.rows.length && !/^(gene|genes|symbol|gene_name|genesymbol|target)$/i.test(S.csv.split(/\r?\n/)[0].trim())
+        && !S.csv.includes(',')) {
+      S.csv = 'gene\n' + S.csv;
+    }
+    if (name) $('#pp-text').value = S.csv;
     $('#pp-count').textContent = S.rows.length ? S.rows.length + ' 个基因' : '未识别到基因列';
     if (name) $('#pp-file-txt').textContent = name;
     $('#pp-drop').classList.add('has-file');
@@ -114,7 +120,10 @@ Pages.ppi = function (view) {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     const r = new FileReader();
-    r.onload = () => loadText(String(r.result), f.name);
+    r.onload = () => {
+      example.clear();
+      loadText(String(r.result), f.name);
+    };
     r.readAsText(f);
   };
   $('#pp-paste').onclick = () => {
@@ -122,7 +131,13 @@ Pages.ppi = function (view) {
     const show = ta.style.display === 'none';
     ta.style.display = show ? '' : 'none';
     if (show) ta.focus();
-    ta.addEventListener('input', () => loadText(ta.value, ''));
+  };
+  $('#pp-text').oninput = (event) => {
+    example.clear();
+    const input = event.target;
+    const caret = input.selectionStart;
+    loadText(input.value, '');
+    input.setSelectionRange(caret, caret);
   };
   $('#pp-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
@@ -181,15 +196,18 @@ Pages.ppi = function (view) {
     };
   };
 
+  const example = analysisExample('pp', 'ppi', (data) => {
+    $('#pp-file').value = '';
+    $('#pp-text').style.display = '';
+    loadText('gene\n' + data.genes.join('\n'), '示例基因.csv');
+  }, true);
   $('#pp-go').onclick = async () => {
-    const csv = $('#pp-text').style.display === 'none'
-      ? 'gene\n' + S.rows.join('\n')
-      : $('#pp-text').value;
+    const csv = S.csv;
     if (!S.rows.length) { toast('请先上传或粘贴基因表', true); return; }
     S.busy = true; const b = $('#pp-go'); b.textContent = '查询 STRING…'; b.disabled = true;
     try {
       const r = await api('/api/tools/ppi', {
-        method: 'POST', body: JSON.stringify({ csv, level: S.level, top: S.top }),
+        method: 'POST', body: JSON.stringify({ csv, level: S.level, top: S.top, local_example: example.isLocal() }),
       });
       S.res = r; paintResult(r);
       $('#pp-result').scrollIntoView({ behavior: 'smooth', block: 'start' });

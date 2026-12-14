@@ -13,7 +13,10 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import math
+from decimal import Decimal
 
 import numpy as np
 
@@ -41,6 +44,8 @@ def _frame(text) -> list[str]:
         raise ValueError(f"类别太多（{len(cls)}），上限 {MAX_CLASS}：焦元数会指数增长")
     if len(set(cls)) != len(cls):
         raise ValueError("类别名不能重复")
+    if any(_universe_label(name) or any(ch in name for ch in "|+＋∪") for name in cls):
+        raise ValueError("类别名请避开全集标记和并集运算符")
     return cls
 
 
@@ -93,6 +98,8 @@ def parse_mass(text: str, cls: list[str]) -> dict:
             vals = [float(c) for c in cells[1:]]
         except ValueError as exc:
             raise ValueError(f"第 {i + 2} 行有非数字") from exc
+        if not all(math.isfinite(v) for v in vals) or not math.isfinite(sum(vals)):
+            raise ValueError(f"第 {i + 2} 行 mass 应为有限数值")
         if any(v < 0 for v in vals):
             raise ValueError(f"第 {i + 2} 行有负数 mass")
         s = sum(vals)
@@ -124,7 +131,6 @@ def fuse(payload: dict) -> dict:
     cls = _frame(payload.get("classes"))
     src = parse_mass(payload.get("table") or "", cls)
     n = len(cls)
-    full = (1 << n) - 1
 
     sources = []
     for name, row, s in zip(src["sources"], src["rows"], src["sums"]):
@@ -145,11 +151,6 @@ def fuse(payload: dict) -> dict:
                              "请检查是否有证据把 mass 赋给了互斥的判断")
         cum = comb
         total_k = 1 - (1 - total_k) * (1 - k)
-    # 归一化后的 K 不是简单相加；用「1 - 乘积」还原这次序列的整体冲突
-    mega = 1.0
-    for st in steps:
-        mega *= (1 - st["conflict"])
-    total_k = 1 - mega
 
     bel, pl = [], []
     for i in range(n):
@@ -167,10 +168,11 @@ def fuse(payload: dict) -> dict:
             inter = bin(s & mask).count("1")
             if inter:
                 v += mv * inter / bin(s).count("1")
-        betp.append(round(v, 4))
-    top = int(np.argmax(betp))
-    gap = sorted(betp, reverse=True)
-    margin = round(gap[0] - gap[1], 4) if len(gap) > 1 else 1.0
+        betp.append(v)
+    best = max(betp)
+    leaders = [c for c, p in zip(cls, betp) if math.isclose(p, best, rel_tol=1e-12)]
+    decision = leaders[0] if len(leaders) == 1 else None
+    margin = best - sorted(betp, reverse=True)[1]
 
     notes = []
     edited = [f"{s}（{x:g}）" for s, x in zip(src["sources"], src["sums"]) if abs(x - 1) > 1e-6]
@@ -183,9 +185,10 @@ def fuse(payload: dict) -> dict:
         notes.append(f"冲突 K={total_k:.3f}：存在实质性分歧，决策前应复核最不一致的那条证据")
     else:
         notes.append(f"冲突 K={total_k:.3f}：证据基本一致")
-    notes.append(f"pignistic 决策：{cls[top]}（BetP={betp[top]:.3f}），与次优相差 {margin:.3f}")
-    if margin < 0.1:
-        notes.append("前两名差距 <0.1：属于「不确定但不必拒绝」的区间，建议补充证据而不是硬判")
+    if decision is None:
+        notes.append("最高 BetP 并列，涉及" + "、".join(leaders) + "，无法确定唯一首选。")
+    else:
+        notes.append(f"{decision} 的 BetP 最高（{best:.6g}），与次高值相差 {margin:.4g}。")
 
     return {
         "classes": cls,
@@ -195,10 +198,10 @@ def fuse(payload: dict) -> dict:
                      for s, v in sorted(cum.items(), key=lambda kv: -kv[1])],
         "bel": dict(zip(cls, bel)),
         "pl": dict(zip(cls, pl)),
-        "betp": dict(zip(cls, betp)),
+        "betp": {c: round(v, 8) for c, v in zip(cls, betp)},
         "conflict": round(float(total_k), 4),
-        "decision": cls[top],
-        "margin": margin,
+        "decision": decision, "leaders": leaders,
+        "margin": round(margin, 8),
         "notes": notes,
         "caveat": "Dempster 规则要求证据**独立**。同一个模型采样多次、或同一个专家换个说法，"
                   "都不是独立证据 —— 把它们当独立证据融合，会把「重复」当成「互相印证」，"
@@ -229,7 +232,7 @@ def consistency(payload: dict) -> dict:
         raise ValueError("至少要有 3 个采样答案")
     if len(answers) > MAX_ANSWERS:
         raise ValueError(f"答案太多（{len(answers)}），上限 {MAX_ANSWERS}")
-    thr = float(payload.get("threshold") or 0.6)
+    thr = float(payload.get("threshold", 0.6))
     if not 0.2 <= thr <= 1.0:
         raise ValueError("聚类阈值应在 0.2–1.0 之间")
 
@@ -267,16 +270,20 @@ def consistency(payload: dict) -> dict:
     # 归一化熵：除以 log(簇数上界)，让不同 N 之间可比
     h_norm = round(h_sem / math.log(n), 4) if n > 1 else 0.0
     top_share = counts[0] / n
-    agree = float(payload.get("agree_threshold") or 0.8)
+    agree = float(payload.get("agree_threshold", 0.8))
+    if not 0 < agree <= 1:
+        raise ValueError("自一致性门槛应大于 0 且不超过 1")
+    tied = counts.count(counts[0]) > 1
 
     notes = [f"{n} 个采样聚成 {len(clusters)} 个语义簇（字符级近似，阈值 {thr}）"]
     notes.append(f"语义熵 {h_sem:.3f} nat，精确匹配熵 {h_exact:.3f} nat；"
                  f"归一化熵 {h_norm:.3f}（0 = 完全一致，1 = 全不同）")
-    if top_share >= agree:
-        notes.append(f"自一致性 {top_share:.0%} ≥ {agree:.0%}：可以取多数答案")
+    if tied:
+        notes.append("多个簇的频数并列最高，无法确定唯一的代表答案。")
+    elif top_share >= agree:
+        notes.append(f"最大簇占比 {top_share:.1%}，达到预设门槛 {agree:.1%}。")
     else:
-        notes.append(f"自一致性只有 {top_share:.0%} < {agree:.0%}：模型对这个问题的答案不稳定，"
-                     "应当补充证据或转人工")
+        notes.append(f"最大簇占比 {top_share:.1%}，低于预设门槛 {agree:.1%}。")
     if len(clusters) > 1:
         small = [i for i, c in enumerate(counts) if c / n < 0.15]
         if small:
@@ -292,8 +299,8 @@ def consistency(payload: dict) -> dict:
         "entropy_exact": round(h_exact, 4),
         "entropy_norm": h_norm,
         "top_share": round(top_share, 4),
-        "answer": answers[clusters[0][0]],
-        "consistent": bool(top_share >= agree),
+        "answer": None if tied else answers[clusters[0][0]],
+        "consistent": bool(not tied and top_share >= agree),
         "notes": notes,
         "caveat": "这里的「语义」是用字符集合的 Jaccard 近似：同义改写（「心梗」vs「心肌梗死」）"
                   "会被算成不同簇。真正的语义熵要用句子嵌入或让 LM 判等价；"
@@ -303,45 +310,75 @@ def consistency(payload: dict) -> dict:
 
 # ---------------------------------------------------------------- ③ 校准 + 共形
 def _auc(y: np.ndarray, s: np.ndarray) -> float:
-    pos, neg = s[y == 1], s[y == 0]
-    if len(pos) == 0 or len(neg) == 0:
+    pos, neg = s[y == 1], np.sort(s[y == 0])
+    if not len(pos) or not len(neg):
         return float("nan")
-    gt = (pos[:, None] > neg[None, :]).mean()
-    eq = (pos[:, None] == neg[None, :]).mean()
-    return float(gt + 0.5 * eq)
+    # 每个阳性样本按负例中严格较低的个数计分，同分计一半。
+    left = np.searchsorted(neg, pos, side="left")
+    right = np.searchsorted(neg, pos, side="right")
+    return float((left + right).mean() / (2 * len(neg)))
+
+
+def _prediction_table(text: str, *, grouped: bool, max_rows: int):
+    text = str(text or "").lstrip("\ufeff").strip()
+    delimiter = "\t" if "\t" in text.partition("\n")[0] else ","
+    reader = csv.reader(io.StringIO(text), delimiter=delimiter, strict=True)
+    aliases = {
+        "预测概率": ("prob", "p", "y_prob", "概率", "预测概率", "risk", "score"),
+        "结局": ("label", "y", "outcome", "结局", "标签", "真值", "truth"),
+    }
+    if grouped:
+        aliases["分组"] = ("group", "组", "分组", "亚组", "subgroup", "cohort")
+    groups, probs, labels = [], [], []
+    try:
+        header = [cell.strip().lower() for cell in next(reader, [])]
+        columns = {}
+        for name, options in aliases.items():
+            matches = [i for i, col in enumerate(header) if col in options]
+            if len(matches) != 1:
+                raise ValueError(f"表头应有且仅有一列{name}")
+            columns[name] = matches[0]
+        for row in reader:
+            if not row or (len(row) == 1 and not row[0].strip()):
+                continue
+            line = reader.line_num
+            if len(row) != len(header):
+                raise ValueError(f"第 {line} 行列数与表头不符")
+            try:
+                prob = float(row[columns["预测概率"]])
+                label = float(row[columns["结局"]])
+            except ValueError as exc:
+                raise ValueError(f"第 {line} 行的概率和结局应为数值") from exc
+            if not 0 <= prob <= 1:
+                raise ValueError(f"第 {line} 行的概率应在 0–1 之间")
+            if label not in (0, 1):
+                raise ValueError(f"第 {line} 行的结局只能是 0/1")
+            if grouped:
+                group = row[columns["分组"]].strip()
+                if not group:
+                    raise ValueError(f"第 {line} 行缺少分组")
+                groups.append(group)
+            probs.append(prob)
+            labels.append(int(label))
+            if len(labels) > max_rows:
+                raise ValueError(f"数据行数上限为 {max_rows}")
+    except csv.Error as exc:
+        raise ValueError(f"第 {reader.line_num} 行 CSV 格式错误") from exc
+    minimum = 5 if grouped else 10
+    if len(labels) < minimum:
+        raise ValueError(f"至少需要 {minimum} 行数据和一行表头")
+    return np.asarray(groups), np.asarray(probs), np.asarray(labels)
 
 
 def calibrate(payload: dict) -> dict:
-    text = str(payload.get("table") or "")
-    lines = [ln for ln in text.replace("\r", "").split("\n") if ln.strip()]
-    if len(lines) < 10:
-        raise ValueError("至少 10 行数据（一列预测概率、一列 0/1 结局）")
-    delim = "\t" if "\t" in lines[0] else ","
-    head = [x.strip().lower() for x in lines[0].split(delim)]
-    try:
-        ip = next(i for i, h in enumerate(head) if h in ("prob", "p", "y_prob", "预测概率", "概率"))
-        iy = next(i for i, h in enumerate(head) if h in ("label", "y", "outcome", "结局", "标签"))
-    except StopIteration as exc:
-        raise ValueError("表头要有 prob 与 label 两列（或用 概率 / 结局）") from exc
-    p, y = [], []
-    for i, ln in enumerate(lines[1:]):
-        c = [x.strip() for x in ln.split(delim)]
-        try:
-            p.append(float(c[ip]))
-            y.append(int(float(c[iy])))
-        except (ValueError, IndexError) as exc:
-            raise ValueError(f"第 {i + 2} 行读不出来") from exc
-    p = np.clip(np.array(p, dtype=float), 1e-6, 1 - 1e-6)
-    y = np.array(y, dtype=int)
-    if len(p) > MAX_ROWS:
-        raise ValueError(f"行数太多（{len(p)}），上限 {MAX_ROWS}")
-    if not set(np.unique(y)).issubset({0, 1}):
-        raise ValueError("结局列只能是 0/1")
+    _, p, y = _prediction_table(payload.get("table"), grouped=False, max_rows=MAX_ROWS)
     if len(np.unique(y)) < 2:
         raise ValueError("结局全是一个值，无法计算校准")
 
-    bins = int(payload.get("bins") or 10)
-    bins = max(3, min(bins, 20))
+    bins = float(payload.get("bins", 10))
+    if not bins.is_integer() or not 3 <= bins <= 20:
+        raise ValueError("分箱数应为 3–20 的整数")
+    bins = int(bins)
     edges = np.linspace(0, 1, bins + 1)
     idx = np.clip(np.digitize(p, edges) - 1, 0, bins - 1)
     curve, ece, mce = [], 0.0, 0.0
@@ -353,44 +390,39 @@ def calibrate(payload: dict) -> dict:
         gap = abs(acc - conf)
         ece += cnt / len(p) * gap
         mce = max(mce, gap)
-        curve.append({"bin": f"{edges[b]:.1f}–{edges[b + 1]:.1f}", "n": cnt,
+        curve.append({"bin": f"{edges[b]:.3g}–{edges[b + 1]:.3g}", "n": cnt,
                       "conf": round(conf, 3), "acc": round(acc, 3), "gap": round(gap, 3)})
     brier = float(np.mean((p - y) ** 2))
 
-    # 分割共形：前 70% 当校准集，后 30% 当测试集（按索引切，先看是否打乱）
-    alpha = float(payload.get("alpha") or 0.1)
+    # 分割共形，按预设种子打乱并保留独立测试集。
+    alpha = float(payload.get("alpha", 0.1))
     if not 0.01 <= alpha <= 0.3:
         raise ValueError("α 应在 0.01–0.3 之间")
-    order = np.random.default_rng(int(payload.get("seed") or 7)).permutation(len(p))
-    cut = int(len(p) * 0.7)
+    seed = int(payload.get("seed", 7))
+    order = np.random.default_rng(seed).permutation(len(p))
+    cut = len(p) * 7 // 10
     ci, ti = order[:cut], order[cut:]
-    s_cal = 1.0 - (p[ci] * y[ci] + (1 - p[ci]) * (1 - y[ci]))     # 非一致性分数
-    q_level = min(1.0, math.ceil((len(s_cal) + 1) * (1 - alpha)) / len(s_cal))
-    q = float(np.quantile(s_cal, q_level, method="higher"))
-    sizes, cover = [], 0
-    for i in ti:
-        cand = [c for c in (0, 1) if (1.0 - (p[i] if c == 1 else 1 - p[i])) <= q]
-        sizes.append(len(cand))
-        cover += 1 if y[i] in cand else 0
-    coverage = cover / len(ti)
+    scores = np.where(y == 1, 1 - p, p)
+    rank = math.ceil((cut + 1) * (1 - Decimal(str(alpha))))
+    # 超出校准样本数时，二分类分数上界 1 纳入全部类别。
+    q = float(np.partition(scores[ci], rank - 1)[rank - 1]) if rank <= cut else 1.0
+    sizes = (p[ti] <= q).astype(int) + (1 - p[ti] <= q).astype(int)
+    coverage = float(np.mean(scores[ti] <= q))
     conformal = {
-        "alpha": alpha, "target": round(1 - alpha, 3),
-        "q": round(q, 4), "n_cal": len(ci), "n_test": len(ti),
+        "alpha": alpha, "target": 1 - alpha,
+        "q": q, "rank": rank, "seed": seed, "n_cal": len(ci), "n_test": len(ti),
         "coverage": round(coverage, 4), "avg_size": round(float(np.mean(sizes)), 3),
         "single_pct": round(100.0 * sum(1 for s in sizes if s == 1) / len(sizes), 1),
     }
 
-    notes = [f"{len(p)} 例，阳性 {int(y.sum())}；AUC={_auc(y, p):.3f}"]
-    notes.append(f"ECE={ece:.3f}、MCE={mce:.3f}、Brier={brier:.3f}"
-                 + ("；校准偏差明显（ECE>0.05），概率不能直接当风险用" if ece > 0.05 else "；校准可以接受"))
-    if conformal["coverage"] < conformal["target"] - 0.03:
-        notes.append(f"共形覆盖率 {conformal['coverage']:.1%} 低于目标 {conformal['target']:.0%}："
-                     "样本量小或校准集与测试集分布不同，别把覆盖率当保证")
-    else:
-        notes.append(f"共形预测集：{conformal['coverage']:.1%} 覆盖（目标 {conformal['target']:.0%}），"
-                     f"平均集合大小 {conformal['avg_size']}，其中 {conformal['single_pct']}% 是单点集")
-    notes.append("共形保证是**边际**的：它保证平均覆盖率，不保证每个病人都有覆盖，"
-                 "小样本组的覆盖率会更差")
+    notes = [
+        f"{len(p)} 例，阳性 {int(y.sum())}，全样本 AUC={_auc(y, p):.3f}。",
+        f"全样本按 {bins} 个等宽区间评估校准，ECE={ece:.3f}，MCE={mce:.3f}，Brier={brier:.3f}。",
+        f"随机种子 {seed}，测试集覆盖率 {coverage:.1%}，目标 {1-alpha:.1%}。"
+        "边际覆盖依赖校准样本和未来样本可交换，个体及亚组的覆盖率可能不同。",
+    ]
+    if rank > cut:
+        notes.append("校准样本量不足以支持该覆盖目标，预测集纳入两个类别。")
 
     return {
         "n": len(p),

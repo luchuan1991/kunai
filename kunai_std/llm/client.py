@@ -30,7 +30,7 @@ class LLMError(RuntimeError):
 class LLMClient:
     base_url: str = ""
     model: str = ""
-    api_key: str = "EMPTY"
+    api_key: str = field(default="EMPTY", repr=False)
     timeout: int = 60
     max_retries: int = 2
     temperature: float = 0.2
@@ -44,6 +44,8 @@ class LLMClient:
             "api_key": os.getenv("KUNAI_LLM_API_KEY", "EMPTY"),
             "timeout": int(os.getenv("KUNAI_LLM_TIMEOUT", "60")),
         }
+        if overrides.get("base_url") and overrides["base_url"].rstrip("/") != cfg["base_url"]:
+            cfg["api_key"] = "EMPTY"
         cfg.update({k: v for k, v in overrides.items() if v is not None})
         client = cls(**cfg)
         if not client.base_url:
@@ -65,17 +67,17 @@ class LLMClient:
         for attempt in range(self.max_retries + 1):
             try:
                 req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:  # noqa: S310
+                from .vault import open_model
+                with open_model(req, timeout=self.timeout) as resp:
                     return json.loads(resp.read().decode("utf-8"))
             except urllib.error.HTTPError as exc:
-                detail = exc.read().decode("utf-8", "ignore")[:300]
-                last = LLMError(f"HTTP {exc.code}：{detail}")
+                last = LLMError(f"HTTP {exc.code}")
                 if exc.code in (400, 401, 403, 404):  # 配置问题，重试无意义
                     raise last from exc
             except Exception as exc:  # 网络/超时
-                last = exc
+                last = LLMError(type(exc).__name__)
             time.sleep(1.5 * (attempt + 1))
-        raise LLMError(f"调用 {url} 失败：{last}")
+        raise LLMError(f"调用模型失败：{last}")
 
     # -- 对外 -------------------------------------------------------------
     def chat(
@@ -100,7 +102,7 @@ class LLMClient:
         try:
             text = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError) as exc:
-            raise LLMError(f"返回格式异常：{str(data)[:200]}") from exc
+            raise LLMError("返回格式异常") from exc
         self.history.append({"messages": messages, "answer": text})
         return text
 

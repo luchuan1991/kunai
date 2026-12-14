@@ -639,7 +639,7 @@ const RUNNERS_TR = {
     };
   },
 
-  'tr-gsea'(p) {
+  'tr-gsea-ranked'(p) {
     const de = trGetDE(p);
     const perms = p.perms || 200;
     const gs = TREngine.gsea(de, TREngine.PATHWAYS, { perms });

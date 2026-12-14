@@ -230,3 +230,48 @@ def test_job_can_target_own_node_only(client, tmp_path):
     with pytest.raises(ValueError, match="不属于你"):
         compute_jobs.submit("tabular_ml", file_path=csv, extra_user_id=uid2,
                             dry_run=True, node_id=nid)
+
+
+def test_edit_node_preserves_owner_and_invalidates_old_check(client, monkeypatch):
+    admin, aid = _reg(client, "13700000015")
+    _acc.set_role(aid, "admin")
+    owner, uid = _reg(client, "13700000016")
+    nid = _add(client, owner, is_default=True).json()["node"]["id"]
+    path = f"/api/gpu/nodes/{nid}"
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(gpu_nodes, "runner_for", lambda row: SimpleNamespace(ready=lambda: (True, "ok")))
+    client.post(path + "/test", headers=owner).raise_for_status()
+    changed = client.patch(path, headers=admin, json={"name": "renamed", "is_default": False})
+    node = changed.json()["node"]
+    assert node["owner_id"] == uid and not node["is_default"]
+    assert node["status"] == "ok"
+    changed = client.patch(path, headers=owner, json={"port": 3000}).json()["node"]
+    assert changed["status"] == "unknown" and not changed["last_check_at"] and not changed["message"]
+    assert client.patch(path, headers=owner, json={"auth": "key"}).status_code == 400
+
+
+def test_node_template_upload_and_dry_run(client, tmp_path, monkeypatch):
+    import io
+
+    import numpy as np
+
+    from app import compute_jobs
+
+    monkeypatch.setattr(compute_jobs, "JOBS_FILE", tmp_path / "jobs.json")
+    headers, _ = _reg(client, "13700000017")
+    nid = _add(client, headers).json()["node"]["id"]
+    images = io.BytesIO()
+    np.savez(images, X=np.ones((4, 1, 8, 8)), y=np.array([0, 1, 0, 1]))
+    for tpl, name, data in (("image_classification", "images.npz", images.getvalue()),
+                            ("llm_lora", "examples.jsonl", b'{"text":"training example"}\n')):
+        upload = client.post("/api/compute/upload", files={"file": (name, data)}, headers=headers)
+        upload.raise_for_status()
+        response = client.post("/api/compute/jobs", headers=headers, json={
+            "template": tpl, "file_id": upload.json()["file_id"], "node_id": nid, "dry_run": True,
+        })
+        job = response.json()["job"]
+        assert (job["status"], job["where"], job["node_id"]) == ("planned", "ssh", nid)
+    for bad in ("images.npz", "samples.jsonl", "wrong.csv"):
+        response = client.post("/api/compute/upload", files={"file": (bad, b"{}")}, headers=headers)
+        assert response.status_code == 400

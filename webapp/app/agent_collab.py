@@ -15,9 +15,9 @@
 from __future__ import annotations
 
 import json
-import re
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from . import agent_config
 
@@ -50,9 +50,10 @@ ROLES: dict[str, dict] = {
 TOOL_KEYWORDS: dict[str, tuple[str, ...]] = {
     "pubmed": ("文献", "检索", "pubmed", "综述", "证据"),
     "make_dataset": ("数据", "样例", "建表", "数据集"),
-    "stats": ("统计", "检验", "比较", "卡方", "t检验"),
+    "stats": ("统计", "检验", "比较", "卡方", "t检验", "基线表", "回归", "cox", "logistic"),
+    "solution": ("方案", "solution", "sol"),
     "robust": ("稳健", "bootstrap", "敏感性"),
-    "figure": ("图", "画图", "可视化", "绘图"),
+    "figure": ("图", "画图", "可视化", "绘图", "曲线", "roc", "km"),
     "latex": ("论文", "初稿", "写作", "latex", "稿件"),
     "compile": ("编译", "pdf"),
     "bundle": ("打包", "复现包", "交付"),
@@ -75,7 +76,7 @@ _EXPECTED = {
 }
 
 _DROP = ("不要", "删掉", "删除", "去掉", "取消", "不需要", "别做", "不用")
-_ADD = ("加", "增加", "补充", "再做", "加上", "补一个")
+_ADD = ("加", "补", "再做", "再画")
 _ONLY = ("只做", "仅做", "只要", "只需要", "仅需")
 _FIRST = ("先", "优先", "首先")
 
@@ -137,7 +138,7 @@ def build_plan(task: dict, base_plan_fn: Callable[[str, str], list[dict]],
 
 def _acceptance(spec: dict) -> str:
     tool = spec.get("tool") or spec.get("kind") or ""
-    expected = _EXPECTED.get(tool) or []
+    expected = spec.get("outputs") or _EXPECTED.get(tool) or []
     if expected:
         return "步骤状态 ok，且产物包含 " + "、".join(expected)
     return "步骤状态 ok，且返回结构化观察（不得为空）"
@@ -190,8 +191,8 @@ def coder_prepare(spec: dict, task: dict, memories: list[dict], seq: int
         "seq": seq,
         "entry": tool,
         "params": params,
-        "preconditions": _preconditions(tool),
-        "expected_outputs": _EXPECTED.get(tool) or [],
+        "preconditions": [spec["detail"]] if spec.get("engine") else _preconditions(tool),
+        "expected_outputs": prepared.get("outputs") or _EXPECTED.get(tool) or [],
         "reused_from_memory": reused,
         "memory_refs": prepared["memory_refs"],
     }
@@ -199,7 +200,7 @@ def coder_prepare(spec: dict, task: dict, memories: list[dict], seq: int
         "coder", "executor",
         "执行规格已冻结，按白名单工具执行",
         {"spec_id": prepared.get("id"), "entry": tool, "params": params},
-        {"expected": _EXPECTED.get(tool) or ["结构化观察"]},
+        {"expected": record["expected_outputs"] or ["结构化观察"]},
         "executor 只按规格执行；失败时把观察退回 coder，不得自行改参数",
     )
     return prepared, record, ho
@@ -263,7 +264,7 @@ def revise_plan(plan: dict, feedback: str, task: dict,
 
     if only_tool:
         # “只做统计，不要图”：只保留统计，同时尊重“不要图”这个排除项。
-        keep = {only_tool, "make_dataset", "bundle"}
+        keep = {only_tool, "materials", "make_dataset", "synthesis", "bundle"}
         if drop_tool:
             keep.discard(drop_tool)
         for spec in pending:
@@ -283,19 +284,25 @@ def revise_plan(plan: dict, feedback: str, task: dict,
                 changes.append(f"删除 {spec.get('name')}")
 
     if add and matched:
-        existing = {s.get("tool") for s in revised.get("steps", [])
+        def key(s):
+            return s.get("tool"), s.get("engine") or s.get("solution") or s.get("skill")
+
+        existing = {key(s) for s in revised.get("steps", [])
                     if s.get("status") != "skipped"}
         candidates = base_plan_fn((task.get("prompt") or "") + " " + text, "loop")
         for raw in candidates:
             tool = raw.get("tool") or raw.get("kind")
-            if tool in matched and tool not in existing:
+            if (tool in matched or tool in ("skill", "make_dataset")) and key(raw) not in existing:
                 spec = dict(raw)
+                spec["request"] = text + " " + task["prompt"]
                 spec.update({"id": f"r{len(revised['steps'])}", "role": "executor",
                              "status": "pending", "params": {},
                              "acceptance": _acceptance(raw),
                              "memory_refs": [m.get("id") for m in (memories or [])]})
-                revised["steps"].append(spec)
-                existing.add(tool)
+                idx = next((i for i, s in enumerate(revised["steps"])
+                            if s["tool"] in ("synthesis", "bundle")), len(revised["steps"]))
+                revised["steps"].insert(idx, spec)
+                existing.add(key(raw))
                 changes.append(f"新增 {spec.get('name')}")
 
     if first and matched:

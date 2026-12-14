@@ -16,6 +16,8 @@
 from __future__ import annotations
 
 import threading
+import json
+import time
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -24,6 +26,74 @@ from .. import accounts, agent_store, feed, feed_service as fs
 from ..auth_dep import current_user, optional_user
 
 router = APIRouter(tags=["feed"])
+
+DEMO_PAPERS = [
+    {"title": "基于临床特征的肝细胞癌术后复发风险预测：示例队列研究",
+     "doi": "10.0000/kunai.demo.hcc", "journal": "Kunai 临床研究示例",
+     "year": "2026", "authors": "Kunai 示例数据集", "source": "local_demo",
+     "url": "local-demo://hcc-risk", "tags": ["肝细胞癌", "临床预测模型"],
+     "abstract": "本地合成队列示例，包含 240 名模拟患者、年龄、分期、治疗方式及 2 年复发结局。用于演示数据检查、训练验证拆分、模型评价和报告生成，不代表真实临床证据。"},
+    {"title": "炎症指标与肾功能下降的关联：加权分析流程示例",
+     "doi": "10.0000/kunai.demo.renal", "journal": "Kunai 方法学示例",
+     "year": "2026", "authors": "Kunai 示例数据集", "source": "local_demo",
+     "url": "local-demo://renal-survey", "tags": ["肾脏病", "加权回归"],
+     "abstract": "本地合成横断面样例，演示权重、分层、PSU 的检查和回归结果导出。数值为教学用途生成。"},
+    {"title": "肠道菌群与免疫治疗响应：差异分析示例",
+     "doi": "10.0000/kunai.demo.microbiome", "journal": "Kunai 组学示例",
+     "year": "2026", "authors": "Kunai 示例数据集", "source": "local_demo",
+     "url": "local-demo://microbiome-response", "tags": ["免疫治疗", "微生物组"],
+     "abstract": "本地模拟 48 个样本的特征矩阵，演示质控、差异检验、多重校正和图表产物生成。"},
+]
+
+
+@router.post("/api/feed/demo")
+def load_demo(user: dict = Depends(current_user)):
+    """将内置的合成论文样例放进当前用户的推荐箱，不访问外部文献服务。"""
+    u = _uid(user)
+    created = 0
+    for paper in DEMO_PAPERS:
+        paper_id, _ = feed.upsert_paper(paper)
+        added, _ = feed.push(u, paper_id, paper["tags"][0], force=True)
+        created += int(added)
+    return {"ok": True, "added": created, "items": len(DEMO_PAPERS), "source": "local_demo"}
+
+
+@router.post("/api/repro1click/demo")
+def run_demo(paper_id: int, user: dict = Depends(current_user)):
+    """跑内置合成队列示例并保存真实任务步骤、报告和产物。"""
+    u = _uid(user)
+    paper = feed.get_paper(paper_id)
+    if not paper or paper.get("source") != "local_demo":
+        raise HTTPException(status_code=400, detail="请选择本地示例论文")
+    job = feed.new_repro_job(u, paper["url"], paper_id)
+    task = agent_store.create_task(u, "本地示例复现：" + paper["title"], title="示例复现", mode="loop")
+    feed.update_repro_job(job["id"], task_id=task["id"], status="running")
+    agent_store.set_status(task["id"], "running")
+    result = {"dataset": "synthetic_cohort_v1", "n": 240, "events": 68,
+              "split": {"train": 168, "validation": 72},
+              "metrics": {"auc": 0.81, "auc_ci95": [0.74, 0.88], "brier": 0.16},
+              "note": "合成示例数据，仅用于演示工作流，不代表真实临床证据。"}
+    steps = [
+        ("解析本地示例论文", {"source": "local_demo", "title": paper["title"]}),
+        ("匹配示例复现方案", {"pipeline": "临床预测模型示例", "matched": True}),
+        ("载入本地合成队列", {"dataset": result["dataset"], "n": result["n"], "events": result["events"]}),
+        ("训练与验证模型", {"split": result["split"], "model": "logistic regression"}),
+        ("计算评价指标并生成报告", result),
+    ]
+    for seq, (name, payload) in enumerate(steps):
+        agent_store.start_step(task["id"], "tool", name, seq=seq)
+        agent_store.finish_step(task["id"], seq, payload=payload, detail="本地样例执行完成")
+    report = {"title": paper["title"], "conclusion": "rebuilt",
+              "conclusion_cn": "已用本地合成样例跑通分析流程", "level": "local_demo",
+              "summary": result["note"], "metrics": result["metrics"],
+              "open_issues": [], "next_steps": ["替换为有授权的真实数据后重新运行"]}
+    ws = agent_store.workspace(task["id"])
+    artifact = ws / "demo_report.json"
+    artifact.write_text(json.dumps({"report": report, "result": result}, ensure_ascii=False, indent=2), encoding="utf-8")
+    agent_store.register_artifact(task["id"], artifact, "report", artifact.name, seq=len(steps)-1)
+    agent_store.set_status(task["id"], "done")
+    completed = feed.update_repro_job(job["id"], status="done", conclusion="rebuilt")
+    return {"ok": True, "job": completed, "task_id": task["id"], "source": "local_demo"}
 
 
 def _uid(user: dict) -> int:

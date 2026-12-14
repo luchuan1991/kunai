@@ -5,9 +5,7 @@
  *
  * 三条硬规矩
  * ----------
- * 1. **status 只有 ready / planned 两种**。ready = 前端内核真能算出图或表；
- *    planned = 需要后端 R/Bioconductor、系统发育加权或地理坐标，写明缺什么、
- *    现在能拿什么替代。不放「点了必报错」的入口。
+ * 1. analysis 条目交给本地表格分析接口，其他条目使用前端内核。
  * 2. **不需要用户理解的参数不出现**。每张图只问 1–3 个真正影响结论的参数，
  *    其余走默认并在方法学说明里写清楚。
  * 3. **cite 写方法源头**，不是随手记的网址：Bray-Curtis 1957、Anderson 2001
@@ -124,10 +122,8 @@ const MB_ITEMS = [
   {
     id: 'mb-tangle', cat: 'tree', name: '配对连线进化树', en: 'Tanglegram',
     desc: '两棵树左右对排，用连线标出同一 OTU 的位置变化',
-    thumb: 'tangle', status: 'planned',
-    need: '两棵 Newick 树 + OTU 对应关系表',
-    why: '需要中序重排（untangle）算法把两棵树的叶序对齐，否则连线会大面积交叉，图反而更难读。',
-    alt: '先用「矩形/环形分组进化树」逐棵核对拓扑，再用表格列出拓扑不一致的 OTU。',
+    thumb: 'tangle', status: 'ready', analysis: true, fields: [],
+    need: 'tree 列放两棵 Newick 树，叶标签须一致。含逗号的树请用双引号包裹。',
   },
 
   /* ---------------- 物种组成 ---------------- */
@@ -274,19 +270,15 @@ const MB_ITEMS = [
   },
   {
     id: 'mb-pcoa3d', cat: 'div', name: '3D PCoA', en: '3D PCoA',
-    desc: '三轴旋转查看样本分布，适合前两轴解释率偏低的数据',
-    thumb: 'scatter', status: 'planned',
-    need: 'OTU 表 + 前端 3D 渲染（WebGL）',
-    why: '需要可交互的三维画布与导出方案（截图 vs 矢量），当前前端图层是纯 SVG，导出的三维图不能进期刊。',
-    alt: '先看「PCoA 分析」的前两轴解释率；若合计 < 40%，改用「β 多样性聚类热图」按样本对看结构。',
+    desc: '用三维主坐标查看样本分布，适合前两轴解释率偏低的数据',
+    thumb: 'scatter', status: 'ready', analysis: true, fields: [],
+    need: '每行一个样本，提供 sample、group 和 otu_ 开头的丰度列。',
   },
   {
     id: 'mb-nmds', cat: 'div', name: 'NMDS + PERMANOVA', en: 'NMDS',
     desc: '非度量多维尺度，只保留距离的秩次，对非线性群落关系更稳健',
-    thumb: 'scatter', status: 'planned',
-    need: '后端 vegan::metaMDS（多次随机起始 + stress 收敛）',
-    why: 'NMDS 要迭代寻优并报告 stress，纯前端实现容易卡在局部最优，给出看似正常但错误的结果。',
-    alt: '用「PCoA 分析」代替并说明是线性排序；或把表导出到 R 跑 vegan::metaMDS。',
+    thumb: 'scatter', status: 'ready', analysis: true, fields: [],
+    need: '每行一个样本，提供 sample、group 和 otu_ 开头的丰度列。组内需有重复。',
   },
 
   /* ---------------- 网络 ---------------- */
@@ -308,10 +300,8 @@ const MB_ITEMS = [
   {
     id: 'mb-net-multi', cat: 'net', name: '微生物组共现网络', en: 'Multi-omics network',
     desc: '跨组学（16S + 代谢组/转录组）联合网络，看菌群与功能分子的关联',
-    thumb: 'network', status: 'planned',
-    need: '两套组学矩阵 + 样本对齐 + 稀疏相关估计（SPIEC-EASI / CCLasso）',
-    why: '两套高维数据直接算相关几乎全显著，必须做稀疏估计与稳定性选择，这套迭代在前端跑不动。',
-    alt: '先用「微生物共现网络」看菌群内部结构；跨组学关联放到 R（SpiecEasi / mixOmics）。',
+    thumb: 'network', status: 'ready', analysis: true, fields: [],
+    need: '按 sample 对齐，otu_ 为丰度列，met_ 为另一组非负特征。',
   },
 
   /* ---------------- 生物标志物 ---------------- */
@@ -359,18 +349,14 @@ const MB_ITEMS = [
   {
     id: 'mb-vpa', cat: 'env', name: 'VPA 方差分解', en: 'Variance partitioning',
     desc: '多组环境因子各自解释的群落变异比例，以及共同解释部分',
-    thumb: 'flower', status: 'planned',
-    need: '后端 vegan::varpart（含负 R² 调整）',
-    why: '方差分解要做校正 R² 与各因子的边际/偏效应分解，且有负值截断规则，自己实现容易出现解释率之和 > 100%。',
-    alt: '先用「物种-环境相关性热图」看单因子关联强度，再在 R 里跑 varpart 出韦恩式分解图。',
+    thumb: 'flower', status: 'ready', analysis: true, fields: [],
+    need: '按 sample 对齐，otu_ 为丰度，env_ 和 space_ 为两组解释变量。',
   },
   {
     id: 'mb-decay', cat: 'env', name: '距离衰减模型', en: 'Distance-decay',
     desc: '群落相似度随地理距离衰减的斜率，检验生物地理格局',
-    thumb: 'scatter', status: 'planned',
-    need: '样本经纬度 + 大尺度采样（跨区域）',
-    why: '需要地理坐标与空间距离矩阵；单中心采样时距离范围太窄，拟合出的斜率没有解释力。',
-    alt: '若有多中心样本，可先把经纬度换算成距离矩阵（Haversine），再用「Mantel test」检验。',
+    thumb: 'scatter', status: 'ready', analysis: true, fields: [],
+    need: '按 sample 对齐，lat 和 lon 填纬度和经度，otu_ 为丰度列。',
   },
 
   /* ---------------- 群落模型 ---------------- */

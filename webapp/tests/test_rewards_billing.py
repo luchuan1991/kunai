@@ -122,7 +122,7 @@ def test_order_and_pay_grants_quota(client, admin):
     assert order["order_no"] == result["order_no"] and order["amount"] == card["price"]
     assert order["status"] == "paid" and result["plan"] == card["plan"]
     ent = rewards.entitlements(uid)
-    assert ent["gpu_hours"] == card["per_period"]["gpu"] + card["bonus"]["gpu"]
+    assert ent["gpu_hours"] == card["per_period"]["gpu"] + card["bonus"].get("gpu", 0)
     assert ent["model_calls"] == card["per_period"]["model"]
     assert result["balance"]["member_upcoming"] == 11 * card["per_period"]["member"]
     again = client.post(f"/api/billing/orders/{order['id']}/pay", json={}, headers=_h(admin))
@@ -151,11 +151,13 @@ def test_gpu_grant_expires(client, admin):
 # 签到
 # ---------------------------------------------------------------------------
 def test_checkin_once_per_day_and_streak(client):
+    from app import rewards
+
     u = _new_user(client, "13900002000")
     h = _h(u)
     first = client.post("/api/rewards/checkin", headers=h)
     assert first.status_code == 200
-    assert first.json()["result"]["reward"] == 10, "每天 10 积分"
+    assert first.json()["result"]["reward"] == rewards.CHECKIN_BASE
 
     dup = client.post("/api/rewards/checkin", headers=h)
     assert dup.status_code == 400, "同一自然日只能签一次"
@@ -169,7 +171,7 @@ def test_checkin_once_per_day_and_streak(client):
         conn.execute("UPDATE checkins SET streak=3 WHERE user_id=?", (u["user"]["id"],))
         conn.commit()
     nxt = client.get("/api/rewards/checkin", headers=h).json()["status"]["next_reward"]
-    assert nxt == 10
+    assert nxt == rewards.CHECKIN_BASE
 
 
 def test_checkin_bonus_capped(client):
@@ -185,7 +187,7 @@ def test_checkin_bonus_capped(client):
                      " VALUES(?,?,?,?,?)", (u["user"]["id"], yesterday, 30, 220, time.time()))
         conn.commit()
     r = client.post("/api/rewards/checkin", headers=h).json()["result"]
-    assert r["reward"] == 10, "连续签到也只发放 10 积分"
+    assert r["reward"] == rewards.CHECKIN_BASE, "连续签到也只发放基础积分"
 
 
 # ---------------------------------------------------------------------------

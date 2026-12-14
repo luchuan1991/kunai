@@ -381,7 +381,7 @@ const TR_ITEMS = [
       + 'KEGG / MSigDB 未内置（授权与体积），请自行下载 gmt 上传。',
   },
   {
-    id: 'tr-gsea', cat: 'geneset', name: 'GSEA', en: 'GSEA',
+    id: 'tr-gsea-ranked', cat: 'geneset', name: 'GSEA（按差异倍数排序）', en: 'Ranked GSEA',
     desc: '按 log2FC 排序基因，计算通路的富集轨迹、NES 与置换 p',
     thumb: 'curve', status: 'ready',
     fields: [

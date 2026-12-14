@@ -146,19 +146,19 @@ def _clean(data: dict[str, Any], uid: int, is_admin: bool, existing: dict | None
     auth = str(data.get("auth") or (existing or {}).get("auth") or "password").strip().lower()
     if auth not in AUTH_KINDS:
         raise NodeError("认证方式只能是 password 或 key")
-    workdir = str(data.get("workdir") or "").strip()
-    if not workdir:
-        workdir = str(base.get("workdir") or "")
+    workdir = str(data.get("workdir", base.get("workdir")) or "").strip()
     if workdir and not _WORKDIR_RE.match(workdir):
         raise NodeError("远端工作目录只能含字母、数字、._-~/（不能有空格）")
     name = str(data.get("name") or "").strip()[:60] or str(base.get("name") or "")
     if not name:
         name = host + (f":{port}" if port != 22 else "")
-    shared = bool(data.get("shared"))
+    shared = bool(data.get("shared", base.get("owner_id") == 0))
     if shared and not is_admin:
         raise NodeError("只有管理员能登记平台共享节点", status=403)
+    # 管理员维护他人的节点时，凭据和默认设置仍属于原账号。
+    owner_id = 0 if shared else (base.get("owner_id") or uid)
     out.update(host=host, port=port, username=user, auth=auth, workdir=workdir,
-               name=name, owner_id=0 if shared else uid)
+               name=name, owner_id=owner_id)
 
     secret = str(data.get("secret") or "").strip()
     if secret:
@@ -166,11 +166,15 @@ def _clean(data: dict[str, Any], uid: int, is_admin: bool, existing: dict | None
         out["secret_tail"] = secret[-4:] if len(secret) >= 4 else "****"
     elif existing is None:
         raise NodeError("需要填 SSH 密码或私钥内容（AutoDL 实例详情里能看到）")
+    elif auth != base["auth"] or owner_id != base["owner_id"]:
+        raise NodeError("变更认证方式或共享范围时请重新输入登录凭据")
     # 私钥口令是可选的第二段凭据：只有加密私钥才需要
     passphrase = str(data.get("passphrase") or "").strip()
-    if passphrase:
+    if auth == "key" and passphrase:
         out["passphrase_enc"] = secretbox.encrypt(_secret(), int(out["owner_id"]), passphrase)
         out["passphrase_tail"] = passphrase[-4:] if len(passphrase) >= 4 else "****"
+    elif existing and (auth != "key" or owner_id != base["owner_id"]):
+        out.update(passphrase_enc="", passphrase_tail="")
     if data.get("is_default") is not None:
         out["is_default"] = 1 if data.get("is_default") else 0
     return out
@@ -252,6 +256,8 @@ def create(uid: int, is_admin: bool, data: dict[str, Any]) -> dict[str, Any]:
     now = time.time()
     try:
         with accounts._conn() as conn:  # noqa: SLF001
+            if clean.get("is_default"):
+                conn.execute("UPDATE gpu_nodes SET is_default=0 WHERE owner_id=?", (clean["owner_id"],))
             cur = conn.execute(
                 "INSERT INTO gpu_nodes(owner_id,name,host,port,username,auth,secret_enc,"
                 "secret_tail,passphrase_enc,passphrase_tail,workdir,is_default,status,message,"
@@ -268,8 +274,6 @@ def create(uid: int, is_admin: bool, data: dict[str, Any]) -> dict[str, Any]:
         if "UNIQUE" in str(exc).upper():
             raise NodeError("这台机器已经登记过了（同一用户下 host+端口+用户名唯一）") from exc
         raise
-    if clean.get("is_default"):
-        set_default(nid, uid, is_admin)
     return _mask(get(nid) or {})
 
 
@@ -279,25 +283,25 @@ def update(nid: int, uid: int, is_admin: bool, data: dict[str, Any]) -> dict[str
         raise NodeError("没有这个节点")
     _assert_write(row, uid, is_admin)
     clean = _clean(data, uid, is_admin, row)
-    sets, args = [], []
-    for k in ("owner_id", "name", "host", "port", "username", "auth", "secret_enc",
-              "secret_tail", "passphrase_enc", "passphrase_tail", "workdir"):
-        if k in clean:
-            sets.append(f"{k}=?")
-            args.append(clean[k])
-    sets.append("updated_at=?")
-    args.append(time.time())
-    args.append(nid)
+    if any(clean.get(k, row[k]) != row[k] for k in (
+        "host", "port", "username", "auth", "secret_enc", "passphrase_enc", "workdir"
+    )):
+        clean.update(status="unknown", message="", last_check_at=0)
+    if clean["owner_id"] != row["owner_id"]:
+        clean.setdefault("is_default", 0)
+    clean["updated_at"] = time.time()
+    # 字段名均由 _clean 和上面的状态逻辑定义。
+    sets = ", ".join(f"{key}=?" for key in clean)
     try:
         with accounts._conn() as conn:  # noqa: SLF001
-            conn.execute(f"UPDATE gpu_nodes SET {', '.join(sets)} WHERE id=?", args)
+            if clean.get("is_default"):
+                conn.execute("UPDATE gpu_nodes SET is_default=0 WHERE owner_id=?", (clean["owner_id"],))
+            conn.execute(f"UPDATE gpu_nodes SET {sets} WHERE id=?", (*clean.values(), nid))
             conn.commit()
     except Exception as exc:
         if "UNIQUE" in str(exc).upper():
             raise NodeError("这台机器已经登记过了（同一用户下 host+端口+用户名唯一）") from exc
         raise
-    if clean.get("is_default"):
-        set_default(nid, uid, is_admin)
     return _mask(get(nid) or {})
 
 
@@ -429,9 +433,12 @@ def check(nid: int) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 —— 探活失败不能 500
         msg = f"{type(exc).__name__}: {exc}"
     with accounts._conn() as conn:  # noqa: SLF001
-        conn.execute("UPDATE gpu_nodes SET status=?, message=?, last_check_at=?, updated_at=? "
-                     "WHERE id=?",
-                     ("ok" if ok else "fail", (msg or "")[:400], time.time(), time.time(), nid))
+        now = time.time()
+        written = conn.execute("UPDATE gpu_nodes SET status=?, message=?, last_check_at=?, updated_at=? "
+                               "WHERE id=? AND updated_at=?",
+                               ("ok" if ok else "fail", (msg or "")[:400], now, now, nid, row["updated_at"]))
+        if not written.rowcount:
+            raise NodeError("测试期间节点已变化，请刷新后重新测试", status=409)
         conn.commit()
     return {"ok": bool(ok), "message": msg, "node": _mask(get(nid) or {})}
 

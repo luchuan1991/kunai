@@ -117,7 +117,7 @@ def sequence_features(seq: str) -> dict:
 
 def ligand_features(smiles: str) -> dict | None:
     mol = Chem.MolFromSmiles(smiles)
-    if mol is None:
+    if mol is None or not mol.GetNumAtoms():
         return None
     return {
         "mw": round(Descriptors.MolWt(mol), 2),
@@ -135,6 +135,27 @@ def _trained() -> dict:
     return dt_mode_train.available()
 
 
+def _known_action(smiles: str, sequence: str) -> dict:
+    """只在分子与完整蛋白序列均匹配时显示本地数据库证据。"""
+    from .analysis_examples import example, snapshot
+
+    try:
+        ref = example("drug-target")
+        if sequence != clean_sequence(ref["sequence"]):
+            return {}
+        if Chem.MolToSmiles(Chem.MolFromSmiles(smiles)) != ref["smiles"]:
+            return {}
+        db = snapshot("target")
+    except (OSError, ValueError):
+        return {}
+    drug = db["drug"]
+    for mechanism in drug["mechanismsOfAction"]["rows"]:
+        if any(t["approvedSymbol"] == "PTGS2" for t in mechanism["targets"]):
+            return {"known_action": mechanism["actionType"],
+                    "evidence": f'{db["source"]} · {drug["id"]} / PTGS2 (P35354)'}
+    return {}
+
+
 def predict(pairs: list[dict]) -> dict:
     """pairs: [{smiles, sequence}]。返回逐对结果与列定义。"""
     from . import dt_mode_train
@@ -144,7 +165,9 @@ def predict(pairs: list[dict]) -> dict:
     rows = []
     for i, p in enumerate(pairs[:MAX_PAIRS], start=1):
         smi = (p.get("smiles") or "").strip()
-        seq = clean_sequence(p.get("sequence") or "")
+        raw_seq = (p.get("sequence") or "").strip()
+        multiple = any(line.lstrip().startswith(">") for line in raw_seq.splitlines()[1:])
+        seq = "" if multiple else clean_sequence(raw_seq)
         row = {"pair": f"pair_{i}", "smiles": smi, "sequence": seq,
                "label": None, "errors": "", "note": ""}
         errs = []
@@ -156,17 +179,23 @@ def predict(pairs: list[dict]) -> dict:
             row.update({f"lig_{k}": v for k, v in lig.items()})
 
         ok, msg = validate_sequence(seq)
-        if not ok:
+        if multiple:
+            errs.append("一组只支持一条 FASTA 记录，请将多条记录分组输入")
+        elif not ok:
             errs.append(msg)
         else:
             row.update({f"seq_{k}": v for k, v in sequence_features(seq).items()})
 
         row["errors"] = "；".join(errs)
         if not errs:
+            row.update(_known_action(smi, seq))
             if has_model:
                 try:
                     row["label"] = dt_mode_train.predict_label(smi, seq)
-                    row["note"] = "本地模型"
+                    if row["label"] is None:
+                        row["errors"] = "模型未返回预测结果"
+                    else:
+                        row["note"] = "本地模型"
                 except Exception as exc:
                     row["label"] = None
                     row["errors"] = f"模型预测失败：{type(exc).__name__}"

@@ -74,8 +74,14 @@ def _norm(x: str) -> str:
 
 
 def enrich(ids: list[str], min_size: int = 5, max_size: int = 500,
-           p_cut: float = 1.0, top: int = 0) -> dict:
-    data = load("hsa")
+           p_cut: float = 1.0, top: int = 0, *, demo: bool = False) -> dict:
+    if demo:
+        # 独立教学背景仅用于固定模拟 ID，用户上传始终查真实快照。
+        if ids != _demo_query():
+            raise ValueError("教学背景只支持内置示例。")
+        data = _demo_background()
+    else:
+        data = load("hsa")
     terms: dict = data.get("terms") or {}
     sym: dict = data.get("sym") or {}
     all_genes: set[str] = set()
@@ -128,7 +134,7 @@ def enrich(ids: list[str], min_size: int = 5, max_size: int = 500,
         rows = rows[:top]
 
     return {
-        "species": "hsa",
+        "species": "demo" if demo else "hsa",
         "background": {"genes": N, "terms": len(terms)},
         "input": {"total": len(query) + len(unknown), "mapped": n,
                   "unknown": unknown[:20], "unknownCount": len(unknown)},
@@ -137,8 +143,24 @@ def enrich(ids: list[str], min_size: int = 5, max_size: int = 500,
     }
 
 
+def _demo_query() -> list[str]:
+    return [f"DEMO{i:03d}" for i in range(1, 21)]
+
+
+def _demo_background() -> dict:
+    terms = {}
+    for i, start in enumerate((1, 4, 7, 10, 13, 16, 19, 34, 49, 64, 79), 1):
+        terms[f"DEMO:{i}"] = {
+            "n": f"模拟术语 {i:02d}",
+            "g": [f"DEMO{j:03d}" for j in range(start, start + 16)],
+        }
+    return {"terms": terms}
+
+
 def demo_ids(limit: int = 200) -> dict:
     """示例：与 data/enrichment/DO富集.xlsx 同源的一批 Ensembl ID（前 limit 个）。"""
+    if not snapshot_path().exists():
+        return {"demo": True, "rows": [{"id": x} for x in _demo_query()], "source": "本地模拟注释"}
     import csv
     p = Path(__file__).resolve().parent / "data" / "do_demo.csv"
     ids: list[str] = []

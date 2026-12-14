@@ -4,7 +4,7 @@
 ------------------------------------------
 * **子进程执行**：训练可能在另一个解释器（带 torch/torch_npu）里跑，父进程只做调度；
 * **不传可执行路径**：前端只能传 ``gap`` 与 ``params``，命令与解释器都在本模块决定；
-* **产物按 run 目录白名单读**：只允许读 run_dir 下的 png/svg/pdf/csv/json/md，
+* **产物按 run 目录白名单读**：只允许读 run_dir 下的 gif/png/svg/pdf/csv/json/md，
   杜绝 ``../`` 穿越；
 * **重启可恢复**：每个任务落 ``var/gap_jobs/<job_id>/job.json``，服务重启后历史还在。
 
@@ -30,7 +30,7 @@ JOBS_DIR = WEBAPP_DIR / "var" / "gap_jobs"
 LOG_CHARS = 4000          # 单个任务内存里保留的最大日志字符数
 # 产物下载白名单：三线表导出 docx/html、表格导出 xlsx 都要能拿走，
 # 路径已限制在 run 目录内（resolve_file 里校验），这里只挡可执行文件
-ALLOWED_SUFFIX = {".png", ".svg", ".pdf", ".csv", ".json", ".md", ".txt",
+ALLOWED_SUFFIX = {".gif", ".png", ".svg", ".pdf", ".csv", ".json", ".md", ".txt",
                   ".docx", ".doc", ".html", ".htm", ".xlsx", ".xls"}
 
 ENV_CACHE_FILE = JOBS_DIR.parent / "gap_env.json"

@@ -67,7 +67,7 @@ def create(req: NodeReq, user: dict = Depends(current_user)) -> dict[str, Any]:
 def update(nid: int, req: NodeReq, user: dict = Depends(current_user)) -> dict[str, Any]:
     uid, is_admin = _who(user)
     try:
-        node = gpu_nodes.update(nid, uid, is_admin, req.model_dump())
+        node = gpu_nodes.update(nid, uid, is_admin, req.model_dump(exclude_unset=True))
     except gpu_nodes.NodeError as exc:
         raise _fail(exc) from exc
     return {"ok": True, "node": node}

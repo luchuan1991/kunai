@@ -16,6 +16,7 @@
 
 (function () {
   const KW_N = 5;
+  const KW_MAX_LEN = 24; // 与 feed.py 的 KEYWORD_MAX_LEN 一致
   const KW_EXAMPLES = ['放射组学', '肝细胞癌', '免疫治疗', '生存分析', '单细胞测序'];
   const JOB_CN = { queued: '排队中', running: '复现中', done: '已完成', failed: '失败' };
   const CONCL_CN = { reproduced: '已复现，数值与原文对齐', rebuilt: '已按方法重建，数值未对齐',
@@ -46,21 +47,21 @@
   Pages.feed = async function (view) {
     setTitle('论文推荐', '首页', 'paper');
     view.onclick = null;
-    S.loaded = false; S.error = ''; S.open.clear(); S.gone.clear();
+    S.loaded = false; S.editing = false; S.error = ''; S.open.clear(); S.gone.clear();
     try { S.keep = new Set(JSON.parse(localStorage.getItem('fd-keep') || '[]')); } catch (e) { S.keep = new Set(); }
     view.innerHTML = ''
-      + '<div class="fd" id="fd-root" data-tone="hema">'
+      + '<div class="paper-feed" id="fd-root" data-tone="hema">'
       + '  <header class="fd-top">'
       + '    <div class="fd-top-t"><p id="fd-summary">正在读取你的推荐…</p>'
-      + '      <p class="fd-top-sub">按研究方向每天检索 PubMed，读到合适的直接一键复现。</p></div>'
-      + '    <div class="fd-top-a">'
-      + '      <button class="btn primary" id="fd-pull">拉取今日推荐</button>'
+      + '      <p class="fd-top-sub">根据研究方向检索 PubMed 近 30 天发表的论文。</p></div>'
+      + '    <div class="fd-top-a" hidden>'
+      + '      <button class="btn primary" id="fd-pull">获取今日推荐</button>'
       + '      <button class="btn" id="fd-set">推送设置</button></div>'
       + '  </header>'
-      + '  <div class="fd-grid">'
+      + '  <div class="feed-layout">'
       + '    <div class="fd-main">'
       + '      <section class="fd-kw" id="fd-kw" aria-label="研究方向"></section>'
-      + '      <div class="fd-bar" id="fd-bar"></div>'
+      + '      <div class="feed-filters" id="fd-bar"></div>'
       + '      <div id="fd-list" aria-live="polite"></div>'
       + '    </div>'
       + '    <aside class="fd-side">'
@@ -101,19 +102,19 @@
   function paintSummary() {
     const el = byId('fd-summary');
     if (!el) return;
-    if (S.error) { el.textContent = '读取失败：' + S.error; return; }
-    if (!S.keywords.length) { el.textContent = '先填 5 个研究方向，之后每天按这些方向推送 PubMed 新论文。'; return; }
+    const header = el.closest('.fd-top');
+    header.hidden = !!S.error || !S.keywords.length;
+    if (header.hidden) return;
+    const pullButton = byId('fd-pull');
+    pullButton.parentElement.hidden = false;
+    pullButton.disabled = S.pulling;
+    pullButton.textContent = S.pulling ? '正在检索…' : '获取今日推荐';
     const today = live().filter((p) => p.day === dayStr(0)).length;
     const run = S.jobs.filter(isRunning).length;
     const parts = [today ? '今天推荐了 ' + today + ' 篇' : '今天还没有新推荐'];
     if (unreadN()) parts.push(unreadN() + ' 篇未读');
-    if (run) parts.push(run + ' 个复现正在跑');
+    if (run) parts.push(run + ' 个复现任务进行中');
     el.textContent = parts.join('，') + '。';
-    const b = byId('fd-pull');
-    if (b) {
-      b.disabled = S.pulling || !S.keywords.length;
-      b.textContent = S.pulling ? '正在检索…' : '拉取今日推荐';
-    }
   }
 
   /* ---------------- 研究方向：查看时是筛选，修改时是 5 个输入框 ---------------- */
@@ -125,22 +126,43 @@
   function paintKeywords() {
     const host = byId('fd-kw');
     if (!host) return;
+    host.hidden = !!S.error;
+    if (S.error) return;
     if (S.editing) {
+      // 复现任务结束或列表刷新时，保留正在输入的内容和光标。
+      if (host.querySelector('input')) return;
       host.className = 'fd-kw editing';
-      host.innerHTML = '<div class="fd-kw-h"><b>研究方向</b>'
-        + '<span>正好 5 个，中英文都可以；每天按这 5 个词各检索一次近 30 天的 PubMed。</span></div>'
+      host.innerHTML = '<div class="fd-kw-h"><h2>' + ic('paper', 19) + '研究方向</h2>'
+        + '<span id="fd-kw-count" role="status"></span></div>'
+        + '<p class="fd-kw-help">每行填写一个研究方向，共 5 个，支持中文或英文。'
+        + (S.keywords.length ? '' : '系统将据此检索 PubMed 近 30 天发表的论文。') + '</p>'
         + '<div class="fd-kw-in">' + Array.from({ length: KW_N }, (_, i) => '<label class="fd-kw-f">'
-          + '<span>' + (i + 1) + '</span><input data-i="' + i + '" maxlength="40" value="'
-          + h(S.keywords[i] || '') + '" placeholder="例如 ' + h(KW_EXAMPLES[i]) + '"'
+          + '<span>' + (i + 1) + '</span><input data-i="' + i + '" maxlength="' + KW_MAX_LEN + '" value="'
+          + h(S.keywords[i] || '') + '" placeholder="例如：' + h(KW_EXAMPLES[i]) + '"'
           + ' aria-label="研究方向 ' + (i + 1) + '"></label>').join('') + '</div>'
-        + '<div class="fd-kw-foot"><span class="fd-hint" id="fd-kw-hint"></span>'
+        + '<div class="fd-kw-foot"><span class="fd-hint" id="fd-kw-hint" role="alert"></span>'
         + (S.keywords.length ? '<button class="btn" id="fd-kw-cancel">取消</button>' : '')
         + '<button class="btn primary" id="fd-kw-save">保存方向</button></div>';
       byId('fd-kw-save').onclick = saveKeywords;
       const c = byId('fd-kw-cancel');
       if (c) c.onclick = () => { S.editing = false; paintKeywords(); };
-      host.querySelectorAll('input').forEach((i) => {
-        i.onkeydown = (e) => { if (e.key === 'Enter') saveKeywords(); };
+      const inputs = Array.from(host.querySelectorAll('input'));
+      function updateCount() {
+        const filled = inputs.filter((input) => input.value.trim()).length;
+        byId('fd-kw-count').textContent = '已填 ' + filled + ' / ' + KW_N;
+        const hint = byId('fd-kw-hint');
+        hint.classList.remove('bad');
+        hint.textContent = '关键词不能重复，每个最多 ' + KW_MAX_LEN + ' 个字符';
+      }
+      updateCount();
+      inputs.forEach((input, index) => {
+        input.oninput = updateCount;
+        input.onkeydown = (e) => {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          e.preventDefault();
+          if (index + 1 < inputs.length) inputs[index + 1].focus();
+          else saveKeywords();
+        };
       });
       return;
     }
@@ -149,8 +171,7 @@
       + '" data-kw="' + h(k) + '" aria-pressed="' + (S.kw === k) + '">' + h(label)
       + '<em>' + n + '</em></button>';
     host.className = 'fd-kw';
-    host.innerHTML = '<div class="fd-kw-h"><b>研究方向</b>'
-      + '<span>点一个方向只看它的推荐</span>'
+    host.innerHTML = '<div class="fd-kw-h"><h2>' + ic('paper', 19) + '研究方向</h2>'
       + '<button class="btn sm ghost" id="fd-kw-edit">修改方向</button></div>'
       + '<div class="fd-chips">' + chip('', '全部', live().length)
       + S.keywords.map((k, i) => chip(k, k, kwCount(i))).join('')
@@ -166,13 +187,19 @@
   }
 
   async function saveKeywords() {
-    const vals = Array.from(document.querySelectorAll('.fd-kw-f input')).map((i) => i.value.trim())
-      .filter(Boolean);
+    const btn = byId('fd-kw-save');
+    if (!btn || btn.disabled) return;
+    const inputs = Array.from(document.querySelectorAll('.fd-kw-f input'));
+    const vals = inputs.map((input) => input.value.trim()).filter(Boolean);
     const hint = byId('fd-kw-hint');
     const say = (msg, bad) => { if (hint) { hint.textContent = msg; hint.classList.toggle('bad', !!bad); } };
-    if (vals.length !== KW_N) { say('还差 ' + (KW_N - vals.length) + ' 个方向', true); return; }
-    const btn = byId('fd-kw-save');
-    if (btn) btn.disabled = true;
+    if (vals.length !== KW_N) {
+      say('还差 ' + (KW_N - vals.length) + ' 个方向', true);
+      inputs.find((input) => !input.value.trim()).focus();
+      return;
+    }
+    const controls = byId('fd-kw').querySelectorAll('input, button');
+    controls.forEach((control) => { control.disabled = true; });
     try {
       const d = await api('/api/profile', { method: 'PUT', body: JSON.stringify({ keywords: vals }) });
       S.keywords = d.keywords || vals;
@@ -181,7 +208,7 @@
       paint();
     } catch (e) {
       say(e.message, true);
-      if (btn) btn.disabled = false;
+      controls.forEach((control) => { control.disabled = false; });
     }
   }
 
@@ -233,28 +260,25 @@
   function paintList() {
     const host = byId('fd-list');
     if (!host) return;
-    if (!S.loaded) { host.innerHTML = '<div class="fd-empty">正在读取…</div>'; return; }
+    if (!S.loaded) { host.innerHTML = '<div class="feed-empty">正在读取…</div>'; return; }
     if (S.error) {
-      host.innerHTML = '<div class="fd-empty"><b>推荐没有读出来</b><p>' + h(S.error)
+      host.innerHTML = '<div class="feed-empty"><b>暂时无法读取推荐</b><p>' + h(S.error)
         + '</p><button class="btn" id="fd-retry-load">重新读取</button></div>';
       byId('fd-retry-load').onclick = load;
       return;
     }
     if (!S.keywords.length) {
-      host.innerHTML = '<div class="fd-empty"><b>还没有研究方向</b>'
-        + '<p>在上面填好 5 个方向并保存，然后点「拉取今日推荐」。</p></div>';
+      host.innerHTML = '';
       return;
     }
     if (!S.inbox.length) {
-      host.innerHTML = '<div class="fd-empty"><b>推荐箱是空的</b>'
-        + '<p>每天会自动推送；现在想看，就按 5 个方向检索一次。</p>'
-        + '<button class="btn primary" id="fd-pull-2">拉取今日推荐</button></div>';
-      byId('fd-pull-2').onclick = pull;
+      host.innerHTML = '<div class="feed-empty"><b>研究方向已保存</b>'
+        + '点击「获取今日推荐」，按这 5 个方向查找论文。</div>';
       return;
     }
     const rows = visible();
     if (!rows.length) {
-      host.innerHTML = '<div class="fd-empty"><b>这个筛选下没有论文</b>'
+      host.innerHTML = '<div class="feed-empty"><b>这个筛选下没有论文</b>'
         + '<button class="btn" id="fd-clear-f">看全部推荐</button></div>';
       byId('fd-clear-f').onclick = () => { S.filter = 'all'; S.kw = ''; paint(); };
       return;
@@ -283,19 +307,20 @@
     if (isRunning(j)) return '<button class="btn sm fd-b-run" data-act="job">复现中，看进度</button>';
     if (j && j.status === 'done') return '<button class="btn sm fd-b-ok" data-act="job">查看复现结果</button>';
     if (j && j.status === 'failed') return '<button class="btn sm fd-b-err" data-act="job">复现失败，看原因</button>';
+    if (p.url && p.url.indexOf('local-demo://') === 0) return '';
     return '<button class="btn sm primary" data-act="repro">一键复现</button>';
   }
 
   function itemHtml(p) {
     if (S.gone.has(p.id)) {
-      return '<article class="fd-item gone" data-id="' + p.id + '"><span>已移出推荐：' + h(clip(p.title, 48))
+      return '<article class="feed-paper gone" data-id="' + p.id + '"><span>已移出推荐：' + h(clip(p.title, 48))
         + '</span><button class="btn sm ghost" data-act="undo">撤销</button></article>';
     }
     const open = S.open.has(p.id);
     const url = paperUrl(p);
     const kept = S.keep.has(p.id);
     const meta = [p.journal, p.year].filter(Boolean).map((x) => '<span>' + h(x) + '</span>').join('');
-    return '<article class="fd-item' + (p.status === 'unread' ? ' unread' : '') + (open ? ' open' : '')
+    return '<article class="feed-paper' + (p.status === 'unread' ? ' unread' : '') + (open ? ' open' : '')
       + '" data-id="' + p.id + '">'
       + '<button class="fd-ti" data-act="toggle" aria-expanded="' + open + '" id="fd-ti-' + p.id + '">'
       + (p.status === 'unread' ? '<i class="fd-dot" aria-label="未读"></i>' : '')
@@ -316,7 +341,7 @@
   function bindList(host) {
     host.onclick = (e) => {
       const b = e.target.closest('[data-act]');
-      const art = e.target.closest('.fd-item');
+      const art = e.target.closest('.feed-paper');
       if (!b || !art) return;
       const p = S.inbox.find((x) => x.id === +art.dataset.id);
       if (!p) return;
@@ -395,7 +420,7 @@
       if (j) {
         S.jobs = [j].concat(S.jobs.filter((x) => x.id !== j.id));
         if (j.status === 'failed') toast('没能开始复现：' + (j.err_cn || '') + (j.err_advice ? '，' + j.err_advice : ''), true);
-        else { toast('已开始复现，进度在右侧'); poll(j.id); }
+        else { toast('已开始复现，可在「复现进度」查看'); poll(j.id); }
       }
       paint();
     } catch (e) {
@@ -437,9 +462,9 @@
     if (!host) return;
     const jobs = S.jobs.slice(0, 6);
     const run = S.jobs.filter(isRunning).length;
-    host.innerHTML = '<div class="fd-panel-h"><b>复现进度</b>'
-      + (run ? '<span class="chip run">' + run + ' 个在跑</span>' : '') + '</div>'
-      + (!jobs.length ? '<p class="fd-panel-e">在推荐里点「一键复现」，进度和结果会出现在这里。</p>'
+    host.innerHTML = '<div class="fd-panel-h"><h2>' + ic('jobs', 18) + '复现进度</h2>'
+      + (run ? '<span class="chip run">' + run + ' 个进行中</span>' : '') + '</div>'
+      + (!jobs.length ? '<p class="fd-panel-e">选择论文并点击「一键复现」后，可在这里查看进度和结果。</p>'
         : '<ul class="fd-jobs">' + jobs.map((j) => '<li class="fd-job ' + jobCls(j) + '">'
           + '<button class="fd-job-t" data-job="' + j.id + '"><i class="fd-st" aria-hidden="true"></i>'
           + '<span><b>' + h(clip(jobTitle(j), 60)) + '</b>'
@@ -468,15 +493,14 @@
     if (!host) return;
     const s = S.settings || {};
     const on = !!s.enabled;
-    host.innerHTML = '<div class="fd-panel-h"><b>每日推送</b>'
+    host.innerHTML = '<div class="fd-panel-h"><h2>' + ic('tune', 18) + '每日推送</h2>'
       + '<span class="chip ' + (on ? 'ok' : '') + '">' + (on ? '已开启' : '已关闭') + '</span></div>'
       + '<dl class="fd-dl">'
       + '<div><dt>接收渠道</dt><dd>' + h((s.channels || ['inbox']).map((c) => CH_CN[c] || c).join('、')) + '</dd></div>'
       + '<div><dt>每天最多</dt><dd>' + h(s.daily_cap == null ? 5 : s.daily_cap) + ' 篇</dd></div>'
       + '<div><dt>免打扰</dt><dd>' + pad(s.quiet_from == null ? 22 : s.quiet_from) + ' 至 '
       + pad(s.quiet_to == null ? 8 : s.quiet_to) + '</dd></div></dl>'
-      + '<p class="fd-panel-e">对话里聊到相关主题时，也会即时推 1 篇到这里。</p>'
-      + '<button class="btn sm" id="fd-set-2">修改推送设置</button>';
+      + '<button class="btn" id="fd-set-2">修改推送设置</button>';
     byId('fd-set-2').onclick = settingsDialog;
   }
 
@@ -541,7 +565,7 @@
       '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + pad(i) + '</option>').join('') + '</select>';
     modal('<h2>推送设置</h2>'
       + '<form class="fd-form" id="fd-s-form">'
-      + '<label class="fd-switch"><input type="checkbox" id="fd-s-en"' + (s.enabled ? ' checked' : '') + '>'
+      + '<label class="feed-switch"><input type="checkbox" id="fd-s-en"' + (s.enabled ? ' checked' : '') + '>'
       + '<span><b>每天推送新论文</b><small>关掉后不再自动推送，仍可手动拉取。</small></span></label>'
       + '<fieldset><legend>接收渠道</legend><div class="fd-row">'
       + box('fd-s-inbox', 'inbox', '站内') + box('fd-s-wx', 'wechat', '微信') + box('fd-s-mail', 'email', '邮件')

@@ -1,14 +1,7 @@
 /* 微生物生信：图库（按分析目的选）→ 工作台（载表、设参、出图/出表）
  *
  * 与前端的其它页面共用 core.js 的 api/toast 与「数据作图」的卡片样式，
- * 但计算全部在浏览器里完成（mb_engine.js），不经过后端任务队列：
- * OTU 表通常只有几十个样本 × 几百个特征，PCoA 与 999 次置换在 100 ms 量级，
- * 传文件、排队、装 R 反而更慢。
- *
- * 三条产品判断
- * ------------
- * 1. **不装样子**：算不了的（NMDS、VPA、NCM/NST、3D PCoA）标「需后端」，
- *    写清为什么、现在能用什么替代，不放点了必报错的按钮。
+ * 1. 常规分析在浏览器中计算，analysis 条目使用本地表格分析接口。
  * 2. **分组要能被改**：真实数据的样本名很少规整，自动推断只是初值，
  *    界面上必须能直接改，否则用户只能回去改表。
  * 3. **产物可带走**：图给 SVG（投稿可编辑），表给 CSV，图注与方法口径一起给，
@@ -196,7 +189,6 @@ Pages.microbiome = function (view) {
     + '  </div>'
     + '  <div class="row" style="gap:6px">'
     + '    <span class="chip ok">可计算 ' + mbReady() + '</span>'
-    + '    <span class="chip warn">需后端 ' + (items.length - mbReady()) + '</span>'
     + '    <span class="chip" id="mb-datachip">' + (MB.table ? (MB.table.nF + ' × ' + MB.table.nS + ' 已载入') : '未载入数据') + '</span>'
     + '  </div>'
     + '</div>'
@@ -212,7 +204,7 @@ Pages.microbiome = function (view) {
     + '  <b>先选分析，再载数据</b>'
     + '  <p>每张图只问 1–3 个影响结论的参数（距离指标、阈值、置换次数），其余按惯例预置。</p>'
     + '  <p>有一份示例 OTU 表（3 组 × 6 样本 × 72 OTU），点进去就能先看效果。</p>'
-    + '  <p>算不了的（NMDS / VPA / NCM / NST）标注「需后端」并给出替代路径，不做假入口。</p>'
+    + '  <p>双树图需两棵 Newick 树，距离衰减分析需另外提供经纬度。</p>'
     + '</div>';
 
   const paint = () => {
@@ -248,7 +240,7 @@ Pages.microbiome = function (view) {
       + '<div class="figfoot"><span class="chip ' + (ready ? 'ok' : 'warn') + '">'
       + (ready ? '可计算' : '需后端') + '</span>'
       + '<span class="sub" style="font-size:10.5px">'
-      + (it.foot || (it.data === 'tree' ? 'Newick' : it.needsEnv ? '+ 环境表' : 'OTU 表')) + '</span>'
+      + (it.analysis ? (it.id === 'mb-tangle' ? '双树表' : '样本表') : it.foot || (it.data === 'tree' ? 'Newick' : it.needsEnv ? '+ 环境表' : 'OTU 表')) + '</span>'
       + '</div></div>';
   };
 
@@ -270,6 +262,7 @@ Pages.microbiome = function (view) {
 /* ============================ 工作台 ============================ */
 Pages.microbiomeItem = function (view, id) {
   const it = mbItem(id);
+  if (it?.analysis) return openOmicsAnalysis(it);
   if (!it) {
     view.innerHTML = '<div class="empty">没有这个分析：' + esc(id) + '</div>';
     return;

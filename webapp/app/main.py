@@ -1,6 +1,7 @@
 """FastAPI 应用工厂。"""
 
 from datetime import datetime
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -63,6 +64,7 @@ from .api.account import router as account_router
 from .api.account import admin as admin_router
 from .api.desktop import router as desktop_router
 from .api.admin_console import router as admin_console_router
+from .api.hidden_items import router as hidden_items_router
 from .api.tickets import router as tickets_router
 from .api.tickets import admin as tickets_admin_router
 from .api.tickets import inv as my_invites_router
@@ -91,12 +93,13 @@ def _prewarm_catalog() -> None:
 
 
 def _prewarm_localdb() -> None:
-    """后台预热两个最贵的本地库，别让第一位用户等十几秒。
+    """服务可用前预热常用本地库，避免首次打开时构建索引或反序列化。
 
     - 病案库 `/api/tools/local/cases`：冷启动要 import pandas 并首次查 8.3 万行方剂，
       实测 11.8 s；预热后 0.08 s。
     - 方剂检索 `/api/tools/formula-db/*`：两库合并缓存 8.4 万行，首次反序列化 2–3 s。
-    放在守护线程里做，失败就失败，不影响服务启动。
+    - 中药属性库 `/api/db/herbs/*`：首次导入 HERB v2 并建 SQLite 约 2.3 s。
+    在应用 ready 前完成，失败不阻断服务。
     """
     try:
         from . import local_case
@@ -108,6 +111,12 @@ def _prewarm_localdb() -> None:
         from . import formula_db
 
         formula_db.stats()
+    except Exception:
+        pass
+    try:
+        from . import localdb
+
+        localdb.ensure_herbs()
     except Exception:
         pass
 
@@ -125,11 +134,26 @@ def _cookie_user(request) -> dict | None:
 
 
 def create_app() -> FastAPI:
-    # 把框架自带的 /docs 挪到 /api-docs：那个页面没有任何导航，
-    # 用户从门户点进来就找不到回去的路。门户的「开发者文档」现在指向
-    # 自建的 /docs（static/docs.html），外层带返回条，内层 iframe 嵌 Swagger。
+    # 门户文档使用 /docs，Swagger UI 保留在 /api-docs 供交互式调试。
     app = FastAPI(title=APP_NAME, version="0.2.0",
                   docs_url="/api-docs", redoc_url="/api-redoc")
+    from fastapi.exceptions import RequestValidationError
+    from fastapi.exception_handlers import request_validation_exception_handler
+    from fastapi.responses import JSONResponse
+    from . import llm_config
+    from kunai_std.llm import vault
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        if request.url.path.startswith(("/api/my/llm", "/api/chat/")):
+            return JSONResponse({"detail": "模型请求参数无效，请检查字段格式"}, status_code=422)
+        return await request_validation_exception_handler(request, exc)
+
+    @app.exception_handler(vault.KeyProtectionError)
+    async def key_error(request: Request, exc: vault.KeyProtectionError):
+        return JSONResponse({"detail": str(exc)}, status_code=503)
+
+    llm_config.public()  # Migrate legacy settings before serving requests.
     import threading
 
     threading.Thread(target=_prewarm_catalog, name="cap-catalog-warm", daemon=True).start()
@@ -299,6 +323,8 @@ def create_app() -> FastAPI:
     app.include_router(desktop_router)
     # 管理后台：用户资产、资源分配、收款退款、套餐变更、群发通知
     app.include_router(admin_console_router)
+    # 管理员隐藏的内置卡片：各模块列表按它过滤，可恢复
+    app.include_router(hidden_items_router)
     # 工单：用户提问 / 客服回复 / 状态流转（用户侧与管理员侧各一套）
     app.include_router(tickets_router)
     app.include_router(tickets_admin_router)
@@ -314,6 +340,7 @@ def create_app() -> FastAPI:
     # 订阅：月付/年付、订单、核销
     app.include_router(billing_router)
     # 会员卡（月/季/年）、积分充值与调整、带卡种的邀请链接；写操作全部仅管理员
+    from . import membership
     from .api.membership import router as membership_router
     app.include_router(membership_router)
     # 用户自己的大模型 Key（按用户加密存储）
@@ -350,23 +377,32 @@ def create_app() -> FastAPI:
     if _legal.is_dir():
         app.mount("/legal", StaticFiles(directory=str(_legal)), name="legal")
 
-    # 门户页：唯一允许匿名访问的入口。单独一条路由而不是并进 /static，
-    # 是因为它要能被 /portal.html 这种短地址直接引用（分享、二维码、书签都用它）。
-    # 开发者文档：外层自带返回条，内层 iframe 嵌 Swagger（/api-docs）。
-    # 允许匿名：接口文档本身不含用户数据，且门户页脚直接链到这里。
+    # 匿名可读的接入指南，通过同源 /openapi.json 生成接口索引。
     @app.get("/docs", include_in_schema=False)
     async def dev_docs():
         return FileResponse(STATIC_DIR / "docs.html",
                             headers={"Cache-Control": "no-cache, must-revalidate"})
 
+    # 面向临床科研用户与学生的使用手册，匿名可读（门户首页链到这里）。
+    @app.get("/manual", include_in_schema=False)
+    async def user_manual():
+        return FileResponse(STATIC_DIR / "manual.html",
+                            headers={"Cache-Control": "no-cache, must-revalidate"})
+
+    @app.get("/invite.html", include_in_schema=False)
     @app.get("/portal.html", include_in_schema=False)
-    async def portal():
+    def portal(request: Request):
+        invite = request.query_params.get("invite", "")
+        if request.url.path == "/portal.html" and invite and membership.invite_offer(invite):
+            return RedirectResponse("/invite.html?" + urlencode({"invite": invite}), status_code=302,
+                                    headers={"Cache-Control": "no-store"})
         # 门户原来是 FileResponse 直出静态文件，里面的 <link href="/assets/portal.css">
         # 没有版本号。后果：改完样式用户仍看到旧版（浏览器吃启发式缓存），
         # 而 JS 因为文件小、缓存策略不同反而生效了——表现就是「样式没了但功能还在」，
         # 极容易误判成 CSS 写错。这里改成渲染时拼 mtime 版本号，改文件即换 URL。
-        html = (STATIC_DIR / "portal.html").read_text(encoding="utf-8")
-        for asset in ("portal.css", "site-shell.css", "portal.js", "portal_art.js"):
+        page = "invite.html" if request.url.path.endswith("/invite.html") else "portal.html"
+        html = (STATIC_DIR / page).read_text(encoding="utf-8")
+        for asset in ("portal.css", "site-shell.css", "portal.js", "portal_art.js", "invite.css", "invite.js"):
             bare = f'/assets/{asset}"'
             versioned = f'/assets/{asset}?v={_file_version(f"assets/{asset}")}"'
             html = html.replace(bare, versioned)
@@ -384,29 +420,19 @@ def create_app() -> FastAPI:
     # 踩过的坑：改完前端后用户仍看到旧页面（旧版只有 13 条缺口，没有临床统计入口），
     # 因为 index.html / app.js 命中浏览器启发式缓存。这里给每个资源拼 mtime 版本号，
     # 让「改了文件就一定换 URL」，同时首页本身 no-cache，保证引用的是最新版本号。
-    def _asset_version() -> str:
-        files = [STATIC_DIR / "index.html"] + sorted((STATIC_DIR / "assets").glob("*"))
-        return str(int(max((f.stat().st_mtime for f in files if f.exists()), default=0)))
-
     def _file_version(rel: str) -> str:
-        """单个文件的 mtime，用作 ?v=；文件不存在时退回全局版本号。
-
-        tools/ 下的算法文件（volcano_core.js 等）原来没有版本号，改完核心逻辑
-        要靠用户自己 Ctrl+F5。这里按文件算，改哪个换哪个 URL，没改的继续吃缓存。
-        """
         try:
-            return str(int((STATIC_DIR / rel).stat().st_mtime))
+            return str((STATIC_DIR / rel).stat().st_mtime_ns)
         except OSError:
-            return _asset_version()
+            return "missing"
 
     @app.get("/")
-    async def root(request: Request):
+    def root(request: Request):
         # 登录门槛在这一层解决：未登录（且开启了强制登录）一律送回门户，
         # 而不是让前端去"先渲染再跳"——后者会把整张功能地图闪给陌生人看。
         if _require_login() and not _cookie_user(request):
             return RedirectResponse("/portal.html?next=/", status_code=302)
         html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-        v = _asset_version()
         # assets/xxx.js → /assets/xxx.js?v=<mtime>
         # 源文件里写的是相对路径（这样直接双击 index.html 也能加载样式），
         # 服务端统一改成绝对路径以便挂载与长缓存。
@@ -415,9 +441,9 @@ def create_app() -> FastAPI:
         # 若只匹配到引号前的文件名，`?(?:[^"]*)?` 不写就会整条不匹配、替换静默失效，
         # 浏览器于是长期吃那句手写的旧版本号（踩过：改了 app.js 用户仍看到旧页面）。
         html = re.sub(r'(src|href)="(?:/)?assets/([^"?]+)(?:\?[^"]*)?"',
-                      lambda m: f'{m.group(1)}="/assets/{m.group(2)}?v={v}"', html)
+                      lambda m: f'{m.group(1)}="/assets/{m.group(2)}?v={_file_version("assets/" + m.group(2))}"', html)
         # /static/tools/… 的算法与数据文件同样拼版本号（按文件 mtime，改谁换谁）
-        html = re.sub(r'(src|href)="/static/(tools/[^"?]+)"',
+        html = re.sub(r'(src|href)="/static/(tools/[^"?]+)(?:\?[^"]*)?"',
                       lambda m: f'{m.group(1)}="/static/{m.group(2)}?v={_file_version(m.group(2))}"', html)
         return HTMLResponse(html, headers={"Cache-Control": "no-cache, must-revalidate"})
 
@@ -432,7 +458,8 @@ def create_app() -> FastAPI:
     async def _static_cache(request, call_next):
         resp = await call_next(request)
         path = request.url.path
-        if path.startswith("/assets/") or (path.startswith("/static/tools/") and "v=" in request.url.query):
+        if (resp.status_code in (200, 304) and "v" in request.query_params
+                and path.startswith(("/assets/", "/static/tools/"))):
             # URL 里已有 mtime，内容变了 URL 就变，可以长缓存
             resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
         elif path in ("/", "/index.html"):

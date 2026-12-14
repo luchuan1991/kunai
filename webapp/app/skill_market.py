@@ -563,13 +563,13 @@ def summary_from_text(text: str) -> str:
     return ""
 
 
-def summary_for(name: str) -> str:
+def summary_for(name: str, path: Path | None = None) -> str:
     """某个技能的简介。读不到 SKILL.md 时返回空串，调用方显示回退文案。"""
     key = str(name or "")
     if key in _SUMMARY_CACHE:
         return _SUMMARY_CACHE[key]
     s = ""
-    p = md_path(key)
+    p = path or md_path(key)
     if p:
         try:
             s = summary_from_text(p.read_text(encoding="utf-8", errors="ignore")[:40000])
@@ -845,9 +845,39 @@ def get(name: str) -> dict | None:
     return d
 
 
+def _listed_path(row: dict) -> Path | None:
+    """同步时已记录包目录；只有旧记录、移动过的包才需要按名称反查。"""
+    source = row.get("source")
+    ref = row.get("source_ref") or ""
+    if ref and source in ("openscience", "kunai", "nature"):
+        parts = ref.split("/")
+        if len(parts) <= 2 and all(p not in ("", ".", "..") and "\\" not in p
+                                   and ":" not in p for p in parts):
+            if source == "openscience":
+                from .api.skills import OPENSCIENCE_SKILLS_DIR
+                path = OPENSCIENCE_SKILLS_DIR.joinpath(*parts, "SKILL.md")
+            elif len(parts) == 2 and parts[0] in ("kunai", "nature"):
+                path = SKILLS_DIR / parts[1] / "SKILL.md"
+            else:
+                return md_path(row["name"])
+            if path.is_file():
+                return path
+    return md_path(row["name"])
+
+
+def populate_cards(rows: list[dict]) -> None:
+    """仅为即将返回的卡片访问磁盘，分类和计数不依赖技能文件。"""
+    for row in rows:
+        path = _listed_path(row)
+        row["present"] = path is not None
+        if not (row.get("description") or "").strip():
+            row["description"] = summary_for(row["name"], path) if path else ""
+
+
 def list_skills(q: str = "", category: str = "", discipline: str = "",
                 status: str = "approved", user_id: int = 0,
-                is_admin: bool = False, limit: int = 500) -> dict:
+                is_admin: bool = False, limit: int = 500, *,
+                hydrate: bool = True, installed: set[str] | None = None) -> dict:
     """市场列表。
 
     普通用户只看 `approved` 与 `installed`；管理员能按 status 看全部，
@@ -892,7 +922,8 @@ def list_skills(q: str = "", category: str = "", discipline: str = "",
     # 但不应遮住阶段入口、当前用户已安装的实现或待处理的申请。
     from .skill_categories import CLINICAL
 
-    installed = installed_by(user_id) if user_id else set()
+    if installed is None:
+        installed = installed_by(user_id) if user_id else set()
     gmap = {member: canonical for member, canonical in group_map().items()
             if member not in CLINICAL and member not in installed}
     if gmap:
@@ -912,13 +943,8 @@ def list_skills(q: str = "", category: str = "", discipline: str = "",
             if variants:
                 r["variants"] = variants
         rows = kept
-    for r in rows:
-        r["present"] = md_path(r["name"]) is not None
-        # 简介兜底：历史条目（早期同步/上传）description 常为空，卡面上
-        # 就是一片空白。这里按 SKILL.md 现取一次并缓存，不改库也能先显示；
-        # 真正写回由 backfill_summaries() 做。
-        if not (r.get("description") or "").strip():
-            r["description"] = summary_for(r["name"])
+    if hydrate:
+        populate_cards(rows)
     cats: dict[str, int] = {}
     for r in rows:
         cats[r["category"]] = cats.get(r["category"], 0) + 1

@@ -228,7 +228,7 @@ Pages.consilia = function (view) {
         + '<b>' + esc(c.cls) + ' · ' + c.n + ' 例（先验 ' + c.prior + '%）</b>'
         + c.items.slice(0, top).map((it) => '<div class="cs-bar" style="grid-template-columns:76px 1fr 96px">'
           + '<span>' + esc(it.herb) + '</span>'
-          + '<i style="width:' + Math.max(3, Math.min(100, it.p * 10)) + '%"></i>'
+          + '<i style="width:' + Math.max(3, Math.min(100, it.p)) + '%"></i>'
           + '<small>' + it.p + '% ×' + it.lift + '</small></div>').join('')
         + '</div>').join('')
       + '</div>'
@@ -276,21 +276,41 @@ Pages.consilia = function (view) {
   };
 
   $('#cs-load').onclick = async () => {
+    await loadLocalCases({
+      syndrome: $('#cs-q-syn').value.trim(), herb: $('#cs-q-herb').value.trim(),
+      min_herbs: parseFloat($('#cs-q-min').value) || 0,
+    });
+  };
+
+  async function loadLocalCases(filters) {
     const b = $('#cs-load'); b.disabled = true; b.textContent = '载入中…';
     try {
       const qs = new URLSearchParams({
-        syndrome: $('#cs-q-syn').value.trim(), herb: $('#cs-q-herb').value.trim(),
-        min_herbs: String(parseFloat($('#cs-q-min').value) || 0), limit: '4000',
+        q: filters.q || '', disease: filters.disease || '',
+        syndrome: filters.syndrome || '', herb: filters.herb || '',
+        min_herbs: String(filters.min_herbs || 0), limit: '20000',
       });
       const r = await api('/api/tools/local/cases/export?' + qs.toString());
-      const rows = r.csv.split('\n').length - 1;
-      if (rows < 5) { toast('命中的医案太少（' + rows + ' 条），放宽条件再试', true); return; }
+      const rows = r.csv.trim().split(/\r?\n/).length - 1;
+      if (rows < 5) { toast('当前队列仅 ' + rows + ' 例，至少需要 5 例才能进行探索性分析', true); return; }
       $('#cs-csv').value = r.csv;
-      $('#cs-load-msg').textContent = '已载入 ' + rows + ' 例';
+      $('#cs-load-msg').textContent = '已载入 ' + rows.toLocaleString() + ' 例 · 上限 20,000';
       $('#cs-go').click();
     } catch (e) { toast(e.message, true); }
     finally { b.disabled = false; b.textContent = '载入并开始分析'; }
-  };
+  }
+
+  try {
+    const cohort = JSON.parse(localStorage.getItem('kunai-case-cohort') || 'null');
+    if (cohort) {
+      localStorage.removeItem('kunai-case-cohort');
+      $('#cs-q-syn').value = cohort.syndrome || '';
+      $('#cs-q-herb').value = cohort.herb || '';
+      $('#cs-q-min').value = String(cohort.min_herbs || 0);
+      $('#cs-load-msg').textContent = '病案库筛选条件已带入';
+      loadLocalCases(cohort);
+    }
+  } catch (e) { localStorage.removeItem('kunai-case-cohort'); }
 
   api('/api/tools/local/cases').then((s) => {
     const el = $('#cs-lib');
@@ -365,4 +385,10 @@ Pages.consilia = function (view) {
     paintParams();
     $('#cs-count').textContent = '支持 ' + m.max_cases + ' 例以内';
   }).catch(() => paintParams());
+
+  analysisExample('cs', 'consilia', (data) => {
+    $('#cs-col').value = '药物';
+    setAnalysisInput('cs-csv', data.csv);
+    $('#cs-count').textContent = '示例已载入';
+  });
 };

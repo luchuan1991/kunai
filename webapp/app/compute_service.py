@@ -78,15 +78,24 @@ def _load():
 # ---------------------------------------------------------------------------
 # 一、状态：现在能不能用云
 # ---------------------------------------------------------------------------
-def status() -> dict[str, Any]:
+def status(*, local_only: bool = False) -> dict[str, Any]:
     """硬件 + 凭证 + 策略 + 路由预演，一次拿全。
 
     凭证健康检查会**真的发一次请求**（查余额）。这是刻意的：
     只校验"字段非空"会给出假绿灯，而用户第一次真跑任务才发现 token 过期。
     """
     m = _load()
-    cfg = m["ComputeConfig"].load()
     hw = m["probe_hardware"](fast=False)
+    hardware = {
+        "platform": hw.platform, "python": hw.python,
+        "gpu": (str(hw.gpu) if hw.gpu else "无 NVIDIA 显卡"),
+        "vram_gb": hw.vram_gb, "cpus": hw.cpu_count, "ram_gb": hw.ram_gb,
+        "disk_free_gb": hw.disk_free_gb, "torch": hw.torch or "未装",
+        "cuda": hw.cuda, "bash": hw.bash, "summary": hw.summary(),
+    }
+    if local_only:
+        return {"ok": True, "hardware": hardware}
+    cfg = m["ComputeConfig"].load()
 
     providers: list[dict[str, Any]] = []
     built = {}
@@ -160,13 +169,7 @@ def status() -> dict[str, Any]:
 
     return {
         "ok": True,
-        "hardware": {
-            "platform": hw.platform, "python": hw.python,
-            "gpu": (str(hw.gpu) if hw.gpu else "无 NVIDIA 显卡"),
-            "vram_gb": hw.vram_gb, "cpus": hw.cpu_count, "ram_gb": hw.ram_gb,
-            "disk_free_gb": hw.disk_free_gb, "torch": hw.torch or "未装",
-            "cuda": hw.cuda, "bash": hw.bash, "summary": hw.summary(),
-        },
+        "hardware": hardware,
         "providers": providers,
         "policy": {
             "prefer_local": policy.prefer_local,

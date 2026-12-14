@@ -189,4 +189,6 @@ Pages.pbpk = function (view) {
     $('#pk-tinf').disabled = true;
     sync();
   }).catch((e) => { toast(e.message, true); sync(); });
+
+  analysisExample('pk', 'pbpk', (data) => setAnalysisInput('pk-smi', data.smiles));
 };

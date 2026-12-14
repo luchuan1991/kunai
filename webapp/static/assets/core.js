@@ -22,8 +22,77 @@ async function api(path, opts) {
   const res = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts));
   let data = null;
   try { data = await res.json(); } catch (e) { data = { ok: false, error: '返回不是 JSON' }; }
-  if (!res.ok || data.ok === false) throw new Error((data && data.error) || res.status + ' ' + res.statusText);
+  if (!res.ok || data.ok === false) {
+    const showDetail = /^\/api\/(research|tools)\//.test(String(path))
+      || path === '/api/agent/tasks/roi-check' || path === '/api/agent/tasks';
+    const detail = showDetail && typeof data?.detail === 'string' && res.status !== 401
+      ? data.detail : '';
+    throw new Error(data?.error || detail || res.status + ' ' + res.statusText);
+  }
   return data;
+}
+
+// 示例只填表，分析仍由页面原有的校验和提交逻辑执行。
+function analysisExample(prefix, tool, fill, snapshot = false) {
+  const back = document.getElementById(prefix + '-back');
+  const bar = document.createElement('div');
+  bar.className = 'row';
+  bar.style.cssText = 'gap:10px;flex-wrap:wrap;margin-top:12px';
+  bar.innerHTML = '<button type="button" class="btn sm ghost" id="' + prefix + '-demo">载入本地示例</button>'
+    + '<span class="sub" role="status"></span>'
+    + (snapshot ? '<label class="sub" hidden><input type="checkbox"> 使用本地快照</label>' : '');
+  back.closest('.card').appendChild(bar);
+  const button = bar.querySelector('button');
+  const status = bar.querySelector('span');
+  const local = bar.querySelector('input');
+  const clear = () => {
+    if (local?.checked) status.textContent = '输入已更改，运行时将在线查询';
+    document.getElementById(prefix + '-result')?.replaceChildren();
+    if (local) {
+      local.checked = false;
+      local.parentElement.hidden = true;
+    }
+  };
+  button.onclick = async () => {
+    const run = document.getElementById(prefix + '-go');
+    if (run?.disabled && run.textContent.includes('…')) return;
+    button.disabled = true;
+    try {
+      const data = await api('/api/tools/analysis-example/' + tool);
+      if (!bar.isConnected) return;
+      await fill(data);
+      document.getElementById(prefix + '-result')?.replaceChildren();
+      status.textContent = data.source;
+      if (local) {
+        local.checked = true;
+        local.parentElement.hidden = false;
+        local.onchange = () => {
+          status.textContent = local.checked ? data.source : '运行时将在线查询';
+          document.getElementById(prefix + '-result')?.replaceChildren();
+        };
+      }
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  return { clear, isLocal: () => !!local?.checked };
+}
+
+function setAnalysisInput(id, value) {
+  const input = document.getElementById(id);
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+// Share only concurrent reads, never retain account-specific data after a response.
+let toolsCatalogRequest;
+function fetchToolsCatalog() {
+  if (!toolsCatalogRequest) {
+    toolsCatalogRequest = api('/api/tools/catalog').finally(() => { toolsCatalogRequest = null; });
+  }
+  return toolsCatalogRequest;
 }
 
 function toast(msg, isErr) {

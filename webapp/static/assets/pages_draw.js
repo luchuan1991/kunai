@@ -385,6 +385,13 @@ function dCommit() {
 function dPaint() {
   const svg = $d('#d-svg');
   if (!svg || !DrawState.scene) return;
+  const c = DrawState.scene.canvas;
+  const viewBox = '0 0 ' + c.w + ' ' + c.h;
+  if (svg.getAttribute('viewBox') !== viewBox) {
+    svg.setAttribute('viewBox', viewBox);
+    dZoom(null);
+  }
+  dStageBg();
   const box = document.createElement('div');
   box.innerHTML = DrawCore.sceneToSvg(DrawState.scene, { background: false, editor: true });
   svg.innerHTML = box.firstChild.innerHTML;
@@ -400,6 +407,9 @@ function dUpdateStatus() {
   const c = DrawState.scene.canvas;
   const n = DrawState.scene.objects.length;
   const selN = DrawState.sel.length;
+  $d('#d-undo').disabled = DrawState.history.length < 2;
+  $d('#d-redo').disabled = !DrawState.future.length;
+  $d('#d-del').disabled = !selN;
   const cnt = $d('#d-st-count');
   if (cnt) {
     cnt.textContent = (selN ? selN + ' / ' : '') + n + ' ' + T('stateObjs') +
@@ -775,6 +785,14 @@ function dWireCanvas() {
   stage.addEventListener('dragover', (ev) => ev.preventDefault());
   stage.addEventListener('drop', (ev) => {
     ev.preventDefault();
+    const assetId = ev.dataTransfer.getData('application/x-kunai-icon');
+    if (assetId) { dInsertAsset(assetId, toLocal(ev)); return; }
+    const layoutId = ev.dataTransfer.getData('application/x-kunai-layout');
+    if (layoutId) {
+      const template = DrawCore.TEMPLATES.find(t => t.id === layoutId);
+      if (template) dInsertTemplate(template.build(), toLocal(ev));
+      return;
+    }
     const f = ev.dataTransfer.files && ev.dataTransfer.files[0];
     if (!f || !/^image\//.test(f.type)) return;
     const p = toLocal(ev);
@@ -881,7 +899,7 @@ function dPreviewDraw(a, b) {
   dClearPreview();
   const NS = 'http://www.w3.org/2000/svg';
   const g = document.createElementNS(NS, 'g');
-  g.setAttribute('id', 'd-preview');
+  g.setAttribute('id', 'd-drawing-preview');
   g.setAttribute('pointer-events', 'none');
   const isLine = DrawState.tool && DrawState.tool.kind === 'line';
   const el = document.createElementNS(NS, isLine ? 'line' : 'rect');
@@ -901,7 +919,7 @@ function dPreviewDraw(a, b) {
 }
 
 function dClearPreview() {
-  const g = $d('#d-preview');
+  const g = $d('#d-drawing-preview');
   if (g) g.remove();
 }
 
@@ -917,7 +935,7 @@ function dFinishDraw(tool, a, b) {
     obj = { id: DrawCore.uid(), type: 'line', x1: a.x, y1: a.y,
       x2: tiny ? a.x + 160 : b.x, y2: tiny ? a.y : b.y,
       stroke: '#262626', width: 2, curve: tool.curve || 'straight',
-      arrowStart: 'none', arrowEnd: 'none', dash: !!tool.dash, z };
+      arrowStart: 'none', arrowEnd: tool.arrow ? 'arrow' : 'none', dash: !!tool.dash, z };
   } else if (tool.kind === 'shape') {
     obj = { id: DrawCore.uid(), type: 'shape', shape: tool.shape || 'rect',
       x: Math.round(x), y: Math.round(y), w: Math.max(8, Math.round(w)), h: Math.max(8, Math.round(h)),
@@ -969,7 +987,7 @@ function dFakePath(pts) {
   dClearPreview();
   const NS = 'http://www.w3.org/2000/svg';
   const path = document.createElementNS(NS, 'path');
-  path.setAttribute('id', 'd-preview');
+  path.setAttribute('id', 'd-drawing-preview');
   path.setAttribute('d', pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' '));
   path.setAttribute('fill', 'none');
   path.setAttribute('stroke', '#2f6bff');
@@ -1007,11 +1025,85 @@ function dClearGuides() {
 
 /* ============================== 属性面板 ============================== */
 
+function dMatchingLabel(icon, asset) {
+  const bounds = DrawCore.bboxOf(icon);
+  const names = [asset.zh, asset.en, asset.zh + '\n' + asset.en].filter(Boolean);
+  const labels = DrawState.scene.objects.filter(o => o.type === 'text' && names.includes(o.text) &&
+    !o.hidden && !o.locked && o.group === icon.group && Math.abs(o.x - bounds.cx) < 3 &&
+    o.y >= bounds.y + bounds.h && o.y <= bounds.y + bounds.h + 90);
+  return labels.length === 1 ? labels[0] : null;
+}
+
+function dLabelIcon(icon, text, existing) {
+  if (existing) {
+    if (existing.text === text) return;
+    existing.text = text;
+    if (text.includes('\n')) {
+      existing.size = Math.min(existing.size || 16, 16);
+      existing.y = Math.min(existing.y, DrawState.scene.canvas.h - existing.size * 1.38);
+    }
+    DrawState.sel = [existing.id];
+    dCommit();
+    return;
+  }
+  const canvas = DrawState.scene.canvas;
+  const bounds = DrawCore.bboxOf(icon);
+  const label = { id: DrawCore.uid(), type: 'text', x: bounds.cx, y: 0, text,
+    size: 16, stroke: '#183a4b', z: dNextZ() };
+  const initial = DrawCore.bboxOf(label);
+  label.size = Math.min(label.size, label.size * (canvas.w - 12) / initial.w);
+  const { w, h } = DrawCore.bboxOf(label);
+  const halfWidth = w / 2 + 5, halfHeight = h / 2 + 5;
+  const candidates = [
+    [bounds.cx, bounds.y + bounds.h + halfHeight],
+    [bounds.cx, bounds.y - halfHeight],
+    [bounds.x + bounds.w + halfWidth, bounds.cy],
+    [bounds.x - halfWidth, bounds.cy],
+  ];
+  const obstacles = DrawState.scene.objects.filter(o => !o.hidden && o !== icon).map(DrawCore.bboxOf).filter(Boolean);
+  // 版式里常有包住图标的底色和边框，优先沿外框放标注。
+  for (const box of obstacles) {
+    if (box.x > bounds.x || box.y > bounds.y || box.x + box.w < bounds.x + bounds.w ||
+        box.y + box.h < bounds.y + bounds.h) continue;
+    candidates.push([box.cx, box.y + box.h + halfHeight], [box.cx, box.y - halfHeight],
+      [box.x + box.w + halfWidth, box.cy], [box.x - halfWidth, box.cy]);
+  }
+  for (const side of [-1, 1]) {
+    const x = bounds.cx + side * (bounds.w / 2 + halfWidth);
+    candidates.push([x, bounds.y + bounds.h + halfHeight], [x, bounds.y - halfHeight]);
+  }
+  const options = candidates.map(([x, y]) => [
+    Math.max(halfWidth, Math.min(canvas.w - halfWidth, x)),
+    Math.max(halfHeight, Math.min(canvas.h - halfHeight, y)),
+  ]);
+  const free = ([x, y], box) => Math.abs(box.cx - x) >= halfWidth + box.w / 2 - 0.01 ||
+    Math.abs(box.cy - y) >= halfHeight + box.h / 2 - 0.01;
+  const available = options.filter(pos => free(pos, bounds));
+  [label.x, label.y] = available.find(pos => obstacles.every(box => free(pos, box))) || available[0] || options[0];
+  DrawState.scene.objects.push(label);
+  DrawState.sel = [label.id];
+  dCommit();
+}
+
 function dRefreshProps() {
   const box = $d('#d-props');
   if (!box) return;
   const objs = dSelObjs();
-  if (!objs.length) { box.innerHTML = '<div class="d-sec"><div class="d-empty">' + T('noSel') + '</div></div>'; return; }
+  $d('#d-canvas-options').hidden = !!objs.length;
+  if (!objs.length) {
+    box.innerHTML = '';
+    const c = DrawState.scene.canvas;
+    $d('#d-cw').value = c.w;
+    $d('#d-ch').value = c.h;
+    $d('#d-bg').value = c.bg && c.bg !== 'transparent' ? c.bg : '#ffffff';
+    $d('#d-bgclear').classList.toggle('on', c.bg === 'transparent');
+    const ratio = $d('#d-ratio');
+    ratio.value = Array.from(ratio.options).find(opt => {
+      const [w, h] = opt.value.split(':').map(Number);
+      return Math.round(c.w * h / w) === c.h;
+    })?.value || 'custom';
+    return;
+  }
   const o = objs[0];
   const b = objs.length === 1 ? DrawCore.bboxOf(o) : DrawCore.unionBox(objs);
   let h = '';
@@ -1068,6 +1160,18 @@ function dRefreshProps() {
     return;
   }
 
+  const asset = o.type === 'icon' && !o.src && DrawAssets.byId(o.asset);
+  const existing = asset && dMatchingLabel(o, asset);
+  if (asset) {
+    const zh = DLang === 'zh';
+    const action = existing ? (zh ? '切换标注' : 'Change label') : (zh ? '添加标注' : 'Label');
+    h += '<div class="d-sec d-annotation"><div class="d-ident">' + dAssetSvg(asset, 43) +
+      '<div><b>' + dEsc(asset.zh) + '</b><small>' + dEsc(asset.en) + '</small></div></div>' +
+      '<div class="d-label-actions"><span>' + action + '</span>' +
+      '<button data-label="zh">中文</button>' +
+      (asset.en ? '<button data-label="en">EN</button><button data-label="both">' +
+        (zh ? '双语' : 'Both') + '</button>' : '') + '</div></div>';
+  }
   if (b) {
     h += '<div class="d-sec"><div class="d-sec-h">' + T('pos') + '</div><div class="d-grid2">' +
       '<label>X<input id="p-x" type="number" value="' + Math.round(b.x) + '"></label>' +
@@ -1262,6 +1366,15 @@ function dRefreshProps() {
     '<button class="danger"' + tip('del') + ' data-act="del">' + T('del') + '</button></div>';
 
   box.innerHTML = h;
+  if (asset) {
+    $$d('[data-label]', box).forEach(button => {
+      button.onclick = () => {
+        const lang = button.dataset.label;
+        dLabelIcon(o, lang === 'both' ? asset.zh + '\n' + asset.en : asset[lang], existing);
+        $d('.d-inspector').scrollTop = 0;
+      };
+    });
+  }
   dWireProps();
 }
 
@@ -1575,7 +1688,7 @@ function dReferenceControls() {
   const zh = DLang === 'zh';
   return '<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-file>' +
     '<button type="button" class="fl-ref-btn" data-attach data-jstip="' + (zh ? '可直接粘贴截图，或拖放 PNG、JPG、WebP' : 'Paste or drop a screenshot') + '">' +
-    ic('scan', 17) + (zh ? '添加截图' : 'Screenshot') + '</button>' +
+    ic('scan', 17) + (zh ? '添加参考图' : 'Screenshot') + '</button>' +
     '<button type="button" class="fl-ref-btn" data-clear hidden><img alt="">' +
     (zh ? '移除截图' : 'Remove') + ' ×</button>';
 }
@@ -2273,11 +2386,8 @@ function dUpdateFloat() {
   const old = $d('#d-float');
   /* 拖动时每帧都会重绘，这里不重建 DOM——只挪位置。
    * 否则按钮的 hover 状态每帧丢失，看起来像闪。 */
-  const sig = objs.map((o) => o.id + ':' + (o.locked ? 1 : 0)).join(',');
-  if (old && old.getAttribute('data-sig') === sig) {
-    dPlaceFloat(old, objs, svg);
-    return;
-  }
+  const sig = objs.map((o) => [o.id, o.group, o.type, o.asset, o.locked].join(':')).join(',');
+  if (old && old.getAttribute('data-sig') === sig) return;
   if (old) old.remove();
   if (!objs.length || !svg) return;
   const bb = objs.length === 1 ? DrawCore.bboxOf(objs[0]) : DrawCore.unionBox(objs);
@@ -2294,19 +2404,19 @@ function dUpdateFloat() {
     '<button data-fa="' + act + '"' + tip(label) + (on ? ' class="on"' : '') + '>' +
     '<i>' + icon + '</i><span>' + label + '</span></button>';
 
-  const isIcon = one && o.type === 'icon' && o.asset !== '__image__';
+  const isIcon = one && o.type === 'icon';
   bar.innerHTML =
     btn('arrange', '⧉', DLang === 'zh' ? '层级' : 'Arrange') +
     '<button class="d-fsep"></button>' +
     btn('align', '⫼', T('align')) +
-    btn('group', '⧉', objs.length > 1 ? T('group') : T('ungroup')) +
+    (objs.length > 1 || o.group ? btn('group', '⧉', T(o.group ? 'ungroup' : 'group')) : '') +
     btn('flip', '⇋', DLang === 'zh' ? '翻转' : 'Flip') +
     (isImg ? btn('crop', '⛶', DLang === 'zh' ? '裁剪' : 'Crop') : '') +
     btn('transform', '⛶', DLang === 'zh' ? '变换' : 'Transform') +
-    btn('replace', '⧉', DLang === 'zh' ? '替换' : 'Replace') +
+    (isIcon ? btn('replace', '⧉', DLang === 'zh' ? '替换' : 'Replace') : '') +
     btn('ai', '✦', 'AI') +
     '<button class="d-fsep"></button>' +
-    btn('lock', o.locked ? '🔒' : '🔓', o.locked ? T('unlock') : T('lock'), o.locked) +
+    btn('lock', flIco(o.locked ? 'lock' : 'unlock'), o.locked ? T('unlock') : T('lock'), o.locked) +
     btn('more', '⋮', DLang === 'zh' ? '更多' : 'More') +
     (isTable
       ? '<button class="d-fsep"></button>' +
@@ -2314,8 +2424,7 @@ function dUpdateFloat() {
       : '');
 
   bar.setAttribute('data-sig', sig);
-  document.body.appendChild(bar);
-  dPlaceFloat(bar, objs, svg);
+  $d('.dapp-tools').appendChild(bar);
 
   bar.addEventListener('mousedown', (ev) => ev.stopPropagation());
   bar.addEventListener('click', (ev) => {
@@ -2325,7 +2434,7 @@ function dUpdateFloat() {
     const act = bEl.getAttribute('data-fa');
     if (act === 'align') dAlignMenu(bEl);
     else if (act === 'arrange') dArrangeMenu(bEl);
-    else if (act === 'group') { if (dSelObjs().length > 1) dGroup(); else dUngroup(); }
+    else if (act === 'group') { if (o.group) dUngroup(); else dGroup(); }
     else if (act === 'flip') dFlipMenu(bEl);
     else if (act === 'transform') dTransformMenu(bEl);
     else if (act === 'replace') dReplaceMenu(bEl);
@@ -2491,22 +2600,6 @@ function dReplaceMenu(anchor) {
     pop.remove();
     dLibraryDialog({ mode: v === 'all' ? 'replaceAll' : 'replace', targetId: o.id });
   });
-}
-
-function dPlaceFloat(bar, objs, svg) {
-  const b = objs.length === 1 ? DrawCore.bboxOf(objs[0]) : DrawCore.unionBox(objs);
-  if (!b || !svg) return;
-  let rect;
-  try { rect = svg.getBoundingClientRect(); } catch (e) { return; }
-  const cw = DrawState.scene.canvas.w;
-  const k = rect.width ? rect.width / cw : (DrawState.zoom || 1);
-  const bw = bar.offsetWidth || 420, bh = bar.offsetHeight || 34;
-  const cx = rect.left + (b.x + b.w / 2) * k;
-  let left = Math.max(8, Math.min(window.innerWidth - bw - 8, cx - bw / 2));
-  let top = rect.top + b.y * k - bh - 10;
-  if (top < 64) top = rect.top + (b.y + b.h) * k + 10;
-  bar.style.left = left + 'px';
-  bar.style.top = top + 'px';
 }
 
 /* 单个对象的预览 SVG：对话框里展示「改之前长什么样」 */
@@ -2700,14 +2793,15 @@ function dOutlineDialog() {
 function dRefreshLayers() {
   const box = $d('#d-layers');
   if (!box) return;
+  $d('#d-library')?.dispatchEvent(new Event('layerschange'));
   if (!DrawState.collapsed) DrawState.collapsed = {};
   const all = DrawState.scene.objects.slice().sort((a, b) => (b.z || 0) - (a.z || 0));
   const label = (o) => {
     if (o.type === 'text') return 'T  ' + (o.text || '').slice(0, 12);
     if (o.type === 'icon') {
-      if (o.asset === '__image__') return '▣  ' + T('image');
+      if (o.src) return '▣  ' + (o.name || T('image'));
       const a = DrawAssets.byId(o.asset);
-      return '◈  ' + (a ? a.zh : o.asset);
+      return a ? (DLang === 'zh' ? a.zh : a.en || a.zh) : o.asset;
     }
     if (o.type === 'table') return '▤  ' + T('table') + ' ' + (o.rows || 0) + '×' + (o.cols || 0);
     if (o.type === 'line') return '╱  ' + T('line');
@@ -2726,14 +2820,18 @@ function dRefreshLayers() {
 
   const row = (o, depth) => {
     const sel = DrawState.sel.indexOf(o.id) >= 0;
+    const asset = o.type === 'icon' && !o.src && DrawAssets.byId(o.asset);
     return '<div class="d-layer' + (sel ? ' on' : '') + '" data-lid="' + o.id + '" draggable="true" style="padding-left:' +
       (6 + depth * 14) + 'px">' +
-      '<span class="d-eye" data-eye="' + o.id + '">' + (o.hidden ? '◌' : '◉') + '</span>' +
-      '<span class="d-lk" data-lk="' + o.id + '">' + (o.locked ? '🔒' : '🔓') + '</span>' +
-      '<span class="d-lb">' + dEsc(label(o)) + '</span></div>';
+      (asset ? '<span class="d-layer-icon">' + dAssetSvg(asset, 23) + '</span>' : '') +
+      '<span class="d-lb" title="' + dEsc(label(o)) + '">' + dEsc(label(o)) + '</span>' +
+      '<button class="d-eye" data-eye="' + o.id + '" aria-label="' + (o.hidden ? T('show') : T('hide')) + '">' +
+        ic(o.hidden ? 'eyeOff' : 'eye', 15) + '</button>' +
+      '<button class="d-lk" data-lk="' + o.id + '" aria-label="' + T(o.locked ? 'unlock' : 'lock') + '">' +
+        flIco(o.locked ? 'lock' : 'unlock') + '</button></div>';
   };
 
-  let html = '<div class="d-sec-h">' + T('layers') + '</div>';
+  let html = '<div class="d-sec-h">' + ic('layers', 16) + T('layers') + '<small>' + all.length + '</small></div>';
   const loose = all.filter((o) => !o.group);
   const emitted = {};
 
@@ -2750,7 +2848,7 @@ function dRefreshLayers() {
     if (open) html += kids.map((k) => row(k, 1)).join('');
   });
   html += loose.map((o) => row(o, 0)).join('');
-  box.innerHTML = html + (all.length ? '' : '<div class="d-empty">—</div>');
+  box.innerHTML = html + (all.length ? '' : '<div class="d-empty">' + (DLang === 'zh' ? '添加素材后可在这里调整图层顺序' : 'Add items to manage layers here') + '</div>');
 
   $$d('[data-lid]', box).forEach((el) => {
     el.onclick = (ev) => {
@@ -2978,7 +3076,7 @@ function dPosterDialog() {
     title: (DrawState.scene.meta && DrawState.scene.meta.poster && DrawState.scene.meta.poster.title) || undefined,
   });
   q('ps-new').onclick = () => {
-    const o = opts();
+    const o = { ...opts(), lang: DLang };
     const nd = DrawStore.create((DLang === 'zh' ? '海报 ' : 'Poster ') + (DrawStore.list().length + 1),
       DrawCore.buildPoster(o));
     close();
@@ -2988,7 +3086,7 @@ function dPosterDialog() {
     if (!confirm(DLang === 'zh'
       ? '会用新排版覆盖当前画布，自绘的内容会丢失。继续？'
       : 'This replaces the current canvas and drops your own content. Continue?')) return;
-    DrawState.scene = DrawCore.buildPoster(opts());
+    DrawState.scene = DrawCore.buildPoster({ ...opts(), lang: DLang });
     DrawState.sel = [];
     close();
     const c = DrawState.scene.canvas;
@@ -3068,8 +3166,9 @@ function dFileMenu(anchor) {
 }
 
 function dSave(silent) {
+  clearTimeout(dMarkDirty._t);
   const el = $d('#d-name');
-  const name = (el && el.value.trim()) || T('namePh');
+  const name = el ? el.value.trim() || T('namePh') : DrawStore.get(DrawState.docId)?.name;
   DrawStore.save(DrawState.docId, DrawState.scene, name);
   dPushVersion();
   const s = $d('#d-saved');
@@ -3083,6 +3182,8 @@ function dMarkDirty() {
   const dot = $d('#d-dot');
   if (dot) dot.classList.add('on');
   clearTimeout(dMarkDirty._t);
+  const status = $d('#d-saved');
+  if (status) status.textContent = DLang === 'zh' ? '等待保存…' : 'Unsaved changes';
   dMarkDirty._t = setTimeout(() => dSave(true), 1600);
 }
 
@@ -3181,6 +3282,19 @@ Pages.figlab = function (view, sub, id) {
 
 /* 列表页图标：线稿，跟随 currentColor。不用 emoji，emoji 在不同系统上大小和颜色都不一样。 */
 const FL_ICO = {
+  star: '<path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z"/>',
+  focus: '<path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/>',
+  restore: '<path d="M8 4v5H3m18 0h-5V4M8 20v-5H3m18 0h-5v5"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/>',
+  grid: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
+  unlock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0M12 14v3"/>',
+  shapes: '<path d="M3 3h12v12H3z"/><circle cx="15" cy="15" r="6"/>',
+  arrow: '<path d="M4 20 20 4M9 4h11v11"/>',
+  save: '<path d="M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-8h10v8"/>',
+  export: '<path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  history: '<path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>',
+  ruler: '<path d="M2 16 16 2l6 6L8 22zM6 12l3 3m1-7 3 3m1-7 3 3"/>',
   text: '<path d="M4 7V4h16v3M12 4v16M8 20h8"/>',
   undo: '<path d="m8 5-5 5 5 5M3 10h11a6 6 0 0 1 6 6v3"/>',
   redo: '<path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0-6 6v3"/>',
@@ -3219,18 +3333,40 @@ function flTplThumbs() {
 let flCat = 'all';
 let flPending = null;
 
-function flHeroArt() {
-  const picture = (asset, x, y, size) => {
-    const a = DrawAssets.byId('aig_schematic_' + asset);
-    return '<g transform="translate(' + x + ' ' + y + ') scale(' + size / 100 + ')">' + DrawAssets.paint(a) + '</g>';
+function flTemplateCard(template, card) {
+  const label = (DLang === 'zh' ? '预览 ' : 'Preview ') + template.zh;
+  return '<div class="fl-template">' + card +
+    '<button type="button" data-preview-template="' + template.id + '" aria-label="' + dEsc(label) + '">' +
+    ic('eye', 16) + '</button></div>';
+}
+
+function flPreviewTemplate(id, apply) {
+  const template = DrawCore.TEMPLATES.find(t => t.id === id);
+  if (!template) return;
+  const scene = template.build();
+  const zh = DLang === 'zh';
+  const inserting = !!$d('#d-svg');
+  const action = inserting ? (zh ? '插入当前画布' : 'Insert into canvas') : (zh ? '用此模板新建' : 'Create figure');
+  const dialog = document.createElement('dialog');
+  dialog.className = 'fl-preview';
+  dialog.setAttribute('aria-labelledby', 'fl-preview-title');
+  dialog.innerHTML = '<header><strong id="fl-preview-title">' + dEsc(template.zh) + '</strong>' +
+    '<button aria-label="' + (zh ? '关闭' : 'Close') + '" data-close>×</button></header>' +
+    '<div class="fl-sheet"><img alt="" src="' + DrawCore.thumbSvg(scene) + '"></div>' +
+    '<footer><div><b>' + dEsc(template.note) + '</b><small>' + scene.canvas.w + ' × ' + scene.canvas.h +
+    ' px · ' + scene.objects.length + ' ' + T('stateObjs') + '</small></div>' +
+    '<button data-use>' + action + '</button></footer>';
+  $d('#view').appendChild(dialog);
+  dialog.onkeydown = e => e.stopPropagation();
+  dialog.onclose = () => dialog.remove();
+  dialog.onclick = e => {
+    if (e.target === dialog || e.target.closest('[data-close]')) dialog.close();
+    if (e.target.closest('[data-use]')) {
+      dialog.close();
+      apply(template, scene);
+    }
   };
-  return '<svg class="fl-art" viewBox="0 0 410 240" aria-hidden="true">' +
-    '<path d="M66 61L201 119L336 45M201 119L328 184L392 108M328 184L281 231M66 61L24 164" fill="none" stroke="#A9BADD" stroke-width="1.8" stroke-dasharray="4 5"/>' +
-    '<g fill="#fff" stroke="#CFDAF5" stroke-width="1.4"><circle cx="201" cy="119" r="88"/>' +
-    '<circle cx="66" cy="61" r="44"/><circle cx="336" cy="45" r="40"/><circle cx="328" cy="184" r="51"/></g>' +
-    picture('cell_generic', 117, 35, 168) + picture('dna', 30, 25, 72) + picture('antibody', 306, 15, 60) +
-    picture('mitochondrion', 281, 137, 94) + '<g fill="#7199DA"><circle cx="392" cy="108" r="6"/>' +
-    '<circle cx="24" cy="164" r="5"/><circle cx="281" cy="231" r="4"/></g></svg>';
+  dialog.showModal();
 }
 
 function renderList(view) {
@@ -3244,12 +3380,13 @@ function renderList(view) {
   const cards = docs.map((d) =>
     '<div class="d-card" data-id="' + d.id + '" tabindex="0" role="button" aria-label="' +
       dEsc((zh ? '打开 ' : 'Open ') + d.name) + '">' +
-    '<div class="d-card-thumb"><img src="' + DrawCore.thumbSvg(d.scene) + '" alt=""></div>' +
+    '<div class="d-card-thumb"><img loading="lazy" src="' + DrawCore.thumbSvg(d.scene) + '" alt=""></div>' +
     '<div class="d-card-meta"><b>' + dEsc(d.name) + '</b><span class="d-card-sub">' +
       '<span>' + (d.scene.objects || []).length + ' ' + T('stateObjs') + '</span>' +
       '<span>' + sizeOf(d) + '</span>' +
       '<span>' + dTime(d.updated) + '</span></span></div>' +
     '<div class="d-card-ops">' +
+    '<button data-op="submit" title="' + (zh ? '投稿' : 'Submit') + '" aria-label="' + (zh ? '投稿' : 'Submit') + '">' + ic('upload', 15) + '</button>' +
     '<button data-op="rename"' + tip('rename') + ' aria-label="' + T('rename') + '">✎</button>' +
     '<button data-op="dup"' + tip('dup') + ' aria-label="' + T('dup') + '">⧉</button>' +
     '<button data-op="del"' + tip('del') + ' aria-label="' + T('del') + '">✕</button></div></div>').join('');
@@ -3264,37 +3401,44 @@ function renderList(view) {
   '<div class="fl-page">' +
     '<section class="fl-start" aria-labelledby="fl-start-h">' +
       '<div class="fl-hero"><div class="fl-start-copy">' +
-        '<h2 id="fl-start-h">' + (zh ? '绘制科研插图' : 'Create a scientific figure') + '</h2>' +
+        '<h2 id="fl-start-h">' + (zh ? 'AI 科研绘图' : 'Create a scientific figure') + '</h2>' +
         '<form id="fl-compose"><textarea rows="2" maxlength="4000" aria-label="绘图提示词" placeholder="' +
-        (zh ? '描述图的结构，或粘贴截图并说明修改要求…' : 'Describe a diagram, or paste a screenshot to redraw…') + '"></textarea>' +
+        (zh ? '描述研究主题和图中元素，或粘贴参考图。例如，绘制从研究对象到结果报告的流程图。' : 'Describe a diagram, or paste a screenshot to redraw…') + '"></textarea>' +
         '<div class="fl-send">' + dReferenceControls() +
         '<button class="fl-generate" type="submit" data-send>' + ic('studio', 17) +
-        (zh ? 'AI 生成预览' : 'Generate draft') + '</button></div></form></div>' +
-        flHeroArt() + '</div>' +
+        (zh ? '生成可编辑草稿' : 'Generate draft') + '</button></div></form></div>' +
+        '</div>' +
       '<div class="fl-modes">' +
         mode('d-new', 'blank', zh ? '空白画布' : 'Blank canvas', zh ? '自由绘制和标注' : 'Draw and annotate') +
-        mode('d-from-tpl', 'tpl', zh ? '图标与模板' : 'Asset library',
+        mode('d-from-tpl', 'tpl', zh ? '科研素材库' : 'Asset library',
           zh ? DrawAssets.items.length.toLocaleString() + ' 个图标 · ' + nTpl + ' 个模板' : 'Browse vectors and layouts') +
-        mode('d-combo', 'combo', zh ? '统计图拼版' : 'Combine charts', zh ? '从数据作图选图' : 'Choose charts') +
-        mode('d-new-poster', 'poster', T('newPoster'), zh ? '三栏学术海报' : 'Three-column poster') +
+        mode('d-combo', 'combo', zh ? '数据图拼版' : 'Combine charts', zh ? '从数据作图选图' : 'Choose charts') +
+        mode('d-new-poster', 'poster', zh ? '学术海报' : T('newPoster'), zh ? '三栏布局与结果图位' : 'Three-column poster') +
       '</div>' +
     '</section>' +
-    '<nav class="fl-sections"><button data-section="shelf" class="on">' + (zh ? '精选模板' : 'Templates') +
-      '</button><button data-section="mine">' + T('listTitle') + ' · ' + docs.length +
+    '<nav class="fl-sections"><button data-section="mine">' + T('listTitle') + ' · ' + docs.length +
+      '</button><button data-section="shelf">' + (zh ? '科研模板' : 'Templates') +
       '</button><button class="d-lang" id="d-lang2"' + tip('lang') + '>' + (zh ? '中文 / EN' : 'EN / 中文') + '</button></nav>' +
 
     '<section class="fl-shelf" aria-labelledby="fl-shelf-h">' +
       '<div class="fl-sec-head"><h3 id="fl-shelf-h">' + (zh ? '按用途选择' : 'Select by purpose') + '</h3>' +
-        '<div class="fl-chips" role="tablist" id="fl-chips"></div></div>' +
+        '<div class="fl-chips" role="tablist" id="fl-chips"></div>' +
+        '<label class="fl-search">' + ic('search', 16) + '<input type="search" id="fl-tpl-find" placeholder="' +
+          (zh ? '搜索模板、用途或模型' : 'Search templates') + '"></label></div>' +
       '<div class="fl-tpls" id="fl-tpls"></div>' +
     '</section>' +
 
     '<section class="fl-mine" hidden aria-labelledby="fl-mine-h">' +
-      '<div class="fl-sec-head"><h3 id="fl-mine-h">' + T('listTitle') +
-        (docs.length ? ' <span class="fl-n">' + docs.length + '</span>' : '') + '</h3>' +
-        '<span class="fl-store">' + (zh
-          ? '保存在本机浏览器。换电脑前，在编辑器 ⋮ 菜单里「下载工程 JSON」。'
-          : 'Stored in this browser. Use ⋮ → Download JSON before switching machines.') + '</span></div>' +
+      '<div class="fl-sec-head"><h3 id="fl-mine-h">' + (zh ? '最近编辑' : 'Recent') + '</h3>' +
+        '<span class="fl-store">' + (zh ? '保存在此浏览器' : 'In this browser') + '</span>' +
+        '<label class="fl-search">' + ic('search', 16) + '<input type="search" id="fl-find" placeholder="' +
+          (zh ? '搜索插图名称' : 'Find a figure') + '"></label>' +
+        '<select id="fl-order" aria-label="排序"><option value="recent">' + (zh ? '按修改时间' : 'Last edited') +
+          '</option><option value="name">' + (zh ? '按名称' : 'Name') + '</option></select>' +
+        '<div class="fl-views"><button data-view="grid" aria-label="' + (zh ? '网格视图' : 'Grid view') + '">' +
+          flIco('grid') + '</button><button data-view="list" aria-label="' + (zh ? '列表视图' : 'List view') + '">' +
+          flIco('list') + '</button></div></div>' +
+      '<div id="fl-none" hidden>' + (zh ? '没有匹配的插图' : 'No matching figures') + '</div>' +
       '<div class="d-grid">' + cards +
         '<button class="d-card d-new" id="d-new2" type="button"><span class="d-plus">' + flIco('blank') + '</span>' +
         '<span class="d-new-t">' + (docs.length ? T('newDoc') : (zh ? '还没有插图，从空白画布开始' : 'No figures yet. Start with a blank canvas')) +
@@ -3331,16 +3475,39 @@ function renderList(view) {
     $d('.fl-mine').hidden = tab !== 'mine';
   };
   $$d('.fl-sections [data-section]').forEach(b => { b.onclick = () => selectSection(b.dataset.section); });
-  if (view.dataset.figSection === 'mine') selectSection('mine');
+  selectSection(view.dataset.figSection || (docs.length ? 'mine' : 'shelf'));
+  const updateFiles = () => {
+    const keyword = $d('#fl-find').value.trim().toLowerCase();
+    const ordered = $d('#fl-order').value === 'name' ?
+      docs.slice().sort((a, b) => a.name.localeCompare(b.name, DLang)) : docs;
+    const rows = $$d('.d-card[data-id]', view);
+    const order = new Map(ordered.map((doc, i) => [doc.id, i]));
+    rows.forEach(row => {
+      row.hidden = !row.querySelector('b').textContent.toLowerCase().includes(keyword);
+      row.style.order = order.get(row.dataset.id);
+    });
+    $d('#fl-none').hidden = !keyword || rows.some(row => !row.hidden);
+    $d('#d-new2').hidden = !!keyword;
+    $d('#d-new2').style.order = rows.length;
+  };
+  $d('#fl-find').oninput = updateFiles;
+  $d('#fl-order').onchange = updateFiles;
+  const setView = mode => {
+    view.dataset.figView = mode;
+    $d('.fl-mine .d-grid').classList.toggle('fl-list', mode === 'list');
+    $$d('.fl-views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === mode)));
+  };
+  setView(view.dataset.figView || 'grid');
+  $$d('.fl-views button').forEach(b => { b.onclick = () => setView(b.dataset.view); });
   $d('#d-new').onclick = () => go(DrawStore.create());
   const tplBtn = $d('#d-from-tpl');
-  if (tplBtn) tplBtn.onclick = () => dLibraryDialog({ mode: 'newdoc', tab: 'tpl' });
+  if (tplBtn) tplBtn.onclick = () => dLibraryDialog({ mode: 'newdoc', tab: 'all' });
   const comboBtn = $d('#d-combo');
   if (comboBtn) comboBtn.onclick = () => { location.hash = '#/figures'; };
   const posterBtn = $d('#d-new-poster');
   if (posterBtn) posterBtn.onclick = () => {
     const n = (DLang === 'zh' ? '海报 ' : 'Poster ') + (DrawStore.list().length + 1);
-    go(DrawStore.create(n, DrawCore.buildPoster({})));
+    go(DrawStore.create(n, DrawCore.buildPoster({ lang: DLang })));
   };
   $d('#d-new2').onclick = () => go(DrawStore.create());
   $d('#d-lang2').onclick = () => { DLang = DLang === 'zh' ? 'en' : 'zh'; localStorage.setItem('kunai.draw.lang', DLang); renderList(view); };
@@ -3355,18 +3522,26 @@ function renderList(view) {
         (flCat === c2.id ? ' class="on"' : '') + '>' + c2.zh + '<i>' + n + '</i></button>';
     }).join('');
     const th = flTplThumbs();
-    const list = DrawCore.TEMPLATES.filter((t) => flCat === 'all' || t.cat === flCat);
+    const keyword = $d('#fl-tpl-find').value.trim().toLowerCase();
+    const list = DrawCore.TEMPLATES.filter(t => (flCat === 'all' || t.cat === flCat) &&
+      (t.zh + t.note + t.id).toLowerCase().includes(keyword));
     box.innerHTML = list.map((t) => {
       const parts = String(t.zh).split(' · ');
-      return '<button type="button" class="fl-tpl" data-fltpl="' + t.id + '" title="' + dEsc(t.note || '') + '">' +
+      return flTemplateCard(t, '<button type="button" class="fl-tpl" data-fltpl="' + t.id + '" title="' + dEsc(t.note || '') + '">' +
         '<span class="fl-tpl-img"><img src="' + th[t.id] + '" alt="" loading="lazy"></span>' +
         '<span class="fl-tpl-t">' + dEsc(parts[1] || parts[0]) + '</span>' +
-        '<span class="fl-tpl-c">' + dEsc(t.note) + '</span></button>';
-    }).join('');
+        '<span class="fl-tpl-c">' + dEsc(t.note) + '</span></button>');
+    }).join('') || '<p class="fl-no-match">' + (zh ? '当前分类没有匹配的模板' : 'No matching templates') + '</p>';
   };
+  $d('#fl-tpl-find').oninput = paintShelf;
   paintShelf();
   const shelf = $d('.fl-shelf');
   if (shelf) shelf.onclick = (ev) => {
+    const preview = ev.target.closest('[data-preview-template]');
+    if (preview) {
+      flPreviewTemplate(preview.dataset.previewTemplate, (t, scene) => go(DrawStore.create(t.zh, scene)));
+      return;
+    }
     const c = ev.target.closest('[data-flcat]');
     if (c) { flCat = c.getAttribute('data-flcat'); paintShelf(); return; }
     const b = ev.target.closest('[data-fltpl]');
@@ -3386,6 +3561,7 @@ function renderList(view) {
       e.stopPropagation();
       const act = op.getAttribute('data-op');
       const doc = DrawStore.get(id);
+      if (act === 'submit') { submitFigure(id); return; }
       if (act === 'rename') {
         const n = prompt(T('rename'), doc.name);
         if (n && n.trim()) { DrawStore.rename(id, n.trim()); renderList(view); }
@@ -3400,6 +3576,204 @@ function renderList(view) {
 
 /* ============================== 视图：编辑器 ============================== */
 
+function submitFigure(id) {
+  location.hash = '#/opentools?kind=figlab&submit=1&doc=' + encodeURIComponent(id);
+}
+
+function dStarredAssets() {
+  try {
+    const ids = JSON.parse(localStorage.getItem('kunai.draw.stars') || '[]');
+    if (Array.isArray(ids)) return new Set(ids.filter(id => typeof id === 'string'));
+  } catch (e) { /* 浏览器禁用存储 */ }
+  return new Set();
+}
+
+function dStarCard(asset, card, stars) {
+  const name = DLang === 'zh' ? asset.zh : asset.en || asset.zh;
+  return '<div class="d-asset-card">' + card +
+    '<button class="d-star" data-star="' + dEsc(asset.id) + '" aria-pressed="' + stars.has(asset.id) +
+    '" aria-label="' + (DLang === 'zh' ? '收藏 ' : 'Favorite ') + dEsc(name) + '">' + flIco('star') + '</button></div>';
+}
+
+function dToggleStar(button) {
+  const id = button.dataset.star;
+  const stars = dStarredAssets();
+  if (stars.has(id)) stars.delete(id);
+  else stars.add(id);
+  try {
+    localStorage.setItem('kunai.draw.stars', JSON.stringify([...stars]));
+  } catch (e) {
+    toast(DLang === 'zh' ? '浏览器无法保存收藏' : 'Unable to save favorites', true);
+    return;
+  }
+  $$d('.d-star').filter(b => b.dataset.star === id).forEach(b => b.setAttribute('aria-pressed', String(stars.has(id))));
+  $d('#d-library')?.dispatchEvent(new Event('starschange'));
+}
+
+function dWireShelf(openSide, closeOverlay) {
+  const zh = DLang === 'zh';
+  const input = $d('#d-search');
+  const filters = $d('#d-filters');
+  const results = $d('#d-results');
+  const library = $d('#d-library');
+  const sets = [
+    [zh ? '细胞与细胞器' : 'Cells', ['cell_generic', 'mitochondrion', 'nucleus', 'x_celltype_neuron', 'x_celltype_macrophage', 'rbc']],
+    [zh ? '人体与组织' : 'Anatomy', ['kidney', 'x_anatomy_heart', 'x_anatomy_lung', 'glomerulus', 'podocyte', 'x_anatomy_brain']],
+    [zh ? '免疫细胞' : 'Immune cells', ['x_celltype_tcell', 'x_celltype_bcell', 'x_celltype_neutrophil']],
+    [zh ? '实验器皿' : 'Labware', ['x_labobj_beaker', 'x_labobj_flask', 'x_labobj_testtube']],
+    [zh ? '分子与结构' : 'Molecules', ['dna', 'antibody', 'cell_membrane', 'protein', 'mrna', 'channel']],
+    [zh ? '研究流程' : 'Study', ['flow_patient', 'flow_sample', 'flow_assay', 'flow_model', 'flow_validate', 'flow_report']],
+  ];
+  const styles = [['schematic', zh ? '淡彩' : 'Soft'], ['line', zh ? '线稿' : 'Line'], ['contrast', zh ? '高对比' : 'Bold']];
+  const categories = D_TPL_CATS.map(cat => [cat.id, cat.zh]);
+  const state = {
+    assets: { filter: 'schematic', query: '', source: 'browse', category: 'all' },
+    templates: { filter: 'all', query: '' },
+  };
+  let tab = 'assets';
+  let limit = 36;
+  const sources = $d('#d-sources');
+  const category = $d('#d-category');
+  category.innerHTML = '<option value="all">' + (zh ? '全部分类' : 'All categories') + '</option>' +
+    DrawAssets.cats.map(c => '<option value="' + dEsc(c.id) + '">' + dEsc(zh ? c.zh : c.en || c.zh) + '</option>').join('');
+  const canvasIds = () => [...new Set(DrawState.scene.objects.filter(o => o.type === 'icon' && !o.src).map(o => o.asset))];
+  let canvasKey = '';
+  let stars = dStarredAssets();
+  const grid = assets => '<div class="d-gallery">' + assets.map(a => {
+    const title = dEsc(zh ? a.zh : a.en || a.zh);
+    return dStarCard(a, '<button type="button" draggable="true" data-icon="' + a.id + '" title="' + title + '">' +
+      dAssetSvg(a, 66) + '<span>' + title + '</span></button>', stars);
+  }).join('') + '</div>';
+
+  function render(reset = true) {
+    if (reset) { limit = 36; results.scrollTop = 0; }
+    const { query, filter } = state[tab];
+    const keyword = query.trim().toLowerCase();
+    const templates = tab === 'templates';
+    const browse = state.assets.source === 'browse';
+    sources.hidden = templates;
+    filters.hidden = !templates && !browse;
+    category.hidden = templates || !browse;
+    $$d('[data-source]', sources).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.source === state.assets.source)));
+    filters.innerHTML = (templates ? categories : styles).map(([id, name]) =>
+      '<button data-filter="' + id + '" aria-pressed="' + (id === filter) + '">' + name + '</button>').join('');
+    let html = '';
+    if (templates) {
+      const thumbs = flTplThumbs();
+      html = DrawCore.TEMPLATES.filter(t => (filter === 'all' || filter === t.cat) &&
+        (t.zh + t.note + t.id).toLowerCase().includes(keyword)).map(t =>
+        flTemplateCard(t, '<button class="d-layout-card" draggable="true" data-layout="' + t.id + '"><img draggable="false" loading="lazy" src="' + thumbs[t.id] +
+        '" alt=""><span>' + dEsc(t.zh) + '</span></button>')).join('');
+    } else if (!browse || keyword || state.assets.category !== 'all') {
+      let matches;
+      if (browse) {
+        matches = DrawAssets.search(keyword, state.assets.category).filter(a => (a.style || 'line') === filter);
+      } else {
+        const onCanvas = state.assets.source === 'canvas';
+        const ids = onCanvas ? canvasIds() : [...stars].reverse();
+        if (onCanvas) canvasKey = ids.join(',');
+        const known = new Map(DrawAssets.search(keyword, 'all').map(a => [a.id, a]));
+        matches = ids.map(id => known.get(id)).filter(Boolean);
+        if (!keyword && !matches.length) {
+          const hint = onCanvas ? (zh ? '插入图标后，可在这里重复使用。' : 'Icons on the canvas appear here.') :
+            (zh ? '点击素材角上的星标，即可在这里找到它。' : 'Star an icon to save it here.');
+          html = '<p class="d-empty">' + hint + '</p>';
+        }
+      }
+      if (matches.length) html = '<h4>' + (zh ? matches.length + ' 个素材' : matches.length + ' icons') + '</h4>' + grid(matches.slice(0, limit));
+      if (matches.length > limit) html += '<button id="d-more-icons">' + (zh ? '显示更多' : 'Load more') + '</button>';
+    } else {
+      const prefix = filter === 'line' ? '' : 'aig_' + filter + '_';
+      html = sets.map(([title, ids]) => '<h4>' + title + '</h4>' +
+        grid(ids.map(id => DrawAssets.byId(prefix + id)).filter(Boolean))).join('');
+    }
+    results.innerHTML = html || '<div class="d-empty">' + (zh ? '没有匹配项，试试其他关键词' : 'No matches') + '</div>';
+  }
+
+  function show(name) {
+    $d('#d-aipanel')?.remove();
+    tab = name;
+    $d('#d-left').dataset.tab = tab;
+    for (const key of ['assets', 'templates', 'imports']) {
+      $d('#d-' + key).setAttribute('aria-pressed', String(key === tab));
+    }
+    library.hidden = tab === 'imports';
+    $d('#d-uploads').hidden = !library.hidden;
+    if (library.hidden) return;
+    const templates = tab === 'templates';
+    $d('#d-shelf-title').textContent = templates ? (zh ? '插入模板' : 'Layouts') : (zh ? '科研素材' : 'Illustrations');
+    $d('#d-tplopen').hidden = !templates;
+    $d('#d-libopen').hidden = templates;
+    input.placeholder = templates ? (zh ? '搜索流程、机制、拼版' : 'Find a template') :
+      (zh ? '搜索细胞、器官、分子…' : 'Search scientific icons');
+    input.value = state[tab].query;
+    render();
+  }
+  show(tab);
+  sources.onclick = e => {
+    const btn = e.target.closest('[data-source]');
+    if (!btn || btn.dataset.source === state.assets.source) return;
+    state.assets.source = btn.dataset.source;
+    state.assets.query = input.value = '';
+    render();
+  };
+  category.onchange = () => { state.assets.category = category.value; render(); };
+  library.addEventListener('starschange', () => {
+    stars = dStarredAssets();
+    if (tab === 'assets' && state.assets.source === 'stars') render(false);
+  });
+  library.addEventListener('layerschange', () => {
+    if (tab === 'assets' && state.assets.source === 'canvas' && canvasIds().join(',') !== canvasKey) render(false);
+  });
+  for (const name of ['assets', 'templates', 'imports']) {
+    $d('#d-' + name).onclick = () => {
+      if (name === tab && !$d('#d-aipanel') && !$d('#d-body').classList.contains('no-l')) {
+        $d('#d-hide-l').click();
+        return;
+      }
+      openSide();
+      show(name);
+    };
+  }
+  $d('#d-ai').onclick = () => {
+    openSide();
+    dAiPanelToggle();
+  };
+  filters.onclick = ev => {
+    const btn = ev.target.closest('[data-filter]');
+    if (!btn) return;
+    state[tab].filter = btn.dataset.filter;
+    render();
+  };
+  input.oninput = () => { state[tab].query = input.value; render(); };
+  results.ondragstart = ev => {
+    const btn = ev.target.closest('[data-icon], [data-layout]');
+    if (!btn) { ev.preventDefault(); return; }
+    if (btn.dataset.layout) ev.dataTransfer.setData('application/x-kunai-layout', btn.dataset.layout);
+    else ev.dataTransfer.setData('application/x-kunai-icon', btn.dataset.icon);
+    ev.dataTransfer.effectAllowed = 'copy';
+  };
+  results.onclick = ev => {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    if (btn.id === 'd-more-icons') { limit += 36; render(false); return; }
+    if (btn.dataset.star) return dToggleStar(btn);
+    if (btn.dataset.previewTemplate) {
+      flPreviewTemplate(btn.dataset.previewTemplate, (t, scene) => {
+        closeOverlay();
+        dInsertTemplate(scene);
+      });
+      return;
+    }
+    closeOverlay();
+    if (btn.dataset.icon) dInsertAsset(btn.dataset.icon);
+    if (btn.dataset.layout) {
+      const t = DrawCore.TEMPLATES.find(item => item.id === btn.dataset.layout);
+      if (t) dInsertTemplate(t.build());
+    }
+  };
+}
+
 function renderEditor(view, docId) {
   const doc = DrawStore.get(docId);
   if (!doc) { location.hash = '#/figlab'; return; }
@@ -3413,63 +3787,70 @@ function renderEditor(view, docId) {
   DrawState.tool = null;
   DrawState.history = [JSON.stringify(DrawState.scene)];
   DrawState.future = [];
+  view.dataset.figSection = 'mine';
+  const zh = DLang === 'zh';
   const c = DrawState.scene.canvas;
-
+  const rail = (id, icon, name) => '<button id="d-' + id + '" title="' + name + '">' + icon +
+    '<span>' + name + '</span></button>';
+  const action = (id, icon, name) => '<button class="d-tool" id="d-' + id + '"' + tip(name) + '>' +
+    icon + '<span>' + name + '</span></button>';
   view.innerHTML =
   '<div class="dapp">' +
     '<header class="dapp-top">' +
-      '<a class="dapp-back" href="#/figlab"' + tip('back') + '>←</a>' +
-      '<input id="d-name" class="dapp-name" value="' + dEsc(doc.name) + '" placeholder="' + T('namePh') + '">' +
-      '<button class="dapp-more" id="d-more" title="菜单 / Menu" aria-label="菜单 / Menu">⋮</button>' +
+      '<a class="dapp-back" id="d-exit" href="#/figlab"' + tip('back') + '>' +
+        ic('arrowRight', 17) + '<b>kunai</b><span>' + (zh ? '我的插图' : 'My figures') + '</span></a>' +
+      '<input id="d-name" class="dapp-name" aria-label="' + T('namePh') + '" value="' + dEsc(doc.name) +
+        '" placeholder="' + T('namePh') + '">' +
+      '<button class="dapp-more" id="d-more" aria-label="菜单 / Menu">⋯</button>' +
       '<span class="d-dot" id="d-dot"></span>' +
-      '<button class="dapp-lang" id="d-lang"' + tip('lang') + '>' + (DLang === 'zh' ? '中文 ▾' : 'EN ▾') + '</button>' +
       '<span class="dapp-saved" id="d-saved">' + T('savedAt') + ' ' + dTime(doc.updated) + '</span>' +
       '<span class="dapp-grow"></span>' +
-      '<button class="dapp-btn" id="d-preview"' + tip('preview') + '>' + T('preview') + '</button>' +
-      '<button class="dapp-btn" id="d-save"' + tip('save') + '>' + T('save') + '</button>' +
-      '<button class="dapp-btn primary" id="d-export"' + tip('export') + '>' + T('export') + '</button>' +
-      '<button class="dapp-btn" id="d-exit"' + tip('exit') + '>' + T('exit') + '</button>' +
+      '<button class="dapp-lang" id="d-lang"' + tip('lang') + '>' + (zh ? '中文 / EN' : 'EN / 中文') + '</button>' +
+      '<button class="dapp-btn" id="d-history"' + tip(zh ? '版本历史' : 'Version history') + '>' + flIco('history') + '</button>' +
+      '<button class="dapp-btn" id="d-focus" aria-pressed="false">' + flIco('focus') + (zh ? '专注' : 'Focus') + '</button>' +
+      '<button class="dapp-btn" id="d-preview"' + tip('preview') + '>' + ic('eye', 17) + T('preview') + '</button>' +
+      '<button class="dapp-btn" id="d-save"' + tip('save') + '>' + flIco('save') + T('save') + '</button>' +
+      '<button class="dapp-btn" id="d-submit">' + ic('upload', 16) + (zh ? '投稿' : 'Submit') + '</button>' +
+      '<button class="dapp-btn primary" id="d-export"' + tip('export') + '>' + flIco('export') + T('export') + '</button>' +
     '</header>' +
     '<div class="dapp-body" id="d-body">' +
+      '<nav class="d-dock" aria-label="' + (zh ? '创作工具' : 'Create') + '">' +
+        rail('assets', ic('cell', 21), zh ? '素材' : 'Icons') +
+        rail('templates', flIco('tpl'), zh ? '模板' : 'Layouts') +
+        rail('imports', flIco('upload'), zh ? '上传' : 'Upload') +
+        rail('ai', ic('studio', 21), zh ? 'AI 绘图' : 'AI') +
+        rail('chart', ic('figures', 21), zh ? '图表' : 'Chart') +
+        rail('table', ic('chartGrid', 21), T('table')) +
+      '</nav>' +
       '<aside class="dapp-left" id="d-left">' +
         '<div class="d-leftmain">' +
-        '<div class="d-sec"><div class="d-sec-h">' + (DLang === 'zh' ? '矢量素材' : 'Vector assets') + '</div>' +
-          '<div id="d-lib"></div>' +
-          '<button class="d-import" id="d-libopen">' + flIco('tpl') + (DLang === 'zh' ? '图标与模板库' : 'Icons & templates') + '</button>' +
-          '<button class="d-import" id="d-tplopen">' + flIco('combo') + (DLang === 'zh'
-            ? '模板库（' + DrawCore.TEMPLATES.length + ' 个）' : 'Templates (' + DrawCore.TEMPLATES.length + ')') + '</button>' +
-          '<button class="d-import" id="d-libadd">' + flIco('upload') + (DLang === 'zh' ? '导入 SVG / PNG' : 'Import SVG / PNG') + '</button>' +
-          '<div class="d-note">' + (DLang === 'zh'
-            ? '导入的素材存在本机浏览器，点一下插入画布，可任意拉伸。'
-            : 'Stored in this browser. Click to insert; drag to any size.') + '</div></div>' +
-        '<div class="d-sec"><div class="d-sec-h">' + T('canvas') +
-          ' <button class="d-editbtn" id="d-canvas-edit"' + tip('canvas') + '>✎</button></div>' +
-          '<div class="d-row"><label>' + T('ratio') + '</label><select id="d-ratio">' +
-            '<option value="custom">Custom</option><option value="16:9">16:9</option>' +
-            '<option value="4:3" selected>4:3</option><option value="1:1">1:1</option><option value="3:2">3:2</option></select></div>' +
-          '<div class="d-grid2"><label>W<input id="d-cw" type="number" min="100" max="4000" value="' + c.w + '"></label>' +
-          '<label>H<input id="d-ch" type="number" min="100" max="4000" value="' + c.h + '"></label></div>' +
-          '<div class="d-row"><label>' + T('bg') + '</label><input id="d-bg" type="color" value="' +
-            (c.bg && c.bg !== 'transparent' ? c.bg : '#ffffff') + '">' +
-            '<button class="d-mini" id="d-bgclear"' + tip('bgTransparent') + '>∅</button></div></div>' +
-        '<div id="d-props"></div>' +
-        '</div>' +
-        '<div class="d-aislot" id="d-aihost"></div>' +
+          '<section id="d-library"><div class="d-panel-title"><b id="d-shelf-title"></b>' +
+            '<button id="d-libopen">' + (zh ? '全部素材' : 'Browse all') + ic('arrowUpRight', 14) + '</button>' +
+            '<button id="d-tplopen" hidden>' + (zh ? '全部模板' : 'Browse all') + ic('arrowUpRight', 14) + '</button></div>' +
+            '<label class="fl-search">' + ic('search', 16) + '<input id="d-search" type="search"></label>' +
+            '<div id="d-sources">' +
+              '<button data-source="browse">' + (zh ? '浏览' : 'Browse') + '</button>' +
+              '<button data-source="canvas">' + (zh ? '本图素材' : 'In use') + '</button>' +
+              '<button data-source="stars">' + flIco('star') + (zh ? '收藏' : 'Saved') + '</button></div>' +
+            '<select id="d-category" aria-label="' + (zh ? '素材分类' : 'Category') + '"></select>' +
+            '<div id="d-filters"></div><div id="d-results"></div></section>' +
+          '<section id="d-uploads" hidden><div class="d-panel-title"><b>' + (zh ? '我的素材' : 'Uploads') + '</b></div>' +
+            '<button class="d-import" id="d-libadd">' + flIco('upload') + (zh ? '导入 SVG / PNG' : 'Import SVG / PNG') + '</button>' +
+            '<p class="d-note">' + (zh ? '素材保存在本机浏览器，点击即可插入画布。' : 'Stored in this browser. Click to insert.') +
+            '</p><div id="d-lib"></div></section>' +
+        '</div><div class="d-aislot" id="d-aihost"></div>' +
       '</aside>' +
-      '<button class="d-handle d-handle-l" id="d-hide-l" type="button">◀</button>' +
+      '<button class="d-handle d-handle-l" id="d-hide-l" type="button"></button>' +
       '<main class="dapp-mid">' +
         '<div class="dapp-tools">' +
-          '<button class="d-tool" id="d-assets"' + tip(DLang === 'zh' ? '图标与模板' : 'Library') + '>' +
-          flIco('tpl') + (DLang === 'zh' ? '素材' : 'Assets') + '</button>' +
-          '<button class="d-tool" id="d-insert"' + tip('insert') + '><b>+</b> ' + T('insert') + ' ▾</button>' +
-          '<button class="d-tool" id="d-ai"' + tip(DLang === 'zh' ? 'AI 改图（一句话生成或修改）' : 'AI edit') + '>✦ AI</button>' +
+          ['undo', 'redo'].map(k => '<button class="d-tool" id="d-' + k + '"' + tip(k) + '>' + flIco(k) + '</button>').join('') +
           '<span class="d-sep"></span>' +
-          '<button class="d-tool" id="d-tool-text"' + tip('text') + '>' + flIco('text') + '</button>' +
+          action('tool-text', flIco('text'), zh ? '文字' : 'Text') +
+          action('arrow', flIco('arrow'), zh ? '箭头' : 'Arrow') +
+          action('insert', flIco('shapes'), zh ? '形状与线条' : 'Shapes & lines') +
           '<span class="d-sep"></span>' +
-          ['undo', 'redo', 'align', 'flipH', 'flipV', 'grey', 'group', 'ungroup'].map(k =>
-            '<button class="d-tool" id="d-' + k + '"' + tip(k) + '>' + flIco(k) + '</button>').join('') +
-          '<span class="d-sep"></span>' +
-          '<button class="d-tool danger" id="d-del"' + tip('del') + '>' + flIco('del') + '</button>' +
+          ['align', 'flipH', 'flipV', 'grey', 'group', 'ungroup', 'del'].map(k =>
+            '<button class="d-tool selection" id="d-' + k + '"' + tip(k) + '>' + flIco(k) + '</button>').join('') +
         '</div>' +
         '<div class="dapp-stage" id="d-stage">' +
           '<div class="d-ruler d-ruler-t" id="d-ruler-t" hidden></div>' +
@@ -3492,7 +3873,7 @@ function renderEditor(view, docId) {
             '<span class="dstat-txt" id="d-zlabel">100%</span>' +
             '<button class="dstat-ico" id="d-zfit2" data-jstip="' + (DLang === 'zh' ? '适应窗口' : 'Reset zoom') + '">⤢</button>' +
             '<button class="dstat-ico" id="d-grid2" data-jstip="' + (DLang === 'zh' ? '网格' : 'Show Grid') + '">▦</button>' +
-            '<button class="dstat-ico" id="d-ruler2" data-jstip="' + (DLang === 'zh' ? '标尺' : 'Show Rulers') + '">📏</button>' +
+            '<button class="dstat-ico" id="d-ruler2" data-jstip="' + (DLang === 'zh' ? '标尺' : 'Show Rulers') + '">' + flIco('ruler') + '</button>' +
             '<button class="dstat-ico" id="d-viewmenu" data-jstip="' + (DLang === 'zh' ? '更多视图选项' : 'More') + '">⋯</button>' +
           '</div>' +
         '</div>' +
@@ -3513,9 +3894,19 @@ function renderEditor(view, docId) {
           '<button class="d-cvb-x" id="cb-cancel">✕</button>' +
         '</div>' +
       '</main>' +
-      /* 右栏只放图层。缩放、网格、标尺都在底部状态条，吸附在「⋯ 视图」菜单里，
-       * 以前右栏顶上再摆一套竖排缩放按钮，同一个功能出现两次，还挤掉了图层的位置。 */
       '<aside class="dapp-right">' +
+        '<div class="d-inspector">' +
+        '<div class="d-sec" id="d-canvas-options"><div class="d-sec-h">' + T('canvas') +
+          ' <button class="d-editbtn" id="d-canvas-edit"' + tip('canvas') + '>' + ic('tune', 16) + '</button></div>' +
+          '<div class="d-row"><label>' + T('ratio') + '</label><select id="d-ratio">' +
+            '<option value="custom">' + (zh ? '自定义' : 'Custom') + '</option><option value="16:9">16:9</option>' +
+            '<option value="4:3" selected>4:3</option><option value="1:1">1:1</option><option value="3:2">3:2</option></select></div>' +
+          '<div class="d-grid2"><label>' + (zh ? '宽度 (px)' : 'Width (px)') + '<input id="d-cw" type="number" min="100" max="4000" value="' + c.w + '"></label>' +
+          '<label>' + (zh ? '高度 (px)' : 'Height (px)') + '<input id="d-ch" type="number" min="100" max="4000" value="' + c.h + '"></label></div>' +
+          '<div class="d-row"><label>' + T('bg') + '</label><input id="d-bg" type="color" value="' +
+            (c.bg && c.bg !== 'transparent' ? c.bg : '#ffffff') + '">' +
+            '<button class="d-mini" id="d-bgclear"' + tip('bgTransparent') + '>∅</button></div></div>' +
+        '<div id="d-props"></div></div>' +
         '<div class="d-layers" id="d-layers"></div>' +
       '</aside>' +
       '<button class="d-handle d-handle-r" id="d-hide-r" type="button">▶</button>' +
@@ -3524,29 +3915,31 @@ function renderEditor(view, docId) {
 
   const svg = $d('#d-svg');
   const applySize = () => {
-    const ratio = $d('#d-ratio');
-    ratio.value = Array.from(ratio.options).find(opt => {
-      const [w, h] = opt.value.split(':').map(Number);
-      return Math.round(c.w * h / w) === c.h;
-    })?.value || 'custom';
+    const c = DrawState.scene.canvas;
     svg.setAttribute('viewBox', '0 0 ' + c.w + ' ' + c.h);
     dZoom(null);
   };
   applySize();
 
-  $d('#d-cw').onchange = (e) => { c.w = Math.max(100, parseInt(e.target.value, 10) || c.w); applySize(); dCommit(); };
-  $d('#d-ch').onchange = (e) => { c.h = Math.max(100, parseInt(e.target.value, 10) || c.h); applySize(); dCommit(); };
-  $d('#d-ratio').onchange = (e) => {
-    const v = e.target.value;
-    if (v === 'custom') return;
-    const parts = v.split(':').map(Number);
-    c.h = Math.round(c.w * parts[1] / parts[0]);
-    $d('#d-ch').value = c.h;
-    applySize(); dCommit();
+  for (const dim of ['w', 'h']) {
+    $d('#d-c' + dim).onchange = e => {
+      const canvas = DrawState.scene.canvas;
+      canvas[dim] = dClampNum(parseInt(e.target.value, 10), 100, 4000, canvas[dim]);
+      applySize();
+      dCommit();
+    };
+  }
+  $d('#d-ratio').onchange = e => {
+    if (e.target.value === 'custom') return;
+    const [w, h] = e.target.value.split(':').map(Number);
+    const canvas = DrawState.scene.canvas;
+    canvas.h = Math.round(canvas.w * h / w);
+    applySize();
+    dCommit();
   };
-  $d('#d-bg').oninput = (e) => { c.bg = e.target.value; dStageBg(); };
+  $d('#d-bg').oninput = e => { DrawState.scene.canvas.bg = e.target.value; dStageBg(); };
   $d('#d-bg').onchange = () => dCommit();
-  $d('#d-bgclear').onclick = () => { c.bg = 'transparent'; dStageBg(); dCommit(); };
+  $d('#d-bgclear').onclick = () => { DrawState.scene.canvas.bg = 'transparent'; dStageBg(); dCommit(); };
   $d('#d-name').onchange = () => dSave(true);
 
   $d('#d-lang').onclick = () => {
@@ -3556,14 +3949,20 @@ function renderEditor(view, docId) {
     renderEditor(view, docId);
   };
   $d('#d-more').onclick = (e) => dFileMenu(e.currentTarget);
+  $d('#d-history').onclick = dVersionDialog;
   $d('#d-preview').onclick = dPreview;
   $d('#d-save').onclick = () => dSave(false);
+  $d('#d-submit').onclick = () => { dSave(true); submitFigure(DrawState.docId); };
   $d('#d-export').onclick = dExportDialog;
-  $d('#d-exit').onclick = () => { dSave(true); location.hash = '#/figlab'; };
+  $d('#d-exit').onclick = () => dSave(true);
 
   $d('#d-insert').onclick = (e) => dInsertMenu(e.currentTarget);
-  $d('#d-ai').onclick = dAiPanelToggle;
-  $d('#d-assets').onclick = () => dLibraryDialog({ mode: 'insert', tab: 'icons' });
+  $d('#d-chart').onclick = dChartDialog;
+  $d('#d-table').onclick = dAddTable;
+  $d('#d-arrow').onclick = () => {
+    DrawState.tool = DrawState.tool?.arrow ? null : { kind: 'line', arrow: true };
+    dToolbarState();
+  };
   $d('#d-tool-text').onclick = dAddText;
   const toolbar = $d('.dapp-tools', view);
   const tooltip = document.createElement('div');
@@ -3611,8 +4010,10 @@ function renderEditor(view, docId) {
     try { return Object.assign({ l: true, r: true }, JSON.parse(localStorage.getItem(SIDE_KEY) || '{}')); }
     catch (e) { return { l: true, r: true }; }
   })();
-  if (bodyEl.clientWidth < 990) sides.r = false;
-  if (bodyEl.clientWidth < 720) sides.l = false;
+  const compact = window.matchMedia?.('(max-width: 1040px)');
+  const narrow = window.matchMedia?.('(max-width: 760px)');
+  if (compact?.matches) sides.r = false;
+  if (narrow?.matches) sides.l = false;
   const applySides = (refit) => {
     if (!bodyEl) return;
     bodyEl.classList.toggle('no-l', !sides.l);
@@ -3629,7 +4030,7 @@ function renderEditor(view, docId) {
       br.title = sides.r ? (zh ? '收起右栏（画布更大）' : 'Hide right panel')
         : (zh ? '展开右栏' : 'Show right panel');
     }
-    if (bodyEl.clientWidth >= 990) {
+    if (!compact?.matches && refit) {
       try { localStorage.setItem(SIDE_KEY, JSON.stringify(sides)); } catch (e) { /* 隐私模式 */ }
     }
     /* AI 面板跟着左栏走：左栏收起时它挪到浮层，展开时再吸回栏底 */
@@ -3646,33 +4047,62 @@ function renderEditor(view, docId) {
     }
     if (refit && DrawState.autoFit !== false) dZoom(null);
   };
-  if ($d('#d-hide-l')) $d('#d-hide-l').onclick = () => { sides.l = !sides.l; applySides(true); };
-  if ($d('#d-hide-r')) $d('#d-hide-r').onclick = () => { sides.r = !sides.r; applySides(true); };
-
-  /* 编辑器吃满视口：高度按实际顶部位置算。写死 100vh-132px 在顶部栏高度变化时
-   * 要么溢出、要么底部留一条灰边。必须在第一次适配缩放之前跑完，
-   * 否则 fit 用的是「还没定高」的舞台尺寸，画布会算出偏大的比例而被裁。 */
-  const fitShell = () => {
-    const el = $d('.dapp');
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + (window.scrollY || 0);
-    if (!top) return;                       // jsdom / 尚未布局，保留 CSS 高度
-    el.style.height = Math.max(520, Math.round(window.innerHeight - top - 14)) + 'px';
+  const focus = $d('#d-focus');
+  let previousSides;
+  focus.onclick = () => {
+    const active = bodyEl.classList.toggle('d-focus');
+    if (active) {
+      previousSides = { ...sides };
+      sides.l = sides.r = false;
+    } else {
+      sides.l = previousSides.l && !narrow?.matches;
+      sides.r = previousSides.r && !compact?.matches;
+    }
+    focus.setAttribute('aria-pressed', String(active));
+    focus.innerHTML = active ? flIco('restore') + (zh ? '恢复布局' : 'Restore') :
+      flIco('focus') + (zh ? '专注' : 'Focus');
+    applySides(false);
+    if (DrawState.autoFit !== false) dZoom(null);
   };
-  fitShell();
-  applySides(true);
-  /* 首帧之后再来一次：字体/滚动条落定后舞台尺寸可能还会变，一次适配不一定准 */
-  if (window.requestAnimationFrame) {
-    requestAnimationFrame(() => {
-      if (DrawState.autoFit !== false) dZoom(null);
-    });
-  }
+  const openSide = () => {
+    sides.l = true;
+    if (narrow?.matches) sides.r = false;
+    applySides(true);
+  };
+  const closeOverlay = () => {
+    if (narrow?.matches) sides.l = false;
+    if (compact?.matches) sides.r = false;
+    applySides(false);
+  };
+  $d('#d-hide-l').onclick = () => {
+    if (!sides.l) return openSide();
+    sides.l = false;
+    applySides(true);
+  };
+  $d('#d-hide-r').onclick = () => {
+    sides.r = !sides.r;
+    if (sides.r && narrow?.matches) sides.l = false;
+    applySides(true);
+  };
+  $d('#d-stage').addEventListener('pointerdown', () => {
+    if (compact?.matches && (sides.r || (narrow?.matches && sides.l))) closeOverlay();
+  });
+  dWireShelf(openSide, closeOverlay);
+  applySides(false);
+  window.__dRO?.disconnect();
   if (window.ResizeObserver) {
-    if (window.__dRO) window.__dRO.disconnect();
+    let width = bodyEl.clientWidth;
     window.__dRO = new ResizeObserver(() => {
-      fitShell();
+      if (!bodyEl.isConnected) return;
+      if (bodyEl.clientWidth !== width) {
+        if (bodyEl.clientWidth <= 1040 && width > 1040) sides.r = false;
+        if (bodyEl.clientWidth <= 760 && width > 760) sides.l = false;
+        width = bodyEl.clientWidth;
+        applySides(false);
+      }
       if (DrawState.autoFit !== false) dZoom(null);
     });
+    window.__dRO.observe(bodyEl);
     window.__dRO.observe($d('#d-stage'));
   }
 
@@ -4256,18 +4686,7 @@ function dCanvasDialog() {
 /* 数据图：粘贴表格 → 选图型 → 插入画布。
  * 对应 BioRender 的 Graphing，但不做它的 Analysis（统计检验留在 #/figures 那套 medstat 里，
  * 两边分工：这边负责「图能进版面」，那边负责「统计口径正确」。） */
-function dParseTable(text) {
-  const lines = String(text || '').trim().split(/\r?\n/).filter((l) => l.trim());
-  if (!lines.length) return null;
-  const sep = lines[0].indexOf('\t') >= 0 ? '\t' : (lines[0].indexOf(',') >= 0 ? ',' : /\s+/);
-  const cells = lines.map((l) => l.split(sep).map((s) => s.trim().replace(/^"|"$/g, '')));
-  const header = cells[0];
-  const rows = cells.slice(1).map((r) => {
-    const nums = r.slice(1).map((v) => Number(String(v).replace(/[%,]/g, '')));
-    return [r[0]].concat(nums);
-  }).filter((r) => r.slice(1).some((v) => Number.isFinite(v)));
-  return rows.length ? { header, rows } : null;
-}
+
 
 /* 分组拟合散点图：前三列固定为 X / Y / group，group 可以是文字 */
 function dParseFitTable(text) {
@@ -4561,7 +4980,7 @@ function dAssetSvg(a, size, fill, stroke) {
   return '<svg viewBox="0 0 100 100" width="' + (size || 40) + '" height="' + (size || 40) + '">' + body + '</svg>';
 }
 
-function dInsertAsset(assetId) {
+function dInsertAsset(assetId, point) {
   const a = DrawAssets.byId(assetId);
   if (!a) return;
   const c = DrawState.scene.canvas;
@@ -4579,12 +4998,47 @@ function dInsertAsset(assetId) {
       cx = q.x; cy = q.y;
     }
   } catch (e) { /* 保留几何中心 */ }
+  if (point) { cx = point.x; cy = point.y; }
   const o = { id: DrawCore.uid(), type: 'icon', asset: assetId,
     x: Math.round(Math.max(0, Math.min(c.w - size, cx - size / 2))),
     y: Math.round(Math.max(0, Math.min(c.h - size, cy - size / 2))),
     w: size, h: size, z: dNextZ(), fill: '#ffffff', stroke: '#2b3245' };
   DrawState.scene.objects.push(o);
   DrawState.sel = [o.id];
+  dCommit();
+}
+
+function dInsertTemplate(sc, point) {
+  const objs = (sc.objects || []).map((x) => Object.assign({}, x));
+  const tb = DrawCore.unionBox(objs);
+  if (tb) {
+    /* 模板按当前可视区域居中，避免插到画布外围看不见。 */
+    let cx = DrawState.scene.canvas.w / 2, cy = DrawState.scene.canvas.h / 2;
+    try {
+      const stage = $d('#d-stage'), svg = $d('#d-svg');
+      if (stage && svg && svg.getScreenCTM && svg.createSVGPoint) {
+        const r = stage.getBoundingClientRect();
+        const pt = svg.createSVGPoint();
+        pt.x = r.left + r.width / 2; pt.y = r.top + r.height / 2;
+        const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+        cx = q.x; cy = q.y;
+      }
+    } catch (e) { /* 用几何中心 */ }
+    const canvas = DrawState.scene.canvas;
+    // 在已有内容的画布上拖入模板时，预留相邻分图的空间。
+    const fraction = point && DrawState.scene.objects.length ? 0.48 : 1;
+    if (point) { cx = point.x; cy = point.y; }
+    const scale = Math.min(1, (canvas.w - 20) * fraction / tb.w, (canvas.h - 20) * fraction / tb.h);
+    const w = tb.w * scale, h = tb.h * scale;
+    const x = Math.max(10, Math.min(cx - w / 2, canvas.w - w - 10));
+    const y = Math.max(10, Math.min(cy - h / 2, canvas.h - h - 10));
+    objs.forEach(o => dPlaceMember(o, o, tb, x, y, scale, scale));
+  }
+  const gid = 'tpl' + Date.now().toString(36);
+  const base = dNextZ();
+  objs.forEach((x, i) => { x.group = gid; x.z = base + i; });
+  DrawState.scene.objects = DrawState.scene.objects.concat(objs);
+  DrawState.sel = objs.map((x) => x.id);
   dCommit();
 }
 
@@ -4667,8 +5121,8 @@ function dLibraryDialog(opt) {
   const countItems = () => searchItems('', st.cat && st.cat !== 'all' ? st.cat : 'all').length;
 
   /* 热门分类：先放临床最常用的一组，再按素材量补足；不足 4 个的分类不进热门。 */
-  const POP_ORDER = ['celltype', 'protein', 'labobj', 'nucleic', 'anatomy', 'species',
-    'subcell', 'membrane', 'cellstruct', 'lipid', 'mlx', 'flow', 'tcm', 'renal', 'lab', 'cell', 'mol', 'ml'];
+  const POP_ORDER = ['cell', 'celltype', 'labobj', 'anatomy', 'protein', 'nucleic', 'species',
+    'subcell', 'membrane', 'cellstruct', 'lipid', 'mlx', 'flow', 'tcm', 'renal', 'lab', 'mol', 'ml'];
   const popCats = () => {
     const rank = (id) => { const i = POP_ORDER.indexOf(id); return i < 0 ? 99 : i; };
     return DrawAssets.cats
@@ -4683,6 +5137,12 @@ function dLibraryDialog(opt) {
     const list = searchItems('', catId);
     const out = [];
     const push = (a) => { if (a && out.length < n && out.indexOf(a) < 0) out.push(a); };
+    if (catId === 'celltype') {
+      for (const key of ['tcell', 'bcell', 'macrophage', 'neutrophil']) {
+        push(list.find(a => a.featured && a.id.endsWith('_' + key)));
+      }
+    }
+    list.filter(a => a.featured).forEach(push);
     list.filter(a => a.style === 'schematic').forEach(push);
     list.forEach(push);
     return out;
@@ -4690,13 +5150,14 @@ function dLibraryDialog(opt) {
 
   const popRow = (c) => {
     const items = pickThumbs(c.id, 4);
+    const stars = dStarredAssets();
     return '<div class="d-libpop">' +
       '<div class="d-libpoph"><b>' + dEsc(c.zh) + '</b>' +
       '<button class="d-libpopmore" data-cat="' + c.id + '">' +
       (DLang === 'zh' ? '查看全部' : 'View all') + ' ›</button></div>' +
       '<div class="d-libpopthumbs">' + items.map((a) =>
-        '<div class="d-libpopcell" data-asset="' + a.id + '" title="' + dEsc(a.zh + ' / ' + (a.en || '')) + '">' +
-        dAssetSvg(a, 46) + '</div>').join('') +
+        dStarCard(a, '<button type="button" class="d-libpopcell" data-asset="' + a.id + '" title="' + dEsc(a.zh + ' / ' + (a.en || '')) + '">' +
+        dAssetSvg(a, 72) + '<span>' + dEsc(DLang === 'zh' ? a.zh : a.en) + '</span></button>', stars)).join('') +
       '</div></div>';
   };
 
@@ -4740,12 +5201,13 @@ function dLibraryDialog(opt) {
     if (!items.length) return '<div class="d-libnone">' + (DLang === 'zh' ? '没有匹配的素材' : 'Nothing found') + '</div>';
     /* 分批铺：全部风格下素材 3000+，一次插完会卡住渲染进程。
      * 先给 240 个，剩下的点「显示更多」按需追加。 */
-    const vis = (st.style === 'all' ? [...items].sort((a, b) =>
-      Number(b.style === 'schematic') - Number(a.style === 'schematic')) : items).slice(0, st.limit || 240);
-    return '<div class="d-libgrid2">' + vis.map((a) =>
+    const rank = a => a.featured ? 2 : a.style === 'schematic' ? 1 : 0;
+    const vis = [...items].sort((a, b) => rank(b) - rank(a)).slice(0, st.limit || 240);
+    const stars = dStarredAssets();
+    return '<div class="d-libgrid2">' + vis.map((a) => dStarCard(a,
       '<button type="button" class="d-libcell" data-asset="' + a.id + '" title="' +
       dEsc(a.zh + (a.symbol ? ' · 分类符号' : ' / ' + (a.en || ''))) + '">' +
-      dAssetSvg(a, 64) + '<span>' + dEsc(a.zh) + '</span></button>').join('') + '</div>' +
+      dAssetSvg(a, 64) + '<span>' + dEsc(a.zh) + '</span></button>', stars)).join('') + '</div>' +
       (items.length > vis.length
         ? '<button class="d-showmore" data-libmore="1">' +
           (DLang === 'zh'
@@ -4797,7 +5259,7 @@ function dLibraryDialog(opt) {
       const cats = DrawAssets.cats.filter((c) => searchItems('', c.id).length);
       const catsShown = st.catsAll ? cats : cats.slice(0, 16);
       body.innerHTML = '<div class="d-libsec">' + (DLang === 'zh' ? '热门素材' : 'Popular') + '</div>' +
-        shown.map(popRow).join('') +
+        '<div class="d-featured">' + shown.map(popRow).join('') + '</div>' +
         (pop.length > 3
           ? '<button class="d-showmore" id="lb-more">' +
             (st.more ? (DLang === 'zh' ? '收起' : 'Show less') : (DLang === 'zh' ? '显示更多' : 'Show more')) +
@@ -4806,7 +5268,7 @@ function dLibraryDialog(opt) {
         (canTpl ? '<div class="d-libsec d-libsec-row">' + (DLang === 'zh' ? '常用模板' : 'Templates') +
           '<button class="d-libpopmore" data-libtplall="1">' +
           (DLang === 'zh' ? '全部 ' : 'All ') + DrawCore.TEMPLATES.length + ' ›</button></div>' +
-          tplGrid('', 'all', 4) : '') +
+          tplGrid('', 'all', 3) : '') +
         '<div class="d-libsec d-libsec-row" style="margin-top:8px">' +
           (DLang === 'zh' ? '浏览分类' : 'Browse categories') +
           '<button class="d-libpopmore" data-libcats="1">' +
@@ -4830,6 +5292,10 @@ function dLibraryDialog(opt) {
      * 逐个子元素绑 onclick 一旦重渲染或点中图片边缘就会丢。
      * 统一挂在 body 上，点整格任意位置都算。 */
     body.onclick = (ev) => {
+      const star = ev.target.closest('[data-star]');
+      if (star) return dToggleStar(star);
+      const preview = ev.target.closest('[data-preview-template]');
+      if (preview) return flPreviewTemplate(preview.dataset.previewTemplate, useTemplate);
       const more = ev.target.closest('[data-libmore]');
       if (more) { st.keepScroll = true; st.limit = (st.limit || 240) + 240; render(); return; }
       if (ev.target.closest('[data-libtplall]')) { st.tab = 'tpl'; st.cat = null; render(); return; }
@@ -4844,45 +5310,19 @@ function dLibraryDialog(opt) {
       if (!el) return;
       const t = DrawCore.TEMPLATES.find((x) => x.id === el.getAttribute('data-tpl'));
       if (!t) return;
-      const sc = t.build();
-      if (mode === 'newdoc') {
-        const d = DrawStore.create(t.zh, sc);
-        mask.remove();
-        location.hash = '#/figlab/e/' + d.id;
-        return;
-      }
-      const objs = (sc.objects || []).map((x) => Object.assign({}, x));
-      const tb = DrawCore.unionBox(objs);
-      if (tb) {
-        /* 模板按当前可视区域居中，避免插到画布外围看不见。 */
-        let cx = DrawState.scene.canvas.w / 2, cy = DrawState.scene.canvas.h / 2;
-        try {
-          const stage = $d('#d-stage'), svg = $d('#d-svg');
-          if (stage && svg && svg.getScreenCTM && svg.createSVGPoint) {
-            const r = stage.getBoundingClientRect();
-            const pt = svg.createSVGPoint();
-            pt.x = r.left + r.width / 2; pt.y = r.top + r.height / 2;
-            const q = pt.matrixTransform(svg.getScreenCTM().inverse());
-            cx = q.x; cy = q.y;
-          }
-        } catch (e) { /* 用几何中心 */ }
-        const canvas = DrawState.scene.canvas;
-        const scale = Math.min(1, (canvas.w - 20) / tb.w, (canvas.h - 20) / tb.h);
-        const w = tb.w * scale, h = tb.h * scale;
-        const x = Math.max(10, Math.min(cx - w / 2, canvas.w - w - 10));
-        const y = Math.max(10, Math.min(cy - h / 2, canvas.h - h - 10));
-        objs.forEach(o => dPlaceMember(o, o, tb, x, y, scale, scale));
-      }
-      const gid = 'tpl' + Date.now().toString(36);
-      const base = dNextZ();
-      objs.forEach((x, i) => { x.group = gid; x.z = base + i; });
-      DrawState.scene.objects = DrawState.scene.objects.concat(objs);
-      DrawState.sel = objs.map((x) => x.id);
-      dCommit();
-      mask.remove();
-      toast((DLang === 'zh' ? '已加入模板（整组可缩放）：' : 'Template added (group resizable): ') + t.zh);
+      useTemplate(t, t.build());
     };
   };
+
+  function useTemplate(t, scene) {
+    mask.remove();
+    if (mode === 'newdoc') {
+      location.hash = '#/figlab/e/' + DrawStore.create(t.zh, scene).id;
+      return;
+    }
+    dInsertTemplate(scene);
+    toast((DLang === 'zh' ? '已加入模板（整组可缩放）：' : 'Template added (group resizable): ') + t.zh);
+  }
 
   const tplGrid = (kw, cat, limit) => {
     const list = DrawCore.TEMPLATES.filter((t) => {
@@ -4893,11 +5333,11 @@ function dLibraryDialog(opt) {
     if (!list.length) return '<div class="d-libnone">' +
       (DLang === 'zh' ? '没有匹配的模板' : 'No templates') + '</div>';
     const vis = limit ? list.slice(0, limit) : list;
-    return '<div class="d-tplgrid">' + vis.map((t) =>
+    return '<div class="d-tplgrid">' + vis.map((t) => flTemplateCard(t,
       '<button type="button" class="d-tplcell" data-tpl="' + t.id + '" title="' + dEsc(t.note || '') + '">' +
       '<img src="' + (flTplThumbs()[t.id] || DrawCore.thumbSvg(t.build())) + '" alt="" loading="lazy">' +
       '<div class="d-tplmeta"><b>' + dEsc(t.zh) + '</b>' +
-      '<i>' + dEsc(t.note || '') + '</i></div></button>').join('') + '</div>';
+      '<i>' + dEsc(t.note || '') + '</i></div></button>')).join('') + '</div>';
   };
 
   q('lb-x').onclick = () => mask.remove();
@@ -4952,7 +5392,7 @@ function dChartDialog() {
           '<label class="d-fl">' + (DLang === 'zh' ? '粘贴数据（Excel / CSV，首行表头）' : 'Paste data (Excel / CSV)') + '</label>' +
           '<textarea id="ch-data" rows="9" placeholder="Group\tCtrl\tTreat&#10;Sham\t12.1\t11.8&#10;CKD\t28.4\t19.6"></textarea>' +
           '<div class="d-row"><button class="btn sm" id="ch-sample">' + (DLang === 'zh' ? '填入示例' : 'Sample') + '</button>' +
-          '<button class="btn sm" id="ch-file">' + (DLang === 'zh' ? '选 CSV 文件' : 'CSV file') + '</button></div>' +
+          '<button class="btn sm" id="ch-file">' + (DLang === 'zh' ? '导入 Excel / CSV' : 'Excel / CSV file') + '</button></div>' +
           '<label class="d-fl">' + T('shape') + '</label>' +
           '<select id="ch-type"><option value="bar">' + (DLang === 'zh' ? '柱状图' : 'Bar') + '</option>' +
           '<option value="line">' + (DLang === 'zh' ? '折线图' : 'Line') + '</option>' +
@@ -5074,7 +5514,8 @@ function dExportMenu() {
 function dToolbarState() {
   const t = DrawState.tool;
   const btn = $d('#d-insert');
-  if (btn) btn.classList.toggle('on', !!t);
+  if (btn) btn.classList.toggle('on', !!t && !t.arrow);
+  $d('#d-arrow')?.classList.toggle('on', !!t?.arrow);
   const stage = $d('#d-stage');
   if (stage) stage.style.cursor = t ? 'crosshair' : 'default';
 }
@@ -5198,6 +5639,11 @@ function dRedo() {
 function dWireKeys() {
   if (dWireKeys._bound) return;
   dWireKeys._bound = true;
+  const flushEdits = () => {
+    if ($d('#d-dot.on')) dSave(true);
+  };
+  window.addEventListener('pagehide', flushEdits);
+  window.addEventListener('hashchange', flushEdits, true);
   document.addEventListener('keydown', (ev) => {
     const library = $d('#d-libdlg');
     if (library) {
@@ -5212,6 +5658,7 @@ function dWireKeys() {
     if (ev.altKey && ev.key.toLowerCase() === 'g') { ev.preventDefault(); dGrayView(!DrawState.grayView); return; }
     if (ev.key === 'Escape') {
       if (DrawState.tool) { DrawState.tool = null; dToolbarState(); return; }
+      if ($d('.d-focus') && !$d('.d-modal, .d-pmask, .d-pop')) { $d('#d-focus').click(); return; }
       DrawState.sel = [];
       dPaint(); dRefreshProps(); dRefreshLayers();
       return;

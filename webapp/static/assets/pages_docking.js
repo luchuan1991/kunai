@@ -76,30 +76,40 @@ Pages.docking = function (view) {
     const max = S.max || 8;
     $('#dk-count').textContent = n + ' / ' + max;
     $('#dk-count').style.color = n > max ? '#E5484D' : '';
-    const ready = !!S.pdb && n > 0 && n <= max;
+    const ready = S.engineReady && !!S.pdb && n > 0 && n <= max;
     $('#dk-go').disabled = !ready || S.busy;
-    $('#dk-hint').textContent = !S.pdb ? '先上传受体 PDB'
+    $('#dk-hint').textContent = !S.engineReady ? '等待本地对接引擎就绪' : !S.pdb ? '先上传受体 PDB'
       : (n === 0 ? '填入至少一个配体 SMILES'
         : (n > max ? '配体超过上限' : n + ' 个配体，预计约 ' + (n * 10 + 20) + ' 秒'));
   };
 
-  $('#dk-file').onchange = (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    if (f.size > 8 * 1024 * 1024) { toast('PDB 超过 8 MB，请先删减', true); return; }
-    const r = new FileReader();
-    r.onload = () => {
-      S.pdb = String(r.result);
-      S.name = f.name;
-      const atoms = (S.pdb.match(/^ATOM/gm) || []).length;
-      const het = (S.pdb.match(/^HETATM/gm) || []).length;
-      $('#dk-file-txt').textContent = f.name;
-      $('#dk-pdb-info').innerHTML = '已读入 <b>' + atoms + '</b> 个蛋白原子'
-        + (het ? '，<b>' + het + '</b> 个非蛋白原子（含配体/水）' : '，无 HETATM 记录');
-      sync();
-    };
-    r.readAsText(f);
+  const loadReceptor = (text, name) => {
+    const atoms = (text.match(/^ATOM/gm) || []).length;
+    if (!atoms) throw new Error('PDB 未包含蛋白原子记录');
+    S.pdb = text;
+    S.name = name;
+    $('#dk-file-txt').textContent = name;
+    $('#dk-pdb-info').textContent = '已读入 ' + atoms + ' 个蛋白原子';
+    sync();
   };
+  $('#dk-file').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    S.pdb = '';
+    $('#dk-file-txt').textContent = '点击上传 PDB';
+    $('#dk-pdb-info').textContent = '';
+    sync();
+    if (file.size > 8 * 1024 * 1024) return toast('PDB 超过 8 MB，请先删减', true);
+    try {
+      loadReceptor(await file.text(), file.name);
+    } catch (error) { toast(error.message, true); }
+  };
+  analysisExample('dk', 'docking', (data) => {
+    $('#dk-file').value = '';
+    if (S.adv) $('#dk-adv').click();
+    loadReceptor(data.pdb, '3PTB.pdb');
+    setAnalysisInput('dk-lig', data.ligand);
+  });
 
   $('#dk-adv').onchange = (e) => {
     S.adv = e.target.checked;
@@ -196,6 +206,7 @@ Pages.docking = function (view) {
   $('#dk-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
 
   api('/api/tools/docking/fields').then((m) => {
+    S.engineReady = m.engine.ok;
     S.max = m.max_ligands;
     $('#dk-max').textContent = m.max_ligands;
     $('#dk-engine').textContent = m.engine.ok

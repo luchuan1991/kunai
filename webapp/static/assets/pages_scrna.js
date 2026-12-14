@@ -12,12 +12,12 @@ Pages.scrna = function (view) {
     + '<div class="card tight">'
     + '  <div class="row spread" style="gap:12px">'
     + '    <div class="row" style="gap:8px"><b style="font-size:17px">单细胞分析</b>'
-    + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地执行 · sklearn + umap-learn</span></div>'
+    + '      <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地执行 · 以结果所示降维方法为准</span></div>'
     + '    <button class="btn sm ghost" id="scn-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
-    + '    加载 10x 三件套或 h5ad，做质控、归一化、高变基因、PCA、UMAP、聚类与标记基因，'
-    + '输出 UMAP、DotPlot、Violin、Heatmap 四张图。人工注释把 cluster 改成细胞类型后会重画 UMAP。'
+    + '    加载 10x 三件套或 h5ad，做质控、归一化、高变基因筛选、降维、聚类与标记基因分析，'
+    + '输出降维图、DotPlot、Violin 和 Heatmap。人工注释后可重画降维图。'
     + '  </div>'
     + '  <div class="cs-tabs">'
     + '    <button class="cs-tab on" data-t="run"><b>单细胞</b><small>跑流程出四图</small></button>'
@@ -132,6 +132,10 @@ Pages.scrna = function (view) {
     const d = currentDs();
     if (!d) { toast('请先选数据集', true); return; }
     const samples = [...view.querySelectorAll('#scn-samples input:checked')].map((x) => x.value);
+    if ($('#scn-samples input') && !samples.length) {
+      toast('请至少选择一个样本', true);
+      return;
+    }
     const num = (id, dflt) => {
       const el = $('#scn-' + id);
       const v = el ? parseFloat(el.value) : NaN;
@@ -140,7 +144,7 @@ Pages.scrna = function (view) {
     S.busy = true;
     const b = $('#scn-go');
     if (b) { b.disabled = true; b.textContent = '运行中…（首次约 60–90 秒）'; }
-    setStatus('正在跑 QC → PCA → UMAP，请勿刷新');
+    setStatus('正在进行质控、降维与聚类，请勿刷新');
     try {
       const r = await api('/api/tools/scrna/run', {
         method: 'POST',
@@ -189,12 +193,12 @@ Pages.scrna = function (view) {
       + '  <div class="cs-h" style="margin-top:14px">标记基因（每簇前 5）</div>'
       + '  <div class="am-wrap" style="max-height:36vh"><table class="am-tab-tbl"><thead><tr>'
       + '<th><b>簇</b></th><th><b>基因</b></th><th><b>log2FC</b></th>'
-      + '<th><b>p</b></th><th><b>本簇表达%</b></th><th><b>其余簇表达%</b></th>'
+      + '<th><b>p</b></th><th><b>BH FDR</b></th><th><b>本簇表达%</b></th><th><b>其余簇表达%</b></th>'
       + '</tr></thead><tbody>'
       + (r.markers || []).map((m) => '<tr>'
         + '<td class="am-sticky">C' + (m.cluster + 1) + '</td>'
         + '<td><b style="font-style:italic">' + esc(m.gene) + '</b></td>'
-        + '<td>' + m.log2fc + '</td><td>' + m.p + '</td>'
+        + '<td>' + m.log2fc + '</td><td>' + m.p + '</td><td>' + Number(m.fdr).toPrecision(3) + '</td>'
         + '<td>' + m.pct_in + '</td><td>' + m.pct_out + '</td></tr>').join('')
       + '</tbody></table></div>'
       + '  <div class="am-src">' + esc(r.note) + '</div></div>';
@@ -282,6 +286,21 @@ Pages.scrna = function (view) {
   api('/api/tools/scrna/datasets').then((m) => {
     S.man = m;
     paint();
+    analysisExample('scn', 'scrna', (data) => {
+      const ds = m.datasets.items.find((item) => item.id === data.dataset);
+      if (!ds) throw new Error('请检查内置 10x 示例数据');
+      S.res = null;
+      S.labels = {};
+      view.querySelector('.cs-tab[data-t="run"]').click();
+      const radio = [...view.querySelectorAll('[name="scn-src"]')].find((el) => el.value === ds.id);
+      radio.checked = true;
+      paintSamples();
+      $('#scn-max_cells').value = 1500;
+      $('#scn-n_clusters').value = 6;
+      $('#scn-n_hvg').value = 1000;
+      $('#scn-n_pcs').value = 20;
+      $('#scn-n_neighbors').value = 10;
+    });
   }).catch((e) => {
     $('#scn-body').innerHTML = '<div class="card tight" style="margin-top:12px">'
       + '<div class="am-warn">' + esc(e.message) + '</div></div>';

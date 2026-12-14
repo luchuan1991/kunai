@@ -1,7 +1,4 @@
-/* 账号与工单：左侧账户导航 + 右侧内容。
- *
- * 结构照参考产品（ClawsGO）：通用 / 个人资料 / 邀请 / 工单。
- * 路由：#/account（通用）、#/account/profile、#/account/invite、#/account/tickets
+/* 账号分区与工单交互。页面布局在 account_center.js。
  *
  * 为什么工单弹窗不用 <dialog>
  * --------------------------
@@ -18,7 +15,7 @@ const AccState = {
   tickets: [],
   meta: null,
   open: null,     // 当前打开的工单详情
-  kindFilter: '',
+  filter: 'all',
 };
 
 async function accApi(path, opts) {
@@ -33,92 +30,76 @@ async function accApi(path, opts) {
   return data;
 }
 
-const TICKET_STATUS_CLS = { open: 'warn', in_progress: 'b', resolved: 'ok', closed: 'g' };
-
-function fmtT(sec) {
-  if (!sec) return '—';
-  const d = new Date(sec * 1000), p = (x) => String(x).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+function ticketRow(t) {
+  return `<a class="acx-ticket" href="#/my/tickets?id=${t.id}" data-tk="${t.id}">
+    <span class="adm-badge ${TICKET_STATUS_CLS[t.status] || 'g'}">${esc(t.status_text)}</span>
+    <span class="acx-subject"><b>${esc(t.title)}</b>
+      <small>#${t.id} · ${esc(t.kind_text)} · ${Number(t.msg_count || 0)} 条消息</small></span>
+    ${t.unread_user ? '<i class="tk-dot" title="新回复" aria-label="新回复"></i>' : ''}
+    <time title="${fmtT(t.updated_at)}">${agoT(t.updated_at)}</time>${ic('chevron', 15)}
+  </a>`;
 }
 
-function agoT(sec) {
-  if (!sec) return '';
-  const diff = Math.max(0, Date.now() / 1000 - sec);
-  if (diff < 3600) return Math.max(1, Math.round(diff / 60)) + ' 分钟前';
-  if (diff < 86400) return Math.round(diff / 3600) + ' 小时前';
-  if (diff < 86400 * 30) return Math.round(diff / 86400) + ' 天前';
-  return fmtT(sec).slice(0, 10);
-}
-
-/* ---------------- 左侧账户导航（由页面自己画，不塞进 index.html 主侧栏） ---------------- */
-function accShell(active, inner) {
-  const me = AccState.me;
-  const nav = [
-    ['general', '#/my', '通用', 'home'],
-    ['profile', '#/my/profile', '个人资料', 'misc'],
-    ['invite', '#/my/invite', '邀请', 'tools'],
-    ['tickets', '#/my/tickets', '工单', 'paper'],
-    ['invoices', '#/my/invoices', '发票', 'misc'],
-  ];
-  return `<div class="acc">
-    <aside class="acc-nav">
-      <div class="acc-brand">账号中心</div>
-      ${nav.map(([k, href, name, ico]) => `
-        <a class="acc-link${k === active ? ' on' : ''}" href="${href}">
-          <span class="acc-ico">${ico === 'home' ? '⌂' : ico === 'misc' ? '◎' : ico === 'tools' ? '⛭' : '⛭'}</span>${name}
-        </a>`).join('')}
-    </aside>
-    <div class="acc-body">${inner}</div>
-  </div>`;
-}
-
-/* ---------------- 工单列表 ---------------- */
 function paintTickets() {
   const host = $('#tk-list');
   if (!host) return;
-  const rows = AccState.tickets;
-  if (!rows.length) {
-    host.innerHTML = `<div class="tk-empty">还没有工单。<br>
-      <small>使用中遇到问题、想提功能建议、或需要账单与退款处理，都可以在这里提交，3 天内回复。</small></div>`;
-    return;
-  }
-  host.innerHTML = rows.map((t) => `
-    <div class="tk-row" data-tk="${t.id}">
-      <div class="tk-row-l">
-        <span class="adm-badge ${TICKET_STATUS_CLS[t.status] || 'g'}">${esc(t.status_text)}</span>
-        <b>${esc(t.title)}</b>
-        <small>${esc(t.kind_text)} · #${t.id} · ${t.msg_count} 条消息 · 更新于 ${fmtT(t.updated_at)}</small>
-      </div>
-      <div class="tk-row-r">${t.unread_user ? '<i class="tk-dot"></i>' : ''}
-        <span class="acc-arrow">›</span></div>
-    </div>`).join('');
-  $$('#tk-list [data-tk]').forEach((el) => {
-    el.onclick = () => openTicket(Number(el.dataset.tk));
+  const tickets = AccState.tickets;
+  const filters = [
+    ['all', '全部', () => true],
+    ['unread', '新回复', t => t.unread_user],
+    ['active', '进行中', t => ['open', 'in_progress'].includes(t.status)],
+    ['done', '已结束', t => ['resolved', 'closed'].includes(t.status)],
+  ];
+  const keyword = $('#tk-search').value.trim().toLowerCase();
+  const filter = filters.find(([key]) => key === AccState.filter) || filters[0];
+  const rows = tickets.filter(filter[2]).filter(t =>
+    `#${t.id} ${t.title} ${t.kind_text}`.toLowerCase().includes(keyword));
+  const choices = $('#tk-filters');
+  choices.innerHTML = filters.map(([key, label, test]) =>
+    `<button data-filter="${key}" aria-pressed="${filter[0] === key}">${label} <b>${tickets.filter(test).length}</b></button>`).join('');
+  choices.onclick = e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    AccState.filter = button.dataset.filter;
+    paintTickets();
+    choices.querySelector('[aria-pressed=true]').focus();
+  };
+  host.innerHTML = rows.map(ticketRow).join('') || `<div class="desk-empty">${accIcon('chat', 30)}
+    <b>${tickets.length ? '没有符合条件的工单' : '暂无工单'}</b></div>`;
+  host.querySelectorAll('[data-tk]').forEach(link => {
+    link.onclick = e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      openTicket(Number(link.dataset.tk));
+    };
   });
 }
 
 async function loadTickets() {
+  const list = $('#tk-list');
+  if (!list) return;
   try {
     const d = await accApi('/api/tickets');
+    if (!list.isConnected) return;
     AccState.tickets = d.tickets || [];
     paintTickets();
   } catch (e) {
-    const host = $('#tk-list');
-    if (host) host.innerHTML = `<div class="tk-empty err">读取工单失败：${esc(e.message)}
+    if (list.isConnected) list.innerHTML = `<div class="tk-empty err">读取工单失败：${esc(e.message)}
       <br><small>工单需要登录后使用。请先到门户登录。</small></div>`;
   }
 }
 
 /* ---------------- 工单详情（抽屉） ---------------- */
 async function openTicket(id) {
+  const drawer = $('#tk-drawer');
+  if (!drawer) return;
+  AccState.open = id;
   try {
     const d = await accApi('/api/tickets/' + id);
-    AccState.open = d.ticket;
+    if (!drawer.isConnected || AccState.open !== id) return;
     paintTicketDrawer(d.ticket);
-    loadTickets();          // 打开即已读，回列表刷新红点
-  } catch (e) {
-    toast('读取工单失败：' + e.message, true);
-  }
+    loadTickets();
+  } catch (e) { toast('读取工单失败：' + e.message, true); }
 }
 
 function paintTicketDrawer(t) {
@@ -133,10 +114,9 @@ function paintTicketDrawer(t) {
     </div>`;
   }).join('') || '<div class="tk-empty">暂无消息</div>';
 
-  const canReply = t.status !== 'resolved' && t.status !== 'closed';
   g.innerHTML = `
   <div class="tk-mask" id="tk-mask"></div>
-  <div class="tk-card">
+  <div class="tk-card" role="dialog" aria-modal="true" aria-label="工单详情">
     <header>
       <div>
         <div class="tk-tag"><span class="adm-badge ${TICKET_STATUS_CLS[t.status] || 'g'}">${esc(t.status_text)}</span>
@@ -159,28 +139,24 @@ function paintTicketDrawer(t) {
       </div>
     </div>
   </div>`;
-  // 附件：详情里只读展示（下载/查看），新增走「新建工单」时的选择
-  accApi(`/api/tickets/${t.id}/attachments`).then((d) => {
-    const files = d.files || [];
-    const box = $('#tk-att');
-    if (!box || !files.length) return;
-    box.hidden = false;
-    box.innerHTML = '<b>附件 ' + files.length + '</b>'
-      + files.map((f) => `<a class="tk-att-i" href="/api/tickets/attachments/${f.id}"
-          target="_blank" rel="noopener">📎 ${esc(f.name)}
-          <i>${fmtSize(f.size)}</i></a>`).join('');
-  }).catch(() => {});
+  showTicketFiles($('#tk-att'), t.id);
+  const thread = g.querySelector('.tk-thread');
+  thread.scrollTop = thread.scrollHeight;
+  $('#tk-close-x').focus();
 
   $('#tk-close-x').onclick = closeTicketDrawer;
   $('#tk-mask').onclick = closeTicketDrawer;
-  $('#tk-do-reply').onclick = async () => {
+  $('#tk-do-reply').onclick = async (e) => {
+    const send = e.currentTarget;
     const body = $('#tk-reply-body').value.trim();
     if (!body) { toast('内容不能为空', true); return; }
+    send.disabled = true;
     try {
       await accApi(`/api/tickets/${t.id}/reply`, { method: 'POST', body: JSON.stringify({ body }) });
       toast('已发送');
-      await openTicket(t.id);
+      if (send.isConnected) await openTicket(t.id);
     } catch (e) { toast('发送失败：' + e.message, true); }
+    finally { send.disabled = false; }
   };
   const cb = $('#tk-do-close');
   if (cb) cb.onclick = async () => {
@@ -188,7 +164,7 @@ function paintTicketDrawer(t) {
     try {
       await accApi(`/api/tickets/${t.id}/close`, { method: 'POST' });
       toast('已关闭');
-      await openTicket(t.id);
+      if (cb.isConnected) await openTicket(t.id);
     } catch (e) { toast('关闭失败：' + e.message, true); }
   };
 }
@@ -197,16 +173,18 @@ function closeTicketDrawer() {
   const g = $('#tk-drawer');
   if (g) g.innerHTML = '';
   AccState.open = null;
+  if (g && (parseHash().query.has('id') || parseHash().query.has('new'))) history.replaceState(null, '', '#/my/tickets');
 }
 
 /* ---------------- 新建工单弹窗 ---------------- */
 function openNewTicket() {
+  AccState.open = null;
   const meta = AccState.meta || { kinds: [], body_template: '' };
   const kinds = meta.kinds || [];
   const g = $('#tk-drawer');
   g.innerHTML = `
   <div class="tk-mask" id="nt-mask"></div>
-  <div class="tk-card nt">
+  <div class="tk-card nt" role="dialog" aria-modal="true" aria-label="新建工单">
     <header>
       <div><h3>新建工单</h3><p class="tk-sub">3 天内处理。描述越具体，处理越快</p></div>
       <button class="adm-x" id="nt-x" aria-label="关闭">×</button>
@@ -233,7 +211,7 @@ function openNewTicket() {
     <div class="nt-bar">
       <input type="file" id="nt-file-input" multiple hidden
         accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.pdf,.txt,.log,.csv,.xlsx,.xls,.doc,.docx,.ppt,.pptx,.zip,.7z,.rar,.json,.yml,.yaml">
-      <button class="btn ghost sm" id="nt-attach">📎 添加附件</button>
+      <button class="btn ghost sm" id="nt-attach">添加附件</button>
       <div class="nt-bar-r">
         <button class="btn ghost" id="nt-cancel">取消</button>
         <button class="btn primary" id="nt-submit">提交</button>
@@ -241,6 +219,7 @@ function openNewTicket() {
     </div>
   </div>`;
 
+  $('#nt-title').focus();
   let kind = kinds[0] ? kinds[0].code : 'usage';
   const menu = $('#nt-kind-menu');
   $('#nt-kind-btn').onclick = () => { menu.hidden = !menu.hidden; };
@@ -307,11 +286,14 @@ function openNewTicket() {
     const title = $('#nt-title').value.trim();
     const body = $('#nt-body').value.trim();
     if (!title) { toast('请填写标题', true); return; }
-    if (!body || body === (AccState.meta || {}).body_template) {
+    if (!body || body === (meta.body_template || '').trim()) {
       toast('请把内容填完整（只留模板等于没说问题）', true); return;
     }
     const btn = $('#nt-submit');
     btn.disabled = true;
+    const controls = g.querySelectorAll('button, input, textarea');
+    controls.forEach(el => { el.disabled = true; });
+    $('#nt-mask').onclick = null;
     try {
       const d = await accApi('/api/tickets', {
         method: 'POST', body: JSON.stringify({ kind, title, body }),
@@ -332,12 +314,14 @@ function openNewTicket() {
       } else {
         toast('已提交，工单 #' + tid);
       }
+      if (!btn.isConnected) return;
       Attach.clear();
       closeTicketDrawer();
-      await loadTickets();
+      await openTicket(tid);
     } catch (e) {
       toast('提交失败：' + e.message, true);
-      btn.disabled = false;
+      controls.forEach(el => { el.disabled = false; });
+      if (btn.isConnected) $('#nt-mask').onclick = closeTicketDrawer;
       btn.textContent = '提交';
     }
   };
@@ -345,8 +329,12 @@ function openNewTicket() {
 
 /* ---------------- 四个页面 ---------------- */
 Pages.account = async function (view, sub) {
+  const page = document.createElement('div');
+  view.replaceChildren(page);
+  view = page;
   try {
     const me = await accApi('/api/account/me');
+    if (!view.isConnected) return;
     AccState.me = me.user || null;
     if (!me.logged_in) {
       view.innerHTML = accShell('general', `
@@ -355,7 +343,10 @@ Pages.account = async function (view, sub) {
         <a class="btn primary" href="/portal.html#login">去登录</a></div>`);
       return;
     }
-  } catch (e) { /* 下面按未登录处理 */ }
+  } catch (e) {
+    view.innerHTML = '<div class="tk-empty err">账号读取失败：' + esc(e.message) + '</div>';
+    return;
+  }
 
   if (sub === 'tickets') return renderTickets(view);
   if (sub === 'profile') return renderProfile(view);
@@ -363,41 +354,6 @@ Pages.account = async function (view, sub) {
   if (sub === 'invoices') return renderInvoices(view);
   return renderGeneral(view);
 };
-
-function renderGeneral(view) {
-  const u = AccState.me || {};
-  view.innerHTML = accShell('general', `
-    <div class="acc-card">
-      <h2>通用</h2>
-      <p class="adm-hint">账号与最近动态。</p>
-      <div class="acc-grid">
-        <div><span>昵称</span><b>${esc(u.nickname || '')}</b></div>
-        <div><span>账号</span><b>#${u.id || 0}</b></div>
-        <div><span>身份</span><b>${u.role === 'admin' ? '管理员' : '用户'}</b></div>
-        <div><span>状态</span><b>${u.status === 'disabled' ? '已停用' : '正常'}</b></div>
-      </div>
-      <div class="acc-acts">
-        <a class="btn" href="#/account/tickets">我的工单</a>
-        <a class="btn ghost" href="#/account/invite">邀请好友</a>
-        ${u.role === 'admin' ? '<a class="btn ghost" href="#/admin">管理后台</a>' : ''}
-      </div>
-    </div>`);
-}
-
-function renderProfile(view) {
-  const u = AccState.me || {};
-  view.innerHTML = accShell('profile', `
-    <div class="acc-card">
-      <h2>个人资料</h2>
-      <p class="adm-hint">手机号与邮箱以脱敏形式展示。修改密码请到门户页的账号设置。</p>
-      <div class="acc-grid">
-        <div><span>昵称</span><b>${esc(u.nickname || '')}</b></div>
-        <div><span>手机尾号</span><b>${u.phone_tail ? '…' + esc(u.phone_tail) : '未绑定'}</b></div>
-        <div><span>邮箱</span><b>${esc(u.email || '未绑定')}</b></div>
-        <div><span>注册时间</span><b>${fmtT(u.created_at)}</b></div>
-      </div>
-    </div>`);
-}
 
 async function renderInvite(view) {
   view.innerHTML = accShell('invite', '<div class="acc-card"><h2>邀请</h2>'
@@ -409,6 +365,7 @@ async function renderInvite(view) {
       <p class="adm-hint err">读取失败：${esc(e.message)}</p></div>`);
     return;
   }
+  if (!view.isConnected) return;
   const invites = d.invites || [];
 
   const cards = invites.map((x) => {
@@ -502,23 +459,32 @@ async function renderInvite(view) {
 }
 
 async function renderTickets(view) {
-  if (!AccState.meta) {
-    try { AccState.meta = await accApi('/api/tickets/meta'); } catch (e) { /* 忽略 */ }
-  }
+  const query = parseHash().query;
+  AccState.filter = query.get('filter') || 'all';
   view.innerHTML = accShell('tickets', `
-    <div class="acc-card wide">
-      <div class="tk-head">
-        <div><h2>工单</h2>
-          <p class="adm-hint">3 天内处理。已解决但没回复的，可以点进去追问。</p></div>
-        <button class="btn primary" id="tk-new">+ 新建工单</button>
+    <section class="my-tickets">
+      <div class="desk-heading"><h2>我的工单</h2><span>3 天内回复</span>
+        <button class="btn primary" id="tk-new">＋ 新建工单</button>
+      </div>
+      <div class="desk-tools">
+        <div class="desk-filters" id="tk-filters"></div>
+        <label class="desk-search">${accIcon('search', 17)}
+          <input type="search" id="tk-search" placeholder="搜索标题、编号或类型" aria-label="搜索工单">
+        </label>
       </div>
       <div id="tk-list"><div class="tk-empty">读取中…</div></div>
-    </div>
+    </section>
     <div id="tk-drawer"></div>`);
+  const drawer = $('#tk-drawer');
+  $('#tk-search').oninput = paintTickets;
   $('#tk-new').onclick = openNewTicket;
-  await loadTickets();
-  // 从账号中心「提交工单」快捷入口进来（#/my/tickets?new=1）时直接打开新建表单
-  if (/[?&]new=1\b/.test(location.hash)) openNewTicket();
+  const meta = accApi('/api/tickets/meta').then(data => { AccState.meta = data; }).catch(() => {});
+  $('#tk-new').disabled = true;
+  await Promise.all([meta, loadTickets()]);
+  if (!drawer.isConnected) return;
+  $('#tk-new').disabled = false;
+  if (query.get('new') === '1') openNewTicket();
+  else if (Number(query.get('id')) > 0) openTicket(Number(query.get('id')));
 }
 
 /* ---------------- 发票 ----------------
@@ -542,6 +508,7 @@ async function renderInvoices(view) {
       <p class="adm-hint err">读取失败：${esc(e.message)}</p></div>`);
     return;
   }
+  if (!view.isConnected) return;
   const applied = new Set(inv.map((x) => x.order_id));
   const openable = orders.filter((o) => !applied.has(o.id));
 
@@ -657,12 +624,6 @@ const Attach = {
     return '';
   },
 };
-
-function fmtSize(n) {
-  if (n < 1024) return n + ' B';
-  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
-  return (n / 1024 / 1024).toFixed(1) + ' MB';
-}
 
 /** 用工单 id 逐个上传已选文件。返回 {ok, fail} 计数，供提交后给用户反馈。 */
 async function uploadAttachments(ticketId) {

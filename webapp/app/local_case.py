@@ -264,9 +264,9 @@ def case_detail(cid: int) -> dict:
 
 
 def export_csv(syndrome: str = "", disease: str = "", herb: str = "",
-               min_herbs: int = 0, limit: int = 5000) -> str:
+               min_herbs: int = 0, limit: int = 5000, q: str = "") -> str:
     """导出成「医案表」CSV，直接喂给医案数据挖掘的输入框。"""
-    r = search_cases("", syndrome, disease, herb, min_herbs, 1, max(1, min(limit, 20000)))
+    r = search_cases(q, syndrome, disease, herb, min_herbs, 1, max(1, min(limit, 20000)))
     lines = ["疾病,证候,药物"]
     for x in r["rows"]:
         lines.append(",".join(['"' + (x["disease"] or "").replace('"', '""') + '"',

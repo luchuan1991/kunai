@@ -20,8 +20,7 @@ Pages.dtmode = function (view) {
     + '    输入若干「化合物 SMILES + 靶蛋白序列」对。'
     + '    <b>输入校验与序列特征是本地真算</b>：SMILES 解析、氨基酸合法性、FASTA 头与行号自动剥离，'
     + '    以及序列长度、分子量、理论等电点、GRAVY 疏水指数、pH 7.4 净电荷。'
-    + '    <b>激活 / 抑制标签为模型待训练</b>——这一项在 TCMSP 用 DrugAI 多视图深度模型，'
-    + '    本地没有权重，需要 ≥<span id="dt-min">50</span> 对标注数据训练后才出标签。'
+    + '    <span id="dt-model">正在读取作用方向模型状态…</span>'
     + '  </div>'
     + '</div>'
 
@@ -39,6 +38,7 @@ Pages.dtmode = function (view) {
     + '<div id="dt-result"></div>';
 
   const paintPairs = () => {
+    $('#dt-result').replaceChildren();
     $('#dt-pairs').innerHTML = S.pairs.map((p, i) => ''
       + '<div class="dt-pair" data-i="' + i + '">'
       + '  <div class="row spread"><span class="dt-idx">第 ' + (i + 1) + ' 组</span>'
@@ -50,7 +50,7 @@ Pages.dtmode = function (view) {
       + '  <div class="dt-lb">靶蛋白序列</div>'
       + '  <textarea class="dt-seq" data-f="sequence" spellcheck="false"'
       + '    placeholder="MKTIYALSTIFCLVFADY...">' + esc(p.sequence) + '</textarea>'
-      + '  <div class="row spread"><span class="sub">支持多行粘贴，换行会自动合并为序列；'
+      + '  <div class="row spread"><span class="sub">每组仅填一条序列，支持多行粘贴。'
       + 'FASTA 头与行号会被剥离</span>'
       + '    <span class="dt-nseq">' + seqLen(p.sequence) + ' 氨基酸</span></div>'
       + '</div>').join('');
@@ -60,6 +60,7 @@ Pages.dtmode = function (view) {
       el.querySelectorAll('[data-f]').forEach((inp) => {
         inp.oninput = () => {
           S.pairs[i][inp.dataset.f] = inp.value;
+          $('#dt-result').replaceChildren();
           if (inp.dataset.f === 'sequence') {
             el.querySelector('.dt-nseq').textContent = seqLen(inp.value) + ' 氨基酸';
           }
@@ -79,12 +80,12 @@ Pages.dtmode = function (view) {
     .replace(/[\s\d\-*.]/g, '').toUpperCase();
   const seqLen = (t) => cleanSeq(t).length;
 
-  const filled = () => S.pairs.filter((p) => p.smiles.trim() && cleanSeq(p.sequence).length >= 10);
-
   const syncGo = () => {
-    const n = filled().length;
-    $('#dt-go').disabled = n === 0 || S.busy;
-    $('#dt-hint').textContent = n ? n + ' 组待预测' : '填入 SMILES 与 ≥10 个残基的序列后启用';
+    const hasInput = S.pairs.some((p) => p.smiles.trim() || p.sequence.trim());
+    $('#dt-go').disabled = !hasInput || S.busy;
+    $('#dt-hint').textContent = hasInput
+      ? S.pairs.length + ' 组将逐项校验，缺失项会在结果中标注'
+      : '请输入 SMILES 和至少 10 个残基的序列';
   };
 
   $('#dt-add').onclick = () => {
@@ -111,17 +112,26 @@ Pages.dtmode = function (view) {
       ['seq_charge_ph74', 'charge@7.4', '净电荷'],
       ['lig_mw', 'ligand MW', '配体分子量'],
       ['lig_alogp', 'ligand LogP', '配体 LogP'],
-      ['label', 'predicted_label', '预测标签'],
+      ['known_action', 'known_action', '数据库作用方向'],
+      ['evidence', 'evidence', '证据来源'],
+      ['prediction', 'predicted_label', '预测标签'],
+      ['probability', 'predicted_probability', '所选类别概率'],
       ['errors', 'errors', '问题'],
     ];
     const head = '<tr>' + cols.map((c) => '<th><b>' + esc(c[1]) + '</b>'
       + '<small>' + esc(c[2]) + '</small></th>').join('') + '</tr>';
-    const body = r.rows.map((row) => '<tr' + (row.errors ? ' class="am-bad"' : '') + '>'
+    const rows = r.rows.map((row) => ({
+      ...row,
+      prediction: typeof row.label === 'string' ? row.label : row.label?.label,
+      probability: row.label?.probability,
+    }));
+    const body = rows.map((row) => '<tr' + (row.errors ? ' class="am-bad"' : '') + '>'
       + cols.map((c, i) => {
         let v = row[c[0]];
         let cls = '';
-        if (c[0] === 'label') {
-          if (v === null || v === undefined) { v = '待训练'; cls = ' class="am-pend"'; }
+        if (c[0] === 'prediction' && !v && !row.errors && !r.has_model) {
+          v = '待训练';
+          cls = ' class="am-pend"';
         }
         if (c[0] === 'sequence' && typeof v === 'string' && v.length > 34) {
           v = v.slice(0, 34) + '…';
@@ -136,6 +146,8 @@ Pages.dtmode = function (view) {
       + '    <b>结果 <span class="sub">' + r.n_ok + ' / ' + r.n_total + ' 组输入有效</span></b>'
       + '    <button class="btn sm ghost" id="dt-csv">下载 CSV</button>'
       + '  </div>'
+      + (r.rows.some((row) => row.known_action)
+        ? '<div class="am-note">已匹配本地数据库记录。INHIBITOR 表示抑制，预测标签另列。</div>' : '')
       + (r.has_model ? ''
         : '<div class="am-note">激活 / 抑制标签尚未训练（表头 <b>predicted_label</b> 下的「待训练」）。'
           + '<button class="lnk-todo" id="dt-train">怎么训练 →</button></div>')
@@ -147,10 +159,16 @@ Pages.dtmode = function (view) {
       + '</div>';
 
     $('#dt-csv').onclick = () => {
-      const lines = [cols.map((c) => c[1]).join(',')];
-      r.rows.forEach((row) => {
-        lines.push(cols.map((c) => {
-          const v = fmt(row[c[0]]).replace(/"/g, '""');
+      const exportCols = cols.concat([
+        ['note', 'model_status'], ['seq_mw_kda', 'protein_mw_kDa'],
+        ['seq_aromatic_frac', 'aromatic_fraction'], ['seq_charged_frac', 'charged_fraction'],
+        ['lig_tpsa', 'ligand_TPSA'], ['lig_rbn', 'rotatable_bonds'],
+        ['lig_rings', 'rings'], ['lig_aromatic_rings', 'aromatic_rings'],
+      ]);
+      const lines = [exportCols.map((c) => c[1]).join(',')];
+      rows.forEach((row) => {
+        lines.push(exportCols.map((c) => {
+          const v = String(row[c[0]] ?? '').replace(/"/g, '""');
           return /[,"\n]/.test(v) ? '"' + v + '"' : v;
         }).join(','));
       });
@@ -169,30 +187,47 @@ Pages.dtmode = function (view) {
   };
 
   $('#dt-go').onclick = async () => {
-    const pairs = filled().map((p) => ({ smiles: p.smiles.trim(), sequence: p.sequence }));
+    const pairs = S.pairs.map((p) => ({ smiles: p.smiles.trim(), sequence: p.sequence }));
     if (!pairs.length) { toast('请先填入有效的药物-靶点对', true); return; }
     const btn = $('#dt-go');
+    const inputs = $('#dt-pairs').parentElement;
+    inputs.inert = true;
+    $('#dt-result').replaceChildren();
     S.busy = true; btn.textContent = '计算中…'; btn.disabled = true;
     try {
       const r = await api('/api/tools/drug-target', {
         method: 'POST', body: JSON.stringify({ pairs }),
       });
+      if (!btn.isConnected) return;
       S.res = r;
       paintResult(r);
       $('#dt-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       toast(err.message, true);
     } finally {
-      S.busy = false; btn.textContent = '立即开始'; syncGo();
+      inputs.inert = false;
+      S.busy = false;
+      btn.textContent = '立即开始';
+      if (btn.isConnected) syncGo();
     }
   };
 
   api('/api/tools/drug-target/fields').then((m) => {
     S.man = m;
-    $('#dt-min').textContent = m.min_train_pairs;
+    if (!$('#dt-model')) return;
+    $('#dt-model').textContent = m.trained?.label
+      ? '本机已载入作用方向模型，预测标签用于探索。'
+      : '本机缺少作用方向模型权重，本次仅计算特征，激活与抑制标签留空。';
     paintPairs();
   }).catch((e) => {
+    if (!$('#dt-model')) return;
+    $('#dt-model').textContent = '未能读取模型状态';
     paintPairs();
     toast('字段配置载入失败：' + e.message, true);
+  });
+
+  analysisExample('dt', 'drug-target', (data) => {
+    S.pairs = [{ smiles: data.smiles, sequence: data.sequence }];
+    paintPairs();
   });
 };

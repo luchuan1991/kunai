@@ -1,79 +1,55 @@
-/* 工具开放平台（#/opentools）新版界面。
- *
- * 替换 pages_opentools.js 里的页面外壳、流程条、分区条和行模板（同名顶层函数，后加载的生效）；
- * 数据加载 oLoad、交互绑定 bindPane、弹窗 oDetail / oSubmitDialog / oVisDialog 沿用原实现。
- *
- * 版式按工作流排：
- *   普通用户：浏览工具 → 提交我的工具 → 在「我的提交」里看进度
- *   管理员  ：先处理「待审核」（有待审时默认打开这一区）→ 工具管理 → 用户组
- * 流程条直接反映当前数字：我提交了几条、几条在等审核、发布了几个。
- */
+/* 创作中心。复用开放平台的文件、审核和可见范围管理。 */
 'use strict';
 
-const OT_KIND = { tool: '工具', skill: '技能', database: '数据库', model: '模型', pipeline: '流程' };
+const OT_KIND = {
+  ...Object.fromEntries(Object.entries(Creator.kinds).map(([key, item]) => [key, item[0]])),
+  tool: '通用工具', database: '数据库', model: '模型', pipeline: '流程',
+};
 
 function otIcon(name, size) { return window.KWF ? KWF.icon(name, size || 18) : ''; }
 
 Pages.opentools = async function (view) {
-  setTitle('工具开放平台', '<a href="#/">科研工作台</a> / 工具开放平台', 'opentools');
+  setTitle('创作中心', '<a href="#/">科研工作台</a> / 创作中心', 'layers');
   view.onclick = null;
-  let me = null;
-  try { me = await api('/api/account/me'); } catch (e) { me = null; }
-  OpenStore.me = me;
-  OpenStore.canManage = !!(me && me.user && me.user.is_admin);
-  OpenStore.loaded = false;
-
-  view.innerHTML = '<div class="ot2">'
-    + '<header class="ot2-head"><p>把用得顺手的分析脚本开放给同领域的人。提交后由管理员审核，通过即发布。</p>'
-    + '<button class="btn primary" id="ot-new">' + ic('upload', 16) + ' 提交工具</button></header>'
-    + '<ol class="ot2-flow" id="ot-flow" aria-label="提交流程"></ol>'
-    + '<nav class="ot2-tabs" id="ot-tabs" aria-label="工具开放平台分区"></nav>'
-    + '<div class="ot2-body" id="ot-body"><div class="ot2-empty">读取中…</div></div>'
-    + '</div>';
-  document.getElementById('ot-new').onclick = () => oSubmitDialog();
-  if (new URLSearchParams(location.hash.split('?')[1]).get('submit') === '1') {
-    history.replaceState(null, '', '#/opentools');
-    oSubmitDialog();
+  view.onkeydown = null;
+  const route = location.hash;
+  const params = new URLSearchParams(route.split('?')[1]);
+  const me = await api('/api/account/me').catch(() => null);
+  if (location.hash !== route) return;
+  const admin = !!me?.user?.is_admin;
+  const kind = params.get('kind');
+  Object.assign(OpenStore, {
+    me, canManage: admin, loaded: false, q: '', author: null, pending: [], groups: [], users: [],
+    kind: Object.hasOwn(OT_KIND, kind) ? kind : '',
+    tab: ['mine', 'authors', ...(admin ? ['review', 'manage', 'groups'] : [])].includes(params.get('tab'))
+      ? params.get('tab') : 'all',
+  });
+  view.innerHTML = '<div class="ot2"><header class="ot2-head">' +
+    '<nav class="ot2-tabs" id="ot-tabs" aria-label="创作中心分区"></nav>' +
+    '<button class="btn primary" id="ot-new">' + ic('upload', 16) + ' 提交作品</button></header>' +
+    '<div class="ot2-body" id="ot-body" aria-live="polite"></div></div>';
+  $('#ot-new').onclick = () => oSubmitDialog();
+  if (params.get('submit') === '1') {
+    params.delete('submit');
+    const doc = params.get('doc');
+    params.delete('doc');
+    history.replaceState(null, '', '#/opentools' + (params.size ? '?' + params : ''));
+    oSubmitDialog(null, OpenStore.kind, doc);
   }
   oPaintTabs();
-  await oLoad();
-  // 管理员进来时有待审核就直接落在待审核：这是他在这个页面最该先做的事
-  const pend = (OpenStore.pending || []).filter((r) => r.status === 'pending').length;
-  if (OpenStore.canManage && pend && OpenStore.tab === 'all' && !OpenStore._autoReview) {
-    OpenStore._autoReview = true;
-    OpenStore.tab = 'review';
-    oPaintTabs();
-    oPaintPane();
+  try { await oLoad(); }
+  catch (e) {
+    if ($('#ot-body')) $('#ot-body').textContent = '应用加载失败，请刷新重试。' + e.message;
   }
 };
 
-function oPaintFlow() {
-  const host = document.getElementById('ot-flow');
-  if (!host) return;
-  const mine = OpenStore.reqs || [];
-  const pend = (OpenStore.pending || []).filter((r) => r.status === 'pending').length;
-  const myPend = mine.filter((r) => r.status === 'pending').length;
-  const published = (OpenStore.items || []).filter((t) => t.status === 'published').length;
-  const steps = [
-    ['projects', '提交', '上传工具文件，填写版本和用法', mine.length ? '我提交了 ' + mine.length + ' 条' : '还没有提交'],
-    ['admin', '审核', '管理员下载原件，核对用途与安全',
-      OpenStore.canManage ? (pend ? pend + ' 条等你审核' : '没有待审核') : (myPend ? myPend + ' 条审核中' : '通常 3 个工作日内')],
-    ['opentools', '发布', '获授权的用户可在详情中下载', '已发布 ' + published + ' 个'],
-  ];
-  host.innerHTML = steps.map(([ic, name, desc, stat], i) => {
-    const hot = i === 1 && (OpenStore.canManage ? pend : myPend);
-    return '<li class="ot2-step' + (hot ? ' hot' : '') + '"><span class="ot2-step-ic">' + otIcon(ic, 20) + '</span>'
-      + '<span class="ot2-step-t"><b><em>' + (i + 1) + '</em>' + name + '</b><small>' + desc + '</small></span>'
-      + '<span class="ot2-step-s">' + oEsc(stat) + '</span></li>';
-  }).join('');
-}
-
 function oPaintTabs() {
   const pend = (OpenStore.pending || []).filter((r) => r.status === 'pending').length;
-  const tabs = [['all', '浏览工具', (OpenStore.items || []).filter((t) => t.status === 'published').length],
+  const tabs = [['all', '官方应用', (OpenStore.items || []).filter((t) => t.status === 'published').length],
+    ['authors', '创作者', new Set(OpenStore.items.filter(t => t.status === 'published' && t.owner_id).map(t => t.owner_id)).size],
     ['mine', '我的提交', (OpenStore.reqs || []).length]];
   if (OpenStore.canManage) {
-    tabs.push(['review', '待审核', pend], ['manage', '工具管理', (OpenStore.items || []).length],
+    tabs.push(['review', '待审核', pend], ['manage', '应用管理', (OpenStore.items || []).length],
       ['groups', '用户组', (OpenStore.groups || []).length]);
   }
   const host = document.getElementById('ot-tabs');
@@ -81,27 +57,86 @@ function oPaintTabs() {
   host.innerHTML = tabs.map(([k, cn, n]) => '<button type="button" class="ot2-tab' + (OpenStore.tab === k ? ' on' : '')
     + (k === 'review' && n ? ' hot' : '') + '" data-k="' + k + '"' + (OpenStore.tab === k ? ' aria-current="page"' : '') + '>'
     + cn + (OpenStore.loaded ? '<i>' + n + '</i>' : '') + '</button>').join('');
-  host.querySelectorAll('.ot2-tab').forEach((b) => {
-    b.onclick = () => { OpenStore.tab = b.dataset.k; oPaintTabs(); oPaintPane(); };
+  host.querySelectorAll('.ot2-tab').forEach(button => {
+    button.onclick = () => {
+      OpenStore.tab = button.dataset.k;
+      OpenStore.author = null;
+      oSyncLocation();
+      oPaintTabs();
+      oPaintPane();
+    };
   });
 }
 
-/* 原 oLoad 最后只画流程条和内容区，分区角标要跟着数据刷新 */
-const _otLoad = oLoad;
-// eslint-disable-next-line no-func-assign
-oLoad = async function () { await _otLoad(); oPaintTabs(); };
+function oSyncLocation() {
+  const params = new URLSearchParams();
+  if (OpenStore.kind) params.set('kind', OpenStore.kind);
+  if (OpenStore.tab !== 'all') params.set('tab', OpenStore.tab);
+  history.replaceState(null, '', '#/opentools' + (params.size ? '?' + params : ''));
+}
 
 function oCard(t) {
-  const st = OPEN_STATUS[t.status] || ['—', 'wait'];
-  const tags = (t.tags || []).slice(0, 3).map((x) => '<span class="ot2-tag">' + oEsc(x) + '</span>').join('');
-  return '<article class="ot2-card" data-id="' + t.id + '">'
-    + '<header><span class="ot2-kind">' + oEsc(OT_KIND[t.kind] || '工具') + '</span>'
-    + (t.status !== 'published' ? '<span class="chip ' + st[1] + '">' + st[0] + '</span>' : '') + '</header>'
-    + '<h3>' + oEsc(t.name) + '</h3>'
-    + '<p>' + oEsc(t.summary || '暂无说明') + '</p>'
-    + (tags ? '<div class="ot2-tags">' + tags + '</div>' : '')
-    + '<footer><span>' + oEsc(t.discipline || '通用') + ' · v' + oEsc(t.version || '0.1.0') + '</span>'
-    + '<a href="#" class="btn sm ghost" data-detail="' + t.id + '">查看详情</a></footer></article>';
+  const module = Creator.kinds[t.kind];
+  const art = t.kind === 'figlab' && t.scene_file ?
+    '<button class="ot-art" data-scene="' + t.scene_file + '" data-detail="' + t.id + '">预览画布</button>' :
+    '<button class="ot-cover" data-type="' + oEsc(t.kind) + '" data-detail="' + t.id + '">' +
+    otIcon(module?.[3] || 'opentools', 42) + '<b>' + oEsc(module?.[1] || OT_KIND[t.kind] || '通用工具') + '</b></button>';
+  return '<article class="ot2-card" data-id="' + t.id + '">' + art +
+    '<header><span class="ot2-kind">' + oEsc(OT_KIND[t.kind] || '通用工具') + '</span><small>v' +
+    oEsc(t.version) + '</small></header><h3>' + oEsc(t.name) + '</h3><p>' + oEsc(t.summary) +
+    '</p><footer><span>' + oEsc(t.creator || (t.owner_id ? '用户 ' + t.owner_id : 'Kunai')) +
+    '</span><button class="btn sm ghost" data-detail="' + t.id + '">查看应用 ↗</button></footer></article>';
+}
+
+// 还没有作品时直接按类别开始创作，点选后打开已选好类别的提交表单。
+function oStarter(title, intro) {
+  const items = [...Object.entries(Creator.kinds).map(([k, v]) => [k, v[0], v[1], v[3]]),
+    ['tool', OT_KIND.tool, '脚本、工具包与批处理流程', 'opentools']];
+  return '<section class="ot-start" aria-labelledby="ot-start-h"><h2 id="ot-start-h">' + title + '</h2>' +
+    '<p>' + intro + '</p><div class="ot-start-grid">' + items.map(([k, name, what, icon]) =>
+      '<button type="button" class="ot-start-item" data-start="' + k + '" data-type="' + k + '">' +
+      '<span class="ot-start-ic">' + otIcon(icon, 24) + '</span><b>' + oEsc(name) + '</b><small>' +
+      oEsc(what) + '</small></button>').join('') + '</div>' +
+    '<p class="ot-start-foot">提交后由管理员审核，通过后署名发布在「官方应用」。</p></section>';
+}
+
+function oExplore(authors) {
+  if (!authors && !OpenStore.kind && !OpenStore.q && !OpenStore.author &&
+      !OpenStore.items.some(t => t.status === 'published')) {
+    return oStarter('选择类别，开始创作', '选好类别后填写名称和说明即可提交。插图、统计方法和图表可直接关联你已有的内容。');
+  }
+  const rows = OpenStore.items.filter(t => t.status === 'published' && (!OpenStore.kind || t.kind === OpenStore.kind));
+  const matches = rows.filter(t => (!OpenStore.author || t.owner_id === OpenStore.author) &&
+    [t.name, t.creator, t.summary, t.tags, t.slug].join(' ').toLowerCase().includes(OpenStore.q.toLowerCase()));
+  const active = Creator.kinds[OpenStore.kind];
+  const byAuthor = new Map();
+  for (const t of matches) {
+    if (!t.owner_id) continue;
+    if (!byAuthor.has(t.owner_id)) byAuthor.set(t.owner_id, []);
+    byAuthor.get(t.owner_id).push(t);
+  }
+  const group = ([id, list]) => '<article class="ot-author"><b>' + oEsc(list[0].creator || '用户 ' + id) +
+    '</b><span>' + list.length + ' 个应用</span><div>' + list.slice(0, 4).map(t =>
+      '<button data-detail="' + t.id + '">' + oEsc(t.name) + '</button>').join('') +
+    '</div><button data-author="' + id + '">全部作品 →</button></article>';
+  const empty = '<div class="ot2-empty big"><h3>' + (OpenStore.q ? '没有匹配结果' :
+    (active ? active[0] : '') + (authors ? '暂无创作者' : '暂无已发布应用')) + '</h3>' +
+    (OpenStore.q ? '<button class="btn" id="ot-clear">清空搜索</button>' :
+    '<p>' + (active ? active[2] : '选择分类，提交你的研究工具、设计方案或插图。管理员审核通过后将在这里展示。') +
+    '</p><div class="ot2-empty-act">' + (active ? '<a class="btn" href="#/' + active[3] + '">进入' + active[0] + '</a>' : '') +
+    '<button class="btn primary" id="ot-empty-new">提交作品</button></div>') + '</div>';
+  const categories = [['', '全部分类'], ...Object.entries(OT_KIND).filter(([k]) =>
+    Creator.kinds[k] || OpenStore.kind === k || OpenStore.items.some(t => t.kind === k && t.status === 'published'))];
+  const rail = categories.map(([k, label]) =>
+    '<button data-kind="' + k + '" aria-pressed="' + (OpenStore.kind === k) + '">' +
+    otIcon(Creator.kinds[k]?.[3] || 'opentools', 18) + label + '<small>' +
+    OpenStore.items.filter(t => t.status === 'published' && (!k || t.kind === k)).length + '</small></button>').join('');
+  return '<div class="ot-browser"><aside>' + rail + '</aside><section><div class="ot2-bar">' +
+    '<input id="ot-q" type="search" aria-label="搜索应用或作者" placeholder="搜索应用、作者、标签" value="' +
+    oEsc(OpenStore.q) + '">' + (OpenStore.author ? '<button class="btn sm" id="ot-author-clear">全部作者 ×</button>' : '') +
+    '<span>' + (authors ? byAuthor.size + ' 位作者' : matches.length + ' 个应用') + '</span></div>' +
+    (authors ? [...byAuthor].map(group).join('') || empty : matches.length ?
+      '<div class="ot2-grid">' + matches.map(oCard).join('') + '</div>' : empty) + '</section></div>';
 }
 
 function otWhen(ts) { return ts ? new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false }) : ''; }
@@ -111,8 +146,9 @@ function oReqRow(r) {
   const name = (r.payload && r.payload.name) || r.tool_name || '—';
   return '<div class="ot2-row"><span class="ot2-row-ic">' + otIcon(r.kind === 'new' ? 'projects' : 'gear', 18) + '</span>'
     + '<div class="ot2-row-t"><b>' + oEsc(name) + '</b>'
-    + '<small>' + (r.kind === 'new' ? '新工具' : '维护申请')
+    + '<small>' + (r.kind === 'new' ? '提交作品' : '提交更新')
     + (r.payload?.version ? ' · v' + oEsc(r.payload.version) : '') + ' · 提交于 ' + otWhen(r.created_at) + '</small>'
+    + (r.payload?.readme ? '<details class="ot2-more"><summary>查看提交内容</summary><pre>' + oEsc(r.payload.readme) + '</pre></details>' : '')
     + oFileLinks(r.files, '提交原件')
     + (r.review_note ? '<p class="ot2-note">审核意见：' + oEsc(r.review_note) + '</p>' : '')
     + '</div><span class="chip ' + st[1] + '">' + st[0] + '</span></div>';
@@ -120,16 +156,19 @@ function oReqRow(r) {
 
 function oReviewRow(r) {
   const p = r.payload || {};
+  const figure = r.files?.find(f => f.name === Creator.sceneFile);
   return '<div class="ot2-row ot2-review"><span class="ot2-row-ic">' + otIcon(r.kind === 'new' ? 'projects' : 'gear', 18) + '</span>'
     + '<div class="ot2-row-t"><b>' + oEsc(p.name || r.tool_name || '—') + '</b>'
-    + '<small>' + (r.kind === 'new' ? '新工具' : '维护申请') + (p.kind ? ' · ' + oEsc(OT_KIND[p.kind] || p.kind) : '')
+    + '<small>' + (r.kind === 'new' ? '提交作品' : '提交更新') + (p.kind ? ' · ' + oEsc(OT_KIND[p.kind] || p.kind) : '')
     + (p.version ? ' · v' + oEsc(p.version) : '')
     + ' · ' + oEsc(r.submitter || ('用户 ' + r.user_id)) + ' · ' + otWhen(r.created_at) + '</small>'
+    + (figure ? '<div class="ot-art" data-scene="' + figure.id + '">预览画布</div>' : '')
+    + (p.entry ? '<p class="ot2-note">关联入口 · ' + oEsc(p.entry) + '</p>' : '')
     + (p.summary ? '<p class="ot2-note">' + oEsc(p.summary) + '</p>' : '')
     + (p.readme ? '<details class="ot2-more"><summary>看详细说明</summary><pre>' + oEsc(p.readme) + '</pre></details>' : '')
     + (r.files?.length ? oFileLinks(r.files, r.kind === 'new' ? '待审文件' : '整套替换文件')
       : '<small>仅文字说明，未附文件</small>')
-    + (r.files?.length && r.kind === 'new' ? '<small>默认所有登录用户可下载。如需限定范围，请先在「工具管理」设置可见范围。</small>' : '')
+    + (r.files?.length && r.kind === 'new' ? '<small>默认所有登录用户可下载。如需限定范围，请先在「应用管理」设置可见范围。</small>' : '')
     + '</div><div class="ot2-row-a">'
     + '<button class="btn sm primary" data-ok="' + r.id + '">通过并发布</button>'
     + '<button class="btn sm ghost" data-no="' + r.id + '">驳回</button></div></div>';
@@ -170,25 +209,17 @@ function oGroupsPane() {
 function oPaintPane() {
   const host = document.getElementById('ot-body');
   if (!host) return;
-  host.onclick = (e) => { if (e.target && e.target.id === 'ot-empty-new') oSubmitDialog(); };
+  host.onclick = (e) => {
+    const start = e.target.closest?.('[data-start]');
+    if (start) oSubmitDialog(null, start.dataset.start);
+    else if (e.target.closest?.('#ot-empty-new')) oSubmitDialog();
+  };
   if (!OpenStore.loaded) { host.innerHTML = '<div class="ot2-empty">读取中…</div>'; return; }
-  const myId = (OpenStore.me && OpenStore.me.user && OpenStore.me.user.id) || 0;
   const panes = {
-    all: () => {
-      const rows = OpenStore.items.filter((t) => t.status === 'published' || (t.owner_id && myId === t.owner_id));
-      return '<div class="ot2-bar"><input id="ot-q" type="search" placeholder="搜索工具名称、说明或标签" value="'
-        + oEsc(OpenStore.q) + '"><span>' + rows.length + ' 个工具</span></div>'
-        + (rows.length ? '<div class="ot2-grid">' + rows.map(oCard).join('') + '</div>'
-          : '<div class="ot2-empty big"><h3>' + (OpenStore.q ? '没有匹配「' + oEsc(OpenStore.q) + '」的工具' : '还没有发布的工具') + '</h3>'
-            + '<p>谁写了好用的脚本，谁就提交上来。第一个提交审核通过后会出现在这里。</p>'
-            + '<div class="ot2-empty-act"><button class="btn primary" id="ot-empty-new">提交我的第一个工具</button>'
-            + '<a class="btn ghost" href="#/market">去技能市场看看</a></div>'
-            + '<dl class="ot2-faq"><div><dt>能提交什么</dt><dd>分析脚本、批量处理流程、绘图模板、数据清洗规则</dd></div>'
-            + '<div><dt>要提交什么</dt><dd>工具包或脚本、版本和说明，可附 README 与示例数据</dd></div>'
-            + '<div><dt>审核看什么</dt><dd>用途是否明确、会不会执行危险操作、数据是否外传</dd></div></dl></div>');
-    },
+    all: () => oExplore(false),
+    authors: () => oExplore(true),
     mine: () => (OpenStore.reqs.length ? '<div class="ot2-list">' + OpenStore.reqs.map(oReqRow).join('') + '</div>'
-      : '<div class="ot2-empty">还没有提交过。<button class="btn sm primary" id="ot-empty-new">提交工具</button></div>'),
+      : oStarter('你还没有提交过作品', '选择一个类别开始，审核进度会显示在这里。')),
     review: () => {
       const pend = OpenStore.pending.filter((r) => r.status === 'pending');
       const done = OpenStore.pending.filter((r) => r.status !== 'pending');
@@ -197,21 +228,44 @@ function oPaintPane() {
         + (done.length ? '<details><summary class="ot2-h">审核记录 · ' + done.length + '</summary>'
           + '<div class="ot2-list">' + done.map(oReqRow).join('') + '</div></details>' : '');
     },
-    manage: () => (OpenStore.items.length ? '<div class="ot2-table"><div class="ot2-tr ot2-th"><div>工具</div><div>状态</div>'
+    manage: () => (OpenStore.items.length ? '<div class="ot2-table"><div class="ot2-tr ot2-th"><div>应用</div><div>状态</div>'
       + '<div>可见范围</div><div>版本</div><div></div></div>' + OpenStore.items.map(oManageRow).join('') + '</div>'
-      : '<div class="ot2-empty">还没有工具。审核通过的提交会出现在这里。</div>'),
+      : '<div class="ot2-empty">还没有应用。审核通过的提交会出现在这里。</div>'),
     groups: () => oGroupsPane(),
   };
   host.innerHTML = (panes[OpenStore.tab] || panes.all)();
   host.querySelectorAll('[data-review-tab]').forEach((button) => {
     button.onclick = () => document.querySelector('#ot-tabs [data-k="review"]').click();
   });
-  const q = document.getElementById('ot-q');
-  if (q) {
-    q.oninput = (e) => {
-      clearTimeout(q._t);
-      q._t = setTimeout(() => { OpenStore.q = e.target.value.trim(); oLoad(); }, 320);
+  Creator.preview(host);
+  host.querySelectorAll('[data-kind]').forEach(button => {
+    button.onclick = () => {
+      OpenStore.kind = button.dataset.kind;
+      OpenStore.author = null;
+      oSyncLocation();
+      oPaintPane();
     };
-  }
+  });
+  host.querySelectorAll('[data-author]').forEach(button => {
+    button.onclick = () => {
+      OpenStore.author = Number(button.dataset.author);
+      OpenStore.tab = 'all';
+      OpenStore.q = '';
+      oSyncLocation();
+      oPaintTabs();
+      oPaintPane();
+    };
+  });
+  if ($('#ot-author-clear')) $('#ot-author-clear').onclick = () => { OpenStore.author = null; oPaintPane(); };
+  if ($('#ot-clear')) $('#ot-clear').onclick = () => { OpenStore.q = ''; oPaintPane(); };
+  const q = document.getElementById('ot-q');
+  if (q) q.oninput = e => {
+    if (e.isComposing) return;
+    OpenStore.q = q.value;
+    const caret = q.selectionStart;
+    oPaintPane();
+    $('#ot-q').focus();
+    $('#ot-q').setSelectionRange(caret, caret);
+  };
   bindPane();
 }

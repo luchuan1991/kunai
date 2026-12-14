@@ -105,11 +105,11 @@ def test_invite_first_payment_refund_and_trial_expiry(client):
     assert membership.balance(uid)["trial"] == 200
     membership.recharge(uid, 100, host["id"], paid=10)
     membership.recharge(uid, 100, host["id"], paid=10)
-    assert accounts.get_user(host["id"])["compute"] == host["compute"] + 1500
+    assert accounts.get_user(host["id"])["compute"] == host["compute"] + rewards.INVITE_BONUS_INVITER
     with accounts._conn() as conn:
         conn.execute("UPDATE signup_trials SET expires=0")
         order = conn.execute("SELECT id FROM orders WHERE amount>0 ORDER BY id LIMIT 1").fetchone()
-    assert membership.balance(uid)["points"] == 1750
+    assert membership.balance(uid)["points"] == 250 + rewards.INVITE_BONUS_INVITEE
     billing.refund(order[0])
     assert accounts.get_user(uid)["compute"] == 150
     assert accounts.get_user(host["id"])["compute"] == host["compute"]

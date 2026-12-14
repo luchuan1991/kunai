@@ -609,13 +609,10 @@ def _drawing_config(user: dict) -> dict:
     own = user_llm.active_config(uid)
     if own:
         return {**own, "own": True}
-    return {
-        "provider": llm_config.effective("provider"),
-        "base_url": llm_config.effective("base_url") or "https://api.kakouai.top/v1",
-        "key": llm_config.effective("api_key"),
-        "model": (user_model.get(uid) if uid else "") or llm_config.effective("model"),
-        "own": False,
-    }
+    cfg = llm_config.connection()
+    return {"provider": cfg["provider"], "base_url": cfg["base_url"],
+            "key": "" if cfg["api_key"] == "EMPTY" else cfg["api_key"],
+            "model": (user_model.get(uid) if uid else "") or cfg["model"], "own": False}
 
 
 @router.get("/chat/status")

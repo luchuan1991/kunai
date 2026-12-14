@@ -20,6 +20,16 @@ const $ = (s, r) => (r || document).querySelector(s);
  * 表现就是「slide 点不动」，而且控制台一报错，谁都看不出是少了一行。 */
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
+let signedIn = false;
+let selectedRoute = '';
+let modalTrigger;
+
+// 从门户工具卡或外部方案链接进入时，保留登录前的目标。
+function enterWorkspace() {
+  const route = selectedRoute || location.hash;
+  location.href = /^#\/(?:projects|project\/[\w.-]+|market|figures|stats|my\/(?:tickets|profile))(?:\?|$)/.test(route) ? '/' + route : '/';
+}
+
 async function call(path, body) {
   const res = await fetch(path, {
     method: 'POST',
@@ -49,7 +59,7 @@ async function paintCheckin() {
   catch (e) { d = null; }
   if (!d || !d.logged_in) {
     host.innerHTML = '<div class="ci-l"><b>每日签到</b>'
-      + '<span>登录后每天签到可得 10 积分</span></div>'
+      + '<span>登录后每天签到可得 2 积分</span></div>'
       + '<button class="btn primary" id="ci-login">登录后签到</button>';
     const b = $('#ci-login');
     if (b) b.onclick = () => openModal('login');
@@ -92,6 +102,7 @@ async function syncWho() {
   } catch (e) { me = null; }
   const who = $('#who');
   if (me && me.logged_in && me.user) {
+    signedIn = true;
     const u = me.user;
     if (who) {
       // 昵称本身就是「管理员」时不再追加角色，否则顶栏会出现「管理员 · 管理员」
@@ -99,9 +110,9 @@ async function syncWho() {
     }
     $('#btn-register').hidden = true;
     $('#btn-login').textContent = '进入工作台';
-    $('#btn-login').onclick = () => { location.href = '/'; };
+    $('#btn-login').onclick = enterWorkspace;
     const st = $('#btn-start');
-    if (st) { st.textContent = '进入科研工作台 →'; st.onclick = () => { location.href = '/'; }; }
+    if (st) st.onclick = enterWorkspace;
   } else {
     if (who) who.textContent = '';
     $('#btn-register').hidden = !signupPolicy.allow_self_signup;
@@ -115,16 +126,21 @@ async function syncWho() {
 function openModal(tab) {
   const m = $('#modal');
   if (!m) return;
+  if (m.hidden) modalTrigger = document.activeElement;
+  $('.page').inert = true;
   m.hidden = false;
   switchTab(tab || 'login');
   err('');
-  const first = m.querySelector('.f:not([hidden]) input');
-  if (first) setTimeout(() => first.focus(), 30);
+  m.querySelector('.auth-form:not([hidden]) input')?.focus();
 }
 
 function closeModal() {
   const m = $('#modal');
-  if (m) m.hidden = true;
+  if (!m || m.hidden) return;
+  m.hidden = true;
+  selectedRoute = '';
+  $('.page').inert = false;
+  modalTrigger?.focus();
   err('');
   if (['#login', '#register', '#reset'].includes(location.hash)) {
     history.replaceState(null, '', location.pathname + location.search);
@@ -153,7 +169,7 @@ async function onLogin(e) {
       device: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'web',
     });
     // 登录成功才跳转；跳转由服务端 cookie 授权，前端不做鉴权判断
-    location.href = '/';
+    enterWorkspace();
   } catch (ex) {
     err(ex.message);
     btn.disabled = false;
@@ -209,7 +225,7 @@ function paintDesktop(data) {
     if (macMeta) {
       macMeta.innerHTML = 'v' + ver + ' · macOS 11+ · '
         + (any ? 'DMG · <b>首次打开需在「隐私与安全性」里放行</b>'
-               : '<b>尚未发布</b>——需在 macOS 构建机上执行 release/mac/build.sh 产出');
+               : '<b>尚未发布</b>，可先使用网页版');
     }
   }
 
@@ -223,7 +239,7 @@ function paintDesktop(data) {
       winMeta.innerHTML = 'v' + ver + ' · Windows 10/11 x64 · '
         + (any
             ? '免安装 zip · 解压到有写权限的目录后双击 <b>kunai.exe</b>'
-            : '<b>尚未发布</b>——需在 Windows 构建机上执行 release/win/build.ps1 产出');
+            : '<b>尚未发布</b>，可先使用网页版');
     }
   }
 
@@ -231,7 +247,11 @@ function paintDesktop(data) {
   const ua = navigator.userAgent || '';
   const plat = /Mac/i.test(ua) ? 'mac' : (/Windows/i.test(ua) ? 'win' : '');
   const hit = document.querySelector('#dl-' + plat + ' .dlbtn:not(.dis)');
-  if (hit && plat === 'win') hit.classList.add('primary');
+  if (hit && plat === 'win') {
+    hit.classList.add('primary');
+    const first = $('.dl-group');
+    first.before(hit.closest('.dl-group'));
+  }
 }
 
 async function loadDesktop() {
@@ -307,10 +327,17 @@ function bindPwdEye() {
 function initTopScroll() {
   const top = document.querySelector('.top');
   if (!top) return;
+  const links = $$('.topnav a');
+  const sections = links.map(link => $(link.hash));
   let queued = false;
   const sync = () => {
     queued = false;
     top.classList.toggle('scrolled', window.scrollY > 8);
+    const active = sections.filter(section => section.getBoundingClientRect().top <= 100).length - 1;
+    links.forEach((link, index) => {
+      if (index === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
   };
   window.addEventListener('scroll', () => {
     if (queued) return;
@@ -341,64 +368,6 @@ function initReveal() {
     });
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
   els.forEach((el) => io.observe(el));
-}
-
-/* ---------------- 会员卡邀请 ----------------
- * 只有管理员发出的卡种邀请链接（/portal.html?invite=<码>）才显示卡种与价格。
- * 码无效、没有码、接口失败时 #offer 保持 hidden，门户不出现任何商业内容。
- * 页面上没有支付按钮：用户联系管理员线下付款，由管理员在后台开卡。 */
-function offerEsc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-function offerNum(n) { return Number(n || 0).toLocaleString('zh-CN'); }
-
-async function loadOffer() {
-  const host = document.getElementById('offer');
-  const code = new URLSearchParams(location.search).get('invite');
-  if (!host || !code) return;
-  let d;
-  try {
-    d = await (await fetch('/api/membership/offer?invite=' + encodeURIComponent(code))).json();
-  } catch (e) { return; }
-  const o = d && d.offer;
-  if (!o || !Array.isArray(o.cards) || !o.cards.length) return;
-  const card = (c) => {
-    const bonus = [];
-    if (c.bonus_member) bonus.push('另送 ' + offerNum(c.bonus_member) + ' 额度');
-    if (c.bonus_gpu) bonus.push('另送 ' + c.bonus_gpu + ' GPU 额度');
-    return '<article class="offer-card' + (c.code === o.card ? ' is-pick' : '') + '">'
-      + (c.code === o.card ? '<span class="offer-pick">为你推荐</span>' : '')
-      + '<h3>' + offerEsc(c.name) + '</h3>'
-      + '<p class="offer-price"><b>¥' + offerNum(c.price) + '</b><span>' + c.days + ' 天</span></p>'
-      + (c.code !== 'month' ? '<p class="offer-per">约 ¥' + c.per_month + ' / 月</p>' : '<p class="offer-per">&nbsp;</p>')
-      + '<p class="offer-tag">' + offerEsc(c.tagline) + '</p>'
-      + '<ul>'
-      + '<li>每月 ' + offerNum(c.member_per_month) + ' 智能体额度</li>'
-      + '<li>每月 ' + c.gpu_per_month + ' GPU 额度（按 ¥2/小时折算）</li>'
-      + '<li>每月 ' + offerNum(c.model_per_month) + ' 次大模型调用</li>'
-      + '<li>同时运行 ' + c.parallel + ' 个任务</li>'
-      + '<li>单文件 ' + (c.upload_mb >= 1024 ? (c.upload_mb / 1024) + ' GB' : c.upload_mb + ' MB')
-      + '，个人存储 ' + c.disk_gb + ' GB</li>'
-      + bonus.map((b) => '<li class="offer-bonus">' + offerEsc(b) + '</li>').join('')
-      + '</ul></article>';
-  };
-  host.innerHTML = ''
-    + '<div class="wrap">'
-    + '<div class="sec-head"><h2 id="offer-title">开通会员</h2>'
-    + '<p class="sec-lead">每月额度当月有效。额度用完后可以充值积分，积分永久有效。'
-    + '手工作图、做表不消耗额度；绑定自己的大模型 Key 后，智能体任务也不消耗。</p></div>'
-    + '<div class="offer-grid">' + o.cards.map(card).join('') + '</div>'
-    + '<div class="offer-contact">'
-    + '<img src="' + offerEsc(o.qr) + '" width="112" height="112" alt="管理员微信二维码，微信号 '
-    + offerEsc(o.admin_wechat) + '">'
-    + '<div><b>扫码联系管理员开通</b>'
-    + '<p>付款后由管理员为你开通账号和会员，本页不在线收款。</p>'
-    + '<p>微信号 <b class="offer-wx">' + offerEsc(o.admin_wechat) + '</b></p>'
-    + (o.used ? '<p class="offer-used">这个邀请码已使用过，续费同样联系管理员。</p>' : '')
-    + '</div></div></div>';
-  host.hidden = false;
-  if (!location.hash) host.scrollIntoView({ block: 'start' });
 }
 
 let signupPolicy = {};
@@ -516,7 +485,7 @@ async function submitEmail(event) {
     await call(signup ? '/api/account/register' : '/api/account/reset-password', payload);
     form.reset();
     if (signup) {
-      location.href = '/';
+      enterWorkspace();
     } else {
       $('#form-login').reset();
       $('#form-login').elements.phone.value = payload.email;
@@ -598,9 +567,46 @@ async function setupWechat() {
   $('#access-faq').textContent = '首次微信扫码自动创建普通账号。已有账号请先用密码登录，在「资料与安全」绑定微信，继续使用原有项目和额度。';
 }
 
+function bindNavigation() {
+  const toggle = $('#menu-toggle');
+  const nav = $('#topnav');
+  function showMenu(open) {
+    toggle.setAttribute('aria-expanded', String(open));
+    nav.classList.toggle('open', open);
+  }
+  toggle.onclick = () => showMenu(!nav.classList.contains('open'));
+  document.addEventListener('click', event => {
+    if (!toggle.contains(event.target)) showMenu(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && nav.classList.contains('open')) {
+      showMenu(false);
+      toggle.focus();
+    }
+  });
+  $$('.tool, [data-start]').forEach(link => {
+    link.onclick = event => {
+      if (signedIn || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      selectedRoute = link.hash;
+      openModal('login');
+    };
+  });
+
+  const steps = $$('.timeline button');
+  steps.forEach(step => {
+    step.onclick = () => {
+      steps.forEach(button => {
+        const selected = button === step;
+        button.setAttribute('aria-pressed', String(selected));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
+      });
+    };
+  });
+}
+
 /* ---------------- 绑定 ---------------- */
 function bind() {
-  loadOffer();
   const dialog = $('#enterprise-dialog');
   $('#enterprise-zoom').onclick = () => dialog.showModal();
   dialog.onclick = (event) => {
@@ -622,13 +628,7 @@ function bind() {
   // 首屏「进入工作台」：已登录直接进应用（syncWho 会覆盖这里的默认行为），
   const start = $('#btn-start');
   if (start) start.onclick = () => openModal('login');
-  // 平台总览区的「进入工作台」与首屏同一个逻辑
-  const pstart = $('#plat-start');
-  if (pstart) pstart.onclick = () => openModal('login');
-  // 场景切换区里每张卡片自带的「进入工作台」按钮
-  document.querySelectorAll('[data-start]').forEach((b) => {
-    b.onclick = () => openModal('login');
-  });
+  bindNavigation();
   $('#modal-x').onclick = closeModal;
   bindPwdEye();
   $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
@@ -646,6 +646,10 @@ function bind() {
     t.onclick = () => switchTab(t.dataset.tab);
   });
   $('#form-login').onsubmit = onLogin;
+  if (/^#\/my\/(?:tickets|profile)(?:\?|$)/.test(location.hash)) {
+    selectedRoute = location.hash;
+    history.replaceState(null, '', location.pathname + location.search + '#login');
+  }
   if (location.hash === '#login') {
     openModal('login');
   }

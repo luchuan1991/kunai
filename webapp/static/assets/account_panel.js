@@ -1,12 +1,4 @@
-/* 账户面板（侧栏头像 / 工作台「账户」按钮打开）。
- *
- * 版式按用户实际的顺序排：
- *   1. 我是谁：头像、昵称、身份（昵称已是「管理员」时不再重复写角色）
- *   2. 够不够用：会员额度 / 积分 / GPU / 会员到期，额度用完直接给出充值联系方式
- *   3. 常用去处：模型接入、工单、管理后台（仅管理员）
- *   4. 明细分区：额度与会员 / 邀请 / 资料与安全
- * 管理员的开卡、充值、建号统一在「管理后台」页做，这里不再放第二套管理表单。
- */
+/* 侧栏头像和科研工作台共用的账户弹窗。 */
 (function () {
   'use strict';
 
@@ -32,8 +24,7 @@
     return d;
   };
 
-  const TABS = [['quota', '额度与会员'], ['invite', '邀请'], ['profile', '资料与安全']];
-  let currentTab = 'quota';
+  const TABS = [['ledger', '积分流水'], ['quota', '额度明细'], ['invite', '邀请同事'], ['profile', '资料与安全']];
   const KIND = { member: '会员额度', compute: '积分', gpu: 'GPU 额度（¥2/小时折算）', model: '大模型调用' };
 
   async function fetchAll() {
@@ -45,82 +36,109 @@
     return { sum, mb, acc };
   }
 
-  /* ---------------- 顶部：身份 + 余额 ---------------- */
-  function head(u, b, ownKey) {
-    const isAdmin = u.role === 'admin';
-    // 昵称已经叫「管理员」时，角色徽标就是重复信息
-    const roleChip = isAdmin && u.nickname !== '管理员' ? '<span class="ap-chip">管理员</span>' : '';
-    const card = b && b.card_days_left > 0
-      ? '<span class="ap-chip ok">会员 · 剩 ' + b.card_days_left + ' 天</span>'
-      : '<span class="ap-chip g">未开通会员</span>';
-    return '<header class="ap-id">'
-      + '<button type="button" class="ap-av" id="ap-av" title="更换头像" aria-label="更换头像">'
-      + (u.avatar ? '<img src="' + esc(u.avatar) + '" alt="">' : esc((u.nickname || '?').slice(0, 1)))
-      + '<span class="ap-av-edit" aria-hidden="true">换</span></button>'
-      + '<div class="ap-id-t"><b>' + esc(u.nickname) + '</b>'
-      + '<small>' + loginLabel(u) + '</small></div>'
-      + '<div class="ap-id-tags">' + roleChip + card
-      + (ownKey ? '<span class="ap-chip ok">自有模型 Key · 不扣额度</span>' : '') + '</div>'
-      + '</header>';
-  }
-  function tiles(b, ent) {
-    const until = b && b.card_until ? day(b.card_until) : '';
-    const t = [
-      ['会员额度', num(b && b.member), b && b.member_period_end ? '本期至 ' + day(b.member_period_end) : '当期有效'],
-      ['积分', num(b && b.points), b && b.trial ? '含体验积分 ' + b.trial + '，至 ' + day(b.trial_until) : '永久有效'],
-      ['GPU 额度', ent.gpu_hours || 0, ent.gpu_until ? '按 ¥2/小时折算 · 至 ' + day(ent.gpu_until) : '按 ¥2/小时折算 · 未分配'],
-      ['会员到期', until || '—', b && b.member_upcoming ? '后续期次 ' + num(b.member_upcoming) : '续费加微信 ' + esc((b && b.admin_wechat) || 'tcmenglish')],
-    ];
-    const empty = b && b.total <= 0;
-    return '<div class="ap-tiles">' + t.map(([k, v, s], i) => '<div class="ap-tile' + (i === 0 ? ' lead' : '') + '">'
-      + '<span>' + k + '</span><b>' + v + '</b><small>' + esc(s) + '</small></div>').join('') + '</div>'
-      + (empty ? '<p class="ap-warn">额度和积分都已用完。智能体任务暂停，手工作图、做表不受影响。'
-        + '请联系管理员充值，微信 <b>' + esc((b && b.admin_wechat) || 'tcmenglish') + '</b>。</p>' : '');
+  function head(u, b) {
+    const admin = u.role === 'admin';
+    const name = u.nickname || '用户' + u.id;
+    const member = b?.card_days_left > 0;
+    return `<header class="ap-id">
+      <button type="button" class="ap-av" id="ap-av" title="更换头像" aria-label="更换头像"
+        aria-expanded="false" aria-controls="ap-pick">
+        ${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : esc(Array.from(name)[0])}
+        <span class="ap-av-edit" aria-hidden="true">更换</span>
+      </button>
+      <div class="ap-id-t">
+        <div class="ap-name"><b>${esc(name)}</b>
+          ${admin && name !== '管理员' ? '<span class="ap-chip role">管理员</span>' : ''}
+          ${b ? `<span class="ap-chip ${member ? 'ok' : ''}">${member ? '会员剩 ' + num(b.card_days_left) + ' 天' : '未开通会员'}</span>` : ''}
+        </div>
+        <small>${[loginLabel(u), member && b.card_until && day(b.card_until) + ' 到期'].filter(Boolean).join(' · ')}</small>
+      </div>
+      ${admin ? `<button class="ap-admin" data-go="#/admin">管理后台 ${ic('arrowUpRight', 15)}</button>` : ''}
+    </header>`;
   }
 
-  function shortcuts(isAdmin) {
+  function balances(b, ent, ownKey) {
+    const pointsInfo = b?.trial ? '含体验积分 ' + num(b.trial) + (b.trial_until ? '，至 ' + day(b.trial_until) : '') : '永久有效';
+    const memberInfo = b?.member_period_end ? '本期至 ' + day(b.member_period_end) : '暂无生效额度';
+    const gpuInfo = ent?.gpu_until ? '至 ' + day(ent.gpu_until) : ent?.gpu_hours ? '按 ¥2/小时折算' : '未分配';
+    const stats = [
+      ['points', 'layers', '可用积分', b ? num(b.points) : '—', b ? pointsInfo : '读取失败'],
+      ['member', 'admin', '会员额度', b ? num(b.member) : '—', b ? memberInfo : '读取失败'],
+      ['gpu', 'cpu', 'GPU 额度', ent ? num(ent.gpu_hours) : '—', ent ? gpuInfo : '读取失败'],
+    ];
+    return `<div class="ap-balances" role="group" aria-label="账户余额">
+      ${stats.map(([key, symbol, label, value, detail]) => `
+        <button type="button" data-balance="${key}" aria-controls="ap-${key === 'points' ? 'ledger' : 'quota'}">
+          <span>${icon(symbol, 18)}${label}${ic('chevron', 15)}</span>
+          <b>${value}</b><small>${detail}</small>
+        </button>`).join('')}
+    </div>${!ownKey && b?.total === 0 ? '<p class="ap-warn">会员额度和积分已用完。可联系管理员充值，或接入自己的模型继续使用智能体。</p>' : ''}`;
+  }
+
+  function shortcuts(b, ownKey) {
+    const contact = b?.admin_wechat || 'tcmenglish';
     const items = [
-      ['gear', '模型接入', 'model', '接自己的 API Key，智能体不扣额度'],
-      ['chat', '工单与发票', '#/my/tickets', '提问题、开发票'],
+      ['gear', '模型接入', 'model', ownKey ? '已使用自己的 Key' : '配置 API Key'],
+      ['chat', '我的工单', '#/my/tickets', '提交和跟进问题'],
+      ['papers', '发票管理', '#/my/invoices', '申请开票、查看进度'],
     ];
-    if (isAdmin) items.push(['admin', '管理后台', '#/admin', '建号、开卡、充值']);
-    return '<nav class="ap-go" aria-label="常用">' + items.map(([ic, n, act, d]) =>
-      '<button type="button" class="ap-go-i" data-go="' + act + '">'
-      + '<span class="ap-go-ic">' + icon(ic, 18) + '</span>'
-      + '<span><b>' + n + '</b><small>' + d + '</small></span></button>').join('') + '</nav>';
+    return `<nav class="ap-services" aria-label="常用服务">
+      ${items.map(([symbol, label, route, desc]) => `
+        <button class="ap-service" data-go="${route}">
+          <span class="ap-symbol">${icon(symbol, 20)}</span>
+          <span><b>${label}</b><small>${desc}</small></span>
+        </button>`).join('')}
+      <button class="ap-service ap-contact" data-copy="${esc(contact)}" title="复制管理员微信号"
+        aria-label="开卡与充值，复制管理员微信号 ${esc(contact)}">
+        <span class="ap-symbol">${icon('market', 20)}</span>
+        <span class="ap-contact-text"><b>开卡与充值</b><small>微信 ${esc(contact)}</small>
+          <span class="ap-copy-label">复制</span></span>
+      </button>
+    </nav>`;
   }
 
-  /* ---------------- 分区 ---------------- */
-  function paneQuota(sum, led) {
-    const grants = ((sum && sum.grants) || []).filter((g) => !g.expired);
-    const rows = grants.length ? '<table class="st-table"><thead><tr><th>类型</th><th>说明</th>'
-      + '<th class="r">剩余 / 总量</th><th class="r">生效</th><th class="r">到期</th></tr></thead><tbody>'
-      + grants.map((g) => '<tr' + (g.pending ? ' class="ap-pend"' : '') + '><td>' + (KIND[g.kind] || g.kind)
-        + '</td><td>' + esc(g.note) + '</td><td class="r">' + num(g.remaining) + ' / ' + num(g.amount)
-        + '</td><td class="r">' + (g.pending ? '待生效 ' : '') + day(g.starts_at)
-        + '</td><td class="r">' + (day(g.expires_at) || '永久') + '</td></tr>').join('')
-      + '</tbody></table>' : '<div class="st-empty-sm">还没有会员额度。开卡或充值请加微信 tcmenglish。</div>';
-    const ledger = led.length ? '<table class="st-table"><thead><tr><th>时间</th><th>说明</th>'
-      + '<th class="r">变动</th><th class="r">积分余额</th></tr></thead><tbody>'
-      + led.slice(0, 20).map((r) => '<tr><td>' + new Date(r.created_at * 1000).toLocaleString('zh-CN')
-        + '</td><td>' + esc(r.note) + '</td><td class="r ' + (r.delta > 0 ? 'up' : r.delta < 0 ? 'down' : '')
-        + '">' + (r.delta > 0 ? '+' : '') + num(r.delta) + '</td><td class="r">' + num(r.balance_after)
-        + '</td></tr>').join('') + '</tbody></table>' : '<div class="st-empty-sm">暂无流水</div>';
-    return '<p class="ap-rule">扣费顺序：先扣会员额度，再扣积分。只有智能体任务扣费；手工作图、做表不扣；'
-      + '绑定自己的模型 Key 后智能体任务也不扣。</p>'
-      + '<h4 class="ap-h">额度明细</h4>' + rows + '<h4 class="ap-h">流水</h4>' + ledger;
+  function paneQuota(sum, b, ownKey, kind = '') {
+    const grants = (sum?.grants || []).filter(g => !g.expired && (!kind || g.kind === kind));
+    const rule = ownKey ? '使用自己的模型 Key，智能体任务不扣平台额度。'
+      : '智能体任务先扣会员额度，再扣积分。手工作图、做表免费。';
+    const filter = kind ? `<div class="ap-filter"><b>${kind === 'member' ? '会员额度' : 'GPU 额度'}</b>
+      <button class="btn sm" id="ap-all-grants">查看全部额度</button></div>` : '';
+    return `${filter}${kind === 'gpu' ? '' : `<p class="ap-rule">${rule}</p>`}
+      ${kind !== 'gpu' && b?.member_upcoming ? `<p class="ap-rule">待生效会员额度 ${num(b.member_upcoming)}</p>` : ''}
+      ${grants.map(g => `<div class="ap-entry">
+        <div><b>${esc(KIND[g.kind] || g.kind)}${g.pending ? ' · 待生效' : ''}</b>
+          <small>${esc(g.note)}</small><small>${day(g.starts_at)} 至 ${day(g.expires_at) || '永久'}</small></div>
+        <div><b>${num(g.remaining)} / ${num(g.amount)}</b><small>剩余 / 总量</small></div>
+      </div>`).join('') || empty(sum ? '暂无生效或待生效的额度' : '额度明细读取失败')}`;
+  }
+
+  function empty(message) {
+    return `<div class="ap-empty">${message}</div>`;
+  }
+
+  function paneLedger(ledger) {
+    if (!ledger) return empty('积分流水读取失败');
+    if (!ledger.length) return empty('暂无积分变动');
+    return `<table class="ap-ledger" aria-label="积分流水">
+      <thead><tr><th>变动说明</th><th>变动积分</th><th>变动后余额</th></tr></thead>
+      <tbody>${ledger.slice(0, 20).map(item => `<tr>
+        <td>${esc(item.note || item.kind || '积分变动')}
+          <small>${new Date(item.created_at * 1000).toLocaleString('zh-CN')}</small></td>
+        <td class="${item.delta > 0 ? 'up' : item.delta < 0 ? 'down' : ''}">${item.delta > 0 ? '+' : ''}${num(item.delta)}</td>
+        <td>${num(item.balance_after)}</td>
+      </tr>`).join('')}</tbody></table>`;
   }
 
   function paneInvite(sum) {
     const inv = (sum && sum.invites) || [];
-    return '<p class="ap-rule">邀请同事注册，好友首次付费后双方各得 1,500 积分。</p>'
-      + '<div class="ap-row"><input id="ap-inv-tag" placeholder="来源备注（可选，如 科室 / 微信群）">'
+    return '<p class="ap-rule">邀请同事注册，好友首次付费后双方各得 150 积分。</p>'
+      + '<div class="ap-row"><input id="ap-inv-tag" maxlength="40" aria-label="来源备注" placeholder="来源备注（可选，如科室或微信群）">'
       + '<button class="btn sm primary" id="ap-inv-new">生成邀请码</button></div>'
       + (inv.length ? '<div class="ap-list">' + inv.map((i) => '<div class="ap-li"><code>' + esc(i.code) + '</code>'
         + '<span>' + (i.used_by ? '已使用' + (i.nickname ? '（' + esc(i.nickname) + '）' : '') : '未使用')
         + (i.note ? ' · ' + esc(i.note) : '') + '</span>'
-        + '<button class="btn sm ghost" data-copy="' + esc(location.origin + '/portal.html?invite=' + i.code)
-        + '">复制链接</button></div>').join('') + '</div>' : '<div class="st-empty-sm">还没有邀请码</div>');
+        + '<button class="btn sm" data-copy="' + esc(location.origin + '/portal.html?invite=' + encodeURIComponent(i.code))
+        + '">复制链接</button></div>').join('') + '</div>' : empty(sum ? '还没有邀请码' : '邀请码读取失败'));
   }
 
   function loginLabel(u) {
@@ -137,19 +155,24 @@
         : u.wechat_bound ? '<div class="ap-kv"><span>微信</span><b>已绑定</b></div>' : '')
       + '<div class="ap-kv"><span>注册时间</span><b>' + day(u.created_at) + '</b></div>'
       + (u.phone_tail || u.email ? '<h4 class="ap-h">修改密码</h4>'
-      + '<div class="ap-row"><input id="ap-pw-old" type="password" placeholder="当前密码" autocomplete="current-password">'
-      + '<input id="ap-pw-new" type="password" placeholder="新密码，至少 8 位" autocomplete="new-password">'
+      + '<div class="ap-row"><input id="ap-pw-old" aria-label="当前密码" type="password" placeholder="当前密码" autocomplete="current-password">'
+      + '<input id="ap-pw-new" aria-label="新密码" type="password" placeholder="新密码，至少 8 位" autocomplete="new-password">'
       + '<button class="btn sm primary" id="ap-pw-go">修改密码</button></div>' : '')
       + '<h4 class="ap-h">登录设备</h4>'
-      + '<div class="ap-row"><button class="btn sm ghost" id="ap-logout">退出登录</button>'
-      + '<button class="btn sm ghost" id="ap-logout-all">退出所有设备</button></div>';
+      + '<div class="ap-row"><button class="btn sm" id="ap-logout">退出登录</button>'
+      + '<button class="btn sm danger" id="ap-logout-all">退出所有设备</button></div>';
   }
   /* ---------------- 头像选择 ----------------
    * 点顶部头像展开：12 个预设任选、随机换一个、上传自己的图片（≤ 2 MB，服务端裁成正方形）。 */
   async function openPicker(host, u) {
     const box = host.querySelector('#ap-pick');
     if (!box) return;
-    if (!box.hidden) { box.hidden = true; return; }
+    const avatar = host.querySelector('#ap-av');
+    if (!box.hidden) {
+      box.hidden = true;
+      avatar.setAttribute('aria-expanded', 'false');
+      return;
+    }
     let d;
     try { d = await get('/api/avatar/me'); } catch (e) { say('读取头像失败：' + e.message, true); return; }
     const cur = (d.avatar && d.avatar.id) || '';
@@ -162,13 +185,20 @@
         + ' aria-pressed="' + (p.id === cur) + '"><img src="' + esc(p.url) + '" alt="' + esc(p.name) + '">'
         + '<small>' + esc(p.name) + '</small></button>').join('') + '</div>'
       + '<p class="ap-pick-tip">上传支持 PNG、JPG、WebP、GIF，不超过 2 MB，会自动裁成正方形。</p>';
+    if (!box.isConnected) return;
     box.hidden = false;
+    avatar.setAttribute('aria-expanded', 'true');
+    host.querySelector('.ap-scroll').scrollTop = 0;
     const done = (a, msg) => {
       say(msg);
       u.avatar = a && a.url;
       const av = document.getElementById('nav-avatar');
       if (window.paintNavAvatar) window.paintNavAvatar(av, u.avatar, u.nickname);
-      paint(currentTab);
+      if (!box.isConnected) return;
+      avatar.innerHTML = '<img src="' + esc(u.avatar) + '" alt=""><span class="ap-av-edit" aria-hidden="true">更换</span>';
+      box.hidden = true;
+      avatar.setAttribute('aria-expanded', 'false');
+      avatar.focus();
     };
     box.querySelectorAll('[data-av]').forEach((b) => {
       b.onclick = async () => {
@@ -196,58 +226,137 @@
   }
 
   /* ---------------- 组装 ---------------- */
+  let version = 0;
+  let opener;
+  function close() {
+    version++;
+    const dialog = document.getElementById('ap-modal');
+    dialog.hidden = true;
+    dialog.querySelector('#ap-body').replaceChildren();
+    opener?.focus({ preventScroll: true });
+  }
+
   function modal() {
     let d = document.getElementById('ap-modal');
     if (d) return d;
     d = document.createElement('div');
     d.id = 'ap-modal';
     d.className = 'st-modal';
-    d.innerHTML = '<div class="st-modal-card wide ap" role="dialog" aria-modal="true" aria-labelledby="ap-title">'
-      + '<button class="st-modal-x" id="ap-x" aria-label="关闭">×</button>'
-      + '<h2 id="ap-title" class="ap-title">账户</h2><div id="ap-body"><div class="st-empty-sm">读取中…</div></div></div>';
+    d.innerHTML = `<div class="st-modal-card ap" role="dialog" aria-modal="true" aria-label="账户与设置">
+      <button class="st-modal-x" id="ap-x" aria-label="关闭">×</button>
+      <div id="ap-body"></div></div>`;
     document.body.appendChild(d);
-    const close = () => { d.hidden = true; };
     d.querySelector('#ap-x').onclick = close;
-    d.onclick = (e) => { if (e.target === d) close(); };
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !d.hidden) close(); });
+    d.onclick = e => { if (e.target === d) close(); };
+    d.onkeydown = e => {
+      if (e.key === 'Escape') {
+        const picker = d.querySelector('#ap-pick');
+        if (picker && !picker.hidden) {
+          d.querySelector('#ap-av').click();
+          d.querySelector('#ap-av').focus();
+        } else close();
+      }
+      if (e.key !== 'Tab') return;
+      const controls = [...d.querySelectorAll('a[href],button,input')].filter(el =>
+        el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+      const first = controls[0], last = controls.at(-1);
+      if ((e.shiftKey && e.target === first) || (!e.shiftKey && e.target === last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
     return d;
   }
 
   async function paint(tab) {
     const host = document.getElementById('ap-body');
-    if (!host) return;
+    const request = ++version;
     const { sum, mb, acc } = await fetchAll();
-    const u = (acc && acc.logged_in && acc.user) || (sum && sum.user);
-    if (!u || !(sum || acc).logged_in) {
-      host.innerHTML = '<div class="ap-guest"><p>请先到门户登录。</p>'
-        + '<a class="btn primary" href="/portal.html#login">去登录</a></div>';
+    if (request !== version) return;
+    const u = acc?.logged_in ? acc.user : !acc && sum?.logged_in ? sum.user : null;
+    if (!u) {
+      host.innerHTML = acc || sum ? '<div class="ap-guest">请先登录<a class="btn primary" href="/portal.html#login">去登录</a></div>'
+        : '<div class="ap-guest">账户读取失败<button class="btn" id="ap-retry">重试</button></div>';
+      const retry = host.querySelector('#ap-retry');
+      if (retry) retry.onclick = () => paint(tab);
       return;
     }
-    const b = mb && mb.balance;
-    const ent = (sum && sum.entitlements) || {};
-    const led = (acc && acc.ledger) || [];
-    const cur = tab || 'quota';
-    currentTab = cur;
-    const panes = { quota: () => paneQuota(sum, led), invite: () => paneInvite(sum), profile: () => paneProfile(u) };
-    host.innerHTML = head(u, b, mb && mb.own_key) + '<div class="ap-pick" id="ap-pick" hidden></div>'
-      + tiles(b, ent) + shortcuts(u.role === 'admin')
-      + '<div class="st-tabs ap-tabs" role="tablist">' + TABS.map(([k, cn]) => '<button type="button" role="tab" class="st-tab'
-        + (k === cur ? ' on' : '') + '" aria-selected="' + (k === cur) + '" data-k="' + k + '">' + cn + '</button>').join('')
-      + '</div><div id="ap-pane" role="tabpanel">' + panes[cur]() + '</div>';
-    host.querySelectorAll('.ap-tabs .st-tab').forEach((t) => { t.onclick = () => paint(t.dataset.k); });
-    const avb = host.querySelector('#ap-av');
-    if (avb) avb.onclick = () => openPicker(host, u);
+    const balance = mb?.balance;
+    const panes = {
+      ledger: paneLedger(acc?.ledger),
+      quota: paneQuota(sum, balance, mb?.own_key),
+      invite: paneInvite(sum),
+      profile: paneProfile(u),
+    };
+    host.innerHTML = head(u, balance) + `<div class="ap-scroll">
+      <div class="ap-pick" id="ap-pick" hidden></div>
+      ${balances(balance, sum?.entitlements, mb?.own_key)}
+      ${shortcuts(balance, mb?.own_key)}
+      <div class="ap-main">
+        <div class="ap-tabs" role="tablist" aria-label="账户详情">
+          ${TABS.map(([key, label]) => `<button type="button" role="tab" id="ap-tab-${key}"
+            aria-controls="ap-${key}" data-k="${key}">${label}</button>`).join('')}
+        </div>
+        ${TABS.map(([key]) => `<div id="ap-${key}" role="tabpanel" aria-labelledby="ap-tab-${key}" hidden>${panes[key]}</div>`).join('')}
+      </div></div>`;
+    const buttons = [...host.querySelectorAll('[role=tab]')];
+    const quota = host.querySelector('#ap-quota');
+    function select(key, kind = '', initial = false) {
+      if (key === 'quota') {
+        quota.innerHTML = kind ? paneQuota(sum, balance, mb?.own_key, kind) : panes.quota;
+        const clear = quota.querySelector('#ap-all-grants');
+        if (clear) clear.onclick = () => {
+          select('quota');
+          host.querySelector('#ap-tab-quota').focus({ preventScroll: true });
+        };
+      }
+      for (const button of buttons) {
+        const selected = button.dataset.k === key;
+        button.tabIndex = selected ? 0 : -1;
+        button.setAttribute('aria-selected', selected);
+        host.querySelector('#' + button.getAttribute('aria-controls')).hidden = !selected;
+      }
+      if (initial) return;
+      // 仅当明细超出可视区域时定位到开头，短列表保留余额和服务入口。
+      const main = host.querySelector('.ap-main');
+      const bounds = main.getBoundingClientRect();
+      const scroll = host.querySelector('.ap-scroll');
+      const viewport = (host.scrollHeight > host.clientHeight ? host : scroll).getBoundingClientRect();
+      if (bounds.top < viewport.top || bounds.bottom > viewport.bottom) {
+        main.scrollIntoView({ block: 'start' });
+      }
+    }
+    host.querySelectorAll('[data-balance]').forEach(button => {
+      button.onclick = () => {
+        const kind = button.dataset.balance;
+        const key = kind === 'points' ? 'ledger' : 'quota';
+        select(key, kind);
+        host.querySelector('#ap-tab-' + key).focus({ preventScroll: true });
+      };
+    });
+    buttons.forEach((button, index) => {
+      button.onclick = () => select(button.dataset.k);
+      button.onkeydown = event => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const next = buttons[(index + (event.key === 'ArrowLeft' ? -1 : 1) + buttons.length) % buttons.length];
+        next.click();
+        next.focus();
+      };
+    });
+    select(Object.hasOwn(panes, tab) ? tab : 'ledger', '', true);
+    host.querySelector('#ap-av').onclick = () => openPicker(host, u);
     bind(host);
   }
 
   function bind(host) {
-    const close = () => { const d = document.getElementById('ap-modal'); if (d) d.hidden = true; };
     host.querySelectorAll('[data-go]').forEach((el) => {
       el.onclick = () => {
         const go = el.dataset.go;
         close();
         if (go === 'model') {
-          if (typeof window.chatShowConfig === 'function') window.chatShowConfig();
+          if (window.KunaiLLM?.open) window.KunaiLLM.open();
+          else if (typeof window.chatShowConfig === 'function') window.chatShowConfig();
           else location.hash = '#/studio';
           return;
         }
@@ -256,27 +365,38 @@
     });
     host.querySelectorAll('[data-copy]').forEach((el) => {
       el.onclick = async () => {
-        try { await navigator.clipboard.writeText(el.dataset.copy); say('链接已复制'); }
-        catch (e) { prompt('复制这个链接：', el.dataset.copy); }
+        const label = el.closest('.ap-contact') ? '微信号' : '链接';
+        try { await navigator.clipboard.writeText(el.dataset.copy); say(label + '已复制'); }
+        catch (e) { prompt('复制' + label, el.dataset.copy); }
       };
     });
     const $ = (id) => host.querySelector('#' + id);
-    if ($('ap-inv-new')) $('ap-inv-new').onclick = async () => {
+    const createInvite = $('ap-inv-new');
+    createInvite.onclick = async () => {
+      createInvite.disabled = true;
       try {
-        await post('/api/my/invites', { source_tag: ($('ap-inv-tag').value || '').trim() });
+        await post('/api/my/invites', { source_tag: $('ap-inv-tag').value.trim() });
         say('邀请码已生成');
-        paint('invite');
+        const summary = await get('/api/billing/me/summary');
+        if (!createInvite.isConnected) return;
+        $('ap-invite').innerHTML = paneInvite(summary);
+        bind(host);
+        $('ap-inv-tag').focus();
       } catch (e) { say(e.message, true); }
+      finally { createInvite.disabled = false; }
     };
-    if ($('ap-pw-go')) $('ap-pw-go').onclick = async () => {
+    if ($('ap-pw-go')) $('ap-pw-go').onclick = async event => {
+      const submit = event.currentTarget;
       const oldp = $('ap-pw-old').value;
       const newp = $('ap-pw-new').value;
       if (newp.length < 8) { say('新密码至少 8 位', true); return; }
+      submit.disabled = true;
       try {
         await post('/api/account/password', { old: oldp, new: newp });
         say('密码已修改');
-        $('ap-pw-old').value = ''; $('ap-pw-new').value = '';
+        if (submit.isConnected) { $('ap-pw-old').value = ''; $('ap-pw-new').value = ''; }
       } catch (e) { say(e.message, true); }
+      finally { submit.disabled = false; }
     };
     if ($('ap-logout')) $('ap-logout').onclick = async () => {
       await fetch('/api/account/logout', { method: 'POST', credentials: 'same-origin' });
@@ -291,7 +411,10 @@
 
   async function open(tab) {
     const d = modal();
+    if (!d.contains(document.activeElement)) opener = document.activeElement;
+    d.querySelector('#ap-body').innerHTML = empty('正在读取账户…');
     d.hidden = false;
+    d.querySelector('#ap-x').focus({ preventScroll: true });
     await paint(tab);
   }
 

@@ -12,6 +12,10 @@ def specs(output: Path) -> list[dict]:
         return str(output / x)
 
     return [
+        {"id": "structure_data", "params": {"input_dir": p("csv"), "output_dir": out("structured")}},
+        {"id": "standardize", "params": {"input_dir": p("nii_feat_a"), "output_dir": out("zscore")}},
+        {"id": "convert_labelme2coco", "params": {
+            "input_dir": str(Path(__file__).with_name("samples") / "labelme"), "output_dir": out("coco")}},
         {"id": "anon_crop_images", "params": {
             "input_dir": p("png"), "output_dir": out("anon_crop"), "crop": "0,0,0.8,0.8",
             "redact": "0.02,0.02,0.12,0.12", "style": "blur", "quality": 90, "prefix": "case",

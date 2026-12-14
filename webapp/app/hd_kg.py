@@ -554,11 +554,10 @@ def _llm(messages: list[dict], timeout: int = 45, user_id: int = 0) -> tuple[str
     try:
         from . import llm_config
 
-        base = (llm_config.effective("base_url") or "").rstrip("/")
-        model = llm_config.effective("model")
-        key = llm_config.effective("api_key") or "EMPTY"
-    except Exception as exc:                                    # noqa: BLE001
-        return None, f"读取模型配置失败：{exc}"
+        cfg = llm_config.connection()
+        base, model, key = cfg["base_url"], cfg["model"], cfg["api_key"]
+    except Exception:
+        return None, "读取模型配置失败"
     if not base or not model:
         return None, "未配置大模型（设置 → 模型服务），已改用证据原文作答"
     body = json.dumps({"model": model, "messages": messages, "temperature": 0.2,
@@ -573,9 +572,9 @@ def _llm(messages: list[dict], timeout: int = 45, user_id: int = 0) -> tuple[str
     except urllib.error.HTTPError as exc:
         return None, f"模型返回 HTTP {exc.code}"
     except (urllib.error.URLError, TimeoutError) as exc:
-        return None, f"连不上模型端点：{exc}"
+        return None, f"连不上模型端点：{type(exc).__name__}"
     except Exception as exc:                                    # noqa: BLE001
-        return None, f"模型调用异常：{exc}"
+        return None, f"模型调用异常：{type(exc).__name__}"
     try:
         return (data["choices"][0]["message"]["content"] or "").strip(), ""
     except (KeyError, IndexError, TypeError):

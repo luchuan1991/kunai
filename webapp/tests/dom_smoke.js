@@ -54,21 +54,27 @@ const text = (el) => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
     win.location.hash);
 
   // ---- 自定义外链：发布后可编辑 ----
-  const mk = await (await win.fetch('/api/tools/links', {
+  // 编辑和删除只给管理员。没设 KUNAI_SMOKE_TOKEN 时只检查匿名删除会被拒绝。
+  const admin = !!process.env.KUNAI_SMOKE_TOKEN;
+  if (!admin) {
+    const res = await win.fetch('/api/tools/links/not-a-link', { method: 'DELETE' });
+    check('未登录不能删除外链', res.status === 401 || res.status === 403, String(res.status));
+  }
+  const mk = !admin ? {} : await (await win.fetch('/api/tools/links', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: '待编辑站点', url: 'https://example.com/old',
       use: '旧描述', icon: { mode: 'color', color: '#2FD3B0', text: '待' } }),
   })).json();
   const mkId = mk.link && mk.link.id;
-  check('可通过接口新建外链', !!mkId, mkId || '失败');
+  if (admin) check('可通过接口新建外链', !!mkId, mkId || '失败');
 
   win.location.hash = '#/market?sec=online';
   await sleep(900);
   win.location.hash = '#/'; await sleep(300);
   win.location.hash = '#/market?sec=online'; await sleep(1100);
 
-  const editBtn = doc.querySelector('button[data-edit="' + mkId + '"]');
-  check('自建卡片出现「编辑」按钮', !!editBtn, editBtn ? text(editBtn) : '缺失');
+  const editBtn = mkId ? doc.querySelector('button[data-edit="' + mkId + '"]') : null;
+  if (admin) check('自建卡片出现「编辑」按钮', !!editBtn, editBtn ? text(editBtn) : '缺失');
   if (editBtn) {
     editBtn.click();
     await sleep(250);

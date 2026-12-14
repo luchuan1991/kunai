@@ -22,6 +22,14 @@ from .stats_examples import STATS_EXAMPLES
 
 # 每条能力线从同一份目录选择一个可以直接打开的本地示例。
 LINE_EXAMPLES = {
+    "kunai_std.ml.train:train_classifier": {
+        "data": "_data/demo/clinic.csv",
+        "params": {"outcome": "y", "features": ["age", "bmi", "sbp", "wbc", "crp", "egfr"],
+                   "model": "rf", "save_model": False}},
+    "kunai_std.causal.mr:mr_report": {"params": {"exposure": "_data/demo/mr_summary.csv"}},
+    "kunai_std.causal.mr:multivariable_ivw": {
+        "data": "_data/demo/mr_summary.csv",
+        "params": {"bx": ["bx", "bx2"], "sx": ["sx", "sx2"], "by": "by", "sy": "sy"}},
     "kunai_std.ml.split:split_cohort": {
         "data": "data/stats/临床统计示例队列.csv", "params": {"outcome": "金标准", "seed": 42}},
     "kunai_std.longitudinal:lmm": {
@@ -89,7 +97,6 @@ ENTRY_TYPES: dict[tuple[str, str], str] = {
     ("kunai_std.stats.rates:one_proportion_ci", "var"): "column",
     # level 是"只算哪个水平"（如 Cured TB），不是数值，按 int 渲染根本填不进去
     ("kunai_std.stats.rates:one_proportion_ci", "level"): "text",
-    ("kunai_std.stats.compare:batch_compare", "missing"): "bool",
     ("kunai_std.stats.compare:quant_compare", "missing"): "bool",
     # km 的 colors 是十六进制颜色表，不是"按哪一列分组上色"。全局 COLUMNS_PARAMS
     # 里有 colors，不覆盖就会渲染成数据列多选，选完颜色直接变成列名报错
@@ -164,8 +171,12 @@ ENTRY_TYPES: dict[tuple[str, str], str] = {
     # 分割评价：两个掩膜都是文件
     ("kunai_std.dl.segmentation:case_metrics", "pred"): "data",
     ("kunai_std.dl.segmentation:case_metrics", "gt"): "data",
-    ("kunai_std.causal.mr:multivariable_ivw", "bx"): "column",
-    ("kunai_std.causal.mr:multivariable_ivw", "sx"): "column",
+    ("kunai_std.viz.result:panel_result", "panels"): "text",
+    ("kunai_std.viz.result:panel_result", "labels"): "text",
+    ("kunai_std.causal.mr:mr_report", "exposure"): "text",
+    ("kunai_std.causal.mr:mr_report", "outcome"): "text",
+    ("kunai_std.causal.mr:multivariable_ivw", "bx"): "columns",
+    ("kunai_std.causal.mr:multivariable_ivw", "sx"): "columns",
     ("kunai_std.causal.mr:multivariable_ivw", "sy"): "column",
     ("kunai_std.uncertainty:ece", "prob"): "column",
     ("kunai_std.uncertainty:split_conformal", "y_cal"): "column",
@@ -333,18 +344,22 @@ SAMPLESIZE_ENTRY = "kunai_std.stats.samplesize:sample_size"
 #: 样本量计算：14 种设计共用一组参数框，按 kind 只显示相关的几个
 _SAMPLESIZE_SHOW_FOR: dict[str, list[str] | None] = {
     "kind": None,
-    "p1": ["proportions", "noninferiority"],
+    "p1": ["proportions", "noninferiority", "one_proportion_test"],
     "p2": ["proportions", "noninferiority"],
     "p": ["one_proportion"],
     "delta": ["means"],
-    "sd": ["means"],
+    "sd": ["means", "one_mean", "one_mean_test"],
     "hr": ["survival", "cox_total"],
-    "ratio": ["proportions", "means"],
+    "ratio": ["proportions", "means", "noninferiority", "case_control", "cox_total"],
+    "margin": ["noninferiority"],
+    "event_rate": ["cox_total", "epv"],
     "sensitivity": ["diagnostic"],
     "specificity": ["diagnostic"],
     "precision": ["one_proportion", "one_mean", "diagnostic"],
-    "power": None,          # 多数设计都要，始终显示
-    "alpha": None,
+    "power": ["proportions", "means", "survival", "cox_total", "correlation", "case_control",
+              "noninferiority", "one_proportion_test", "one_mean_test"],
+    "alpha": ["proportions", "means", "survival", "cox_total", "correlation", "case_control",
+              "noninferiority", "one_proportion_test", "one_mean_test", "diagnostic", "one_proportion", "one_mean"],
     "params": None,         # JSON 兜底，始终显示
 }
 
@@ -742,6 +757,7 @@ ENUM_BY_ENTRY: dict[str, dict[str, list[str]]] = {
     # 这三处只认 auto/r/python；全局 ENUMS["engine"] 里混着 numpy/pyradiomics/nnunet
     # 这些影像后端的值，选中必然报"engine 只能是 auto/python/r"
     "kunai_std.stats.survey:survey_regression": {
+        "family": ["linear", "logistic"],
         "engine": ["auto", "r", "python"],
     },
     "kunai_std.stats.competing:competing_risk": {
@@ -759,6 +775,15 @@ ENUM_BY_ENTRY: dict[str, dict[str, list[str]]] = {
         "family": ["binomial", "poisson"],
     },
     # MatchIt 的匹配方法：写错（如 "psm"）会在 R 侧报 method 不支持
+    "kunai_std.stats.r_advanced:r_cfa_ordinal": {
+        "missing": ["pairwise", "fiml"],
+    },
+    "kunai_std.stats.r_advanced:r_meta": {
+        "method": ["REML", "DL", "ML", "FE"],
+    },
+    "kunai_std.stats.r_advanced:r_psm_effect": {
+        "method": ["nearest", "optimal", "full"],
+    },
     "kunai_std.stats.r_advanced:r_psm": {
         "method": ["nearest", "optimal", "full"],
     },
@@ -824,6 +849,7 @@ ENUM_BY_ENTRY: dict[str, dict[str, list[str]]] = {
                  "beeswarm", "box_jitter", "bubble_pack", "pairplot"],
     },
     "kunai_std.omics:deg": {"method": ["t", "wilcoxon"]},
+    "kunai_std.omics:deg_report": {"method": ["t", "wilcoxon"]},
     # feature task 的全局并集含 synth / sr（合成数据、符号回归），
     # 本命令只做二分类/生存/多分类筛选，选到那两个必然报错
     "kunai_std.ml.features:select_features": {
@@ -889,6 +915,7 @@ ENUM_BY_ENTRY: dict[str, dict[str, list[str]]] = {
         "report": ["full", "simple"],
     },
     "kunai_std.stats.compare:batch_compare": {
+        "missing": ["report", "exclude", "as_level"],
         "correct": ["fdr", "holm", "bonferroni", "none"],
         "export": ["word", "excel"],
         "report": ["full", "simple"],
@@ -1548,7 +1575,7 @@ ENTRY_LABELS: dict[tuple[str, str], str] = {
     ("kunai_std.stats.standardize:rate_standardization", "per"): "率的单位（每 N 人）",
     ("kunai_std.stats.standardize:rate_standardization", "year"): "年份列（可选，用来看率的时间趋势）",
     ("kunai_std.stats.compare:batch_compare", "missing"):
-        "报告缺失数（勾选=表里加一列缺失例数）",
+        "缺失值处理",
     ("kunai_std.stats.compare:quant_compare", "missing"):
         "报告缺失数（勾选=表里加一列缺失例数）",
     ("kunai_std.stats.compare:quant_compare", "normality"):
@@ -1632,15 +1659,17 @@ ENTRY_LABELS: dict[tuple[str, str], str] = {
     ("kunai_std.stats.nma:network_meta", "model"): "合并模型",
     # ---- 样本量计算 -----------------------------------------------------------
     ("kunai_std.stats.samplesize:sample_size", "kind"): "研究设计（决定公式）",
-    ("kunai_std.stats.samplesize:sample_size", "p1"): "对照组率 p1（0–1）",
-    ("kunai_std.stats.samplesize:sample_size", "p2"): "试验组率 p2（0–1）",
+    ("kunai_std.stats.samplesize:sample_size", "p1"): "第一组率 p1（非劣效为试验组）",
+    ("kunai_std.stats.samplesize:sample_size", "p2"): "第二组率 p2（非劣效为对照组）",
     ("kunai_std.stats.samplesize:sample_size", "p"): "预期率 p（单组，0–1）",
     ("kunai_std.stats.samplesize:sample_size", "delta"): "预期差值（绝对值）",
     ("kunai_std.stats.samplesize:sample_size", "sd"): "标准差（共同 SD）",
     ("kunai_std.stats.samplesize:sample_size", "hr"): "预期 HR（如 0.7）",
     ("kunai_std.stats.samplesize:sample_size", "power"): "把握度（1−β，常 0.8/0.9）",
     ("kunai_std.stats.samplesize:sample_size", "alpha"): "显著性水平 α（常 0.05）",
-    ("kunai_std.stats.samplesize:sample_size", "ratio"): "两组例数比（1=等分配）",
+    ("kunai_std.stats.samplesize:sample_size", "ratio"): "第二组 / 第一组例数比",
+    (SAMPLESIZE_ENTRY, "margin"): "非劣效界值（成功率差，默认 0.05）",
+    (SAMPLESIZE_ENTRY, "event_rate"): "随访期事件率（0–1）",
     ("kunai_std.stats.samplesize:sample_size", "sensitivity"): "预期灵敏度",
     ("kunai_std.stats.samplesize:sample_size", "specificity"): "预期特异度",
     ("kunai_std.stats.samplesize:sample_size", "precision"): "允许误差（±精度）",
@@ -2387,11 +2416,13 @@ ENTRY_HELP: dict[tuple[str, str], str] = {
         "选哪种设计就按对应公式算。两组率/两组均数/生存/诊断四类覆盖绝大多数临床研究；"
         "预测模型（Riley）与 EPV 用于建模类研究。选完只显示该设计要填的参数。",
     ("kunai_std.stats.samplesize:sample_size", "p1"):
-        "对照组（或标准治疗组）的预期发生率，写小数（0.30 而不是 30%）。要有依据："
-        "文献既往数据或预试验，方案里必须写明来源。",
-    ("kunai_std.stats.samplesize:sample_size", "p2"):
-        "试验组的预期发生率。p1−p2 就是临床上认为有意义的最小差值，不能为了省样本量"
-        "把差值放大到不现实。",
+        "两率比较填对照组率，非劣效填试验组成功率，单组率检验填备择率。按小数填写。",
+    (SAMPLESIZE_ENTRY, "p2"):
+        "两率比较填试验组率。非劣效填对照组成功率，成功率越高越好。",
+    (SAMPLESIZE_ENTRY, "margin"):
+        "非劣效的备择假设为试验组成功率减对照组成功率大于负的界值。界值按正数填写。",
+    (SAMPLESIZE_ENTRY, "event_rate"):
+        "填写随访期内预期观察到终点事件的比例，例如 0.35。",
     ("kunai_std.stats.samplesize:sample_size", "p"):
         "单组率估计/检验的预期率，如患病率 0.2。",
     ("kunai_std.stats.samplesize:sample_size", "delta"):
@@ -2403,19 +2434,19 @@ ENTRY_HELP: dict[tuple[str, str], str] = {
     ("kunai_std.stats.samplesize:sample_size", "power"):
         "把握度 1−β，常规 0.8；确证性试验多要求 0.9。填 0.8 表示 80% 概率检出真实差异。",
     ("kunai_std.stats.samplesize:sample_size", "alpha"):
-        "双侧显著性水平，常规 0.05。多重比较要事先校正（0.05/比较次数）。",
+        "非劣效采用单侧 α，默认 0.025。其他设计按研究方案指定显著性水平。",
     ("kunai_std.stats.samplesize:sample_size", "ratio"):
-        "两组例数比，等分配填 1；1:2 分配填 2（表示试验组是对照组的 2 倍）时请核对公式方向。",
+        "第二组例数除以第一组例数。非劣效填对照组 / 试验组，病例对照填对照 / 病例。",
     ("kunai_std.stats.samplesize:sample_size", "sensitivity"):
         "诊断试验的预期灵敏度，用于按精度估计样本量。",
     ("kunai_std.stats.samplesize:sample_size", "specificity"):
-        "诊断试验的预期特异度；灵敏度与特异度都要给，样本量取两者中较大者。",
+        "特异度的精度决定所需对照数，灵敏度的精度决定所需病例数。",
     ("kunai_std.stats.samplesize:sample_size", "precision"):
         "允许的估计误差（±），如 0.05 表示 95%CI 半宽不超过 5 个百分点。",
     ("kunai_std.stats.samplesize:sample_size", "params"):
         "这个设计还需要的不常用参数，写成 JSON，如相关分析 {\"r\":0.3}、"
         "病例对照 {\"p0\":0.2,\"odds_ratio\":2.0}、非劣效 {\"margin\":0.07}、"
-        "单组均数 {\"mean\":50,\"sd\":12}。留空即不用。",
+        "单组均数检验 {\"mu0\":50,\"mu1\":55}。留空即不用。",
     # ---- LLM 评测 -------------------------------------------------------------
     ("kunai_std.llm.evaluate:evaluate_llm", "output"):
         "数据要**一行一个（模型×病例）**。这一列是大模型给出的答案文本。",
@@ -2659,6 +2690,13 @@ def build() -> dict:
         })
     # 缺口线 G1–G13 也进能力台：dump 的 lines 里声明了「缺口复现」这一行，但行内若没有
     # 任何 cap，下面的 count 过滤会把整行丢掉（前端就少一条线）。这里补上 13 张卡。
+    from .chart_catalog import viz_examples
+
+    examples = viz_examples()
+    for cap in caps:
+        if cap["entry"] in examples:
+            cap["example"] = examples[cap["entry"]]
+            cap["needs_data"] = bool(cap["example"]["data"])
     caps.extend(_gap_caps())
     line_map = dict(raw.get("lines", {}))
     # 不再 setdefault("gap")：13 条已经并入各自领域，这一行没有 cap，会被下面的
@@ -2700,7 +2738,9 @@ def coerce(cap: dict, raw: dict) -> dict:
         if val in (None, ""):
             continue
         try:
-            if key in RAW_TEXT_PARAMS:
+            if cap["entry"] == "kunai_std.viz.export:export_figures" and key == "formats":
+                out[key] = ",".join(val) if isinstance(val, list) else str(val)
+            elif key in RAW_TEXT_PARAMS:
                 out[key] = val            # 交给函数按 "|" 自己分层
             elif key in LIST_TEXT_PARAMS and isinstance(val, str):
                 # "hist,box,qq" → ["hist","box","qq"]；直接转字符串会让后端按字符迭代

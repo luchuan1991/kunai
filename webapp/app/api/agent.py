@@ -21,13 +21,14 @@ from pathlib import Path
 
 from fastapi import APIRouter, Cookie, Depends, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import (
     accounts,
     agent_catalog,
     agent_collab,
     agent_config,
+    agent_files,
     agent_llm,
     agent_memory,
     agent_runner,
@@ -67,6 +68,11 @@ def catalog(kind: str | None = None, discipline: str | None = None, q: str = "",
         counts[it["kind"]] = counts.get(it["kind"], 0) + 1
     return {"ok": True, "items": items, "disciplines": agent_catalog.disciplines_for(items),
             "counts": counts, "total": len(items), "sandbox": driver_status()}
+
+
+@router.get("/catalog/counts")
+def resource_counts(user: dict = Depends(current_user)):
+    return {"ok": True, "counts": agent_store.resource_counts(int(user.get("id") or 0))}
 
 
 @router.get("/catalog/item", include_in_schema=False)
@@ -210,6 +216,61 @@ def review_skill(item_id: int, req: ReviewReq, user: dict = Depends(admin_guard)
 # ---------------------------------------------------------------------------
 # 任务
 # ---------------------------------------------------------------------------
+@router.get("/files")
+def files(user: dict = Depends(current_user)):
+    return agent_files.listing(int(user.get("id") or 0))
+
+
+@router.post("/files/inspect")
+def inspect_upload(file: UploadFile = File(...), user: dict = Depends(current_user)):
+    raw = file.file.read(agent_files.MAX_BYTES + 1)
+    return {"ok": True, **agent_files.inspect(file.filename or "", raw)}
+
+
+@router.post("/files")
+def upload_file(file: UploadFile = File(...), choice: str = Form("default"),
+                user: dict = Depends(current_user)):
+    raw = file.file.read(agent_files.MAX_BYTES + 1)
+    item = agent_files.save_choice(int(user.get("id") or 0), file.filename or "", raw, choice)
+    return {"ok": True, "item": item}
+
+
+@router.get("/files/{file_id}/columns")
+def table_columns(file_id: str, user: dict = Depends(current_user)):
+    from ..analysis_service import _load_df
+
+    path = agent_files.clinical_path(int(user.get("id") or 0), file_id)
+    return {"ok": True, "columns": list(_load_df(path, nrows=0).columns.map(str))}
+
+
+@router.get("/files/{file_id}")
+def download_file(file_id: str, original: bool = False, user: dict = Depends(current_user)):
+    uid = int(user.get("id") or 0)
+    if original:
+        name, path = agent_files.original_file(uid, file_id)
+    else:
+        item, path = agent_files.get(uid, file_id)
+        name = item["name"]
+    return FileResponse(path, filename=name, media_type="application/octet-stream")
+
+
+class Material(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    file_id: str = Field(default="", max_length=64)
+    text: str = Field(default="", max_length=30000)
+
+
+class RoiPair(BaseModel):
+    image_id: str = Field(pattern=r"^[a-f0-9]{12}$")
+    mask_id: str = Field(pattern=r"^[a-f0-9]{12}$")
+
+
+class ClinicalLink(BaseModel):
+    file_id: str = Field(pattern=r"^[a-f0-9]{12}$")
+    column: str = Field(min_length=1, max_length=512)
+    codes: list[str] = Field(min_length=1, max_length=6)
+
+
 class TaskReq(BaseModel):
     prompt: str
     title: str = ""
@@ -217,6 +278,91 @@ class TaskReq(BaseModel):
     model: str = ""
     project_id: int | None = None
     interactive: bool | None = None    # 仅 collab 生效；不传则用配置默认值
+    materials: list[Material] = Field(default_factory=list, max_length=12)
+    roi_pairs: list[RoiPair] = Field(default_factory=list, max_length=6)
+    clinical_link: ClinicalLink | None = None
+    use_sample: bool | None = None
+
+
+def _task_inputs(req: TaskReq, uid: int) -> dict:
+    from ..analysis_service import inspect_file
+
+    materials = []
+    primary = False
+    for item in req.materials:
+        name = item.name.strip()
+        if not name or bool(item.file_id) == bool(item.text.strip()):
+            raise HTTPException(400, "请为每份材料提供名称和一份有效的表格或参考正文")
+        if item.file_id:
+            info, path = agent_files.get(uid, item.file_id)
+            name = info["name"]
+            if info["kind"] == "original":
+                materials.append({"name": name, "file_id": item.file_id, "role": "original",
+                                  "size": info["size"]})
+                continue
+            if info["kind"] == "reference":
+                text = (path.parent / "reference.txt").read_text(encoding="utf-8")
+                materials.append({"name": name, "file_id": item.file_id, "role": "reference",
+                                  "text": text, "chars": len(text)})
+                continue
+            main = not primary and info.get("analysis_table", True)
+            info = inspect_file(item.file_id, uid)
+            materials.append({"name": name, "file_id": item.file_id,
+                              "role": "data" if main else "table",
+                              "rows": info["rows"], "columns": len(info["columns"])})
+            primary = primary or main
+        else:
+            materials.append({"name": name, "role": "reference", "text": item.text,
+                              "chars": len(item.text)})
+    # 兼容旧客户端的无附件演示任务。工作台显式传入用户的样例选择。
+    sample = req.use_sample if req.use_sample is not None else not materials
+    from ..agent_research import requested_pairs, wants_structure
+
+    paired = requested_pairs(req.prompt)
+    if paired and not req.roi_pairs:
+        raise HTTPException(400, "请先为每个病例选择影像和掩膜")
+    if req.roi_pairs and not paired:
+        raise HTTPException(400, "请指定需要配对的 ROI 工具")
+    inputs = {"materials": materials, "use_sample": bool(
+        sample and not primary and not paired and not wants_structure(req.prompt))}
+    if paired:
+        from kunai_std.tools.imaging.registry import VOLUMES
+        from kunai_std.tools.imaging.structure import suffix
+
+        available = {m.get("file_id") for m in materials}
+        used = set()
+        for pair in req.roi_pairs:
+            for fid in (pair.image_id, pair.mask_id):
+                if fid not in available or fid in used:
+                    raise HTTPException(400, "配对文件必须来自本次任务，每份文件只能选择一次")
+                name, _ = agent_files.original_file(uid, fid)
+                if suffix(name) not in VOLUMES:
+                    raise HTTPException(400, "请选择 .nii 或 .nii.gz 格式的原件")
+                used.add(fid)
+        inputs["roi_pairs"] = [pair.model_dump() for pair in req.roi_pairs]
+    if req.clinical_link:
+        from ..agent_research import requested_features
+
+        link = req.clinical_link
+        main_id = next((m["file_id"] for m in materials if m["role"] == "data"), None)
+        if not paired or not requested_features(req.prompt) or len(link.codes) != len(req.roi_pairs):
+            raise HTTPException(400, "请为每组 ROI 特征提取任务填写一个病例编号")
+        if link.file_id != main_id:
+            raise HTTPException(400, "主分析表已变更，请重新核对病例编号")
+        inputs["clinical_link"] = agent_files.match_clinical_rows(uid, main_id, link.column, link.codes)
+    return inputs
+
+
+@router.post("/tasks/roi-check")
+def check_roi_inputs(req: TaskReq, user: dict = Depends(current_user)):
+    from ..agent_research import check_roi_pairs
+
+    uid = int(user.get("id") or 0)
+    inputs = _task_inputs(req, uid)
+    if not inputs.get("roi_pairs"):
+        raise HTTPException(400, "请先选择需要检查的影像与掩膜")
+    rows = check_roi_pairs(uid, req.prompt, inputs)
+    return {"ok": True, "valid": all("error" not in row for row in rows), "rows": rows}
 
 
 @router.post("/tasks")
@@ -235,7 +381,8 @@ def create_task(req: TaskReq, user: dict = Depends(current_user)):
     interactive = (agent_config.INTERACTIVE_DEFAULT if req.interactive is None
                    else bool(req.interactive))
     task = agent_store.create_task(uid, req.prompt.strip(), req.title, req.mode,
-                                   req.model, req.project_id, interactive=interactive)
+                                   req.model, req.project_id, interactive=interactive,
+                                   inputs=_task_inputs(req, uid))
     agent_runner.launch(task["id"])
     return {"ok": True, "task": task}
 
@@ -243,8 +390,7 @@ def create_task(req: TaskReq, user: dict = Depends(current_user)):
 @router.get("/tasks")
 def tasks(limit: int = 50, user: dict = Depends(current_user)):
     uid = int(user.get("id") or 0)
-    # 匿名（本机单用户）看全部；登录用户只看自己的——这是多租户的最小口径
-    rows = agent_store.list_tasks(None if uid == 0 else uid, limit)
+    rows = agent_store.list_tasks(uid, limit)
     return {"ok": True, "tasks": rows}
 
 
@@ -254,10 +400,7 @@ def task_detail(task_id: str, user: dict = Depends(current_user)):
     if not task:
         raise HTTPException(status_code=404, detail="任务不存在")
     _assert_owner(task, user)
-    arts = []
-    for a in agent_store.artifacts(task_id):
-        a["url"] = f"/api/agent/artifacts/{a['id']}"
-        arts.append(a)
+    arts = _task_artifacts(task_id)
     steps = agent_store.steps_view(task_id)
     plan = task.get("plan") or {}
     return {"ok": True, "task": task, "steps": steps, "artifacts": arts,
@@ -266,9 +409,17 @@ def task_detail(task_id: str, user: dict = Depends(current_user)):
             "feedback": agent_store.feedback_history(task_id, 20)}
 
 
+def _task_artifacts(task_id: str) -> list[dict]:
+    arts = agent_store.artifacts(task_id)
+    for a in arts:
+        a.pop("path", None)
+        a["url"] = f"/api/agent/artifacts/{a['id']}"
+    return arts
+
+
 def _assert_owner(task: dict, user: dict) -> None:
     uid = int(user.get("id") or 0)
-    if uid == 0 or int(task.get("user_id") or 0) in (0, uid):
+    if int(task.get("user_id") or 0) == uid:
         return
     if user.get("role") == "admin":
         return
@@ -416,11 +567,15 @@ def replay(task_id: str, seq: int, user: dict = Depends(current_user)):
 
 
 @router.get("/tasks/{task_id}/stream")
-async def stream(task_id: str, after: int = 0):
-    """SSE 进度流。不鉴权的原因：task_id 是随机不可猜的（日期+12 位十六进制），
-    且只推状态不推数据；真正的数据仍要带 token 才能取。手机端用同一链接即可看进度。"""
+async def stream(task_id: str, after: int = 0, user: dict = Depends(current_user)):
+    """步骤会原地更新。运行结束时同一 id 需要再推送一次。"""
+    initial = agent_store.get_task(task_id)
+    if not initial:
+        raise HTTPException(404, "任务不存在")
+    _assert_owner(initial, user)
+
     def gen():
-        last_id = after
+        seen = {}
         last_state = ""
         deadline = time.time() + 3 * 3600
         while time.time() < deadline:
@@ -428,27 +583,22 @@ async def stream(task_id: str, after: int = 0):
             if not task:
                 yield "event: state\ndata: {\"status\":\"missing\"}\n\n"
                 return
-            rows = [s for s in agent_store.steps(task_id) if s["id"] > last_id]
-            for s in rows:
-                last_id = s["id"]
-                payload = {k: s[k] for k in ("id", "seq", "kind", "name", "detail", "status",
-                                             "compute", "error", "started_at", "ended_at",
-                                             "payload", "role")}
-                for key, default in (("handoff", "{}"), ("memory_refs", "[]")):
-                    raw = s.get(f"{key}_json") if key == "handoff" else s.get(key)
-                    try:
-                        payload[key] = json.loads(raw or default)
-                    except (TypeError, ValueError):
-                        payload[key] = json.loads(default)
-                yield "event: step\ndata: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
-            state = f"{task['status']}|{task.get('resume_seq')}|{task.get('compute_spent')}"
-            if state != last_state:
+            changed = False
+            for s in agent_store.steps_view(task_id):
+                if s["id"] <= after or seen.get(s["id"]) == s:
+                    continue
+                seen[s["id"]] = s
+                changed = True
+                yield "event: step\ndata: " + json.dumps(s, ensure_ascii=False) + "\n\n"
+            state = (task["status"], task["resume_seq"], task["compute_spent"], task["plan"])
+            if changed or state != last_state:
                 last_state = state
                 yield ("event: state\ndata: " + json.dumps(
                     {"status": task["status"], "resume_seq": task["resume_seq"],
-                     "compute_spent": task["compute_spent"], "error": task["error"]},
+                     "compute_spent": task["compute_spent"], "error": task["error"],
+                     "plan": task["plan"], "artifacts": _task_artifacts(task_id)},
                     ensure_ascii=False) + "\n\n")
-            if task["status"] in ("done", "failed", "cancelled"):
+            if task["status"] in ("done", "failed", "cancelled", "paused", "waiting"):
                 yield "event: end\ndata: {}\n\n"
                 return
             time.sleep(0.7)
@@ -460,34 +610,39 @@ async def stream(task_id: str, after: int = 0):
 # ---------------------------------------------------------------------------
 # 产物
 # ---------------------------------------------------------------------------
-@router.get("/artifacts/{aid}")
-def artifact(aid: int, download: int = 0, user: dict = Depends(current_user)):
+def _owned_artifact(aid: int, user: dict) -> dict:
     row = agent_store.get_artifact(aid)
     if not row:
         raise HTTPException(status_code=404, detail="产物不存在")
+    task = agent_store.get_task(row["task_id"])
+    if not task:
+        raise HTTPException(404, "任务不存在")
+    _assert_owner(task, user)
+    return row
+
+
+@router.get("/artifacts/{aid}")
+def artifact(aid: int, download: int = 0, user: dict = Depends(current_user)):
+    row = _owned_artifact(aid, user)
     path = Path(row["path"])
     if not path.exists():
         raise HTTPException(status_code=410, detail="产物文件已被清理")
     if download or row["mime"] == "application/octet-stream":
         return FileResponse(path, filename=row["name"], media_type=row["mime"] or None)
-    return FileResponse(path, media_type=row["mime"] or None,
-                        headers={"Content-Disposition": f'inline; filename="{row["name"]}"'})
+    return FileResponse(path, media_type=row["mime"] or None, filename=row["name"],
+                        content_disposition_type="inline")
 
 
 @router.get("/artifacts/{aid}/versions")
 def artifact_versions(aid: int, user: dict = Depends(current_user)):
-    row = agent_store.get_artifact(aid)
-    if not row:
-        raise HTTPException(status_code=404, detail="产物不存在")
+    row = _owned_artifact(aid, user)
     return {"ok": True, "versions": agent_store.artifact_versions(row["task_id"], row["name"])}
 
 
 @router.get("/artifacts/{aid}/text")
 def artifact_text(aid: int, user: dict = Depends(current_user)):
     """文本类产物的内容（代码 / tex / json / log）。超过 400KB 截断，避免拖垮浏览器。"""
-    row = agent_store.get_artifact(aid)
-    if not row:
-        raise HTTPException(status_code=404, detail="产物不存在")
+    row = _owned_artifact(aid, user)
     p = Path(row["path"])
     if not p.exists():
         raise HTTPException(status_code=410, detail="产物文件已被清理")
@@ -508,10 +663,15 @@ def env(user: dict = Depends(optional_user)):
     import os
     import sys
 
+    from .. import membership
+
+    uid = int(user.get("id") or 0)
+    vip_ai = bool(uid and membership.balance(uid)["vip_ai"])
+    llm = agent_llm.status(uid)
     return {"ok": True, "sandbox": driver_status(),
             "require_login": os.getenv("KUNAI_REQUIRE_LOGIN", "0"),
             "python": sys.version.split()[0],
-            "llm": agent_llm.status(), "model": agent_llm.default_model(),
+            "llm": {**llm, "vip_ai": vip_ai}, "model": llm["model"],
             # 算力统一来自 AutoDL 租用（GPU 侧），未配置时任务退回本机 CPU
             "compute": compute_source.status(),
             "plans": accounts.PLANS}

@@ -3,46 +3,121 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>开发者文档 · kunai 医学 AI 平台</title>
-<!--
-  API 参考页：把 Swagger UI 嵌进来，外层自己画一个带「返回门户」的顶栏。
-  为什么不直接用 FastAPI 的 /docs：
-  那个页面是框架自动生成的，没有任何进入/返回的导航，
-  用户从门户点进来就找不到回去的路了。
--->
-<style>
-  :root { --line:#e8ebf1; --text:#16181d; --muted:#6b7280; --brand:#2f6bff; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body { font: 14px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-    color: var(--text); background: #fff; display: flex; flex-direction: column; }
-  .bar { display: flex; align-items: center; gap: 12px; height: 56px;
-    padding: 0 20px; border-bottom: 1px solid var(--line); flex: 0 0 56px;
-    background: #fbfcfe; }
-  .bar a.brand { display: flex; align-items: baseline; gap: 8px; color: var(--text);
-    text-decoration: none; font-weight: 800; font-size: 16px; }
-  .bar a.brand small { font-size: 11.5px; font-weight: 400; color: var(--muted); }
-  .bar .sp { flex: 1; }
-  .back { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
-    border: 1px solid #d7dde8; border-radius: 8px; background: #fff; color: #454b57;
-    font-size: 12.8px; font-weight: 550; text-decoration: none; transition: .15s; }
-  .back:hover { background: #f7f9fd; border-color: #b9c5d8; color: var(--brand); }
-  .back svg { width: 12px; height: 12px; }
-  .bar .tag { font-size: 12px; color: var(--muted); }
-  iframe { flex: 1 1 auto; width: 100%; border: 0; }
-</style>
+<title>开发者文档 · kunai 医学科研平台</title>
+<meta name="description" content="从验证服务连接开始，了解如何提交科研任务、跟踪进度和下载分析结果。">
+<link rel="stylesheet" href="/assets/portal.css">
+<link rel="stylesheet" href="/assets/site-shell.css">
+<link rel="stylesheet" href="/assets/reading.css">
+<script defer src="/assets/reading.js"></script>
+<script defer src="/assets/developer.js"></script>
 </head>
-<body>
-<div class="bar">
-  <a class="brand" href="/portal.html">kunai<small>医学 AI 平台</small></a>
-  <span class="tag">开发者文档 · API 参考</span>
-  <span class="sp"></span>
-  <a class="back" href="/portal.html">
-    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-      <path d="M7.5 2.5L4 6l3.5 3.5" stroke="currentColor" stroke-width="1.6"
-        stroke-linecap="round" stroke-linejoin="round"/></svg>
-    返回门户</a>
-</div>
-<iframe src="/docs" title="API 参考"></iframe>
+<body id="top">
+<a class="skip-link" href="#content">跳到正文</a>
+<header class="top">
+  <div class="reading-wrap mast">
+    <a class="brandmark" href="/portal.html" aria-label="kunai 门户首页">
+      <svg class="bm-ico" viewBox="0 0 36 36" aria-hidden="true" fill="currentColor">
+        <path d="M2 4a2 2 0 0 1 2-2h7v28a4 4 0 0 1-4 4H2z"/>
+        <path d="M12 17 24 3a3 3 0 0 1 2-1h9L21 18l14 16H24L12 20z"/>
+        <path d="m12 17 6-7 6 4.6-3 3.4 3 3.5L18 27l-6-7z" fill="#54caff"/>
+      </svg>
+      <span class="bm-name">kunai</span><span class="bm-sub">医学科研平台</span>
+    </a>
+    <nav class="documents" aria-label="文档与政策">
+      <a href="/docs" aria-current="page">开发者文档</a>
+      <a href="/legal/terms.html">用户协议</a>
+      <a href="/legal/privacy.html">隐私政策</a>
+      <a href="/legal/use.html">使用政策</a>
+    </nav>
+    <a class="btn" href="/portal.html"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7 7-7-7 7-7"/></svg>返回门户</a>
+  </div>
+</header>
+<main>
+  <div class="banner">
+    <div class="reading-wrap">
+      <h1>开发者文档<span id="version" hidden></span></h1>
+      <p>从验证服务连接开始，了解如何提交科研任务、跟踪进度和下载分析结果。</p>
+      <div class="entry"><a class="btn primary" href="#reference">查找 API 接口 ↓</a><a class="btn" href="/api-docs" target="_blank" rel="noopener">在线调试 ↗</a></div>
+    </div>
+  </div>
+  <div class="reading-wrap layout">
+    <aside class="rail">
+      <details open>
+        <summary><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>本页目录</summary>
+        <nav aria-label="本页目录">
+          <a href="#quickstart">快速开始</a>
+          <a href="#access">登录与权限</a>
+          <a href="#workflow">提交任务与获取结果</a>
+          <a href="#reference">API 参考</a>
+          <a href="#errors">排查常见错误</a>
+        </nav>
+      </details>
+      <div class="resources">
+        <a href="/openapi.json" download="kunai-openapi.json">下载 OpenAPI JSON</a>
+        <a href="mailto:zoukun@stu.gzucm.edu.cn">联系管理员</a>
+      </div>
+    </aside>
+    <article id="content" tabindex="-1">
+      <section id="quickstart">
+        <h2>快速开始</h2>
+        <p>先检查当前部署的服务状态。这个请求允许匿名访问，无需上传文件或消耗模型额度。</p>
+        <div class="code-example">
+          <div class="code-head">
+            <div role="group" aria-label="示例语言">
+              <button type="button" aria-pressed="true" data-lang="curl">cURL</button>
+              <button type="button" aria-pressed="false" data-lang="python">Python</button>
+              <button type="button" aria-pressed="false" data-lang="js">JavaScript</button>
+            </div>
+            <button type="button" id="copy">复制代码</button>
+          </div>
+          <pre><code id="example">curl -sS http://127.0.0.1:8000/api/health</code></pre>
+          <div class="try"><button type="button" id="test">测试连接</button><span role="status" id="result">预期返回 HTTP 200，status 为 ok</span></div>
+        </div>
+      </section>
+      <section id="access">
+        <h2>登录与权限</h2>
+        <p>示例地址取自当前站点。使用工作台账号访问受限接口时，请先在<a href="/portal.html#login" target="_blank" rel="noopener">门户登录</a>，再回到本页。在同一浏览器中发起同源请求时，浏览器会携带登录 Cookie。</p>
+        <p>通过 <code>GET /api/account/me</code> 返回的 <code>logged_in</code> 判断登录状态。接口权限取决于部署设置与账号角色。个人模型的 API Key 只用于调用对应服务商。</p>
+      </section>
+      <section id="workflow">
+        <h2>提交任务与获取结果</h2>
+        <p>以下流程适用于科研智能体。创建任务后会启动执行，请先核对账号额度、模型配置和<a href="/legal/use.html#prepare">数据使用要求</a>。</p>
+        <ol class="flow">
+          <li><h3>创建任务</h3><code>POST /api/agent/tasks</code><p>以 JSON 提交任务描述，例如 <code>{"prompt":"列出文献综述的检索步骤"}</code>。记录响应中的 <code>task.id</code>。提交超时时，先查询任务列表确认是否已创建。</p></li>
+          <li><h3>查看进度</h3><code>GET /api/agent/tasks/{task_id}</code><p>将路径中的占位符替换为任务编号。查看 <code>task.status</code>、<code>steps</code> 及 <code>artifacts</code>。可通过 <code>GET /api/agent/tasks?limit=10</code> 查找近期任务。</p></li>
+          <li><h3>下载产物</h3><code>GET /api/agent/artifacts/{aid}?download=1</code><p>从任务详情的 <code>artifacts</code> 数组读取目标文件的 <code>id</code> 作为 <code>aid</code>。下载后请核对文件名与任务记录。</p></li>
+        </ol>
+      </section>
+      <section id="reference">
+        <h2>API 参考</h2>
+        <p>按路径、方法或关键词查找接口。展开条目查看参数及响应，在线调试可使用<a href="/api-docs" target="_blank" rel="noopener">Swagger UI ↗</a>。</p>
+        <form class="filters" role="search" hidden>
+          <input id="search" aria-label="搜索接口" type="search" placeholder="搜索接口，如 /api/agent/tasks" autocomplete="off">
+          <select id="method" aria-label="请求方法"><option value="">全部方法</option></select>
+          <select id="group" aria-label="接口分组"><option value="">全部分组</option></select>
+        </form>
+        <div class="api-status"><span id="count" role="status">接口定义见 <a href="/openapi.json">OpenAPI JSON</a></span><button id="reset" type="button" hidden>清空筛选</button></div>
+        <div id="endpoints"></div>
+        <button type="button" class="btn" id="more" hidden>加载更多</button>
+      </section>
+      <section id="errors">
+        <h2>排查常见错误</h2>
+        <dl class="facts">
+          <div><dt>400 / 422</dt><dd>检查请求体、必填字段与参数类型。任务描述不能为空，路径中的编号需要替换成实际值。</dd></div>
+          <div><dt>401 / 403</dt><dd>确认已在当前站点登录，并检查账号角色和任务归属。账号没有访问权限时，请联系管理员。</dd></div>
+          <div><dt>402</dt><dd>创建任务时额度不足，请检查会员余额、积分或已启用的个人模型配置。</dd></div>
+          <div><dt>404 / 410</dt><dd>核对接口路径、任务和产物编号。下载返回 410 时，产物文件已清理，请查找先前导出的副本。</dd></div>
+          <div><dt>5xx</dt><dd>请先检查服务状态。问题持续时，记录发生时间、请求路径与状态码，提交工单。</dd></div>
+        </dl>
+        <p>请通过<a href="/#/my/tickets?new=1">新建工单</a>说明情况。无法登录时，请发邮件至 <a href="mailto:zoukun@stu.gzucm.edu.cn">zoukun@stu.gzucm.edu.cn</a>。请提供相关时间、任务编号和问题描述，隐去患者信息、密码及密钥。</p>
+      </section>
+      <div class="article-end">
+        <a href="#top">回到顶部 ↑</a>
+        <a href="/legal/terms.html">用户协议 →</a>
+      </div>
+    </article>
+  </div>
+</main>
+<footer><div class="reading-wrap"><span>kunai 医学科研平台 · 横琴实验室</span><a href="/portal.html#access">使用说明</a><a href="/portal.html#enterprise">联系支持</a></div></footer>
 </body>
 </html>

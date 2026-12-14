@@ -1,26 +1,13 @@
-/* 管理后台：谁用了多少、钱交了没、给谁发什么、发通知。
- *
- * 设计口径
- * --------
- * 1. **一屏一个用户**。运营真正看的是"这个人交没交钱、用了多少、要不要给他加点额度"，
- *    所以主表是用户行，不是订单行也不是日志行。订单、发放、流水都是点开某个人之后的事。
- * 2. **写操作立刻回读**。发完额度不刷新页面，而是把该用户的用量块重新拉一遍——
- *    否则管理员会怀疑"到底发没发出去"，然后再点一次，变成发两次。
- * 3. **危险动作要确认**。退款、停用、降级都弹确认框，且标题写明后果
- *    （"会回收 12 万算力"），不是一句"确定吗"。
- * 4. 数字一律走 `fmtMoney` / `fmtNum`，不在模板里各自 toFixed，
- *    否则同一个金额在两张卡上显示成两种精度。
- */
+/* 管理后台的分区、数据读取和业务操作。用户视图在 admin_ui.js。 */
 'use strict';
 
 const AdmState = {
   rows: [],
-  overview: null,
-  revenue: null,
-  plans: [],
+  filter: 'all',
+  request: 0,
   keyword: '',
   detail: null,     // 当前展开的用户详情
-  tab: 'users',     // users | orders | push | audit
+  tab: 'users',
   orders: [],
   audit: [],
   integrations: null,
@@ -68,82 +55,6 @@ function fmtAgo(sec) {
   return fmtWhen(sec).slice(0, 10);
 }
 
-function planBadge(code) {
-  const p = AdmState.plans.find((x) => x.code === code);
-  const name = p ? p.name : (code === 'free' ? 'Free' : code);
-  const cls = code === 'free' ? 'g' : 'b';
-  return '<span class="adm-badge ' + cls + '">' + esc(name) + '</span>';
-}
-
-function payerBadge(r) {
-  if (r.payer) return '<span class="adm-badge ok">已付费 ' + fmtMoney(r.paid_amount) + '</span>';
-  if (r.pending_orders) return '<span class="adm-badge warn">待付款</span>';
-  return '<span class="adm-badge g">未付费</span>';
-}
-
-/* ---------------- 顶部数字 ---------------- */
-function paintOverview() {
-  const o = AdmState.overview || {};
-  const rev = AdmState.revenue || {};
-  const cards = [
-    { k: '用户总数', v: fmtBig(o.users), s: `7 日活跃 ${o.active_7d || 0} · 30 日 ${o.active_30d || 0}` },
-    { k: '付费用户', v: fmtBig(o.payers), s: `付费率 ${o.paying_rate || 0}% · 退款 ${o.refunds || 0} 单` },
-    { k: '净收入', v: fmtMoney(rev.net_amount), s: `毛收入 ${fmtMoney(rev.gross_amount)} · 已退 ${fmtMoney(rev.refund_amount)}（${rev.refund_orders || 0} 单）`, hot: true },
-    { k: '待收款', v: fmtMoney(rev.pending_amount), s: `${rev.pending_orders || 0} 单待核销` },
-    { k: '算力消耗', v: fmtBig(o.compute_spent), s: `任务 ${o.tasks || 0} 个 · GPU ${o.gpu_hours || 0} h` },
-    { k: '额度告警', v: (o.low_compute || 0) + (o.zero_compute || 0), s: `算力见底 ${o.low_compute || 0} · 归零 ${o.zero_compute || 0}`, warn: true },
-  ];
-  const host = $('#adm-kpi');
-  if (!host) return;
-  host.innerHTML = cards.map((c) => ''
-    + '<div class="adm-kpi' + (c.hot ? ' hot' : '') + (c.warn ? ' warn' : '') + '">'
-    + '<div class="k">' + esc(c.k) + '</div>'
-    + '<div class="v">' + esc(c.v) + '</div>'
-    + '<div class="s">' + esc(c.s) + '</div></div>').join('');
-}
-
-/* ---------------- 用户主表 ---------------- */
-function paintUsers() {
-  const host = $('#adm-users');
-  if (!host) return;
-  const rows = AdmState.rows;
-  if (!rows.length) {
-    host.innerHTML = '<div class="adm-empty">没有匹配的用户。'
-      + (AdmState.keyword ? '换个关键词试试。' : '等第一位用户注册后这里会出现。') + '</div>';
-    return;
-  }
-  const head = '<div class="adm-tr adm-th">'
-    + '<div>用户</div><div>套餐</div><div>付费</div><div class="num">算力</div>'
-    + '<div class="num">已消耗</div><div class="num">任务</div>'
-    + '<div class="num">GPU h</div><div>最近活跃</div><div></div></div>';
-  const body = rows.map((r) => {
-    const st = r.status === 'disabled' ? '<span class="adm-badge err">已停用</span>' : '';
-    const low = r.compute < 500 ? ' low' : '';
-    return '<div class="adm-tr" data-uid="' + r.id + '">'
-      + '<div class="adm-user"><b>' + esc(r.nickname) + '</b>'
-      // 昵称本身就是「管理员」时不再加角色徽标，避免「管理员 管理员」
-      + (r.role === 'admin' && r.nickname !== '管理员' ? ' <span class="adm-badge b">管理员</span>' : '')
-      + st
-      + '<small>#' + r.id + (r.phone_tail ? ' · …' + esc(r.phone_tail) : '')
-      + (r.email ? ' · ' + esc(r.email) : '') + '</small></div>'
-      + '<div>' + planBadge(r.plan) + '</div>'
-      + '<div>' + payerBadge(r) + '</div>'
-      + '<div class="num' + low + '">' + fmtBig(r.compute) + '</div>'
-      + '<div class="num">' + fmtBig(r.compute_spent) + '</div>'
-      + '<div class="num">' + (r.tasks || 0)
-      + (r.tasks_failed ? '<small class="err"> 失败 ' + r.tasks_failed + '</small>' : '') + '</div>'
-      + '<div class="num">' + (r.gpu_hours || 0) + '</div>'
-      + '<div class="adm-ago">' + fmtAgo(r.last_active) + '</div>'
-      + '<div><button class="btn sm" data-open="' + r.id + '">管理</button></div>'
-      + '</div>';
-  }).join('');
-  host.innerHTML = '<div class="adm-table">' + head + body + '</div>';
-
-  $$('#adm-users [data-open]').forEach((b) => {
-    b.onclick = () => openUser(Number(b.dataset.open));
-  });
-}
-
 /* ---------------- 新建账号 ----------------
  * 管理员可直接建号，门户自助注册由「注册与邮件」控制。
  *
@@ -176,7 +87,7 @@ async function paintNewUserForm() {
     <div class="adm-create">
       <div class="adm-create-head">
         <b>新建账号</b>
-        <span class="adm-hint">仅管理员可用。创建后用户即可用此手机号/邮箱 + 密码登录。</span>
+        <span class="adm-hint">创建后可用手机号或邮箱和密码登录。</span>
       </div>
       <div class="adm-create-grid">
         <label>手机号<input id="nu-phone" inputmode="tel" placeholder="11 位手机号"></label>
@@ -265,8 +176,6 @@ async function paintNewUserForm() {
       const host2 = $('#adm-newuser-form');
       if (host2) { host2.hidden = true; host2.innerHTML = ''; }
       await reload();
-      const c = $('#adm-count');
-      if (c) c.textContent = `共 ${AdmState.rows.length} 位用户`;
     } catch (e) {
       toast('创建失败：' + e.message, true);
     } finally {
@@ -276,362 +185,36 @@ async function paintNewUserForm() {
 }
 
 /* ---------------- 用户详情抽屉 ---------------- */
-async function openUser(uid) {
+let drawerVersion = 0;
+let drawerOpener;
+async function openUser(uid, showCloud = false, previous = {}) {
+  const host = $('#adm-drawer');
+  const version = ++drawerVersion;
+  if (!host) return;
+  if (!host.firstElementChild) drawerOpener = document.activeElement;
   try {
-    const [d, cardResult] = await Promise.all([
-      admApi('/api/admin/console/users/' + uid), admApi('/api/membership/cards'),
+    const [d, cardResult, membership] = await Promise.all([
+      admApi('/api/admin/console/users/' + uid),
+      admApi('/api/membership/cards').catch(() => ({ cards: [] })),
+      admApi('/api/membership/users/' + uid).catch(() => null),
     ]);
+    if (!host.isConnected || version !== drawerVersion) return;
     d.cards = cardResult.cards || [];
+    d.balance = membership?.balance;
     AdmState.detail = d;
-    paintDrawer(d);
+    paintDrawer(d, showCloud, previous);
   } catch (e) {
-    toast('读取用户失败：' + e.message, true);
+    if (host.isConnected && version === drawerVersion) toast('读取用户失败：' + e.message, true);
   }
 }
 
-function paintDrawer(d) {
-  const u = d.user;
-  const g = $('#adm-drawer');
-  if (!g) return;
-  const use = d.usage || {};
-  const ent = d.entitlements || {};
-  const stats = [
-    ['套餐', planBadge(u.plan)],
-    ['状态', u.status === 'disabled' ? '<span class="adm-badge err">已停用</span>'
-      : '<span class="adm-badge ok">正常</span>'],
-    ['算力余额', fmtBig(u.compute)],
-    ['累计消耗', fmtBig(use.compute_spent || 0)],
-    ['累计获得', fmtBig(use.compute_gained || 0)],
-    ['任务数', (use.tasks || 0) + (use.tasks_failed ? `（失败 ${use.tasks_failed}）` : '')],
-    ['步骤数', use.steps || 0],
-    ['产出文件', use.artifacts || 0],
-    ['GPU 额度', (ent.gpu_hours || 0) + ' h'],
-    ['模型调用', fmtBig(ent.model_calls || 0)],
-    ['已付金额', fmtMoney(use.paid_amount || (d.orders_summary || {}).paid_amount)],
-    ['注册时间', fmtWhen(u.created_at)],
-  ];
-  const orders = (d.orders || []).map((o) => {
-    const st = { paid: '已支付', pending: '待支付', cancelled: '已取消', refunded: '已退款' }[o.status] || o.status;
-    const cls = { paid: 'ok', pending: 'warn', refunded: 'err' }[o.status] || 'g';
-    const action = o.status === 'pending'
-      ? `<button class="btn sm" data-pay="${o.id}">核销收款</button>`
-      : (o.status === 'paid' ? `<button class="btn sm danger" data-refund="${o.id}">退款</button>` : '');
-    return `<div class="adm-li">
-      <div><b>${esc(o.plan_code)} · ${o.cycle === 'year' ? '年付' : '月付'}</b>
-        <small>${esc(o.order_no)} · ${fmtWhen(o.paid_at || o.created_at)}</small></div>
-      <div class="adm-li-r"><span class="adm-badge ${cls}">${st}</span>
-        <b>${fmtMoney(o.amount)}</b>${action}</div></div>`;
-  }).join('') || '<div class="adm-empty">还没有订单</div>';
-
-  const grants = (d.grants || []).slice(0, 12).map((x) => {
-    const unit = { compute: '算力', gpu: 'GPU h', model: '模型调用' }[x.kind] || x.kind;
-    const exp = x.expires_at ? (x.expired ? '已过期' : `剩 ${x.days_left} 天`) : '永久';
-    return `<div class="adm-li">
-      <div><b>${unit} ${x.amount}</b><small>${esc(x.note || '—')} · ${fmtWhen(x.created_at)}</small></div>
-      <div class="adm-li-r"><span class="adm-badge ${x.expired ? 'g' : 'ok'}">剩余 ${x.remaining}</span>
-        <small>${exp}</small>
-        ${x.expired ? '' : `<button class="btn sm ghost" data-revoke="${x.id}">作废</button>`}</div></div>`;
-  }).join('') || '<div class="adm-empty">还没有发放记录</div>';
-
-  const ledger = (d.ledger || []).slice(0, 15).map((l) => {
-    const sign = l.delta > 0 ? '+' : '';
-    const cls = l.delta > 0 ? 'ok' : (l.delta < 0 ? 'err' : 'g');
-    return `<div class="adm-li slim">
-      <div><span class="adm-badge ${cls}">${sign}${l.delta}</span>
-        ${esc(l.note || l.kind)}<small>${fmtWhen(l.created_at)} · 余额 ${l.balance_after}</small></div></div>`;
-  }).join('') || '<div class="adm-empty">还没有流水</div>';
-
-  g.innerHTML = `
-  <div class="adm-drawer-mask" id="adm-mask"></div>
-  <div class="adm-drawer-card">
-    <header>
-      <div>
-        <h3>${esc(u.nickname)}<small>#${u.id}${u.phone_tail ? ' · …' + esc(u.phone_tail) : ''}${u.email ? ' · ' + esc(u.email) : ''}</small></h3>
-      </div>
-      <button class="adm-x" id="adm-close" aria-label="关闭">×</button>
-    </header>
-
-    <div class="adm-grid">${stats.map(([k, v]) =>
-      `<div><span>${esc(k)}</span><b>${v}</b></div>`).join('')}</div>
-
-    <section class="adm-member">
-      <h4>会员与积分 <small id="adm-mb-sum">读取中…</small></h4>
-      <div class="adm-form">
-        <select id="adm-card">
-          ${(d.cards || []).map((card) => `<option value="${esc(card.code)}">${esc(card.name)} · ${fmtMoney(card.price)} · ${Number(card.days)} 天</option>`).join('')}
-        </select>
-        <input id="adm-card-paid" type="number" min="0" step="0.01" placeholder="实收金额（不填按标价）" />
-        <input id="adm-card-note" placeholder="备注，如：微信收款" />
-        <button class="btn primary" id="adm-card-go">开卡 / 续费</button>
-      </div>
-      <div class="adm-form">
-        <input id="adm-pt" type="number" min="1" step="1" placeholder="充值积分（永久有效）" />
-        <input id="adm-pt-paid" type="number" min="0" step="0.01" placeholder="实收金额" />
-        <input id="adm-pt-note" placeholder="备注" />
-        <button class="btn" id="adm-pt-go">充值积分</button>
-      </div>
-      <div class="adm-form">
-        <input id="adm-adj" type="number" step="1" placeholder="调整积分（可为负）" />
-        <input id="adm-adj-why" placeholder="原因（必填）" />
-        <button class="btn ghost" id="adm-adj-go">调整</button>
-      </div>
-      <div class="adm-form">
-        <select id="adm-inv-card">
-          ${(d.cards || []).map((card) => `<option value="${esc(card.code)}">${esc(card.name)}邀请</option>`).join('')}
-        </select>
-        <button class="btn ghost" id="adm-inv-go">生成邀请链接</button>
-        <input id="adm-inv-link" readonly placeholder="生成后在这里复制" />
-      </div>
-      <p class="adm-hint">只有平台智能体任务扣费：先扣会员额度（每 30 天一期，过期作废），再扣积分。
-        续费接在当前卡到期日之后。用户用自己的大模型 Key 时不扣。</p>
-    </section>
-
-    <section>
-      <h4>分配资源</h4>
-      <div class="adm-form">
-        <select id="adm-kind">
-          <option value="compute">算力</option>
-          <option value="gpu">GPU 额度</option>
-          <option value="model">模型调用次数</option>
-        </select>
-        <input id="adm-amount" type="number" min="1" step="1" placeholder="数量" />
-        <input id="adm-days" type="number" min="0" step="1" placeholder="有效天数（0=永久）" />
-        <input id="adm-note" placeholder="说明（会写进流水与通知）" />
-        <button class="btn primary" id="adm-grant">发放</button>
-      </div>
-      <p class="adm-hint">算力进余额、永久有效；GPU 与模型额度是限时授权，到期自动失效。
-        发放会同时写流水、留发放记录、给对方发一条站内通知。</p>
-    </section>
-
-    <section>
-      <h4>VIP 权限</h4>
-      <div class="adm-form">
-        <select id="adm-plan">
-          <option value="free">Free（免费）</option>
-          ${AdmState.plans.map((p) => `<option value="${p.code}">${esc(p.name)} · ¥${p.price_month}/月</option>`).join('')}
-        </select>
-        <input id="adm-plan-note" placeholder="变更说明（可留空）" />
-        <button class="btn" id="adm-setplan">变更套餐</button>
-        <button class="btn ${u.status === 'disabled' ? '' : 'danger'}" id="adm-status">
-          ${u.status === 'disabled' ? '恢复账号' : '停用账号'}</button>
-      </div>
-      <p class="adm-hint">变更套餐只改身份，不动额度——要补额度请用上面的「分配资源」。
-        停用会立即踢掉该用户所有已登录会话。</p>
-    </section>
-
-    <section>
-      <h4>订单 <small>${(d.orders || []).length} 笔</small></h4>
-      ${orders}
-      <div class="adm-form dense">
-        <select id="adm-newplan">
-          ${AdmState.plans.map((p) => `<option value="${p.code}">${esc(p.name)}</option>`).join('')}
-        </select>
-        <select id="adm-newcycle"><option value="month">月付</option><option value="year">年付</option></select>
-        <button class="btn ghost" id="adm-neworder">代下单</button>
-      </div>
-    </section>
-
-    <section><h4>发放记录 <small>${(d.grants || []).length} 条</small></h4>${grants}</section>
-    <section><h4>算力流水</h4>${ledger}</section>
-
-    <section>
-      <h4>操作记录 <small>${(d.activity || []).length} 条</small></h4>
-      <div class="adm-hint" style="margin:0 0 8px">登录、任务、订单、算力变动、工单、开票，按时间倒序。</div>
-      <div id="adm-act" class="adm-act-list">${paintActivity(d.activity || [])}</div>
-    </section>
-
-    <section>
-      <h4>单独通知</h4>
-      <div class="adm-form">
-        <input id="adm-msg-title" placeholder="标题" />
-        <input id="adm-msg-body" placeholder="正文" />
-        <button class="btn" id="adm-msg-send">发送</button>
-      </div>
-    </section>
-  </div>`;
-
-  $('#adm-close').onclick = closeDrawer;
-  $('#adm-mask').onclick = closeDrawer;
-
-  // ---- 会员与积分 ----
-  const mbPaint = (b) => {
-    const s = $('#adm-mb-sum');
-    if (!s || !b) return;
-    const until = b.card_until ? new Date(b.card_until * 1000).toLocaleDateString('zh-CN') : '';
-    s.textContent = '会员额度 ' + fmtBig(b.member) + ' · 积分 ' + fmtBig(b.points)
-      + (until ? ' · 卡到期 ' + until + '（剩 ' + b.card_days_left + ' 天）' : ' · 未开卡');
-  };
-  admApi('/api/membership/users/' + u.id).then((r) => mbPaint(r.balance))
-    .catch(() => { const s = $('#adm-mb-sum'); if (s) s.textContent = '读取失败'; });
-  const num = (id) => { const v = $(id).value.trim(); return v === '' ? null : Number(v); };
-  const after = async (r, msg) => { toast(msg); mbPaint(r.result && r.result.balance); await reload(); };
-
-  $('#adm-card-go').onclick = async () => {
-    const card = $('#adm-card').value;
-    const label = $('#adm-card').selectedOptions[0].textContent;
-    if (!confirm(`给 ${u.nickname} 开通 ${label}？\n已有卡时从当前到期日往后续。`)) return;
-    try {
-      const r = await admApi(`/api/membership/users/${u.id}/card`, { method: 'POST',
-        body: JSON.stringify({ card, paid: num('#adm-card-paid'), note: $('#adm-card-note').value.trim() }) });
-      await after(r, '已开通，有效期至 ' + new Date(r.result.until * 1000).toLocaleDateString('zh-CN'));
-    } catch (e) { toast('开卡失败：' + e.message, true); }
-  };
-  $('#adm-pt-go').onclick = async () => {
-    const points = num('#adm-pt');
-    if (!points || points <= 0) { toast('请填写充值积分', true); return; }
-    try {
-      const r = await admApi(`/api/membership/users/${u.id}/recharge`, { method: 'POST',
-        body: JSON.stringify({ points, paid: num('#adm-pt-paid') || 0, note: $('#adm-pt-note').value.trim() }) });
-      await after(r, '已充值 ' + points + ' 积分');
-    } catch (e) { toast('充值失败：' + e.message, true); }
-  };
-  $('#adm-adj-go').onclick = async () => {
-    const delta = num('#adm-adj');
-    const reason = $('#adm-adj-why').value.trim();
-    if (!delta) { toast('请填写调整数额', true); return; }
-    if (!reason) { toast('调整积分必须填写原因', true); return; }
-    try {
-      const r = await admApi(`/api/membership/users/${u.id}/adjust`, { method: 'POST',
-        body: JSON.stringify({ delta, reason }) });
-      await after(r, '积分已调整 ' + (delta > 0 ? '+' : '') + delta);
-    } catch (e) { toast('调整失败：' + e.message, true); }
-  };
-  $('#adm-inv-go').onclick = async () => {
-    try {
-      const r = await admApi('/api/membership/invites', { method: 'POST',
-        body: JSON.stringify({ card: $('#adm-inv-card').value, note: u.nickname }) });
-      const link = location.origin + r.invite.link;
-      const box = $('#adm-inv-link');
-      box.value = link; box.select();
-      try { await navigator.clipboard.writeText(link); toast('邀请链接已复制'); }
-      catch (_) { toast('邀请链接已生成，请手动复制'); }
-    } catch (e) { toast('生成失败：' + e.message, true); }
-  };
-
-  // ---- 发放 ----
-  $('#adm-grant').onclick = async () => {
-    const kind = $('#adm-kind').value;
-    const amount = Number($('#adm-amount').value);
-    const days = Number($('#adm-days').value || 0);
-    const note = $('#adm-note').value.trim();
-    if (!(amount > 0)) { toast('数量必须大于 0', true); return; }
-    const unit = { compute: '算力', gpu: 'GPU 额度', model: '模型调用' }[kind];
-    if (!confirm(`给 ${u.nickname} 发放 ${amount} ${unit}${days ? `（${days} 天有效）` : '（永久）'}？`)) return;
-    try {
-      await admApi(`/api/admin/console/users/${u.id}/grant`,
-        { method: 'POST', body: JSON.stringify({ kind, amount, days, note }) });
-      toast('已发放 ' + amount + ' ' + unit);
-      await openUser(u.id);          // 回读：确认真的到账，也刷新流水
-      await reload();                // 主表数字跟着变
-    } catch (e) { toast('发放失败：' + e.message, true); }
-  };
-
-  // ---- 套餐 ----
-  $('#adm-setplan').onclick = async () => {
-    const plan = $('#adm-plan').value;
-    const note = $('#adm-plan-note').value.trim();
-    if (plan === u.plan) { toast('套餐没有变化', true); return; }
-    const before = u.plan;
-    const down = ['free', 'plus', 'pro', 'max', 'ultra'].indexOf(plan)
-      < ['free', 'plus', 'pro', 'max', 'ultra'].indexOf(before);
-    if (!confirm(`${down ? '降级' : '升级'} ${u.nickname}：${before} → ${plan}？\n\n`
-      + '只改套餐身份，不自动增删额度。' + (down ? '\n注意：降级不会收回已发的额度。' : ''))) return;
-    try {
-      await admApi(`/api/admin/console/users/${u.id}/plan`,
-        { method: 'POST', body: JSON.stringify({ plan, note }) });
-      toast('套餐已改为 ' + plan);
-      await openUser(u.id);
-      await reload();
-    } catch (e) { toast('变更失败：' + e.message, true); }
-  };
-
-  // ---- 停用 / 恢复 ----
-  $('#adm-status').onclick = async () => {
-    const to = u.status === 'disabled' ? 'active' : 'disabled';
-    if (to === 'disabled' && !confirm(
-      `停用 ${u.nickname}？\n\n会立即吊销该用户所有登录会话，他下次访问会被挡在登录页。`)) return;
-    try {
-      await admApi(`/api/admin/console/users/${u.id}/status?status=${to}`, { method: 'POST' });
-      toast(to === 'disabled' ? '已停用' : '已恢复');
-      await openUser(u.id);
-      await reload();
-    } catch (e) { toast('操作失败：' + e.message, true); }
-  };
-
-  // ---- 代下单 ----
-  $('#adm-neworder').onclick = async () => {
-    const plan_code = $('#adm-newplan').value;
-    const cycle = $('#adm-newcycle').value;
-    try {
-      const r = await admApi('/api/billing/orders', {
-        method: 'POST',
-        body: JSON.stringify({ plan_code, cycle, user_id: u.id, for_user: true }),
-      });
-      toast('已生成订单 ' + (r.order && r.order.order_no || ''), false);
-      await openUser(u.id);
-      await reload();
-    } catch (e) { toast('下单失败：' + e.message, true); }
-  };
-
-  // ---- 订单核销 / 退款 ----
-  $$('[data-pay]', g).forEach((b) => {
-    b.onclick = async () => {
-      if (!confirm('确认已收到这笔款项？核销后会立即发放对应的算力与 GPU/模型额度。')) return;
-      try {
-        await admApi(`/api/admin/console/orders/${b.dataset.pay}/pay`,
-          { method: 'POST', body: JSON.stringify({ channel: 'offline' }) });
-        toast('已核销并发放权益');
-        await openUser(u.id); await reload();
-      } catch (e) { toast('核销失败：' + e.message, true); }
-    };
-  });
-  $$('[data-refund]', g).forEach((b) => {
-    b.onclick = async () => {
-      const revoke = confirm('退款并【回收】对应的算力与 GPU/模型额度？\n\n'
-        + '确定 = 退款并回收\n取消 = 再问一次是否只退款不回收');
-      if (!revoke && !confirm('只退款、保留额度？这会让账面收入减少但用户资产不变，仅用于补偿场景。')) return;
-      const reason = prompt('退款原因（会记入通知与审计，可留空）：', '') || '';
-      try {
-        const r = await admApi(`/api/admin/console/orders/${b.dataset.refund}/refund`, {
-          method: 'POST', body: JSON.stringify({ reason, revoke }),
-        });
-        toast('已退款 ' + fmtMoney(r.result.refunded) + (revoke ? '，额度已回收' : '，额度保留'));
-        await openUser(u.id); await reload();
-      } catch (e) { toast('退款失败：' + e.message, true); }
-    };
-  });
-
-  // ---- 作废额度 ----
-  $$('[data-revoke]', g).forEach((b) => {
-    b.onclick = async () => {
-      if (!confirm('作废这笔额度？作废后剩余部分立即清零，不可撤销。')) return;
-      try {
-        await admApi('/api/rewards/grants/' + b.dataset.revoke + '/revoke', { method: 'POST' });
-        toast('已作废');
-        await openUser(u.id); await reload();
-      } catch (e) { toast('作废失败：' + e.message, true); }
-    };
-  });
-
-  // ---- 单发通知 ----
-  $('#adm-msg-send').onclick = async () => {
-    const title = $('#adm-msg-title').value.trim();
-    const body = $('#adm-msg-body').value.trim();
-    if (!title) { toast('标题不能为空', true); return; }
-    try {
-      await admApi(`/api/admin/console/users/${u.id}/notify`, {
-        method: 'POST', body: JSON.stringify({ title, body, targets: ['all'] }),
-      });
-      toast('已发送');
-      $('#adm-msg-title').value = ''; $('#adm-msg-body').value = '';
-    } catch (e) { toast('发送失败：' + e.message, true); }
-  };
-}
-
 function closeDrawer() {
+  ++drawerVersion;
   const g = $('#adm-drawer');
   if (g) g.innerHTML = '';
   AdmState.detail = null;
+  drawerOpener?.focus({ preventScroll: true });
+  drawerOpener = null;
 }
 
 /* ---------------- 订单页 ---------------- */
@@ -664,7 +247,7 @@ function paintOrders() {
         await admApi(`/api/admin/console/orders/${b.getAttribute('data-o-pay')}/pay`,
           { method: 'POST', body: JSON.stringify({ channel: 'offline' }) });
         toast('已核销并发放权益');
-        await loadOrders(); await reload();
+        await loadOrders(); await loadAdminSummary('orders');
       } catch (e) { toast('核销失败：' + e.message, true); }
     };
   });
@@ -678,7 +261,7 @@ function paintOrders() {
           method: 'POST', body: JSON.stringify({ reason, revoke }),
         });
         toast('已退款 ' + fmtMoney(r.result.refunded));
-        await loadOrders(); await reload();
+        await loadOrders(); await loadAdminSummary('orders');
       } catch (e) { toast('退款失败：' + e.message, true); }
     };
   });
@@ -701,55 +284,164 @@ function paintPush() {
   if (!host) return;
   const targets = [
     ['all', '全部用户'], ['payers', '付费用户'], ['free', '免费用户'],
-    ['active7d', '7 日活跃'], ['low_compute', '算力不足 500'],
+    ['active7d', '近 7 天活跃'], ['low_compute', '算力不足 500'],
   ];
   host.innerHTML = `
-    <div class="adm-card">
-      <h3>按人群推送站内通知</h3>
-      <p class="adm-hint">通知会出现在用户的消息列表里（未读带红点）。
-        群发不可撤回，发之前先看一眼命中人数。</p>
-      <div class="adm-form">
-        <input id="push-title" placeholder="标题（必填，短句）" />
-        <textarea id="push-body" rows="4" placeholder="正文。写清楚给什么、多久有效、怎么用。"></textarea>
+    <form class="push-layout" id="push-form">
+      <div class="push-editor">
+        <fieldset id="push-targets" disabled>
+          <legend>接收人群</legend>
+          <div class="push-options">
+            ${targets.map(([key, label]) => `<label>
+              <input type="checkbox" value="${key}" ${key === 'all' ? 'checked' : ''}>
+              <span>${label}</span><small data-size="${key}">…</small>
+            </label>`).join('')}
+          </div>
+          <p id="push-audience" role="status">正在读取接收人群…</p>
+        </fieldset>
+        <div class="push-compose">
+          <h2>通知内容</h2>
+          <label for="push-title">标题 <span id="push-title-count"></span></label>
+          <input id="push-title" required placeholder="输入通知标题" autocomplete="off">
+          <label for="push-body">正文 <small>选填</small><span id="push-body-count"></span></label>
+          <textarea id="push-body" rows="5" placeholder="输入通知详情"></textarea>
+        </div>
       </div>
-      <div class="adm-chips" id="push-targets">
-        ${targets.map(([k, n]) => `<label class="adm-chip"><input type="checkbox" value="${k}" ${k === 'all' ? 'checked' : ''}>${n}</label>`).join('')}
-      </div>
-      <div class="adm-form">
-        <button class="btn ghost" id="push-preview">看命中人数</button>
-        <button class="btn primary" id="push-send">发送</button>
-      </div>
-      <div id="push-result" class="adm-hint"></div>
-    </div>`;
-  const pick = () => $$('#push-targets input:checked').map((x) => x.value);
-  const hitCount = () => {
-    const t = pick();
-    if (t.includes('all')) return AdmState.rows.length;
-    return AdmState.rows.filter((r) => (
-      (t.includes('payers') && r.payer)
-      || (t.includes('free') && r.plan === 'free')
-      || (t.includes('active7d') && r.last_active > Date.now() / 1000 - 7 * 86400)
-      || (t.includes('low_compute') && r.compute < 500)
-    )).length;
-  };
-  $('#push-preview').onclick = () => {
-    $('#push-result').textContent = `按当前勾选，将发给 ${hitCount()} 人（共 ${AdmState.rows.length} 位用户）。`;
-  };
-  $('#push-send').onclick = async () => {
-    const title = $('#push-title').value.trim();
-    if (!title) { toast('标题不能为空', true); return; }
-    const n = hitCount();
-    if (!n) { toast('当前勾选没有命中任何用户', true); return; }
-    if (!confirm(`确认发给 ${n} 人？\n\n标题：${title}`)) return;
+      <aside class="push-review" aria-label="发送预览">
+        <h2>发送预览</h2>
+        <div class="push-message">
+          <div class="push-source">${KWF.icon('chat', 18)} 站内通知</div>
+          <h3 id="push-preview-title"></h3>
+          <p id="push-preview-body"></p>
+        </div>
+        <dl>
+          <div><dt>接收范围</dt><dd id="push-range"></dd></div>
+          <div><dt>预计接收</dt><dd aria-live="polite"><strong id="push-count">…</strong> 人</dd></div>
+        </dl>
+        <div id="push-result" role="status"></div>
+        <button class="btn primary" type="submit" id="push-send" disabled>核对并发送 ${ic('arrowRight', 16)}</button>
+        <p class="push-warning">发送后无法撤回</p>
+      </aside>
+    </form>`;
+
+  const form = $('#push-form');
+  const checks = [...form.querySelectorAll('input[type=checkbox]')];
+  const [all, ...segments] = checks;
+  const audience = $('#push-targets');
+  const hint = $('#push-audience');
+  const title = $('#push-title');
+  const body = $('#push-body');
+  const send = $('#push-send');
+  const result = $('#push-result');
+  const refresh = $('#adm-refresh');
+  const range = $('#push-range');
+  const count = $('#push-count');
+  let groups;
+  let recipients = 0;
+  let sending = false;
+  let completed = false;
+
+  function updateAction() {
+    send.disabled = sending || completed || !groups || !recipients || !title.value.trim() || !form.matches(':valid');
+  }
+
+  function updateAudience() {
+    const selected = checks.filter(input => input.checked);
+    range.textContent = selected.map(input => input.nextElementSibling.textContent).join('、') || '未选择';
+    if (groups) {
+      recipients = new Set(selected.flatMap(input => groups[input.value])).size;
+      count.textContent = recipients.toLocaleString('zh-CN');
+      if (!selected.length) hint.textContent = '请选择接收人群';
+      else if (!recipients) hint.textContent = '当前人群暂无用户';
+      else hint.textContent = '多选时满足任一条件即可，每人只接收一次。';
+    }
+    updateAction();
+  }
+
+  function preview(input, limit, empty) {
+    const length = Array.from(input.value).length;
+    const counter = form.querySelector('#' + input.id + '-count');
+    const output = form.querySelector('#push-preview-' + input.id.slice(5));
+    input.setCustomValidity(length > limit ? '内容超过 ' + limit + ' 字，请精简后发送' : '');
+    counter.textContent = length + ' / ' + limit;
+    counter.classList.toggle('over', length > limit);
+    output.textContent = input.value.trim() || empty;
+    output.classList.toggle('placeholder', !input.value.trim());
+  }
+
+  function updateContent() {
+    preview(title, 200, '通知标题');
+    preview(body, 2000, '通知正文将在这里显示');
+    updateAction();
+  }
+
+  async function loadAudience() {
+    refresh.disabled = audience.disabled = true;
+    if (result.classList.contains('error') && !completed) result.textContent = '';
+    groups = null;
+    for (const size of form.querySelectorAll('[data-size]')) size.textContent = '…';
+    hint.textContent = '正在读取接收人群…';
+    count.textContent = '…';
+    updateAction();
     try {
-      const r = await admApi('/api/admin/console/push', {
-        method: 'POST',
-        body: JSON.stringify({ title, body: $('#push-body').value.trim(), targets: pick() }),
-      });
-      $('#push-result').textContent = `已发出：${r.sent} / ${r.targeted} 人。`;
-      toast('已发送给 ' + r.sent + ' 人');
-    } catch (e) { toast('发送失败：' + e.message, true); }
+      const data = await admApi('/api/admin/console/push/audience');
+      if (!host.isConnected) return;
+      groups = data.groups;
+      for (const size of form.querySelectorAll('[data-size]')) {
+        size.textContent = groups[size.dataset.size].length.toLocaleString('zh-CN') + ' 人';
+      }
+      audience.disabled = false;
+      updateAudience();
+    } catch (e) {
+      groups = null;
+      count.textContent = '—';
+      hint.textContent = '人群读取失败，请点击「更新数据」重试。' + e.message;
+    } finally { refresh.disabled = false; }
+  }
+
+  refresh.onclick = loadAudience;
+  audience.onchange = e => {
+    if (e.target === all) segments.forEach(input => { input.checked = false; });
+    else all.checked = false;
+    updateAudience();
   };
+  title.oninput = body.oninput = updateContent;
+  form.oninput = () => {
+    completed = false;
+    result.textContent = '';
+    updateAction();
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (send.disabled) return;
+    const payload = {
+      title: title.value.trim(), body: body.value.trim(),
+      targets: checks.filter(input => input.checked).map(input => input.value),
+      expected_count: recipients,
+    };
+    if (!confirm(`将「${payload.title}」发送给${range.textContent}，共 ${recipients} 人？\n\n发送后无法撤回。`)) return;
+    sending = true;
+    send.disabled = refresh.disabled = audience.disabled = title.disabled = body.disabled = true;
+    result.classList.remove('error');
+    result.textContent = '正在发送…';
+    try {
+      const data = await admApi('/api/admin/console/push', { method: 'POST', body: JSON.stringify(payload) });
+      completed = true;
+      const missed = data.targeted - data.sent;
+      result.classList.toggle('error', missed > 0);
+      result.textContent = `已发送给 ${data.sent} 人` + (missed ? `，${missed} 人发送失败` : '');
+    } catch (e) {
+      result.classList.add('error');
+      result.textContent = '发送失败，' + e.message;
+    } finally {
+      sending = false;
+      refresh.disabled = audience.disabled = title.disabled = body.disabled = false;
+      updateAction();
+    }
+  };
+  updateContent();
+  updateAudience();
+  loadAudience();
 }
 
 /* ---------------- 审计页 ---------------- */
@@ -761,7 +453,7 @@ async function loadAudit() {
     AdmState.audit = d.items || [];
     host.innerHTML = AdmState.audit.length ? AdmState.audit.map((x) => `
       <div class="adm-li">
-        <div><span class="adm-badge ${x.kind === 'grant' ? 'b' : 'ok'}">${x.kind === 'grant' ? '发放' : '订单'}</span>
+        <div><span class="adm-badge ${x.kind === 'grant' ? 'b' : 'ok'}">${({grant: '发放', order: '订单', cloud: '云空间'})[x.kind] || '操作'}</span>
           <b>${esc(x.to)}</b> · ${esc(x.text)}
           <small>${fmtWhen(x.at)} · 操作人 ${esc(x.who)}${x.ref ? ' · ' + esc(x.ref) : ''}</small></div>
       </div>`).join('') : '<div class="adm-empty">还没有记录</div>';
@@ -772,39 +464,67 @@ async function loadAudit() {
 
 /* ---------------- 装载 ---------------- */
 async function reload() {
+  const host = $('#adm-users');
+  if (!host) return;
+  const request = ++AdmState.request;
   try {
-    const [ov, us, usage] = await Promise.all([
+    // 与概况统计使用相同的用户范围。搜索只影响列表。
+    const [ov, us] = await Promise.all([
       admApi('/api/admin/console/overview'),
-      admApi('/api/admin/console/users?limit=500&q=' + encodeURIComponent(AdmState.keyword)),
-      admApi('/api/membership/model-usage').catch(() => null),
+      admApi('/api/admin/console/users?limit=2000'),
     ]);
-    AdmState.modelUsage = usage;
-    AdmState.overview = ov.overview;
-    AdmState.revenue = ov.revenue;
-    AdmState.plans = ov.plans || [];
+    if (!host.isConnected || request !== AdmState.request) return;
+    $('#adm-active').textContent = '近 7 天活跃 ' + fmtBig(ov.overview.active_7d) + ' 人';
     AdmState.rows = us.users || [];
     paintOverview();
     paintUsers();
   } catch (e) {
-    const host = $('#adm-users');
-    if (host) {
-      host.innerHTML = '<div class="adm-empty err">读取失败：' + esc(e.message)
-        + '<br><small>管理台需要管理员账号登录。如果还没登录，请先到门户登录。</small></div>';
-    }
+    if (!host.isConnected || request !== AdmState.request) return;
+    host.innerHTML = '<div class="adm-empty err">用户数据读取失败：' + esc(e.message) + '</div>';
   }
+}
+
+async function loadAdminSummary(tab) {
+  const host = $(tab === 'orders' ? '#adm-income' : '#adm-model-summary');
+  try {
+    const [data, usage] = await Promise.all([
+      admApi('/api/admin/console/overview'),
+      tab === 'integrations' ? admApi('/api/membership/model-usage').catch(() => null) : null,
+    ]);
+    if (tab === 'orders') {
+      const rev = data.revenue || {};
+      host.innerHTML = `<span>净收入 <b>${fmtMoney(rev.net_amount)}</b></span>
+        <span>已退款 <b>${fmtMoney(rev.refund_amount)}</b></span>`;
+      return;
+    }
+    const o = data.overview || {};
+    host.innerHTML = `<span>智能体消耗 <b>${fmtBig(o.compute_spent)}</b></span>
+      <span>任务数 <b>${fmtBig(o.tasks)}</b></span>`;
+    if (usage) {
+      const budget = usage.month_budget_yuan;
+      const over = budget && Number(usage.month_spent_yuan) + Number(usage.month_reserved_yuan) >= budget;
+      host.innerHTML += `<span>本月模型成本（含估算） <b>${fmtMoney(usage.month_spent_yuan)}</b></span>
+        <span>已预留 <b>${fmtMoney(usage.month_reserved_yuan)}</b></span>
+        <span>月预算 <b class="${over ? 'low' : ''}">${budget ? fmtMoney(budget) : '未配置'}</b></span>`;
+    }
+  } catch (e) { host.textContent = '概况读取失败：' + e.message; }
 }
 
 function switchTab(tab) {
   AdmState.tab = tab;
-  $$('.adm-tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   $$('.adm-panel').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
-  if (tab === 'orders') loadOrders();
+  if (tab === 'users') reload();
   if (tab === 'push') paintPush();
+  if (tab === 'orders' || tab === 'integrations') loadAdminSummary(tab);
+  if (tab === 'orders') loadOrders();
   if (tab === 'audit') loadAudit();
   if (tab === 'signup') loadSignup();
   if (tab === 'invoices') loadInvoices();
-  if (tab === 'integrations') loadIntegrations();
-  if (tab === 'tickets' && Pages.ticketsAdminInto) Pages.ticketsAdminInto($('#adm-tickets'));
+  if (tab === 'integrations') {
+    if (window.AdminLLM) AdminLLM.load();
+    loadIntegrations();
+  }
+  if (tab === 'tickets') Pages.ticketsAdminInto($('#adm-tickets'));
 }
 
 /* ---------------- 模型与算力：每个用户接入了什么 ----------------
@@ -838,8 +558,8 @@ function paintIntegrations() {
     + '<td class="mono">' + esc(r.base_url || '默认地址') + '</td>'
     + '<td>' + (r.active ? '<span class="chip ok">启用</span>' : '<span class="chip">停用</span>') + '</td>'
     + '<td class="mono"><span data-key="' + r.user_id + '|' + esc(r.provider) + '">'
-    + (r.key_tail ? '****' + esc(r.key_tail) : '—') + '</span>'
-    + (r.key_tail ? ' <button type="button" class="btn sm ghost" data-reveal-llm="'
+    + (r.key_tail ? '****' + esc(r.key_tail) : r.has_key ? '已设置' : '—') + '</span>'
+    + (r.has_key ? ' <button type="button" class="btn sm ghost" data-reveal-llm="'
       + r.user_id + '|' + esc(r.provider) + '">显示</button>' : '') + '</td>'
     + '<td>' + fmtWhen(r.updated_at) + '</td></tr>').join('')
     : '<tr><td colspan="7" style="color:var(--muted)">还没有用户接入自己的模型 Key。</td></tr>';
@@ -858,7 +578,7 @@ function paintIntegrations() {
     : '<tr><td colspan="6" style="color:var(--muted)">还没有登记 GPU 节点。</td></tr>';
   host.innerHTML = ''
     + '<div class="card"><h3 style="margin-top:0">用户接入的大模型 API</h3>'
-    + '<p class="sub">Key 只显示末四位；这里看的是谁配了、用哪家、是否启用。</p>'
+    + '<p class="sub">查看完整 Key 将记录审计日志，15 秒后自动隐藏。</p>'
     + '<table class="grid"><thead><tr><th>用户</th><th>服务商</th><th>模型</th><th>地址</th>'
     + '<th>状态</th><th>Key</th><th>更新时间</th></tr></thead><tbody>' + llmRows + '</tbody></table></div>'
     + '<div class="card" style="margin-top:14px"><h3 style="margin-top:0">GPU SSH 节点</h3>'
@@ -867,16 +587,34 @@ function paintIntegrations() {
     + '<th>状态</th><th>最近测试</th></tr></thead><tbody>' + gpuRows + '</tbody></table></div>';
   // 「显示」是显式动作：默认脱敏，点了才去取明文，而且只替换这一格
   host.querySelectorAll('[data-reveal-llm]').forEach((b) => {
+    const sp = b.previousElementSibling;
+    const masked = sp.textContent;
+    let timer;
+    function hide() {
+      clearTimeout(timer);
+      timer = null;
+      sp.textContent = masked;
+      b.textContent = '显示';
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('hashchange', hide);
+    }
     b.onclick = async () => {
-      const key = b.dataset.revealLlm;
-      const [uid, provider] = key.split('|');
+      if (timer) { hide(); return; }
+      const [uid, provider] = b.dataset.revealLlm.split('|');
+      b.disabled = true;
       try {
         const d = await admApi('/api/admin/console/reveal/llm?uid=' + encodeURIComponent(uid)
           + '&provider=' + encodeURIComponent(provider));
-        const sp = host.querySelector('[data-key="' + key + '"]');
-        if (sp) sp.textContent = d.key;
-        b.remove();
-      } catch (e) { b.textContent = e.message; }
+        if (!b.isConnected || document.hidden) return;
+        sp.textContent = d.key;
+        b.textContent = '隐藏';
+        timer = setTimeout(hide, 15000);
+        document.addEventListener('visibilitychange', hide);
+        window.addEventListener('pagehide', hide);
+        window.addEventListener('hashchange', hide);
+      } catch (e) { b.textContent = '查看失败，重试'; }
+      finally { b.disabled = false; }
     };
   });
   host.querySelectorAll('[data-reveal-gpu]').forEach((b) => {
@@ -894,62 +632,83 @@ function paintIntegrations() {
   });
 }
 
+const ADMIN_SECTIONS = [
+  ['users', '用户与资源'], ['tickets', '工单处理'], ['orders', '收款与退款'],
+  ['invoices', '发票'], ['push', '推送消息'], ['integrations', '模型与算力'],
+  ['signup', '注册与邮件'], ['audit', '操作审计'],
+];
+
 Pages.admin = function (view) {
+  const section = parseHash().seg[1];
+  const tab = ADMIN_SECTIONS.some(([key]) => key === section) ? section : 'users';
   view.innerHTML = `
   <div class="adm">
-    <div class="adm-head">
-      <div><p>开账号、开卡充值、处理工单都在这里。所有写操作都会留痕。</p></div>
-      <button class="btn sm" id="adm-refresh">刷新</button>
+    <div class="desk-nav">
+      <nav class="adm-tabs" aria-label="管理后台">
+        ${ADMIN_SECTIONS.map(([key, label]) => `
+          <a class="adm-tab${tab === key ? ' on' : ''}" href="#/admin${key === 'users' ? '' : '/' + key}"
+            ${tab === key ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+      </nav>
+      <button class="btn sm ghost" id="adm-refresh">更新数据</button>
     </div>
-
-    <div class="adm-kpi-row" id="adm-kpi"></div>
-
-    <div class="adm-tabs">
-      <button class="adm-tab on" data-tab="users">用户与资源</button>
-      <button class="adm-tab" data-tab="signup">注册与邮件</button>
-      <button class="adm-tab" data-tab="integrations">模型与算力</button>
-      <button class="adm-tab" data-tab="tickets">工单处理</button>
-      <button class="adm-tab" data-tab="invoices">发票</button>
-      <button class="adm-tab" data-tab="orders">收款与退款</button>
-      <button class="adm-tab" data-tab="push">推送消息</button>
-      <button class="adm-tab" data-tab="audit">操作审计</button>
-    </div>
-
-    <div class="adm-panel" data-panel="users">
+    <div class="adm-panel" data-panel="users" hidden>
+      <div class="adm-kpi-row" id="adm-kpi" aria-label="按用户状态筛选"></div>
       <div class="adm-toolbar">
-        <input id="adm-q" placeholder="按昵称、手机尾号或邮箱查找" value="${esc(AdmState.keyword)}" />
-        <button class="btn primary sm" id="adm-newuser">＋ 新建账号</button>
-        <span class="adm-hint" id="adm-count"></span>
+        <h2>用户列表</h2><span id="adm-count" aria-live="polite"></span><span id="adm-active"></span>
+        <label class="desk-search">${KWF.icon('search', 17)}
+          <input id="adm-q" type="search" aria-label="搜索用户" placeholder="昵称、#ID、手机号或邮箱" value="${esc(AdmState.keyword)}">
+        </label>
+        <button type="button" class="btn ghost" id="adm-lookup">精确查找</button>
+        <button class="btn primary" id="adm-newuser">＋ 新建账号</button>
       </div>
       <div id="adm-newuser-form" hidden></div>
       <div id="adm-users" class="adm-body"><div class="adm-empty">读取中…</div></div>
     </div>
-
     <div class="adm-panel" data-panel="signup" id="adm-signup" hidden></div>
     <div class="adm-panel" data-panel="tickets" hidden><div id="adm-tickets"></div></div>
-    <div class="adm-panel" data-panel="integrations" hidden><div id="adm-int" class="adm-body"></div></div>
-    <div class="adm-panel" data-panel="orders" hidden><div id="adm-orders" class="adm-body"></div></div>
+    <div class="adm-panel" data-panel="integrations" hidden><div id="adm-model-summary" class="admin-summary"></div><div id="adm-platform-llm"></div><div id="adm-int" class="adm-body"></div></div>
+    <div class="adm-panel" data-panel="orders" hidden><div id="adm-income" class="admin-summary"></div><div id="adm-orders" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="invoices" hidden><div id="adm-invoices" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="push" hidden><div id="adm-push"></div></div>
     <div class="adm-panel" data-panel="audit" hidden><div id="adm-audit" class="adm-body"></div></div>
   </div>
   <div id="adm-drawer"></div>`;
 
-  $$('.adm-tab').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
-  $('#adm-refresh').onclick = () => { reload(); if (AdmState.tab !== 'users') switchTab(AdmState.tab); };
-  const nuBtn = $('#adm-newuser');
-  if (nuBtn) nuBtn.onclick = () => paintNewUserForm();
-  let timer = null;
-  $('#adm-q').oninput = (e) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { AdmState.keyword = e.target.value.trim(); reload(); }, 260);
+  const active = view.querySelector('.adm-tab.on');
+  const nav = active.parentElement;
+  if (active.offsetLeft + active.offsetWidth > nav.clientWidth) {
+    nav.scrollLeft = active.offsetLeft + active.offsetWidth - nav.clientWidth + 8;
+  }
+  $('#adm-newuser').onclick = paintNewUserForm;
+  const search = $('#adm-q');
+  const lookup = $('#adm-lookup');
+  lookup.onclick = async () => {
+    const account = search.value.trim();
+    if (!account) { search.focus(); return; }
+    lookup.disabled = true;
+    try {
+      const { user_id } = await admApi('/api/admin/console/users/lookup', {
+        method: 'POST', body: JSON.stringify({ account }),
+      });
+      if (lookup.isConnected && search.value.trim() === account) await openUser(user_id);
+    } catch (e) {
+      if (lookup.isConnected) toast(e.message, true);
+    } finally {
+      lookup.disabled = false;
+    }
   };
-  reload().then(() => {
-    const c = $('#adm-count');
-    if (c) c.textContent = `共 ${AdmState.rows.length} 位用户`;
-  });
-  // 从旧地址 #/tickets-admin 跳过来时直接落在工单分区
-  if (AdmState.tab && AdmState.tab !== 'users') switchTab(AdmState.tab);
+  search.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing) lookup.click();
+  };
+  search.oninput = (e) => {
+    AdmState.keyword = e.target.value;
+    paintUsers();
+  };
+  $('#adm-refresh').onclick = () => {
+    if (tab === 'tickets') loadTkList();
+    else switchTab(tab);
+  };
+  switchTab(tab);
 };
 
 /* ---------------- 发票（管理侧） ----------------

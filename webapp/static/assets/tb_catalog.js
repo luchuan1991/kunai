@@ -1,11 +1,7 @@
 /* 肿瘤生信 · 分析目录
  *
  * 与微生物模块同一套契约：条目是数据，运行逻辑在 pages_tumor.js（RUNNERS），
- * 计算在 tb_engine.js。status 只有 ready / planned 两种：
- *   ready   = 前端内核真能出图/出表
- *   planned = 需要后端（CNV 分段文件、NMF 特征分解、克隆演化推断、融合、新抗原）
- *             必须写清 need / why / alt，不放点了必报错的入口。
- *
+ * 常规方法使用 tb_engine.js，analysis 条目使用本地表格分析接口。
  * 方法学口径写进 note，前端会一并显示并随图注复制。
  */
 'use strict';
@@ -151,54 +147,37 @@ const TB_ITEMS = [
   {
     id: 'tb-cnv', cat: 'advanced', name: '拷贝数变异（CNV）', en: 'Copy number',
     desc: '基因水平的扩增/缺失图谱，常与突变瀑布图上下拼在一起',
-    thumb: 'heatmap', status: 'planned',
-    need: 'SEG / copy-number 文件（ASCAT、CNVkit、GISTIC 输出）',
-    why: 'MAF 里没有拷贝数；需要分段文件与参考倍性校正，还要处理多倍体与肿瘤纯度，'
-      + '前端没有这些输入。',
-    alt: '先用「基因突变瀑布图」看点突变格局；拷贝数谱等拿到 SEG 文件后在 GISTIC2 里跑。',
+    thumb: 'heatmap', status: 'ready', analysis: true, fields: [],
+    need: '每行一组 sample 和 gene，log2 填已校正的拷贝数比值对数。',
   },
   {
     id: 'tb-signature', cat: 'advanced', name: '突变特征分解', en: 'Mutational signatures',
-    desc: '96 通道矩阵的 NMF 分解，对照 COSMIC SBS 特征解释突变来源',
-    thumb: 'spectrum', status: 'planned',
-    need: '参考基因组 + 三核苷酸上下文 + NMF（R 的 sigminer / MutationalPatterns）',
-    why: '需要按 5\' 和 3\' 邻碱基统计 96 通道，再做 NMF 分解与 cosine 相似度匹配；'
-      + '前端只有 6 类替换，信息量差一个数量级。',
-    alt: '先用「突变频谱（6 类）」看整体偏好（如 C>T 偏高提示 UV/年龄相关），'
-      + '正式分解用 sigminer 或 MutationalPatterns。',
+    desc: '分解 SBS96 计数矩阵，估计特征谱和各样本的成分贡献',
+    thumb: 'spectrum', status: 'ready', analysis: true, fields: [],
+    need: '每个 sample 一行，其余为 SBS96 的 96 个计数列，分解为两个成分。',
   },
   {
     id: 'tb-clone', cat: 'advanced', name: '克隆演化', en: 'Clonal evolution',
-    desc: '用 VAF 与肿瘤纯度推断克隆结构、画鱼形图或进化树',
-    thumb: 'model', status: 'planned',
-    need: 'VAF + 拷贝数 + 肿瘤纯度（PyClone-VI / PhyloWGS / SciClone）',
-    why: 'VAF 要按局部拷贝数校正才能转成癌症细胞分数（CCF）；缺拷贝数与纯度时，'
-      + '任何「克隆比例」都是错的。',
-    alt: '先用「TMB」与「共突变」看负荷和基因间关系；克隆结构待 WES + 拷贝数齐备后做。',
+    desc: '按纯度和拷贝数校正细胞分数，聚类比较随时间变化的轨迹',
+    thumb: 'model', status: 'ready', analysis: true, fields: [],
+    need: '各变异需覆盖全部时间点，提供读段数、深度、纯度、局部拷贝数及突变拷贝数。',
   },
   {
     id: 'tb-fusion', cat: 'advanced', name: '融合基因', en: 'Gene fusions',
     desc: 'RNA-seq 检出的融合事件，按 5\'/3\' 基因对汇总',
-    thumb: 'network', status: 'planned',
-    need: 'STAR-Fusion / Arriba 的 fusion 输出（不是 MAF）',
-    why: '融合来自 RNA-seq 重排比对，和点突变是两条数据链；前端没有融合表输入口。',
-    alt: '融合结果通常是表格，可直接放进论文附表；需要汇总图时在 R（Arriba 可视化）里出。',
+    thumb: 'network', status: 'ready', analysis: true, fields: [],
+    need: '输入已检出的融合事件，提供 sample、两端基因 gene5 和 gene3、支持读段数 reads。',
   },
   {
-    id: 'tb-neoantigen', cat: 'advanced', name: '新抗原预测', en: 'Neoantigen',
-    desc: '突变肽与 HLA 亲和力预测，筛候选新抗原',
-    thumb: 'model', status: 'planned',
-    need: 'HLA 分型 + NetMHCpan / MHCflurry + 表达量',
-    why: '要 HLA  typing 与亲和力预测模型，计算量与依赖都在后端；预测结果还要实验验证。',
-    alt: '先看「TMB」与「突变频谱」：高 TMB + 吸烟特征常提示新抗原负荷高，可作筛选依据。',
+    id: 'tb-neoantigen', cat: 'advanced', name: '新抗原候选筛选（已评分）', en: 'Neoantigen',
+    desc: '根据外部评分和表达量汇总各样本的候选数',
+    thumb: 'model', status: 'ready', analysis: true, fields: [],
+    need: '仅汇总外部已评分的候选表，需要百分位 rank_pct、表达量 tpm 和 vaf。',
   },
   {
     id: 'tb-pathway', cat: 'advanced', name: '通路富集', en: 'Pathway enrichment',
     desc: '把突变基因映射到通路，看哪条通路被反复打击',
-    thumb: 'genefreq', status: 'planned',
-    need: '通路注释库（KEGG / Reactome / GO）+ 背景基因集',
-    why: '富集要处理基因长度偏倚与背景集选择，属于统计推断而非绘图；'
-      + '放在前端容易给出没有校正的结果。',
-    alt: '先用「驱动基因频率」列出高频基因，再到「组学与富集」页做 GO/KEGG。',
+    thumb: 'genefreq', status: 'ready', analysis: true, fields: [],
+    need: '背景中每个 gene 一行。hit 填 0 或 1，pathways 用 | 分隔，无注释填 -。',
   },
 ];

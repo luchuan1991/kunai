@@ -141,6 +141,39 @@ def test_user_submit_enters_pending_not_visible(client, alice, bob):
     assert d.status_code == 404
 
 
+@pytest.mark.parametrize("kind", ["skill", "projects", "datasets", "stats", "figures", "figlab"])
+def test_creator_catalog_release(client, admin, alice, bob, kind):
+    title = "作品-" + kind
+    payload = {"name": title, "kind": kind, "summary": "发布测试", "readme": "研究步骤"}
+    if kind in ("skill", "projects"):
+        response = client.post("/api/open/requests", headers=_h(alice),
+                               json={"kind": "new", "payload": payload})
+    else:
+        filename = "figure.kunai.json" if kind == "figlab" else "example.csv"
+        response = client.post("/api/open/requests/upload", headers=_h(alice),
+                               data={**payload, "kind": "new", "category": kind, "entry": "example"},
+                               files={"files": (filename, b"{}" if kind == "figlab" else b"x\n1")})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    tid = result["tool"]["id"]
+
+    def catalog():
+        items = client.get("/api/open/catalog", params={"kind": kind}, headers=_h(bob)).json()["items"]
+        return [item for item in items if item["id"] == tid]
+
+    review = f"/api/open/admin/requests/{result['request_id']}/review"
+    assert not catalog()
+    assert client.post(review, headers=_h(alice), json={"decision": "approved"}).status_code == 403
+    assert client.post(review, headers=_h(admin), json={"decision": "approved"}).status_code == 200
+    [item] = catalog()
+    assert item["creator"] == "Alice" and item["status"] == "published"
+    assert bool(item["scene_file"]) == (kind == "figlab")
+    if kind in ("stats", "figures"):
+        assert item["entry"] == "example"
+    client.post(f"/api/open/admin/{tid}/unpublish", headers=_h(admin))
+    assert not catalog()
+
+
 def test_files_follow_review_and_release(client, admin, alice, bob):
     script = b"print('example')\n"
     upload = client.post("/api/open/requests/upload", headers=_h(alice),

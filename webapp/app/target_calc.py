@@ -169,14 +169,17 @@ def known_drug_targets(chembl_ids: list[str]) -> dict[str, dict]:
             except Exception:  # noqa: BLE001 - OT 挂了不影响 ChEMBL 主流程
                 continue
         drug = ((data or {}).get("data") or {}).get("drug") or {}
-        for row in ((drug.get("mechanismsOfAction") or {}).get("rows") or []):
-            action = row.get("actionType") or ""
-            for t in row.get("targets") or []:
-                sym = (t.get("approvedSymbol") or "").strip()
-                if sym and sym not in out:
-                    out[sym] = {"drug": drug.get("name", cid), "action": action,
-                                "chembl": drug.get("id", cid)}
+        _add_mechanisms(out, drug, cid)
     return out
+
+
+def _add_mechanisms(out: dict, drug: dict, cid: str) -> None:
+    for row in (drug.get("mechanismsOfAction") or {}).get("rows") or []:
+        for target in row.get("targets") or []:
+            sym = (target.get("approvedSymbol") or "").strip()
+            if sym and sym not in out:
+                out[sym] = {"drug": drug.get("name", cid), "action": row.get("actionType") or "",
+                            "chembl": drug.get("id", cid)}
 
 
 def _activities(ids: list[str]) -> list[dict]:
@@ -195,7 +198,8 @@ def _activities(ids: list[str]) -> list[dict]:
     return _activities(ids[:mid]) + _activities(ids[mid:])
 
 
-def predict_one(smiles: str, top_k: int = DEFAULT_TOPK, sim_thr: int = SIM_THR) -> dict:
+def predict_one(smiles: str, top_k: int = DEFAULT_TOPK, sim_thr: int = SIM_THR,
+                *, db: dict | None = None) -> dict:
     from .admet import _standardize
     mol, err = _standardize(smiles)
     if mol is None:
@@ -203,7 +207,7 @@ def predict_one(smiles: str, top_k: int = DEFAULT_TOPK, sim_thr: int = SIM_THR) 
     canonical = Chem.MolToSmiles(mol)
     enc = urllib.parse.quote(canonical, safe="")
     try:
-        sim = _get(f"{BASE}/similarity/{enc}/{sim_thr}.json?limit={MAX_SIM_HITS}")
+        sim = db if db else _get(f"{BASE}/similarity/{enc}/{sim_thr}.json?limit={MAX_SIM_HITS}")
     except TargetCalcFailed as exc:
         return {"smiles": canonical, "rows": [], "error": str(exc), "n_ligands": 0}
     mols = sim.get("molecules") or []
@@ -220,16 +224,25 @@ def predict_one(smiles: str, top_k: int = DEFAULT_TOPK, sim_thr: int = SIM_THR) 
 
     # 相似度 100% 的即同一化合物，用它去查 OT 的已知药物机制
     exact = [cid for cid, v in sim_map.items() if v >= 0.999][:3]
-    known = known_drug_targets(exact) if exact else {}
+    known = {}
+    if db:
+        drug = db["drug"]
+        if drug["id"] in exact:
+            _add_mechanisms(known, drug, drug["id"])
+    elif exact:
+        known = known_drug_targets(exact)
 
     ids = list(sim_map)[:MAX_SIM_HITS]
     try:
-        acts = _activities(ids)
+        acts = db["activities"] if db else _activities(ids)
     except TargetCalcFailed as exc:
         return {"smiles": canonical, "rows": [], "error": str(exc), "n_ligands": len(ids)}
 
     agg: dict[str, dict] = {}
     for a in acts:
+        # 细胞系、组织及整生物的活性记录不能作为单个蛋白的直接证据。
+        if a.get("bao_label") in {"cell-based format", "tissue-based format", "organism-based format"}:
+            continue
         tid = a.get("target_chembl_id")
         p = a.get("pchembl_value")
         if not tid or p in (None, ""):
@@ -253,23 +266,26 @@ def predict_one(smiles: str, top_k: int = DEFAULT_TOPK, sim_thr: int = SIM_THR) 
     rows = []
     for tid, rec in agg.items():
         # 「Unchecked」是 ChEMBL 给未分类靶点的占位名，进表只会干扰判读
-        if (rec["protein"] or "").strip().lower() in ("unchecked", ""):
+        if (rec["protein"] or "").strip().lower() in ("unchecked", "non-protein target", ""):
             continue
         score = rec["pmax"] * rec["sim"] + 0.1 * math.log1p(rec["n"])
         rows.append({"target_id": tid, "uniprot": "", "gene": "",
                      "protein": rec["protein"], "organism": rec["org"],
                      "score": score, "pmax": round(rec["pmax"], 2),
                      "sim": round(rec["sim"] * 100, 1), "n_evidence": rec["n"]})
-    scores = np.array([r["score"] for r in rows], dtype=float)
-    if len(scores) > 2 and scores.std() > 0:
-        z = (scores - scores.mean()) / scores.std()
-    else:
-        z = np.zeros_like(scores)
-    for r, zv in zip(rows, z):
-        r["z_score"] = round(float(zv), 3)
-        r["grade"] = ("高优先" if zv >= HIGH_Z else
-                      ("推荐" if zv >= REC_Z else "参考"))
-        r["score"] = round(r["score"], 3)
+    # 先补齐注释再按基因符号合并机制证据，避免重复计入同一靶点。
+    if not db:
+        try:
+            meta = _targets_meta([r["target_id"] for r in sorted(
+                rows, key=lambda r: -r["score"])[:25]])
+        except TargetCalcFailed:
+            meta = {}
+        for row in rows:
+            info = meta.get(row["target_id"])
+            if info:
+                row["uniprot"] = info["uniprot"]
+                row["gene"] = info["gene"]
+                row["organism"] = row["organism"] or info["organism"]
     # 已知药物机制靶点：直接加分并打标，让它们排在前面
     for r in rows:
         k = known.get(r.get("gene", ""))
@@ -301,31 +317,25 @@ def predict_one(smiles: str, top_k: int = DEFAULT_TOPK, sim_thr: int = SIM_THR) 
     for i, r in enumerate(rows, 1):
         r["rank"] = i
     keep = rows[:max(1, top_k)]
-    # 只给要展示的前 25 条补 UniProt / 基因名：每个 ID 一次请求（有缓存），
-    # 整批 __in 会因一个坏 ID 静默归零，得不偿失。
-    try:
-        meta = _targets_meta([r["target_id"] for r in keep[:25]])
-        for r in keep:
-            m = meta.get(r["target_id"])
-            if m:
-                r["uniprot"] = m["uniprot"]
-                r["gene"] = m["gene"]
-                r["protein"] = r["protein"] or m["protein"]
-                r["organism"] = r["organism"] or m["organism"]
-    except TargetCalcFailed:
-        pass
     return {"smiles": canonical, "rows": keep, "error": "",
             "n_ligands": len(ids), "n_targets": len(rows)}
 
 
-def run(text: str, top_k: int = DEFAULT_TOPK, sim_thr: int = SIM_THR) -> dict:
+def run(text: str, top_k: int = DEFAULT_TOPK, sim_thr: int = SIM_THR,
+        *, local_example: bool = False) -> dict:
     from .admet import split_smiles
     smis = split_smiles(text)[:MAX_MOL]
     if not smis:
         raise ValueError("没有可解析的 SMILES")
+    db = None
+    if local_example:
+        from .analysis_examples import snapshot
+        db = snapshot("target")
+        if smis != [db["smiles"]] or sim_thr != 70:
+            raise ValueError("本地快照仅覆盖示例化合物与 70% 相似度，请重新载入示例")
     out, t0 = [], time.time()
     for i, s in enumerate(smis, 1):
-        r = predict_one(s, top_k, sim_thr)
+        r = predict_one(s, top_k, sim_thr, db=db)
         r["id"] = i
         out.append(r)
     rows = sum(len(x["rows"]) for x in out)
@@ -334,10 +344,11 @@ def run(text: str, top_k: int = DEFAULT_TOPK, sim_thr: int = SIM_THR) -> dict:
         "results": out,
         "n_mol": len(out), "n_ok": n_ok, "n_rows": rows,
         "top_k": top_k, "sim_thr": sim_thr,
-        "high": sum(1 for x in out for r in x["rows"] if r["z_score"] >= HIGH_Z),
-        "rec": sum(1 for x in out for r in x["rows"] if REC_Z <= r["z_score"] < HIGH_Z),
+        "high": sum(1 for x in out for r in x["rows"] if r["grade"] == "高优先"),
+        "rec": sum(1 for x in out for r in x["rows"] if r["grade"] == "推荐"),
         "seconds": round(time.time() - t0, 1),
-        "note": ("做法是配体端证据聚合：ChEMBL 相似性检索（≥" + str(sim_thr)
+        "note": ((db["source"] + " · 本地快照，未补充外部基因注释。" if db else "") +
+                 "做法是配体端证据聚合：ChEMBL 相似性检索（≥" + str(sim_thr)
                  + "%）→ 相似化合物的 pChEMBL 活性 → 按靶点取最强证据并做 Z 标准化。"
                  "z-score 衡量该靶点在**同一分子**候选里的突出程度，阈值语义与面板一致，"
                  "但不是 DrugCLIP 的模型分。相似化合物越少、z 越不可靠，"

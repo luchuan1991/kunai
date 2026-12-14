@@ -24,6 +24,9 @@ import pytest
 
 from app import chart_catalog, fig_plan, paper_plan
 
+# 配图链路使用本地 u0 的合成文件，按 conftest 的业务模式运行。
+KUNAI_TEST_SECURITY = "off"
+
 STATUSES = {"auto", "prefill", "manual", "blocked"}
 
 

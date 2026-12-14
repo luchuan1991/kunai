@@ -5,15 +5,44 @@
 * caps：任意命令的原始参数表单（185 条，工程视角）；
 * charts：把其中「能出图」的挑出来，按图的用途重新组织，字段只留 2–4 个（医生视角）。
 
-运行、上传、任务查询全部复用 ``/api/caps`` 的既有实现，这里不重复造一套任务系统。
+图库任务复用 caps，独立的表格分析直接返回数值结果和图表。
 """
 from __future__ import annotations
 
+import csv
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
-from .. import ability_catalog, cap_catalog, chart_catalog
+from .. import ability_catalog, cap_catalog, chart_catalog, hidden_items
 
 router = APIRouter(prefix="/api/charts", tags=["charts"])
+
+
+class AnalysisInput(BaseModel):
+    text: str
+
+
+@router.get("/analysis/{method}/example")
+def analysis_example(method: str):
+    from ..fig_analysis import METHODS, example
+    if method not in METHODS:
+        raise HTTPException(404, "未知分析方法")
+    return {"ok": True, "text": example(method)}
+
+
+@router.post("/analysis/{method}")
+def run_analysis(method: str, payload: AnalysisInput):
+    from ..fig_analysis import analyze
+    try:
+        return analyze(method, payload.text)
+    except KeyError as exc:
+        message = f"缺少必需字段 {exc}，请对照示例表头"
+    except (ValueError, TypeError, ArithmeticError, csv.Error) as exc:
+        message = f"请检查输入数据。{exc}"
+    except ImportError as exc:
+        message = f"本地计算环境缺少依赖 {exc.name}"
+    return JSONResponse({"ok": False, "error": message}, status_code=422)
 
 
 def _enrich(chart: dict, caps: dict) -> dict:
@@ -60,8 +89,15 @@ def _enrich(chart: dict, caps: dict) -> dict:
 def catalog():
     data = chart_catalog.catalog()
     caps = {c["entry"]: c for c in cap_catalog.catalog()["caps"]}
-    charts = [_enrich(c, caps) for c in data["charts"]]
-    return {"ok": True, **{**data, "charts": charts}}
+    # 管理员隐藏的图表不进图库，分类计数与总数按剩余条目重算
+    visible = hidden_items.drop("figures", data["charts"])
+    counts: dict[str, int] = {}
+    for c in visible:
+        counts[c["cat"]] = counts.get(c["cat"], 0) + 1
+    charts = [_enrich(c, caps) for c in visible]
+    return {"ok": True, **{**data, "charts": charts, "n_total": len(visible),
+                           "n_ready": sum(1 for c in visible if c["ready"]),
+                           "cats": [{**k, "count": counts.get(k["id"], 0)} for k in data["cats"]]}}
 
 
 @router.get("/abilities")

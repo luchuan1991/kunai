@@ -156,4 +156,13 @@ Pages.formula = function (view) {
   };
 
   api('/api/tools/formula/fields').then((m) => { S.man = m; }).catch(() => {});
+
+  analysisExample('fm', 'formula', (data) => {
+    clearTimeout(timer);
+    $('#fm-name').value = '';
+    $('#fm-sug').style.display = 'none';
+    $('#fm-herbs').value = data.herbs;
+    $('#fm-msg').textContent = '已载入示例药味，可核对后运行';
+    $('#fm-go').disabled = false;
+  });
 };

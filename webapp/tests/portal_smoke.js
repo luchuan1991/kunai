@@ -38,15 +38,12 @@ const STATIC = path.resolve(__dirname, '..', 'static');
   };
 
   console.log('[portal] ' + BASE);
-  // 门户页已改版：标题换成「从研究问题，到可复核的结果」，
-  // 原来的 #features / #plan-cards 区块并入 #offer / #platform / #access。
   check('首屏标题', /从研究问题/.test(doc.querySelector('h1').textContent || ''),
     (doc.querySelector('h1').textContent || '').trim());
-  // 指标区由脚本按后端计数填充；匿名时数字可能是占位符，
-  // 所以这里验「四张指标卡都在」，而不是验具体数字。
+  // 工具数量由后端回填，加载中允许显示占位符。
   const metricIds = ['m-fig', 'm-stat', 'm-tool', 'm-skill'];
   const missingM = metricIds.filter((id) => !doc.getElementById(id));
-  check('能力指标四张', missingM.length === 0, missingM.join(',') || '4 张');
+  check('工具数量指标', missingM.length === 0, missingM.join(',') || '4 项');
   const wfTxt = ((doc.getElementById('workflow') || {}).textContent || '');
   check('工作流三段', ['描述任务', '平台执行', '收取交付物'].every((k) => wfTxt.includes(k)),
     wfTxt.replace(/\s+/g, ' ').slice(0, 60));
@@ -57,7 +54,7 @@ const STATIC = path.resolve(__dirname, '..', 'static');
   const policy = await fetch(BASE + '/api/account/signup-policy').then((r) => r.json());
   const wechat = Boolean(policy.wechat_signup);
   const wxForm = doc.getElementById('wechat-login');
-  await waitFor(() => doc.getElementById('btn-login').onclick && wxForm.hidden === !wechat);
+  await waitFor(() => doc.getElementById('btn-register').onclick && wxForm.hidden === !wechat);
   check('导航和页脚均可直达机构合作',
     ['header', 'footer'].every((area) => doc.querySelector(area + ' a[href="#enterprise"]')));
   check('机构合作与登录弹窗使用同一个管理员微信',
@@ -68,7 +65,9 @@ const STATIC = path.resolve(__dirname, '..', 'static');
   check('未登录可加载微信二维码', response.ok && response.headers.get('content-type') === 'image/png');
 
   const accTxt = ((doc.getElementById('access') || {}).textContent || '');
-  const accessSteps = wechat ? ['微信扫码注册', '确认登录'] : ['联系管理员开通', '登录门户'];
+  let accessSteps = ['联系管理员开通', '登录门户'];
+  if (policy.allow_self_signup) accessSteps = ['验证邮箱', '设置密码'];
+  if (wechat) accessSteps = ['微信扫码注册', '确认登录'];
   check('接入四步齐全',
     [...accessSteps, '选择板块', '导出成果'].every((k) => accTxt.includes(k)),
     accTxt.replace(/\s+/g, ' ').slice(0, 80));

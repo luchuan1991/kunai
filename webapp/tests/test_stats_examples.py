@@ -53,6 +53,21 @@ def test_example_params_match_schema(stats_caps):
     assert not bad, "；".join(bad)
 
 
+def test_stats_choices_accept_defaults_and_examples(stats_caps):
+    for cap in stats_caps:
+        params = cap["example"]["params"]
+        for field in cap["params"]:
+            if field.get("type") != "select":
+                continue
+            for value in (field.get("default"), params.get(field["name"])):
+                if value is not None:
+                    assert value in field["choices"], (cap["entry"], field["name"], value)
+
+    batch = next(c for c in stats_caps if c["name"] == "batch")
+    missing = next(p for p in batch["params"] if p["name"] == "missing")
+    assert set(missing["choices"]) == {"report", "exclude", "as_level"}
+
+
 def test_example_columns_exist(stats_caps):
     cache: dict[str, set[str]] = {}
     bad = []
@@ -92,21 +107,17 @@ def test_example_data_files_present(stats_caps):
     assert not missing, f"示例引用的文件不存在：{missing}"
 
 
-def test_left_tree_groups_cover_every_stats_cap(stats_caps):
-    """左树分组表必须覆盖每个入口，且不能有死键。
-
-    没登记的入口会按后端 group 另开一个小分组，与人工分组并存 —— 页面上就出现
-    「诊断与预测」和「预测模型」两套目录，新加的方法还容易掉进「其他」。
-    """
+def test_workflow_stages_cover_every_stats_cap(stats_caps):
+    """工作流须完整、互斥，不能依赖页面的兜底分组。"""
     import re
 
     js = (REPO / "webapp" / "static" / "assets" / "pages.js").read_text(encoding="utf-8")
-    body = re.search(r"const STATS_GROUPS = \[(.*?)\n\];", js, re.S).group(1)
-    groups = re.findall(r"\['([^']+)', \[([^\]]+)\]\]", body, re.S)
-    assert groups, "没解析到 STATS_GROUPS，正则可能需要跟着 pages.js 调整"
+    body = re.search(r"const STATS_STAGES = \[(.*?)\n\];", js, re.S).group(1)
+    groups = re.findall(r"names:\s*\[([^\]]+)\]", body)
+    assert groups, "没解析到 STATS_STAGES"
 
     listed: list[str] = []
-    for _, arr in groups:
+    for arr in groups:
         listed += [x.strip().strip("'\"") for x in arr.split(",") if x.strip()]
     names = {c["name"] for c in stats_caps}
 

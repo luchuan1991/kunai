@@ -11,7 +11,31 @@
 'use strict';
 
 const ICON_PATHS = {
+  search: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  check: '<path d="m4 12 5 5L20 6"/>',
+  plug: '<path d="M9 3v5m6-5v5M5 8h14m-2 0v4a5 5 0 0 1-10 0V8m5 9v4"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="m3 3 18 18M9 5.5a10 10 0 0 1 3-.5c6.5 0 10 7 10 7s-1 2-3 3.8M6 7C3.4 9 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5-1.3M10 10a3 3 0 0 0 4 4"/>',
+  trash: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/>',
   // ---- 工作台 ----
+  upload: '<path d="M12 15V3m-5 5 5-5 5 5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  cloud: '<path d="M6 18a4.6 4.6 0 0 1-.7-9.1A7 7 0 0 1 18.8 10a4.1 4.1 0 0 1-.6 8H6Z"/>',
+  note: '<path d="M13 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>'
+    + '<path d="m10 14 .6-3.1 7.6-7.6a1.9 1.9 0 0 1 2.6 2.7l-7.6 7.5zM8 16h5"/>',
+  mention: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5.5c0 4 5 3 5-1.5a9 9 0 1 0-4.5 7.8"/>',
+  team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 5 0 0 1 13 0v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 1 3.5 2 3.5 5"/>',
+  approve: '<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="white"/><path d="m9 14 2 2 4-5"/>',
+  tune: '<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/>',
+  cpu: '<rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/>'
+    + '<path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>',
+  arrowUpRight: '<path d="M5 19 19 5M6 5h13v13"/>',
+  arrowRight: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
+  scan: '<path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/>'
+    + '<circle cx="12" cy="12" r="5"/><path d="M2 12h20"/>',
+  survival: '<path d="M3 4v16h18M4 6h6v4h5v3h5M4 9h3v4h4v3h5v2h4"/>',
+  chartGrid: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/>',
   home: '<path d="M4 10.8 12 4l8 6.8"/><path d="M6.2 9.6V20h11.6V9.6"/>'
     + '<path d="M9.8 20v-5.4h4.4V20"/>',
   figures: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/>'

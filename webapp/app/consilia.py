@@ -432,24 +432,23 @@ def bayes(parsed: dict, label: str = "syndrome", top: int = 12) -> dict:
     overall = Counter()
     for c in rows:
         overall.update(set(c["drugs"]))
-    vocab = sum(overall.values())
 
     out = []
     for cls, cnt in sorted(classes.items(), key=lambda x: -x[1]):
         bag = per_class[cls]
-        tot = sum(bag.values()) or 1
         items = []
         for herb, k in bag.most_common(top):
-            p_cond = (k + 1) / (tot + vocab)          # 拉普拉斯平滑
-            p_marg = (overall[herb] + 1) / (sum(overall.values()) + vocab)
+            # 一例可含多味药，每味药在一例中对应一个二元事件。
+            p_cond = (k + 1) / (cnt + 2)
+            p_marg = (overall[herb] + 1) / (n + 2)
             items.append({"herb": herb, "n": k,
                           "p": round(p_cond * 100, 2),
                           "lift": round(p_cond / p_marg, 2)})
         out.append({"cls": cls, "n": cnt, "prior": round(cnt * 100 / n, 1), "items": items})
     return {"rows": out, "n_cases": n, "n_classes": len(classes),
             "label": "证候" if key == "syndrome" else "疾病",
-            "note": "条件概率按 P(药|类别) = (次数+1)/(该类总次数+词表大小) 做拉普拉斯平滑；"
-                    "lift 为该条件概率除以药物总体出现率，>1 表示该类偏爱此药。"}
+            "note": "各药按医案去重，P(药|类别) = (该类含药例数+1)/(该类例数+2)。"
+                    "lift 为该条件概率除以同样平滑的总体含药率。"}
 
 
 # ---------------------------------------------------------------- 多维分析（SVM）
@@ -466,30 +465,30 @@ def svm(parsed: dict, label: str = "syndrome", min_class: int = 6,
         raise ValueError(f"每类至少 {min_class} 例的类别不足 2 个（当前："
                          + "、".join(f"{k} {v} 例" for k, v in cnt.most_common(5)) + "）")
 
-    drug_cnt = Counter()
-    for c in rows:
-        drug_cnt.update(set(c["drugs"]))
-    feats = [d for d, _ in drug_cnt.most_common(top_features)]
-    if len(feats) < 5:
-        raise ValueError("可用药味太少（<5），无法构造特征")
-    idx = {d: i for i, d in enumerate(feats)}
-    X = np.zeros((len(rows), len(feats)), dtype=float)
-    for i, c in enumerate(rows):
-        for d in set(c["drugs"]):
-            j = idx.get(d)
-            if j is not None:
-                X[i, j] = 1.0
-    y = np.array([str(c[key]) for c in rows])
-
     from sklearn.metrics import accuracy_score, confusion_matrix
     from sklearn.model_selection import train_test_split
     from sklearn.svm import LinearSVC
+
+    y = np.array([str(c[key]) for c in rows])
     try:
-        Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=.3, random_state=0, stratify=y)
+        train, test = train_test_split(np.arange(len(rows)), test_size=.3, random_state=0, stratify=y)
     except ValueError as exc:
         raise ValueError(f"样本太少，无法分层切分：{exc}") from exc
 
-    clf = LinearSVC(C=1.0, max_iter=20000, dual="auto")
+    drug_cnt = Counter()
+    for i in train:
+        drug_cnt.update(sorted(set(rows[i]["drugs"])))
+    feats = [d for d, _ in drug_cnt.most_common(top_features)]
+    if len(feats) < 5:
+        raise ValueError("训练集可用药味太少（<5），无法构造特征")
+    idx = {d: i for i, d in enumerate(feats)}
+    X = np.zeros((len(rows), len(feats)), dtype=float)
+    for i, c in enumerate(rows):
+        for d in c["drugs"]:
+            if d in idx:
+                X[i, idx[d]] = 1.0
+    Xtr, Xte, ytr, yte = X[train], X[test], y[train], y[test]
+    clf = LinearSVC(C=1.0, max_iter=20000, dual="auto", random_state=0)
     clf.fit(Xtr, ytr)
     pred = clf.predict(Xte)
     acc = float(accuracy_score(yte, pred))
@@ -498,12 +497,15 @@ def svm(parsed: dict, label: str = "syndrome", min_class: int = 6,
 
     weights = []
     for ci, cls in enumerate(labels):
-        w = clf.coef_[ci] if len(labels) > 2 else clf.coef_[0]
+        if len(labels) == 2:
+            w = clf.coef_[0] if ci == 1 else -clf.coef_[0]
+        else:
+            w = clf.coef_[ci]
         order = np.argsort(w)[::-1]
         weights.append({
             "cls": cls,
-            "positive": [{"gene": feats[i], "w": round(float(w[i]), 3)} for i in order[:8]],
-            "negative": [{"gene": feats[i], "w": round(float(w[i]), 3)} for i in order[::-1][:5]],
+            "positive": [{"gene": feats[i], "w": round(float(w[i]), 3)} for i in order[:8] if w[i] > 0],
+            "negative": [{"gene": feats[i], "w": round(float(w[i]), 3)} for i in order[::-1][:5] if w[i] < 0],
         })
     return {
         "label": "证候" if key == "syndrome" else "疾病",

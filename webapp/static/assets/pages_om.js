@@ -130,7 +130,6 @@ Pages.om = function (view) {
     + '  <input class="search" id="om-search" placeholder="搜分析名，如 火山 / PLS-DA / 甲基化 / PPI…" value="' + esc(OM.kw) + '">'
     + '</div><div class="row" style="gap:6px">'
     + '  <span class="chip ok">可计算 ' + omReady() + '</span>'
-    + '  <span class="chip warn">需后端 ' + (items.length - omReady()) + '</span>'
     + '  <span class="chip">' + (OM.model ? (OM.model.nF + ' 特征 / ' + OM.model.nS + ' 样本 · ' + (OM_DOMAIN_CN[OM.domain] || '').split('（')[0]) : '未载入数据') + '</span>'
     + '</div></div>'
     + '<div class="figwrap"><aside class="figcats" id="om-cats"></aside><div class="figmain" id="om-main"></div></div>';
@@ -141,7 +140,7 @@ Pages.om = function (view) {
     + '<div class="figtip"><b>一个矩阵，四种读法</b>'
     + '<p>蛋白强度、代谢物峰面积、甲基化 β 都按「特征 × 样本」上传，进页面先选数据类型。</p>'
     + '<p>选错类型不会报错但阈值含义会错，所以载入时会提示。</p>'
-    + '<p>GO / OPLS-DA / 染色体密度需要外部库或专门算法，标了「需后端」；'
+    + '<p>染色体密度使用位点坐标表。'
     + 'KSEA 已接入本地底物库（PSP + NetworKIN），可直接出图。</p></div>';
 
   /* 卡片：点进去就是工具页（页面内渲染，不再跳独立 html）。
@@ -157,7 +156,7 @@ Pages.om = function (view) {
         + (it.hint || '') + '</span>'
       : '<span class="chip ' + (ready ? 'ok' : 'warn') + '">' + (ready ? '可计算' : '需后端') + '</span>'
         + '<span class="sub" style="font-size:10.5px">'
-        + (it.noData ? '无需数据' : it.id === 'prot-ppi' ? '互作表' : '矩阵') + '</span>';
+        + (it.analysis ? '位点表' : it.noData ? '无需数据' : it.id === 'prot-ppi' ? '互作表' : '矩阵') + '</span>';
     return '<div class="figcard' + (ready ? '' : ' off') + '" data-open="' + esc(it.id) + '">'
       + '<div class="figthumb">' + omThumb(it.thumb) + badge + '</div>'
       + '<div class="figmeta"><b>' + esc(it.name) + '</b><span class="en">' + esc(it.en) + '</span></div>'
@@ -205,6 +204,11 @@ Pages.om = function (view) {
 /* ============================ 工作台 ============================ */
 Pages.omItem = function (view, id) {
   const it = omItem(id);
+  if (it?.analysis) return openOmicsAnalysis(it);
+  if (it?.chart) {
+    location.replace(figLink({ id: it.chart }, parseHash().query.get('demo') === '1'));
+    return;
+  }
   // 有 tool 的条目直接渲染工具页（同一页面内，左图右面板），不再走矩阵工作台
   if (window.OpenToolPage && OpenToolPage(view, it, function () { Pages.omItem(view, id); })) return;
   if (it && it.tool && Pages['tool_' + it.tool]) {

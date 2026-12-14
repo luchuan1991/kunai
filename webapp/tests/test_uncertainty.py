@@ -116,3 +116,61 @@ def test_conformal_coverage_near_target():
 def test_rejects_bad_input(bad):
     with pytest.raises(ValueError):
         un.run(bad)
+
+
+@pytest.mark.parametrize("row", ["0.5,0.5", "0.5,1.1", "1.01,1", "-0.01,0", "nan,0"])
+def test_calibration_rejects_invalid_prob_or_label(row):
+    with pytest.raises(ValueError, match="第 2 行"):
+        un.calibrate({"table": "prob,label\n" + row + "\n" + "1,1\n0,0\n" * 5})
+
+
+def test_conformal_uses_exact_order_statistic():
+    # 20 例分成 14 + 6，α=0.2 时 k=12，旧版高分位插值会误取第 13 项。
+    p = [i / 100 for i in range(20)]
+    rows = ["prob,label"] + [f"{x},{i % 2}" for i, x in enumerate(p)]
+    result = un.calibrate({"table": "\n".join(rows), "alpha": .2, "seed": 0})
+    co = result["conformal"]
+    order = np.random.default_rng(0).permutation(len(p))
+    scores = [1 - p[i] if i % 2 else p[i] for i in order]
+    expected = sorted(scores[:14])[11]
+    assert co["rank"] == 12 and co["q"] == expected
+    assert co["coverage"] == round(sum(x <= expected for x in scores[14:]) / 6, 4)
+
+
+def test_conformal_rank_exceeds_calibration_size():
+    result = un.calibrate({"table": "prob,label\n" + "0,0\n1,1\n" * 5, "alpha": .01})
+    co = result["conformal"]
+    assert co["rank"] == 8 and co["n_cal"] == 7
+    assert co["q"] == 1 and co["avg_size"] == 2 and co["coverage"] == 1
+    assert result["brier"] == 0
+
+
+def test_fuse_unrounded_cumulative_conflict():
+    rows = ["来源,A,B", "1,0.127,0.873", "2,0.234,0.766", "3,0.014,0.986"]
+    r = un.fuse({"classes": "A,B", "table": "\n".join(rows)})
+    expected = 1 - .127 * .234 * .014 - .873 * .766 * .986
+    assert r["conflict"] == round(expected, 4)
+
+
+def test_fuse_ties_and_close_results():
+    tied = un.fuse({"classes": "A,B", "table": "来源,Θ\n1,1"})
+    assert tied["decision"] is None and tied["leaders"] == ["A", "B"]
+    close = un.fuse({"classes": "A,B", "table": "来源,A,B\n1,.49999,.50001"})
+    assert close["decision"] == "B" and close["margin"] == .00002
+
+
+@pytest.mark.parametrize("value", ["nan", "inf"])
+def test_fuse_invalid_mass(value):
+    with pytest.raises(ValueError, match="有限数值"):
+        un.fuse({"classes": "A,B", "table": f"来源,A,B\n1,{value},0"})
+
+
+def test_consistency_tie_has_no_preferred_answer():
+    r = un.consistency({"answers": "甲\n乙\n甲\n乙", "agree_threshold": .5})
+    assert r["answer"] is None and not r["consistent"]
+
+
+@pytest.mark.parametrize("param", [{"threshold": 0}, {"agree_threshold": 0}, {"agree_threshold": 1.1}])
+def test_consistency_invalid_thresholds(param):
+    with pytest.raises(ValueError):
+        un.consistency({"answers": "甲\n乙\n甲", **param})

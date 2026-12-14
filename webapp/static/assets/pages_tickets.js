@@ -1,22 +1,51 @@
-/* 管理台 · 工单：左侧列表 + 右侧对话，客服视角。
- *
- * 与用户端共用 /api/tickets 的数据结构，但走 /api/admin/tickets，
- * 差别只有三点：能看到内部备注、能改状态与优先级、能设处理人。
- *
- * 为什么内部备注要和公开回复放在同一个输入框、靠勾选框切换
- * ------------------------------------------------------
- * 分两个输入框时，客服写完发现写错框，要么全删重打、要么把内部话发给用户。
- * 同一个框 + 一个明确的「仅内部可见」勾选，误操作面最小；
- * 而且发送前按钮文案会变（"发送给用户" / "记为内部备注"），再提示一次。
- */
+/* 工单共用格式和附件展示，以及管理员会话。 */
 'use strict';
+
+const TICKET_STATUS_CLS = { open: 'warn', in_progress: 'b', resolved: 'ok', closed: 'g' };
+
+function fmtT(sec) {
+  if (!sec) return '—';
+  const d = new Date(sec * 1000), p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function agoT(sec) {
+  if (!sec) return '';
+  const diff = Math.max(0, Date.now() / 1000 - sec);
+  if (diff < 3600) return Math.max(1, Math.round(diff / 60)) + ' 分钟前';
+  if (diff < 86400) return Math.round(diff / 3600) + ' 小时前';
+  if (diff < 86400 * 30) return Math.round(diff / 86400) + ' 天前';
+  return fmtT(sec).slice(0, 10);
+}
+
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
+  return (n / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+async function showTicketFiles(box, id) {
+  try {
+    const { files = [] } = await tkApi(`/api/tickets/${id}/attachments`);
+    if (!box.isConnected || !files.length) return;
+    box.hidden = false;
+    box.innerHTML = '<b>附件 ' + files.length + '</b>' + files.map(f => `
+      <a class="tk-att-i" href="/api/tickets/attachments/${f.id}" target="_blank" rel="noopener">
+        ${esc(f.name)} <i>${fmtSize(f.size)}</i></a>`).join('');
+  } catch (e) {
+    box.hidden = false;
+    box.textContent = '附件读取失败：' + e.message;
+  }
+}
 
 const TkState = {
   list: [],
   stats: null,
   current: null,
-  filter: { status: '', kind: '', q: '' },
-  internal: false,
+  filter: { status: '', q: '' },
+  drafts: new Map(),
+  listVersion: 0,
+  detailVersion: 0,
 };
 
 async function tkApi(path, opts) {
@@ -31,7 +60,6 @@ async function tkApi(path, opts) {
   return data;
 }
 
-const TK_CLS = { open: 'warn', in_progress: 'b', resolved: 'ok', closed: 'g' };
 const TK_PRI_CLS = { urgent: 'err', high: 'warn', normal: 'g', low: 'g' };
 
 function paintTkList() {
@@ -43,9 +71,9 @@ function paintTkList() {
     return;
   }
   host.innerHTML = rows.map((t) => `
-    <div class="tkq-item${TkState.current && TkState.current.id === t.id ? ' on' : ''}" data-tkq="${t.id}">
+    <button type="button" class="tkq-item${TkState.current && TkState.current.id === t.id ? ' on' : ''}" data-tkq="${t.id}">
       <div class="tkq-top">
-        <span class="adm-badge ${TK_CLS[t.status] || 'g'}">${esc(t.status_text)}</span>
+        <span class="adm-badge ${TICKET_STATUS_CLS[t.status] || 'g'}">${esc(t.status_text)}</span>
         ${t.priority !== 'normal'
           ? `<span class="adm-badge ${TK_PRI_CLS[t.priority]}">${esc(t.priority_text)}</span>` : ''}
         ${t.unread_admin ? '<i class="tk-dot"></i>' : ''}
@@ -53,50 +81,55 @@ function paintTkList() {
       </div>
       <b class="tkq-title">${esc(t.title)}</b>
       <small>${esc(t.nickname || '#' + t.user_id)} · ${esc(t.kind_text)} · #${t.id}</small>
-    </div>`).join('');
+    </button>`).join('');
   $$('#tkq-list [data-tkq]').forEach((el) => {
     el.onclick = () => openAdminTicket(Number(el.dataset.tkq));
   });
 }
 
 async function loadTkList() {
+  const host = $('#tkq-list');
+  if (!host) return;
+  const version = ++TkState.listVersion;
   const f = TkState.filter;
   const qs = new URLSearchParams();
   if (f.status) qs.set('status', f.status);
-  if (f.kind) qs.set('kind', f.kind);
   if (f.q) qs.set('q', f.q);
   try {
     const d = await tkApi('/api/admin/tickets?' + qs.toString());
+    if (!host.isConnected || version !== TkState.listVersion) return;
     TkState.list = d.tickets || [];
     TkState.stats = d.stats;
     paintTkList();
     paintTkStats();
   } catch (e) {
-    const host = $('#tkq-list');
-    if (host) host.innerHTML = `<div class="tk-empty err">读取失败：${esc(e.message)}</div>`;
+    if (host.isConnected && version === TkState.listVersion) host.innerHTML = `<div class="tk-empty err">读取失败：${esc(e.message)}</div>`;
   }
 }
+
+const TK_STATUS = { open: '待处理', in_progress: '处理中', resolved: '已解决', closed: '已关闭' };
 
 function paintTkStats() {
   const host = $('#tkq-stats');
   if (!host || !TkState.stats) return;
-  const s = TkState.stats.by_status || {};
-  const items = [
-    ['待处理', s.open || 0, 'warn'], ['处理中', s.in_progress || 0, 'b'],
-    ['已解决', s.resolved || 0, 'ok'], ['已关闭', s.closed || 0, 'g'],
-  ];
-  host.innerHTML = items.map(([k, v, c]) => `
-    <span class="tkq-stat ${c}">${k} <b>${v}</b></span>`).join('')
-    + (TkState.stats.unread_admin
-      ? `<span class="tkq-stat err">未读 <b>${TkState.stats.unread_admin}</b></span>` : '');
+  const stats = TkState.stats;
+  const items = [['', '全部'], ...Object.entries(TK_STATUS)];
+  host.innerHTML = items.map(([key, label]) => `
+    <button data-status="${key}" aria-pressed="${TkState.filter.status === key}">
+      ${label} <b>${key ? stats.by_status[key] || 0 : stats.total}</b>
+    </button>`).join('') + (stats.unread_admin ? `<span class="acx-unread">${stats.unread_admin} 条未读</span>` : '');
 }
 
 async function openAdminTicket(id) {
+  const host = $('#tkq-detail');
+  if (!host) return;
+  const version = ++TkState.detailVersion;
   try {
     const d = await tkApi('/api/admin/tickets/' + id);
+    if (!host.isConnected || version !== TkState.detailVersion) return;
     TkState.current = d.ticket;
-    paintTkDetail(d.ticket, d.user);
-    loadTkList();      // 打开即清未读
+    paintTkDetail(d.ticket, d.user || {});
+    loadTkList();
   } catch (e) { toast('读取失败：' + e.message, true); }
 }
 
@@ -115,10 +148,11 @@ function paintTkDetail(t, user) {
   }).join('') || '<div class="tk-empty">暂无消息</div>';
 
   host.innerHTML = `
+    <button class="btn ghost sm" id="tkq-back">返回工单列表</button>
     <header class="tkq-h">
       <div>
         <div class="tk-tag">
-          <span class="adm-badge ${TK_CLS[t.status] || 'g'}">${esc(t.status_text)}</span>
+          <span class="adm-badge ${TICKET_STATUS_CLS[t.status] || 'g'}">${esc(t.status_text)}</span>
           <span class="adm-badge g">${esc(t.kind_text)}</span>
           <span class="adm-badge ${TK_PRI_CLS[t.priority]}">${esc(t.priority_text)}</span>
           <span class="tk-id">#${t.id}</span>
@@ -128,12 +162,11 @@ function paintTkDetail(t, user) {
           · 提交于 ${fmtT(t.created_at)}</small>
       </div>
       <div class="tkq-h-acts">
-        <select id="tkq-status">
-          ${['open', 'in_progress', 'resolved', 'closed'].map((s) => `
-            <option value="${s}"${s === t.status ? ' selected' : ''}>${
-              { open: '待处理', in_progress: '处理中', resolved: '已解决', closed: '已关闭' }[s]}</option>`).join('')}
+        <select id="tkq-status" aria-label="工单状态">
+          ${Object.entries(TK_STATUS).map(([key, label]) => `
+            <option value="${key}"${key === t.status ? ' selected' : ''}>${label}</option>`).join('')}
         </select>
-        <select id="tkq-priority">
+        <select id="tkq-priority" aria-label="优先级">
           ${['low', 'normal', 'high', 'urgent'].map((p) => `
             <option value="${p}"${p === t.priority ? ' selected' : ''}>${
               { low: '低', normal: '普通', high: '高', urgent: '紧急' }[p]}优先级</option>`).join('')}
@@ -141,92 +174,123 @@ function paintTkDetail(t, user) {
       </div>
     </header>
     <div class="tk-thread">${msgs}</div>
+    <div class="tk-att" id="tkq-files" hidden></div>
     <div class="tk-reply">
-      <textarea id="tkq-body" rows="5" placeholder="回复内容。勾选「仅内部可见」则用户看不到这条。"></textarea>
+      <div class="desk-filters" id="tkq-mode">
+        <button data-mode="public">回复用户</button><button data-mode="internal">内部备注</button>
+      </div>
+      <textarea id="tkq-body" rows="3" aria-label="消息内容"></textarea>
       <div class="tk-reply-bar">
-        <label class="tkq-chk"><input type="checkbox" id="tkq-internal"
-          ${TkState.internal ? 'checked' : ''}> 仅内部可见</label>
+        <span id="tkq-visibility"></span>
         <button class="btn primary" id="tkq-send">发送给用户</button>
       </div>
     </div>`;
 
-  const chk = $('#tkq-internal');
-  const btn = $('#tkq-send');
-  const sync = () => { btn.textContent = chk.checked ? '记为内部备注' : '发送给用户'; };
-  chk.onchange = () => { TkState.internal = chk.checked; sync(); };
-  sync();
+  showTicketFiles($('#tkq-files'), t.id);
+  const thread = host.querySelector('.tk-thread');
+  thread.scrollTop = thread.scrollHeight;
+  const split = host.parentElement;
+  const entering = !split.classList.contains('reading');
+  split.classList.add('reading');
+  const back = $('#tkq-back');
+  if (entering && back.offsetWidth) host.scrollIntoView({ block: 'start' });
+  back.onclick = () => {
+    split.classList.remove('reading');
+    const row = $('#tkq-list .tkq-item.on') || $('#tkq-list');
+    row.scrollIntoView({ block: 'center' });
+  };
 
-  $('#tkq-status').onchange = async (e) => {
-    try {
-      await tkApi(`/api/admin/tickets/${t.id}/status`, {
-        method: 'POST', body: JSON.stringify({ status: e.target.value }),
-      });
-      toast('状态已更新');
-      await openAdminTicket(t.id); await loadTkList();
-    } catch (ex) { toast('更新失败：' + ex.message, true); }
+  const btn = $('#tkq-send');
+  const body = $('#tkq-body');
+  const modes = $('#tkq-mode');
+  const draft = TkState.drafts.get(t.id) || { public: '', internal: '', mode: 'public' };
+  function setMode(mode) {
+    draft.mode = mode;
+    const internal = mode === 'internal';
+    for (const item of modes.children) item.setAttribute('aria-pressed', item.dataset.mode === mode);
+    body.closest('.tk-reply').classList.toggle('internal', internal);
+    body.value = draft[mode];
+    body.placeholder = internal ? '记录处理过程或交接信息' : '输入回复内容';
+    $('#tkq-visibility').textContent = internal ? '仅管理员可见' : '用户可见';
+    btn.textContent = internal ? '保存内部备注' : '发送给用户';
+  }
+  setMode(draft.mode);
+  modes.onclick = e => {
+    if (!e.target.dataset.mode) return;
+    setMode(e.target.dataset.mode);
+    body.focus();
   };
-  $('#tkq-priority').onchange = async (e) => {
-    try {
-      await tkApi(`/api/admin/tickets/${t.id}/assign`, {
-        method: 'POST', body: JSON.stringify({ assignee: t.assignee || 0, priority: e.target.value }),
-      });
-      toast('优先级已更新');
-      await openAdminTicket(t.id); await loadTkList();
-    } catch (ex) { toast('更新失败：' + ex.message, true); }
+  body.oninput = () => {
+    draft[draft.mode] = body.value;
+    if (draft.public || draft.internal) TkState.drafts.set(t.id, draft);
+    else TkState.drafts.delete(t.id);
   };
-  btn.onclick = async () => {
-    const body = $('#tkq-body').value.trim();
-    if (!body) { toast('内容不能为空', true); return; }
-    btn.disabled = true;
+
+  async function update(action, payload, message) {
+    const controls = host.querySelectorAll('select, textarea, button');
+    controls.forEach(el => { el.disabled = true; });
     try {
-      await tkApi(`/api/admin/tickets/${t.id}/reply`, {
-        method: 'POST',
-        body: JSON.stringify({ body, internal: chk.checked }),
-      });
-      toast(chk.checked ? '已记为内部备注' : '已回复用户');
-      $('#tkq-body').value = '';
-      await openAdminTicket(t.id); await loadTkList();
-    } catch (ex) { toast('发送失败：' + ex.message, true); btn.disabled = false; }
+      await tkApi(`/api/admin/tickets/${t.id}/${action}`, { method: 'POST', body: JSON.stringify(payload) });
+      if (action === 'reply') {
+        draft[draft.mode] = '';
+        if (!draft.public && !draft.internal) TkState.drafts.delete(t.id);
+        body.value = '';
+      }
+      toast(message);
+      if (btn.isConnected && split.classList.contains('reading')) await openAdminTicket(t.id);
+      else if ($('#tkq-list')) loadTkList();
+    } catch (e) {
+      if (!btn.isConnected) return;
+      host.querySelector('#tkq-status').value = t.status;
+      host.querySelector('#tkq-priority').value = t.priority;
+      toast('操作失败：' + e.message, true);
+    } finally { controls.forEach(el => { el.disabled = false; }); }
+  }
+  $('#tkq-status').onchange = e => update('status', { status: e.target.value }, '状态已更新');
+  $('#tkq-priority').onchange = e => update('assign',
+    { assignee: t.assignee || 0, priority: e.target.value }, '优先级已更新');
+  btn.onclick = () => {
+    if (!body.value.trim()) { body.focus(); toast('内容不能为空', true); return; }
+    const internal = draft.mode === 'internal';
+    update('reply', { body: body.value.trim(), internal }, internal ? '已保存内部备注' : '已回复用户');
   };
 }
 
-/* 工单处理是管理后台的一个分区，和「用户与资源」共用页头、概况和分区条。
- * 原来它是独立页面（自带标题和刷新按钮），点过去页头、概况、分区条全没了，格式也对不上。
- * 现在只往管理后台的分区容器里画内容；旧地址 #/tickets-admin 打开管理后台并切到这一区。 */
 Pages.ticketsAdminInto = function (host) {
-  if (!host) return;
+  TkState.current = null;
+  TkState.drafts.clear();
   host.innerHTML = `
-  <div class="tkq in-admin">
-    <div class="adm-toolbar">
-      <input id="tkq-q" placeholder="搜标题或用户昵称" />
-      <select id="tkq-fs" class="adm2-select">
-        <option value="">全部状态</option>
-        <option value="open">待处理</option>
-        <option value="in_progress">处理中</option>
-        <option value="resolved">已解决</option>
-        <option value="closed">已关闭</option>
-      </select>
-      <div class="tkq-stats" id="tkq-stats"></div>
-    </div>
-    <div class="tkq-split">
-      <div class="tkq-list" id="tkq-list"><div class="tk-empty">读取中…</div></div>
-      <div class="tkq-detail" id="tkq-detail">
-        <div class="tk-empty">从左侧选一条工单。回复后工单自动进入「处理中」。</div>
+    <div class="tkq in-admin">
+      <div class="desk-tools">
+        <div class="desk-filters" id="tkq-stats"></div>
+        <label class="desk-search">${KWF.icon('search', 17)}
+          <input type="search" id="tkq-q" aria-label="搜索工单" placeholder="搜索标题或用户昵称" value="${esc(TkState.filter.q)}">
+        </label>
       </div>
-    </div>
-  </div>`;
-
-  $('#tkq-fs').onchange = (e) => { TkState.filter.status = e.target.value; loadTkList(); };
-  let timer = null;
-  $('#tkq-q').oninput = (e) => {
+      <div class="tkq-split">
+        <div class="tkq-list" id="tkq-list"><div class="tk-empty">读取中…</div></div>
+        <section class="tkq-detail" id="tkq-detail">
+          <div class="desk-empty">${KWF.icon('chat', 34)}<b>选择工单查看对话</b></div>
+        </section>
+      </div>
+    </div>`;
+  $('#tkq-stats').onclick = e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    TkState.filter.status = button.dataset.status;
+    paintTkStats();
+    loadTkList();
+  };
+  let timer;
+  $('#tkq-q').oninput = e => {
     clearTimeout(timer);
-    timer = setTimeout(() => { TkState.filter.q = e.target.value.trim(); loadTkList(); }, 260);
+    TkState.filter.q = e.target.value.trim();
+    timer = setTimeout(() => { if (host.isConnected) loadTkList(); }, 240);
   };
   loadTkList();
 };
 
 /* 旧入口：#/tickets-admin → 管理后台的「工单处理」分区 */
 Pages.ticketsAdmin = function () {
-  AdmState.tab = 'tickets';
-  location.replace('#/admin');
+  location.replace('#/admin/tickets');
 };

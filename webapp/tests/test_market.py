@@ -105,6 +105,45 @@ def upload(c, u, data: bytes, filename="s.zip", **form):
 # ---------------------------------------------------------------------------
 # 路径一：上传 zip
 # ---------------------------------------------------------------------------
+def test_card_preview_is_scoped_before_slicing(client, alice, bob, admin, monkeypatch):
+    for i in range(16):
+        mk.register(f"progress-{i}", "progress", "market test", status="approved")
+    mk.register("progress-private", "progress", "private", status="uploaded",
+                submitted_by=alice["user"]["id"])
+    checked = []
+    monkeypatch.setattr(mk, "_listed_path", lambda row: checked.append(row["name"]))
+    url = "/api/market/skills?q=progress&status=all&cards="
+    for actor, total, mine in ((bob, 16, 0), (alice, 17, 1), (admin, 17, 0)):
+        checked.clear()
+        preview = client.get(url + "preview", headers=_h(actor)).json()
+        assert len(checked) == len(preview["rows"]) == 12
+        assert preview["total"] == total == sum(c["n"] for c in preview["categories_cn"])
+        assert preview["tab_counts"]["mine"] == mine
+        full = client.get(url + "all", headers=_h(actor)).json()
+        assert full["rows"][:12] == preview["rows"]
+        assert len(full["rows"]) == total
+        assert any(r["name"] == "progress-private" for r in full["rows"]) == (actor != bob)
+        assert all("submitted_by" not in r and "source_ref" not in r for r in full["rows"])
+
+
+def test_listed_path_uses_registered_directory_and_checks_changes(tmp_path, monkeypatch):
+    from app.api import skills
+
+    monkeypatch.setattr(skills, "OPENSCIENCE_SKILLS_DIR", tmp_path)
+    package = tmp_path / "category" / "folder"
+    package.mkdir(parents=True)
+    md = package / "SKILL.md"
+    md.touch()
+    calls = []
+    monkeypatch.setattr(mk, "md_path", lambda name: calls.append(name))
+    row = {"name": "alias", "source": "openscience", "source_ref": "category/folder"}
+    assert mk._listed_path(row) == md
+    assert not calls
+    md.unlink()
+    assert mk._listed_path(row) is None
+    assert calls == ["alias"]
+
+
 def test_upload_creates_pending_entry(client, alice):
     raw = make_zip({"s/SKILL.md": "---\nname: 上传测试技能\ndescription: 测\n---\n# 用法",
                     "s/run.py": "print(1)"})

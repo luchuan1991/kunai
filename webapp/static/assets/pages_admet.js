@@ -12,11 +12,8 @@ Pages.admet = function (view) {
     + '    <button class="btn sm ghost" id="am-back">← 返回分析工具</button>'
     + '  </div>'
     + '  <div class="sub" style="margin-top:10px;line-height:1.8">'
-    + '    <b>18 项本地出值</b>：分子描述符用 RDKit 计算（TPSA、可旋转键、LogS 与 TCMSP 示例输出逐值一致），'
-    + '    血脑屏障、Caco-2、CYP 抑制提示、AMES / 致突变 / 致癌 / 肝毒性用公开规则判定；'
-    + '    规则类给的是「检出 / 未检出」与命中的片段名，不是回归值。'
-    + '    <b>13 项模型待训练</b>：口服生物利用度、半衰期、微粒体清除率、血浆蛋白结合、LogD、'
-    + '    FASA- 与 5 项毒性终点需要标注数据训练——放入 ≥50 个带真值的分子即可本地训练，训完自动出值。'
+    + '    RDKit 计算分子描述符。规则筛查显示命中片段，模型字段按本机权重可用性标注。'
+    + '    <span id="am-available"></span>'
     + '  </div>'
     + '  <div class="row" style="gap:16px;margin-top:10px;font-size:12.5px;color:#64748b">'
     + '    <span><i class="am-dot on"></i>本地出值</span>'
@@ -64,7 +61,7 @@ Pages.admet = function (view) {
     const n = parseInput().length;
     cnt.textContent = '已识别 ' + n + ' / 50';
     cnt.style.color = n > 50 ? '#E5484D' : '';
-    $('#am-go').disabled = n === 0 || n > 50 || S.running;
+    $('#am-go').disabled = n === 0 || n > 50 || S.running || !S.sel.size;
     return n;
   };
   ta.addEventListener('input', () => { sync(); $('#am-check-out').innerHTML = ''; });
@@ -88,7 +85,7 @@ Pages.admet = function (view) {
     const list = ((S.man && S.man.fields) || []).filter((f) => f.group === S.tab);
     $('#am-fields').innerHTML = list.map((f) => {
       const on = S.sel.has(f.key);
-      const pend = f.src === 'pending';
+      const pend = f.src === 'pending' && !S.man.trained?.[f.key];
       const trained = (S.man && S.man.trained && S.man.trained[f.key]) ? S.man.trained[f.key] : null;
       let tag = f.src === 'rule' ? '本地规则' : '本地可算';
       if (pend) tag = '模型待训练';
@@ -103,8 +100,7 @@ Pages.admet = function (view) {
         + '</div>';
     }).join('');
     $$('#am-fields .am-field').forEach((el) => {
-      el.onclick = (e) => {
-        if (e.target.tagName === 'INPUT') return;   // 勾选框自身不重复处理
+      el.onclick = () => {
         const k = el.dataset.k;
         if (el.dataset.pend && !S.sel.has(k) && !S.pendWarned) {
           S.pendWarned = true;
@@ -120,6 +116,7 @@ Pages.admet = function (view) {
   };
 
   const syncSel = () => {
+    sync();
     $('#am-sel').textContent = '已选 ' + S.sel.size + ' / ' + (S.man?.total ?? 0);
   };
 
@@ -243,7 +240,9 @@ Pages.admet = function (view) {
 
   /* ── 初始化 ── */
   api('/api/tools/admet/fields').then((m) => {
+    if (!$('#am-available')) return;
     S.man = m;
+    $('#am-available').textContent = '共 ' + m.total + ' 项，默认选择 ' + m.default.length + ' 项。';
     (m.default || []).forEach((k) => S.sel.add(k));
     paintTabs(); paintFields(); sync();
     $('#am-hint').textContent = '默认已勾选 ' + S.sel.size + ' 项本地可算字段';
@@ -251,4 +250,6 @@ Pages.admet = function (view) {
     view.insertAdjacentHTML('beforeend',
       '<div class="empty">字段清单载入失败：' + esc(e.message) + '</div>');
   });
+
+  analysisExample('am', 'admet', (data) => setAnalysisInput('am-ta', data.smiles));
 };

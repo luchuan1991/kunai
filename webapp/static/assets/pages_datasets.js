@@ -25,7 +25,7 @@ const DS_SECS = [
 
 /* 本地数据库里带检索页的三张卡；本机自有资产另从目录接口取（见 renderLocal）。 */
 const DS_LOCAL = [
-  { href: '#/database', t: '中药属性库', b: '275 味 · SQLite', tone: 'g', ico: 'leaf',
+  { href: '#/database', t: '中药属性库', b: 'HERB v2 · SQLite', tone: 'g', ico: 'leaf',
     d: '中药的属性表：药性、药味、归经、功能类别与主治功能，可搜索与导出。' },
   { href: '#/cases', t: '本地病案库', b: '50,978 例 · SQLite', tone: 'b', ico: 'fileText',
     d: '医案全文：按疾病 / 证候 / 药味检索，点开看全文，可导出医案表。' },
@@ -109,7 +109,7 @@ Pages.datasets = function (view, sec) {
   loadDsCatalog().then((c) => {
     if (DS.mount !== mount) return;
     DS.n.public = c.n_total;
-    DS.n.local = DS_LOCAL.length + ((c.local || []).length);
+  DS.n.local = DS_LOCAL.length;
     paintDsTabs();
   }).catch(() => {});
   loadUploads().then((files) => {
@@ -764,15 +764,8 @@ function parseCsvRows(text, max) {
 /* ---------------- 本地数据库 ---------------- */
 async function renderLocal(body, mount) {
   body.innerHTML = '<div class="dsw-loading">读取本机资产状态…</div>';
-  // 三张带检索页的卡是固定的；本机自有资产（文献缓存、仓库 data/、本地导入的
-  // 中药库）由目录接口给出，取不到也不影响前三个入口。
-  let extra = [];
-  try {
-    const c = await loadDsCatalog();
-    extra = c.local || [];
-  } catch (e) { extra = []; }
   if (DS.mount !== mount) return;
-  DS.n.local = DS_LOCAL.length + extra.length;
+  DS.n.local = DS_LOCAL.length;
   paintDsTabs();
 
   body.innerHTML = ''
@@ -787,18 +780,6 @@ async function renderLocal(body, mount) {
       + '    <p>' + esc(x.d) + '</p></div>'
       + '  <span class="dsw-lgo">进入 →</span>'
       + '</a>').join('')
-    + extra.map((it) => {
-      const ok = it.status === 'ready';
-      return '<div class="dsw-lcard">'
-        + '  <span class="dsw-lico ' + (ok ? 'g' : 'b') + '">'
-        + dsIcon(ok ? 'layers' : 'table', 19) + '</span>'
-        + '  <div class="lbody"><b>' + esc(it.name) + '</b>'
-        + '    <span class="stat">' + (ok ? '已就绪' : '本机没有') + '</span>'
-        + '    <p>' + esc(it.desc) + '</p>'
-        + '    <p class="dim">' + esc(it.access)
-        + (it.loc && !ok ? ' · ' + esc(it.loc) : '') + '</p></div>'
-        + '</div>';
-    }).join('')
     + '</div>';
 }
 

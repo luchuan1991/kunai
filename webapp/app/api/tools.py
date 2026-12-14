@@ -4,10 +4,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 import numpy as np
 from pydantic import BaseModel, Field
+
+from ..auth_dep import admin_guard  # noqa: E402
 
 _REPO = Path(__file__).resolve().parents[3]
 if str(_REPO) not in sys.path:
@@ -38,7 +40,28 @@ class LinkBody(BaseModel):
 
 @router.get("/catalog")
 def catalog():
-    return {"ok": True, **tool_service.catalog()}
+    from .. import hidden_items
+
+    data = tool_service.catalog()
+    gone = set(hidden_items.hidden_ids().get("tools") or [])
+    if gone:
+        cats = [{**c, "tools": [t for t in c["tools"] if t["id"] not in gone]} for c in data["categories"]]
+        cats = [c for c in cats if c["tools"]]
+        tools = [t for c in cats for t in c["tools"]]
+        data = {**data, "categories": cats, "total": len(tools), "ready": sum(1 for t in tools if t["ready"])}
+    return {"ok": True, **data}
+
+
+@router.get("/analysis-example/{tool}")
+def analysis_example(tool: str):
+    from ..analysis_examples import example
+
+    try:
+        return example(tool)
+    except KeyError as exc:
+        raise HTTPException(404, "此工具没有登记示例") from exc
+    except (ValueError, OSError) as exc:
+        raise HTTPException(400, "本地示例不可用，请检查示例数据文件") from exc
 
 
 @router.get("/examples/{tool_id}")
@@ -110,6 +133,8 @@ def drug_target_manifest():
 def drug_target_predict(body: TargetModeBody):
     if not body.pairs:
         raise HTTPException(400, "至少需要一组药物-靶点对")
+    if len(body.pairs) > dt_mode.MAX_PAIRS:
+        raise HTTPException(400, f"单次最多 {dt_mode.MAX_PAIRS} 组，请分批提交")
     pairs = [{"smiles": p.smiles, "sequence": p.sequence} for p in body.pairs]
     return dt_mode.predict(pairs)
 
@@ -210,6 +235,7 @@ class PPIBody(BaseModel):
     level: str = "medium"
     top: int = 100
     species: int = 9606
+    local_example: bool = False
 
 
 @router.get("/ppi/fields")
@@ -220,7 +246,7 @@ def ppi_manifest():
 @router.post("/ppi")
 def ppi_run(body: PPIBody):
     try:
-        return ppi.run(body.csv, body.level, body.top, body.species)
+        return ppi.run(body.csv, body.level, body.top, body.species, local_example=body.local_example)
     except (ValueError, ppi.PPIFailed) as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -417,9 +443,9 @@ def local_cases_search(q: str = "", syndrome: str = "", disease: str = "", herb:
 
 
 @router.get("/local/cases/export")
-def local_cases_export(syndrome: str = "", disease: str = "", herb: str = "",
+def local_cases_export(q: str = "", syndrome: str = "", disease: str = "", herb: str = "",
                        min_herbs: int = 0, limit: int = 5000):
-    return {"csv": local_case.export_csv(syndrome, disease, herb, min_herbs, limit)}
+    return {"csv": local_case.export_csv(syndrome, disease, herb, min_herbs, limit, q=q)}
 
 
 @router.get("/local/cases/{cid}")
@@ -554,6 +580,7 @@ class TargetBody(BaseModel):
     smiles: str
     top_k: int = 100
     sim_thr: int = 70
+    local_example: bool = False
 
 
 @router.get("/target-calc/fields")
@@ -570,7 +597,7 @@ def target_validate(body: TargetBody):
 def target_run(body: TargetBody):
     try:
         return target_calc.run(body.smiles, max(5, min(body.top_k, 300)),
-                               max(40, min(body.sim_thr, 95)))
+                               max(40, min(body.sim_thr, 95)), local_example=body.local_example)
     except (ValueError, target_calc.TargetCalcFailed) as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -704,15 +731,19 @@ class DiseaseBody(BaseModel):
     names: list[str] = Field(default_factory=list)
     symbols: list[str] = Field(default_factory=list)
     limit: int = 1000
+    local_example: bool = False
 
 
 class EvidenceBody(BaseModel):
+    local_example: bool = False
     disease: str
     symbols: list[str] = Field(default_factory=list)
     top: int = 10
 
 
 class OverlapBody(BaseModel):
+    local_example: bool = False
+    background: str = ""
     disease: str
     targets: str
     limit: int = 5000
@@ -745,9 +776,11 @@ def disease_target_search(q: str, kind: str = "disease"):
 @router.post("/disease-target")
 def disease_target_run(body: DiseaseBody):
     try:
+        if body.mode not in {"disease_to_targets", "targets_to_diseases"}:
+            raise ValueError("未知检索方向")
         if body.mode == "targets_to_diseases":
-            return disease_target.target_diseases(body.symbols, body.limit)
-        return disease_target.disease_targets(body.names, body.limit)
+            return disease_target.target_diseases(body.symbols, body.limit, local_example=body.local_example)
+        return disease_target.disease_targets(body.names, body.limit, local_example=body.local_example)
     except (ValueError, disease_target.DiseaseTargetFailed) as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -756,7 +789,7 @@ def disease_target_run(body: DiseaseBody):
 def disease_target_evidence(body: EvidenceBody):
     try:
         return disease_target.evidence(body.disease, body.symbols or None,
-                                       max(1, min(body.top, 25)))
+                                       max(1, min(body.top, 25)), local_example=body.local_example)
     except (ValueError, disease_target.DiseaseTargetFailed) as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -764,7 +797,8 @@ def disease_target_evidence(body: EvidenceBody):
 @router.post("/disease-target/overlap")
 def disease_target_overlap(body: OverlapBody):
     try:
-        return disease_target.overlap(body.disease, body.targets, body.limit or 5000)
+        return disease_target.overlap(body.disease, body.targets, body.limit,
+                                      background=body.background, local_example=body.local_example)
     except (ValueError, disease_target.DiseaseTargetFailed) as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -778,8 +812,9 @@ def add_link(body: LinkBody):
     return {"ok": True, "link": rec}
 
 
+# 外链对所有用户共用，改和删只给管理员。添加仍沿用原有权限，新增条目不影响别人已有的内容。
 @router.put("/links/{link_id}")
-def update_link(link_id: str, body: LinkBody):
+def update_link(link_id: str, body: LinkBody, admin: dict = Depends(admin_guard)):
     try:
         rec = tool_service.update_custom_link(
             link_id, body.name, body.url, body.use, body.tags, body.icon)
@@ -791,7 +826,7 @@ def update_link(link_id: str, body: LinkBody):
 
 
 @router.delete("/links/{link_id}")
-def delete_link(link_id: str):
+def delete_link(link_id: str, admin: dict = Depends(admin_guard)):
     try:
         tool_service.remove_custom_link(link_id)
     except KeyError as exc:
@@ -1143,6 +1178,7 @@ class SampleBody(BaseModel):
     loss: float = 0.0
     power: float = 0.8
     n1: int = 0
+    n2: int | None = None
     delta: float = 0.0
     sd: float = 0.0
     p1: float = 0.0
@@ -1155,7 +1191,7 @@ class SampleBody(BaseModel):
 @router.get("/sample-size/manifest")
 def sample_manifest():
     return {"designs": [{"key": k, "cn": v} for k, v in samplesize.DESIGNS.items()],
-            "note": "闭式公式：两均数、两率、诊断 AUC（Hanley–McNeil）、Cox（Schoenfeld 事件数）。"}
+            "note": "两均数采用非中心 t 分布，两率采用合并方差正态近似，AUC 采用 Hanley–McNeil 方差，Cox 采用 Schoenfeld 事件法。"}
 
 
 @router.get("/sample-size/demo")

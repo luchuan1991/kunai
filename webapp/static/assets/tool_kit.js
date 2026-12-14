@@ -526,6 +526,7 @@ const TK = (function () {
   }
   function placeTip(x, y) {
     const b = tipBoxEl();
+    b.style.maxWidth = 'min(330px, calc(100vw - 16px))';
     const w = b.offsetWidth, h = b.offsetHeight;
     let left = x + 14, top = y + 18;
     if (left + w > window.innerWidth - 8) left = x - w - 14;
@@ -555,6 +556,18 @@ const TK = (function () {
     document.addEventListener('mouseout', (e) => {
       const el = e.target.closest && e.target.closest('[data-tip]');
       if (el) hideTip();
+    });
+    document.addEventListener('focusin', event => {
+      if (!event.target.matches(':focus-visible')) return;
+      const control = event.target.closest('[data-tip]');
+      if (!control) return;
+      const rect = control.getBoundingClientRect();
+      showTip(control.dataset.tip, rect.left, rect.bottom - 10);
+    });
+    document.addEventListener('focusout', hideTip);
+    document.addEventListener('pointerdown', hideTip);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') hideTip();
     });
     document.addEventListener('scroll', hideTip, true);
   }

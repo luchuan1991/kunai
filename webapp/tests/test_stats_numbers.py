@@ -29,6 +29,67 @@ SCRIPT = WEBAPP / "scripts" / "verify_stats_numbers.py"
 CSV = WEBAPP / "var" / "stats_numbers_check.csv"
 
 
+@pytest.mark.parametrize("column", ["高血压史", "中心"])
+def test_numeric_subgroup_interaction(column, monkeypatch):
+    import statsmodels.formula.api as smf
+    from scipy.stats import chi2
+
+    monkeypatch.syspath_prepend(str(REPO))
+    from kunai_std.stats.subgroup import _interaction_p
+
+    df = pd.read_csv(REPO / "data/stats/临床统计示例队列.csv")
+    df = df[["事件", "组别", column]].dropna()
+    df.columns = ["outcome", "exposure", "subgroup"]
+    base = smf.logit("outcome ~ C(exposure) + C(subgroup)", df).fit(disp=False)
+    full = smf.logit("outcome ~ C(exposure) * C(subgroup)", df).fit(disp=False)
+    p, dof, n = _interaction_p(df, "outcome", "exposure", "subgroup", [], "logistic", None, None)
+    assert n == full.nobs
+    assert dof == full.df_model - base.df_model
+    assert p == pytest.approx(chi2.sf(2 * (full.llf - base.llf), dof), abs=1e-6)
+
+
+def test_training_screen_uses_complete_case_event_count():
+    import sys
+
+    sys.path.insert(0, str(REPO))
+    from kunai_std.stats.predflow import train_screen
+
+    df = pd.read_csv(REPO / "data/stats/临床统计示例队列.csv")
+    result = train_screen(df, "事件", ["年龄", "BMI", "C反应蛋白", "性别", "用药", "肿瘤分期"],
+                          p_enter=0.1, stepwise="none", plot=False, r_code=False)
+    complete = df[["事件", "年龄", "BMI", "C反应蛋白", "性别", "用药", "肿瘤分期"]].dropna()
+    expected = int(pd.to_numeric(complete["事件"]).sum())
+    assert result.metrics["n"] == len(complete) == 304
+    assert result.metrics["events"] == expected == 113
+    assert result.metrics["epv"] == round(expected / len(result.metrics["entered"]), 1)
+
+
+def test_threshold_bootstrap_reuses_reported_candidate_grid():
+    source = (REPO / "kunai_std/stats/threshold.py").read_text(encoding="utf-8")
+    assert "for th in cand:" in source
+    assert "coarse = np.linspace" not in source
+
+
+def test_missing_report_does_not_claim_to_identify_mar_or_mnar(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO))
+    from kunai_std.stats.missing import missing_report
+
+    frame = pd.DataFrame({
+        "value": [1, 2, 3, 4, 5, 6, None, None, None, None, None, None],
+        "group": [0] * 6 + [1] * 6,
+    })
+    result = missing_report(frame, cols=["value", "group"], plot=False)
+    warning = " ".join(result.warnings)
+    assert "不能区分 MAR 与 MNAR" in warning
+    assert "提示非完全随机缺失（MAR/MNAR）" not in warning
+
+
+def test_imputation_comparison_does_not_equate_p_value_change_with_bias():
+    source = (REPO / "kunai_std/stats/missing.py").read_text(encoding="utf-8")
+    assert "显著性变化本身不能证明偏倚" in source
+    assert "这正是完整病例分析的偏倚" not in source
+
+
 def test_platform_numbers_match_authoritative_implementations():
     if not (REPO / "data" / "stats" / "临床统计示例队列.csv").exists():
         pytest.skip("示例数据缺失，跳过数值核对")

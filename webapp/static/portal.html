@@ -3,41 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#14324a">
+<meta name="theme-color" content="#f3f8ff">
 <meta name="description" content="在 kunai 整理文献、分析数据、制作科研图表，并查看每一步的研究记录。">
 <title>kunai · 医学科研平台</title>
 <link rel="stylesheet" href="/assets/portal.css">
 <link rel="stylesheet" href="/assets/site-shell.css">
 </head>
 <body>
-<!--
-  为什么门户是独立一页而不是 #/ 路由
-  --------------------------------
-  未登录时不能让任何人看到应用外壳（侧栏里全是功能入口，等于把地图发给陌生人）。
-  门户是唯一允许匿名访问的页面；登录后 location.href 跳到应用主界面，
-  由后端 cookie 决定进不进得去——这是最省事也最难绕的做法。
 
-  2026-12 重做说明：插图与图标全部内联在本页（不再走 portal_art.js），
-  因为 portal_art.js 同时被工作台使用，改它会波及应用内页面。
-  portal.js 依赖的 id 全部保留：btn-login / who / btn-start / m-* / pc-*-n /
-  dl-mac* / dl-win* / checkin-card / modal / modal-x / form-login / pwd-eye /
-  login-hint / form-err。
--->
 <a class="skip-link" href="#portal-content">跳到主要内容</a>
-<div class="page">
+<div class="page" id="home">
 
 <header class="top">
   <div class="wrap top-inner">
     <a class="brandmark" href="/portal.html" aria-label="kunai 门户首页">
-      <svg class="bm-ico" viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M3 16h26" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        <path d="M16 6.5l7.5 9.5-7.5 9.5-7.5-9.5z" fill="currentColor"/>
+      <svg class="bm-ico" viewBox="0 0 36 36" aria-hidden="true" fill="currentColor">
+        <path d="M2 4a2 2 0 0 1 2-2h7v28a4 4 0 0 1-4 4H2z"/>
+        <path d="M12 17 24 3a3 3 0 0 1 2-1h9L21 18l14 16H24L12 20z"/>
+        <path d="m12 17 6-7 6 4.6-3 3.4 3 3.5L18 27l-6-7z" fill="#54caff"/>
       </svg>
       <span class="bm-name">kunai</span>
       <span class="bm-sub">医学科研平台</span>
     </a>
-    <nav class="topnav" aria-label="网站导航">
-      <a href="#platform">功能</a>
+    <nav class="topnav" id="topnav" aria-label="网站导航">
+      <a href="#home" aria-current="location">首页</a>
+      <a href="#platform">科研工具</a>
       <a href="#workflow">工作流</a>
       <a href="#desktop">桌面端</a>
       <a href="#enterprise">机构合作</a>
@@ -47,34 +37,114 @@
       <span id="who" class="who"></span>
       <button class="btn ghost" id="btn-login">登录</button>
       <button class="btn primary" id="btn-register" hidden>免费注册</button>
+      <button id="menu-toggle" aria-controls="topnav" aria-expanded="false" aria-label="导航菜单"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
     </div>
   </div>
 </header>
 <main id="portal-content" tabindex="-1">
 
-  <!-- ============ 首屏：左文案 + 右「图版」 ============
-       右侧不放泛泛的界面截图，而是平台真正的交付物：一张森林图 + 生成它的步骤记录。
-       数据是演示用的，图注里写明，避免被当成真实研究结论。 -->
   <section class="intro" aria-labelledby="portal-title">
     <div class="wrap intro-grid">
       <div class="intro-copy">
-        <h1 id="portal-title">从研究问题，<br>到可复核的结果</h1>
-        <p class="intro-lede">
-          在同一处检索文献、分析数据、制作投稿图表。每张图、每个数字都能回指到生成它的代码、数据和版本。
-        </p>
+        <h1 id="portal-title">从研究问题，<br>到<span>可复核的结果</span></h1>
+        <p class="intro-lede">在一个工作台完成文献检索、数据分析和科研绘图。<br>每一步都保留代码、数据和版本记录，方便复核。</p>
         <div class="intro-cta">
-          <button class="btn primary lg" id="btn-start">进入工作台</button>
-          <a class="btn ghost lg" href="#desktop">下载桌面端</a>
+          <button class="btn primary lg" id="btn-start">进入工作台 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+          <a class="btn lg" href="#desktop"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载桌面端</a>
         </div>
-        <p class="intro-note" id="intro-access">已有账号可直接登录，首次使用请联系管理员。</p>
       </div>
-
-      <figure class="plate" aria-label="示例：平台生成的森林图与步骤记录">
-        <div class="plate-head">
-          <span class="plate-task">示例任务：SGLT2 抑制剂与糖尿病肾病进展</span>
-          <span class="plate-ver">forest.png · v2</span>
+      <div class="samples" aria-hidden="true">
+        <div class="sample survival">
+          <strong>生存曲线</strong>
+          <svg viewBox="0 0 180 85" fill="none">
+            <path class="grid" d="M4 5v75h172M4 30h172M4 55h172"/>
+            <path stroke="#2665ed" d="M5 7h14v4h12v3h8v6h19v3h8v3h16v4h9v5h16v3h17v7h10v5h23v3h16"/>
+            <path stroke="#0cb8b4" d="M5 7h9v9h10v6h11v5h11v8h10v6h10v5h14v9h10v3h17v5h13v4h16v2h14v3h23"/>
+          </svg>
         </div>
-        <svg class="forest" viewBox="0 0 440 268" role="img"
+        <div class="sample trend">
+          <strong>回归分析</strong>
+          <svg viewBox="0 0 180 85">
+            <path class="grid" d="M4 5v75h172M4 30h172M4 55h172"/>
+            <path fill="#347bfa22" d="M5 51Q85 38 173 1V29Q93 42 5 79Z"/>
+            <path stroke="#2569ed" d="M5 66 173 14"/>
+            <path stroke="#4289fe" stroke-width="5" stroke-linecap="round" d="M15 66h0m6-15h0m10 9h0m5 11h0m7-16h0m4-13h0m10 6h0m4 9h0m11-23h0m8 11h0m7-16h0m5 24h0m9-14h0m7-9h0m7 17h0m4-28h0m8 8h0m9-20h0m6 22h0m9-15h0m7 11h0m6-18h0"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="platform" class="sec" aria-labelledby="plat-title">
+    <div class="wrap">
+      <header class="tool-head">
+        <h2 id="plat-title">科研工具</h2>
+        <a href="#workflow">查看工作流 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      </header>
+      <div class="tools">
+        <a class="tool project" href="/#/projects">
+          <h3>研究方案</h3><p>规划研究路线</p>
+          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </a>
+        <a class="tool stats" href="/#/stats">
+          <h3>临床统计</h3><p><b id="m-stat">—</b> 种统计方法</p>
+          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </a>
+        <a class="tool analysis" href="/#/market?sec=analysis">
+          <h3>分析工具</h3><p><b id="m-tool">—</b> 个分析工具</p>
+          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </a>
+        <a class="tool figures" href="/#/figures">
+          <h3>数据作图</h3><p><b id="m-fig">—</b> 张科研图表模板</p>
+          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </a>
+        <a class="tool skills" href="/#/market">
+          <h3>技能市场</h3><p><b id="m-skill">—</b> 个科研技能包</p>
+          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="workflow" class="sec sec-tint" aria-labelledby="wf-title">
+    <div class="wrap workflow-grid">
+      <div>
+        <header class="sec-head">
+          <h2 id="wf-title">科研工作流</h2>
+          <p>以一项荟萃分析为例，查看从提问到出图的每一步。</p>
+        </header>
+        <ol class="timeline">
+          <li><button aria-controls="example-task" aria-pressed="true">
+            <strong>描述任务</strong><span>说明研究问题、纳入条件和需要的图表。</span>
+          </button></li>
+          <li><button aria-controls="example-run" aria-pressed="false">
+            <strong>平台执行</strong><span>查看文献筛选、统计建模和绘图记录。</span>
+          </button></li>
+          <li><button aria-controls="example-result" aria-pressed="false">
+            <strong>收取交付物</strong><span>核对森林图，导出图表、代码与数据清单。</span>
+          </button></li>
+        </ol>
+      </div>
+      <div class="plate" aria-live="polite">
+        <div class="plate-head">SGLT2 抑制剂与糖尿病肾病进展<span>示例数据</span></div>
+        <div id="example-task" class="question">
+          <h3>研究问题</h3>
+          <p>SGLT2 抑制剂能否降低糖尿病肾病患者的疾病进展风险？</p>
+          <dl>
+            <div><dt>纳入条件</dt><dd>报告风险比和 95% 置信区间的对照研究</dd></div>
+            <div><dt>分析方法</dt><dd>随机效应模型，评估研究间异质性</dd></div>
+            <div><dt>预期产出</dt><dd>森林图、效应量汇总表和分析代码</dd></div>
+          </dl>
+        </div>
+        <ol id="example-run" class="trace" hidden>
+          <li>检索 PubMed，命中 20 条记录<span>18 s</span></li>
+          <li>按 DOI 或 PMID 去重，筛选后纳入 6 项研究<span>6 s</span></li>
+          <li>拟合随机效应模型，检验异质性<span>23 s</span></li>
+          <li>导出 300 dpi 森林图<span>forest.png</span></li>
+          <li>整理代码与数据清单<span>analysis.zip</span></li>
+        </ol>
+        <figure id="example-result" hidden>
+          <svg class="forest" viewBox="0 0 440 268" role="img"
              aria-label="森林图：6 项研究的风险比及合并效应 0.69（95% CI 0.62–0.77）">
           <g class="fp-head">
             <text x="16" y="24">研究</text>
@@ -114,108 +184,9 @@
             <text x="392" y="264" text-anchor="middle">利于对照 →</text>
           </g>
         </svg>
-        <ol class="trace" aria-label="生成这张图的步骤">
-          <li class="ok"><span class="tr-dot"></span>检索 PubMed，命中 20 条<span class="tr-t">18 s</span></li>
-          <li class="ok"><span class="tr-dot"></span>按 DOI / PMID 去重，纳入 6 项<span class="tr-t">6 s</span></li>
-          <li class="ok"><span class="tr-dot"></span>拟合随机效应模型并检验异质性<span class="tr-t">23 s</span></li>
-          <li class="run"><span class="tr-dot"></span>导出 300 dpi 森林图<span class="tr-t">进行中</span></li>
-          <li class="wait"><span class="tr-dot"></span>起草 results.tex</li>
-        </ol>
-        <figcaption>演示数据，仅用于展示输出格式。</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <!-- ============ 指标条 ============
-       四个数字全部由后端回填（portal.js 的 loadPlatformStats），页面里的「—」只是
-       首屏未拿到数据时的占位。写死会让人点进去发现货不对板。 -->
-  <!-- 会员卡介绍：只在 ?invite=<卡种邀请码> 打开时由 portal.js 填充并显示；平时保持 hidden，门户不出现价格 -->
-  <section id="offer" class="sec offer" aria-labelledby="offer-title" hidden></section>
-
-  <section class="metrics" aria-label="平台规模">
-    <div class="wrap metrics-row">
-      <div class="metric"><b id="m-fig">—</b><span>张出版级图表模板</span></div>
-      <div class="metric"><b id="m-stat">—</b><span>种临床统计方法</span></div>
-      <div class="metric"><b id="m-tool">—</b><span>个可执行分析工具</span></div>
-      <div class="metric"><b id="m-skill">—</b><span>项可安装技能包</span></div>
-    </div>
-  </section>
-  <!-- ============ 五个板块 ============
-       对应产品里真实存在的五条入口。数字由 loadPlatformStats 回填（pc-*-n）。
-       数据作图是使用最多的入口，占一整行并配缩略图组；其余四个做成两列条目，
-       避免五张一模一样的卡片。 -->
-  <section id="platform" class="sec" aria-labelledby="plat-title">
-    <div class="wrap">
-      <header class="sec-head">
-        <h2 id="plat-title">五个板块，覆盖从选题到投稿</h2>
-        <p>每个板块都直接产出交付物：投稿图、三线表、研究路线或可复用的流程。</p>
-      </header>
-
-      <a class="feature-lead" href="/#/figures">
-        <div class="fl-copy">
-          <span class="ico ico-lg" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M6.5 16.5v-5M11 16.5V7M15.5 16.5v-3.5M20 16.5V5"/></svg>
-          </span>
-          <h3>数据作图</h3>
-          <p>森林图、KM 曲线、火山图、热图等 <b id="pc-fig-n">—</b> 张模板，替换数据即可出图。插图排版支持矢量示意图与多图拼版。</p>
-          <span class="fl-meta">300 dpi，导出 PNG / PDF / SVG</span>
-        </div>
-        <div class="fl-thumbs" aria-hidden="true">
-          <svg class="thumb" viewBox="0 0 120 84"><path class="ax" d="M12 72h100M12 72V10"/><path class="ln" d="M12 16h18v10h16v12h22v14h20v8h24"/><path class="ln2" d="M12 16h24v6h20v6h18v8h18v4h12"/><text x="62" y="82">KM 曲线</text></svg>
-          <svg class="thumb" viewBox="0 0 120 84"><path class="ax" d="M12 72h100M60 72V10"/><g class="pt"><circle cx="30" cy="22" r="2.2"/><circle cx="24" cy="32" r="2.2"/><circle cx="38" cy="40" r="2.2"/><circle cx="90" cy="20" r="2.2"/><circle cx="96" cy="30" r="2.2"/><circle cx="82" cy="38" r="2.2"/></g><g class="pt2"><circle cx="54" cy="62" r="1.8"/><circle cx="64" cy="58" r="1.8"/><circle cx="58" cy="66" r="1.8"/><circle cx="68" cy="64" r="1.8"/><circle cx="50" cy="56" r="1.8"/><circle cx="72" cy="54" r="1.8"/></g><text x="62" y="82">火山图</text></svg>
-          <svg class="thumb" viewBox="0 0 120 84"><g class="hm"><rect x="20" y="10" width="20" height="14" opacity=".9"/><rect x="40" y="10" width="20" height="14" opacity=".35"/><rect x="60" y="10" width="20" height="14" opacity=".6"/><rect x="80" y="10" width="20" height="14" opacity=".15"/><rect x="20" y="24" width="20" height="14" opacity=".3"/><rect x="40" y="24" width="20" height="14" opacity=".8"/><rect x="60" y="24" width="20" height="14" opacity=".2"/><rect x="80" y="24" width="20" height="14" opacity=".55"/><rect x="20" y="38" width="20" height="14" opacity=".5"/><rect x="40" y="38" width="20" height="14" opacity=".15"/><rect x="60" y="38" width="20" height="14" opacity=".95"/><rect x="80" y="38" width="20" height="14" opacity=".4"/><rect x="20" y="52" width="20" height="14" opacity=".2"/><rect x="40" y="52" width="20" height="14" opacity=".6"/><rect x="60" y="52" width="20" height="14" opacity=".35"/><rect x="80" y="52" width="20" height="14" opacity=".85"/></g><text x="60" y="82">热图</text></svg>
-        </div>
-      </a>
-
-      <div class="feature-list">
-        <a class="feature" href="/#/stats">
-          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M5 20v-4h3v4M9.5 20v-9h3v9M14 20v-6h3v6"/><path d="M3.5 15.5C7 15 8 6 11 6s5 8 9.5 9.5"/></svg></span>
-          <div><h3>临床统计</h3><p>从描述统计到 Cox 回归、倾向性评分，共 <b id="pc-stat-n">—</b> 种方法，直接输出三线表。</p></div>
-        </a>
-        <a class="feature" href="/#/market?sec=analysis">
-          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3.5h6M10 3.5v6L4.8 18a1.8 1.8 0 0 0 1.6 2.7h11.2a1.8 1.8 0 0 0 1.6-2.7L14 9.5v-6"/><path d="M7.2 14.5h9.6"/></svg></span>
-          <div><h3>分析工具</h3><p>分子对接、ADMET、通路富集、孟德尔随机化、影像组学等 <b id="pc-tool-n">—</b> 个工具，环境已配好。</p></div>
-        </a>
-        <a class="feature" href="/#/projects">
-          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="5.5" r="2"/><path d="M7.5 18.5h6a3.5 3.5 0 0 0 0-7h-3a3.5 3.5 0 0 1 0-7h6"/></svg></span>
-          <div><h3>研究方案</h3><p>按定问题、备数据、跑分析、出成稿四步生成研究路线，附样本量估算。</p></div>
-        </a>
-        <a class="feature" href="/#/market">
-          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M17 14v6M14 17h6"/></svg></span>
-          <div><h3>技能市场</h3><p>把一段常用研究流程装成技能包，配置一次即可反复调用。现有 <b id="pc-mk-n">—</b> 个技能。</p></div>
-        </a>
+          <figcaption>森林图示例，仅用于展示输出格式。</figcaption>
+        </figure>
       </div>
-    </div>
-  </section>
-  <!-- ============ 工作流：真正的时间顺序，所以用时间轴 ============ -->
-  <section id="workflow" class="sec sec-tint" aria-labelledby="wf-title">
-    <div class="wrap">
-      <header class="sec-head">
-        <h2 id="wf-title">睡前提一个问题，早上收到带引用的初稿</h2>
-        <p>任务在云主机上运行，合上电脑也不中断。每一步都能点开查看命令、输入、输出与耗时。</p>
-      </header>
-      <ol class="timeline">
-        <li>
-          <time>23:47</time>
-          <h3>描述任务</h3>
-          <p>用一句话说明研究问题，可附上数据文件。</p>
-        </li>
-        <li>
-          <time>23:48 – 07:12</time>
-          <h3>平台执行</h3>
-          <p>检索文献、写并运行代码、画图、起草 LaTeX。出错会自行修正，进度在任何设备上都能查看。</p>
-        </li>
-        <li>
-          <time>07:12</time>
-          <h3>收取交付物</h3>
-          <p>报告、图表、三线表与手稿，连同代码、数据清单、环境版本和随机种子打包，返修时可直接复算。</p>
-        </li>
-      </ol>
-      <ul class="principles">
-        <li><b>可溯源</b>每条文献标注 DOI / PMID，正文数字回指 stats_result.json。</li>
-        <li><b>可复核</b>样例数据与真实数据分开标注，模拟结果不会被写成发现。</li>
-        <li><b>只改一处</b>在图上圈出一处写意见，只重绘这一处，其余保持不变。</li>
-      </ul>
     </div>
   </section>
 
@@ -226,8 +197,8 @@
   <section id="desktop" class="sec" aria-labelledby="dl-title">
     <div class="wrap dl-grid">
       <div class="dl-copy">
-        <h2 id="dl-title">在本机处理研究数据</h2>
-        <p class="dl-lede">桌面版把后端运行在你自己的电脑上，数据不出本机，工作目录和读写权限由你指定。需要长时间运行的任务仍可交给云主机。</p>
+        <h2 id="dl-title">下载桌面端</h2>
+        <p class="dl-lede">桌面版在自己的电脑上运行，由你指定工作目录和读写权限。长任务可交给云主机，使用前请确认<a href="/legal/privacy.html#sharing">数据传输范围</a>。</p>
 
         <div class="dl-group">
           <h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 3.2c.1 1.2-.4 2.3-1.1 3.1-.7.8-1.8 1.4-2.9 1.3-.1-1.1.4-2.3 1.1-3 .8-.8 2-1.4 2.9-1.4zM19.3 16.9c-.5 1.1-.8 1.6-1.4 2.6-.9 1.4-2.2 3.1-3.8 3.1-1.4 0-1.8-.9-3.7-.9s-2.3.9-3.7.9c-1.6 0-2.8-1.6-3.7-3-2.5-3.9-2.8-8.4-1.2-10.8 1.1-1.7 2.9-2.7 4.6-2.7 1.7 0 2.8.9 4.2.9 1.4 0 2.2-.9 4.2-.9 1.5 0 3.1.8 4.2 2.2-3.7 2-3.1 7.3.3 8.6z"/></svg>macOS</h3>
@@ -239,12 +210,12 @@
           <div class="dl-row" id="dl-win"></div>
           <p class="dl-meta" id="dl-win-meta"></p>
         </div>
-        <p class="dl-alt">不想安装？<a href="/">直接使用网页版</a>，功能相同，数据保存在云主机上。</p>
+        <p class="dl-alt">也可<a href="/" data-start>直接使用网页版</a>，在云端保存数据。</p>
       </div>
 
       <div class="dl-side">
         <ul class="dl-points">
-          <li><h3>直接处理本地文件</h3><p>读资料、跑分析、存结果都在你的磁盘上，不上传、不外发。</p></li>
+          <li><h3>直接处理本地文件</h3><p>本地分析可直接读写磁盘。调用外部模型时，请先对发送的资料脱敏。</p></li>
           <li><h3>本地与云端按任务选择</h3><p>本地任务需要电脑保持开机；大样本建模、批量出图可交给云主机。</p></li>
           <li><h3>与网页版同一套界面</h3><p>Web、Windows、macOS、Linux 共用同一份前端与后端，升级一次各端同步。</p></li>
         </ul>
@@ -277,7 +248,7 @@
     <div class="wrap">
       <div class="enterprise-card">
         <div>
-          <h2 id="enterprise-title">Business &amp; Enterprise</h2>
+          <h2 id="enterprise-title">机构合作</h2>
           <p>面向科研团队、实验室与医疗机构。添加管理员微信，沟通部署、采购和交付需求。</p>
           <dl class="enterprise-services">
             <div><dt>私有化部署</dt><dd>评估院内服务器与数据环境</dd></div>
@@ -310,8 +281,13 @@
     <div class="wrap">
       <header class="sec-head">
         <h2 id="ac-title">怎么开始使用</h2>
-        <p>登录后即可进入科研工作台，无需自己配置环境。</p>
+        <p id="intro-access">已有账号可直接登录，首次使用请联系管理员。</p>
       </header>
+      <a class="manual-entry" href="/manual">
+        <svg class="manual-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v17H5.5A1.5 1.5 0 0 1 4 18.5zM13 3h5.5A1.5 1.5 0 0 1 20 4.5v14a1.5 1.5 0 0 1-1.5 1.5H13zM7 7.5h1.5M7 11h1.5M15.5 7.5H17M15.5 11H17"/></svg>
+        <span class="manual-t"><b>使用手册</b><span>写给临床科研人员和医学生：整理数据表、做统计、作图、导出成果，每一步写明点哪里。</span></span>
+        <span class="manual-go">打开手册<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
+      </a>
       <ol class="steps">
         <li id="access-first"><h3><a href="#enterprise">联系管理员开通</a></h3><p>把常用的手机号或邮箱告诉管理员，由管理员创建账号。</p></li>
         <li id="access-second"><h3>登录门户</h3><p>用手机号或邮箱加初始密码登录，之后可在账户页修改密码。</p></li>
@@ -325,10 +301,12 @@
         <dl class="qa-list">
           <div><dt>账号怎么获得？</dt><dd id="access-faq">请向管理员提供手机号或邮箱，由管理员开通并告知初始密码。</dd></div>
           <div><dt>忘记密码怎么办？</dt><dd>在登录框选择「忘记密码」，用已绑定的邮箱验证。仅绑定手机号的账号请联系管理员重置。</dd></div>
-          <div><dt>数据放在哪里？</dt><dd>分析数据存放在平台服务器上，按账号隔离。上传文件与产物保留 14 天后自动清理，课题元数据不受影响。</dd></div>
-          <div><dt>产出能直接投稿吗？</dt><dd>图表按 300 dpi 输出 PDF / SVG，统计结果为三线表，文献标注 DOI 与 PMID，可直接放进手稿。</dd></div>
+          <div><dt>数据放在哪里？</dt><dd>文件存放在本地设备或所选服务器。分析工作台的上传文件和产物默认保留 14 天，请及时导出。<a href="/legal/privacy.html#retention">查看留存与清理规则</a></dd></div>
+          <div><dt>产出能直接投稿吗？</dt><dd>投稿前请逐项核对数据、图表和文献，并按期刊要求披露 AI 使用情况。<a href="/legal/use.html#publish">查看成果核验要求</a></dd></div>
           <div><dt>任务能运行多久？</dt><dd>每个分析任务有运行时上限，超时会自动停止并保留中间结果。长任务建议拆成多步。</dd></div>
           <div><dt>支持哪些数据格式？</dt><dd>CSV、Excel 等表格数据，以及影像和文本数据，具体取决于所选板块的分析方法。</dd></div>
+          <div><dt>如何对接自己的系统？</dt><dd>在<a href="/docs">开发者文档</a>测试服务连接，查看科研任务示例，或直接<a href="/docs#reference">查询 API 接口</a>。</dd></div>
+          <div><dt>使用研究资料前要确认什么？</dt><dd>请先阅读<a href="/legal/terms.html">用户协议</a>，确认数据授权和伦理审批范围，并按<a href="/legal/use.html#prepare">上传前的检查</a>处理身份信息。</dd></div>
         </dl>
       </div>
     </div>
@@ -341,17 +319,18 @@
   <div class="wrap foot-grid">
     <div class="foot-brand">
       <span class="brandmark small">
-        <svg class="bm-ico" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M3 16h26" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          <path d="M16 6.5l7.5 9.5-7.5 9.5-7.5-9.5z" fill="currentColor"/>
-        </svg>
+        <svg class="bm-ico" viewBox="0 0 36 36" aria-hidden="true" fill="currentColor">
+        <path d="M2 4a2 2 0 0 1 2-2h7v28a4 4 0 0 1-4 4H2z"/>
+        <path d="M12 17 24 3a3 3 0 0 1 2-1h9L21 18l14 16H24L12 20z"/>
+        <path d="m12 17 6-7 6 4.6-3 3.4 3 3.5L18 27l-6-7z" fill="#54caff"/>
+      </svg>
         <span class="bm-name">kunai</span>
       </span>
-      <p>医学科研平台。本地部署，数据不出内网。</p>
+      <p>医学科研平台 · 支持云端与本地部署</p>
     </div>
     <nav class="foot-col" aria-label="产品">
       <h2>产品</h2>
-      <a href="#platform">功能</a>
+      <a href="#platform">科研工具</a>
       <a href="#workflow">工作流</a>
       <a href="#desktop">下载客户端</a>
     </nav>
@@ -359,20 +338,21 @@
       <h2>帮助</h2>
       <a href="#enterprise">机构合作 · 微信联系管理员</a>
       <a href="#access">使用说明</a>
+      <a href="/manual">使用手册</a>
       <a href="#apply">常见问题</a>
       <a href="mailto:zoukun@stu.gzucm.edu.cn?subject=%E8%81%94%E7%B3%BB%E7%AE%A1%E7%90%86%E5%91%98">邮件联系管理员</a>
       <a href="/docs">开发者文档</a>
     </nav>
-    <nav class="foot-col" aria-label="法律">
-      <h2>法律</h2>
+    <nav class="foot-col" aria-label="协议与政策">
+      <h2>协议与政策</h2>
       <a href="/legal/terms.html">用户协议</a>
       <a href="/legal/privacy.html">隐私政策</a>
       <a href="/legal/use.html">使用政策</a>
     </nav>
   </div>
   <div class="wrap foot-bottom">
-    <span>© 2026 kunai 医学 AI 平台</span>
-    <a href="/legal/terms.html">粤ICP备<span id="f2-icp">00000000</span>号</a>
+    <span>© 2026 kunai 医学科研平台</span>
+    <span>运营主体 · 横琴实验室</span>
   </div>
 </footer>
 </div>
@@ -384,10 +364,11 @@
   <div class="modal-card auth" role="dialog" aria-modal="true" aria-labelledby="auth-title">
     <aside class="auth-brand">
       <span class="brandmark inverse">
-        <svg class="bm-ico" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M3 16h26" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          <path d="M16 6.5l7.5 9.5-7.5 9.5-7.5-9.5z" fill="currentColor"/>
-        </svg>
+        <svg class="bm-ico" viewBox="0 0 36 36" aria-hidden="true" fill="currentColor">
+        <path d="M2 4a2 2 0 0 1 2-2h7v28a4 4 0 0 1-4 4H2z"/>
+        <path d="M12 17 24 3a3 3 0 0 1 2-1h9L21 18l14 16H24L12 20z"/>
+        <path d="m12 17 6-7 6 4.6-3 3.4 3 3.5L18 27l-6-7z" fill="#54caff"/>
+      </svg>
         <span class="bm-name">kunai</span>
       </span>
       <ul class="ab-list">
@@ -401,7 +382,7 @@
         <figcaption>账号帮助与机构合作<br>扫码加管理员微信<br>
           微信号 <b>tcmenglish</b></figcaption>
       </figure>
-      <p class="ab-foot">数据不出内网，按账号隔离</p>
+      <p class="ab-foot">研究数据按账号隔离</p>
     </aside>
 
     <div class="auth-pane">

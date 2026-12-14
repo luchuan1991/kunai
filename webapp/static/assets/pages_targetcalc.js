@@ -50,7 +50,7 @@ Pages.targetcalc = function (view) {
     $('#tc-count').textContent = '已识别 ' + n + ' / 50';
     $('#tc-go').disabled = n === 0 || S.busy;
     $('#tc-status').textContent = n > 50 ? '超过 50 个，只取前 50 个'
-      : (n ? '每个分子 2 次 ChEMBL 查询，结果缓存 30 天' : '');
+      : (n ? '核对分子和检索参数后运行' : '');
   };
   $('#tc-smi').addEventListener('input', sync);
   $('#tc-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
@@ -84,7 +84,7 @@ Pages.targetcalc = function (view) {
       + '<td>' + x.mol + '</td>'
       + '<td class="am-sticky" style="max-width:200px" title="' + esc(x.smi) + '">' + esc(x.smi) + '</td>'
       + '<td>' + x.rank + '</td>'
-      + '<td class="mono" style="font-size:11px;color:#64748b">' + esc(x.uniprot || '—') + '</td>'
+      + '<td class="mono" style="font-size:11px;color:#64748b">' + esc(x.uniprot || x.target_id || '—') + '</td>'
       + '<td><b>' + esc(x.gene || '—') + '</b></td>'
       + '<td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"'
       + ' title="' + esc(x.protein) + '">' + esc(x.protein) + '</td>'
@@ -110,7 +110,7 @@ Pages.targetcalc = function (view) {
       + '    <button class="btn sm ghost" id="tc-csv">下载 CSV</button></div>'
       + '  <div class="am-wrap" style="max-height:52vh;margin-top:8px"><table class="am-tab-tbl"><thead><tr>'
       + '<th><b>#</b></th><th><b>SMILES</b></th><th><b>排名</b></th>'
-      + '<th><b>UniProt</b></th><th><b>基因</b></th><th><b>蛋白名</b></th>'
+      + '<th><b>UniProt / ChEMBL</b></th><th><b>基因</b></th><th><b>蛋白名</b></th>'
       + '<th><b>Z-score</b></th><th><b>等级</b></th><th><b>证据条数</b></th><th><b>相似度</b></th>'
       + '<th><b>已知药物机制</b><small>Open Targets</small></th>'
       + '</tr></thead><tbody>' + body + '</tbody></table></div>'
@@ -119,15 +119,19 @@ Pages.targetcalc = function (view) {
 
     $('#tc-csv').onclick = () => {
       const head = ['input_id', 'smiles', 'rank', 'uniprot_id', 'gene_symbol',
-        'protein_name', 'z_score', 'grade', 'n_evidence', 'similarity_pct',
+        'target_chembl_id', 'protein_name', 'z_score', 'grade', 'n_evidence', 'similarity_pct',
         'known_drug', 'action', 'errors'];
       const lines = [head.join(',')];
       r.results.forEach((m) => {
         if (!m.rows.length) {
-          lines.push([m.id, m.smiles, '', '', '', '', '', '', '', '', m.error].join(','));
+          const failed = Array(head.length).fill('');
+          failed[0] = m.id;
+          failed[1] = m.smiles;
+          failed[head.length - 1] = '"' + String(m.error).replace(/"/g, '""') + '"';
+          lines.push(failed.join(','));
           return;
         }
-        m.rows.forEach((x) => lines.push([m.id, m.smiles, x.rank, x.uniprot, x.gene,
+        m.rows.forEach((x) => lines.push([m.id, m.smiles, x.rank, x.uniprot, x.gene, x.target_id,
           '"' + String(x.protein).replace(/"/g, '""') + '"', x.z_score, x.grade,
           x.n_evidence, x.sim, x.known_drug || '', x.action || '', ''].join(',')));
       });
@@ -139,6 +143,14 @@ Pages.targetcalc = function (view) {
     };
   };
 
+  const example = analysisExample('tc', 'target-calc', (data) => {
+    $('#tc-sim').value = 70;
+    $('#tc-topk').value = 100;
+    $('#tc-valbox').replaceChildren();
+    setAnalysisInput('tc-smi', data.smiles);
+  }, true);
+  $('#tc-smi').addEventListener('input', example.clear);
+  $('#tc-sim').addEventListener('input', example.clear);
   $('#tc-go').onclick = async () => {
     const smis = parseSmi();
     if (!smis.length) { toast('请填 SMILES', true); return; }
@@ -148,7 +160,7 @@ Pages.targetcalc = function (view) {
       const r = await api('/api/tools/target-calc', {
         method: 'POST',
         body: JSON.stringify({
-          smiles: smis.join('\n'),
+          smiles: smis.join('\n'), local_example: example.isLocal(),
           top_k: parseFloat($('#tc-topk').value) || 100,
           sim_thr: parseFloat($('#tc-sim').value) || 70,
         }),

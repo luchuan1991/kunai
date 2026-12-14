@@ -32,17 +32,64 @@ ADMIN_WECHAT = "tcmenglish"
 
 #: 三种卡。价格单位：人民币元。每期 = 30 天。
 #: ``days`` 是卡的总天数；``periods`` 期按整天均分（年卡 365 天 = 12 期，每期 30 或 31 天）。
+#: 一个完整科研任务（拆解、检索、统计、成稿、打包）约扣 54 积分，按 1 元 = 50 积分约合 1 元。
+#: 每期 6000 额度约合 110 个完整任务。``model`` 次数为 0：持卡用户改按 ``ai_yuan`` 每月的
+#: 平台模型费用上限计，超出后按积分扣（见 llm_costing）。上限按每月收入的一半左右定：
+#: 月卡 ¥99 → ¥30，季卡约 ¥90/月 → ¥30，年卡约 ¥75/月 → ¥40。
 CARDS: dict[str, dict[str, Any]] = {
     "month": {"code": "month", "name": "月卡", "price": 99, "periods": 1, "days": 30,
-              "plan": "member", "per_period": {"member": 50000, "gpu": 10, "model": 3000},
-              "bonus": {}, "tagline": "先用一个月，跑通一个课题"},
+              "plan": "member", "per_period": {"member": 6000, "gpu": 10, "model": 0},
+              "bonus": {}, "ai_yuan": 30, "tagline": "先用一个月，跑通一个课题"},
     "quarter": {"code": "quarter", "name": "季卡", "price": 269, "periods": 3, "days": 90,
-                "plan": "member", "per_period": {"member": 50000, "gpu": 10, "model": 3000},
-                "bonus": {"member": 15000, "gpu": 5}, "tagline": "一个季度做完一篇论文的分析"},
+                "plan": "member", "per_period": {"member": 6000, "gpu": 10, "model": 0},
+                "bonus": {"member": 2000}, "ai_yuan": 30, "tagline": "一个季度做完一篇论文的分析"},
     "year": {"code": "year", "name": "年卡", "price": 899, "periods": 12, "days": 365,
-             "plan": "member_y", "per_period": {"member": 50000, "gpu": 10, "model": 3000},
-             "bonus": {"member": 100000, "gpu": 30}, "tagline": "长期课题组，单价最低"},
+             "plan": "member_y", "per_period": {"member": 6000, "gpu": 10, "model": 0},
+             "bonus": {"member": 12000}, "ai_yuan": 40, "tagline": "长期课题组，单价最低"},
 }
+
+#: 积分充值价格：1 元 = 50 积分。达到档位金额后按比例赠送，赠送部分同样永久有效。
+#: 卡的额度按月清零，折合每元 61～93 积分；充值积分永久有效，所以每元给得比卡少。
+POINTS_PER_YUAN = 50
+#: 持卡用户超出本月平台模型上限后，每 1 元模型成本扣多少积分（成本 × 积分单价 × 2 倍）。
+LLM_POINTS_PER_YUAN = POINTS_PER_YUAN * 2
+#: (最低金额, 赠送比例, 档位名)。按金额从高到低匹配。
+POINT_TIERS: list[tuple[int, float, str]] = [
+    (30000, 0.20, "3 万元档"),
+    (10000, 0.15, "1 万元档"),
+    (5000, 0.10, "5000 元档"),
+    (1000, 0.05, "1000 元档"),
+]
+#: 超过这两个金额时，建议改走合同。只是建议，不阻止充值。
+CONTRACT_YUAN = 30000
+COOPERATION_YUAN = 100000
+
+
+def points_quote(yuan: float) -> dict:
+    """按充值金额算积分：基础积分 + 档位赠送。金额按分取整，积分向下取整。"""
+    yuan = round(float(yuan or 0), 2)
+    if yuan <= 0:
+        raise ValueError("充值金额必须大于 0")
+    base = int(yuan * POINTS_PER_YUAN)
+    tier = next(((m, r, n) for m, r, n in POINT_TIERS if yuan >= m), None)
+    bonus = int(base * tier[1]) if tier else 0
+    advice = ""
+    if yuan > COOPERATION_YUAN:
+        advice = "超过 10 万元，建议签订横向合作协议"
+    elif yuan > CONTRACT_YUAN:
+        advice = "超过 3 万元，建议签订普通合同"
+    return {"yuan": yuan, "base": base, "bonus": bonus, "points": base + bonus,
+            "rate": tier[1] if tier else 0.0, "tier": tier[2] if tier else "", "advice": advice}
+
+
+def points_pricing() -> dict:
+    """给邀请页和管理后台展示的价目表。"""
+    tiers = [{"yuan": m, "rate": r, "name": n, **{k: v for k, v in points_quote(m).items()
+                                                 if k in ("base", "bonus", "points")}}
+             for m, r, n in reversed(POINT_TIERS)]
+    return {"points_per_yuan": POINTS_PER_YUAN, "tiers": tiers,
+            "contract_yuan": CONTRACT_YUAN, "cooperation_yuan": COOPERATION_YUAN}
+
 
 #: 会员套餐（权限上限）。不放进 accounts.PLANS：那份是旧的美元订阅档，界面已不展示。
 MEMBER_PLANS: list[dict[str, Any]] = [
@@ -65,7 +112,7 @@ def card_public(code: str) -> dict:
         "code": c["code"], "name": c["name"], "price": c["price"], "days": days,
         "per_month": round(c["price"] / c["periods"], 1), "tagline": c["tagline"],
         "member_per_month": pp["member"], "gpu_per_month": pp["gpu"],
-        "model_per_month": pp["model"],
+        "model_per_month": pp["model"], "ai_yuan_per_month": c.get("ai_yuan", 0),
         "bonus_member": c["bonus"].get("member", 0), "bonus_gpu": c["bonus"].get("gpu", 0),
         "parallel": plan["parallel"], "upload_mb": plan["upload_mb"], "disk_gb": plan["disk_gb"],
     }
@@ -105,6 +152,13 @@ def _card_until(conn, user_id: int, now: float) -> float:
         "SELECT MAX(expires_at) m FROM grants WHERE user_id=? AND kind='member'"
         " AND ref LIKE 'card:%' AND expires_at>?", (user_id, now)).fetchone()
     return float(row["m"] or 0)
+
+
+def has_platform_ai(conn, user_id: int, now: float) -> bool:
+    """Only an active card period grants AI, independently of its compute balance."""
+    return bool(conn.execute(
+        "SELECT 1 FROM grants WHERE user_id=? AND kind='member' AND ref LIKE 'card:%'"
+        " AND starts_at<=? AND expires_at>? LIMIT 1", (user_id, now, now)).fetchone())
 
 
 def _active_card_plan(user_id: int) -> str:
@@ -149,6 +203,7 @@ def balance(user_id: int) -> dict:
             "SELECT COALESCE(SUM(amount-used),0) s, MAX(expires_at) e FROM grants"
             " WHERE user_id=? AND kind='member' AND starts_at<=? AND expires_at>?",
             (user_id, now, now)).fetchone()
+        vip_ai = has_platform_ai(conn, user_id, now)
         upcoming = conn.execute(
             "SELECT COALESCE(SUM(amount-used),0) s FROM grants"
             " WHERE user_id=? AND kind='member' AND starts_at>?", (user_id, now)).fetchone()["s"]
@@ -163,7 +218,7 @@ def balance(user_id: int) -> dict:
     until = card_until(user_id)
     return {
         "trial": trial["remaining"] if trial else 0, "trial_until": trial["expires"] if trial else 0,
-        "member": member, "member_period_end": float(row["e"] or 0),
+        "vip_ai": vip_ai, "member": member, "member_period_end": float(row["e"] or 0),
         "member_upcoming": int(upcoming or 0), "points": points, "total": member + points,
         "card_until": until, "card_days_left": int((until - now) / DAY) + 1 if until else 0,
         "plan": sync_plan(user_id), "admin_wechat": ADMIN_WECHAT,
@@ -315,7 +370,7 @@ def create_card_invite(admin_id: int, card: str, note: str = "") -> dict:
     with accounts._conn() as conn:  # noqa: SLF001
         conn.execute("UPDATE invites_v2 SET card=? WHERE code=?", (card, inv["code"]))
         conn.commit()
-    return {**inv, "card": card, "link": f"/portal.html?invite={inv['code']}"}
+    return {**inv, "card": card, "link": f"/invite.html?invite={inv['code']}"}
 
 
 def invite_offer(code: str) -> dict | None:
@@ -327,5 +382,5 @@ def invite_offer(code: str) -> dict | None:
     if not row or not row["card"]:
         return None
     return {"code": row["code"], "card": row["card"], "used": bool(row["used_by"]),
-            "cards": cards_public(), "admin_wechat": ADMIN_WECHAT,
+            "cards": cards_public(), "points": points_pricing(), "admin_wechat": ADMIN_WECHAT,
             "qr": "/assets/img/admin_wechat_qr.png"}

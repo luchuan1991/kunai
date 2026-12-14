@@ -134,7 +134,7 @@ Pages.tools = function (view, sec) {
         + ((t.tags || []).length ? '<div class="tc-dep">' + t.tags.map((n) =>
           '<span class="badge">' + esc(n) + '</span>').join(' ') + '</div>' : '')
         + '<div class="tc-f">'
-        + (t.custom ? '<button class="btn sm ghost" data-edit="' + esc(t.id) + '">编辑</button>'
+        + (t.custom && state.admin ? '<button class="btn sm ghost" data-edit="' + esc(t.id) + '">编辑</button>'
           + '<button class="btn sm ghost" data-del="' + esc(t.id) + '">删除</button>' : '')
         + '<a class="btn sm" href="' + esc(t.official) + '" target="_blank"'
         + ' rel="noopener noreferrer">官网 ↗</a></div>'
@@ -192,8 +192,15 @@ Pages.tools = function (view, sec) {
     host.innerHTML = ''
       + '<div class="card" id="tool-panel"><div class="row spread">'
       + '  <div><h2 style="margin:0">' + esc(t.title) + '</h2>'
-      + '  <div class="sub">' + esc(t.desc) + '</div></div>'
-      + '  <div class="row"><button class="btn sm" id="tool-demo">载入本地示例</button>'
+      + '  <div class="sub">' + esc(t.desc) + '</div>'
+      + (t.agent ? '<div class="sub">工作台 <code>@' + esc(t.id) + '</code> · '
+        + esc((t.agent_formats || []).join(' / ') || '表格、文档、影像与标注') + '</div>' : '')
+      + (Object.keys(t.agent_options || {}).length ? '<div class="sub">工作台默认参数 · '
+        + esc(Object.entries(t.agent_options).map(([k, v]) => k + '=' + v).join(' · ')) + '</div>' : '') + '</div>'
+      + '  <div class="row">'
+      + (t.agent && t.ready ? '<a class="btn sm" href="#/studio?batch=' + encodeURIComponent(t.id)
+        + '">在工作台使用</a>' : '')
+      + '  <button class="btn sm" id="tool-demo">载入本地示例</button>'
       + '  <button class="btn ghost sm" id="tool-close">收起</button></div></div>'
       + '<div class="grid2" style="margin-top:12px" id="tool-fields"></div>'
       + '<div class="row" style="margin-top:12px;gap:8px">'
@@ -359,9 +366,12 @@ Pages.tools = function (view, sec) {
     if (b) openTool(b.dataset.open || b.dataset.demo, b.hasAttribute('data-demo'));
   });
 
-  const reload = () => fetchToolsCatalog().then((d) => {
+  // 外链的编辑和删除只给管理员，其他人不显示这两个按钮
+  const reload = () => Promise.all([fetchToolsCatalog(),
+    fetchCurrentAccount().catch(() => null)]).then(([d, me]) => {
     if (!view.isConnected) return;
     state.catalog = d;
+    state.admin = !!me?.user?.is_admin;
     paintTabs(); paintList();
   }).catch((e) => {
     const host = $('#tool-list');
@@ -809,7 +819,7 @@ const PROJECT_TPL = [
     source: '《2026_AI 赋能临床科研：机器学习深度学习实战指南》中篇',
   },
   {
-    id: 'tcmsp_pharm', cat: 'tcm', title: '中医药系统药理学（TCMSP 9.01 路线）',
+    id: 'tcmsp_pharm', cat: 'tcm', title: '中医药系统药理学',
     desc: '从成分到通路的标准链路，重点在「筛得干净、说得克制」：OB/DL 只是初筛，靶点与通路要按证据强度分级表述。',
     steps: [
       '确定复方/单味药，检索成分并去重（TCMSP + 文献补充）',
@@ -1081,15 +1091,6 @@ function projectTplDoc(t) {
   return L.join('\n');
 }
 
-/* 路径做中间省略：保留末两级（方案名最有信息量），前面用 … 替代。
- * 原样打印 D://kunai//BaiduSyncdisk//solutions//xxx 在最窄的列里会被截成
- * "D://kunai//BaiduSyncdisk//solutions//soll.radi…"，关键信息（方案名）反而丢了。 */
-function shortPath(p) {
-  const parts = String(p || '').split(/[\\/]/).filter(Boolean);
-  if (parts.length <= 2) return p || '';
-  return '…/' + parts.slice(-2).join('/');
-}
-
 /* ---------- 已建方案的中文名与「使用问题」 ----------
  * 为什么要这个映射
  * ----------------
@@ -1131,7 +1132,7 @@ const SOL_RULES = [
   [/tcm/, '中药扰动组学分析', '中药干预前后的转录组差异，怎么落到成分—靶点—通路上。', '中药干预前后的转录组差异，怎么落到成分—靶点—通路上。'],
   [/fea|bio/, '影像三维重建与生物力学', '从 CT/CBCT 到应力云图：材料参数与边界条件怎么设定才站得住。', '从 CT/CBCT 到应力云图：材料参数与边界条件怎么设定才站得住。'],
   [/cfd/, '血流动力学仿真', '管腔重建与边界条件怎么定，仿真结果与临床症状能否对上。', '管腔重建与边界条件怎么定，仿真结果与临床症状能否对上。'],
-  [/zkeynet|zkeyweb/, 'ZkeyNet 专用融合建模', '自有融合结构的复现与对比，和通用做法差在哪里。', '自有融合结构的复现与对比，和通用做法差在哪里。'],
+  [/zkeynet|zkeyweb/i, '多输入融合建模', '不同输入组合对预测结果有何影响？'],
 ];
 
 /** 老方案没有模板映射时，按研究类型给出可能的 SCI 产出，不让这一列空着。
@@ -1149,6 +1150,7 @@ function solSciFallback(p) {
 
 /** 把方案 ID 翻译成中文研究类型。找不到规则时退回去掉序号与日期的 ID。 */
 function solTitle(p) {
+  if (p.design) return p.design.title;
   // 有 note 时优先用 note（"模板：多组学整合分型"），那是用户建方案时明确选的
   const note = String(p.note || '').replace(/^模板[:：]\s*/, '').trim();
   if (note) return note;
@@ -1156,11 +1158,12 @@ function solTitle(p) {
   for (const [re, title] of SOL_RULES) {
     if (re.test(id)) return title;
   }
-  return id.replace(/^sol\d+\./, '').replace(/[_\-]+/g, ' ').slice(0, 28);
+  return id.replace(/^(?:sol|comp?)\s*\d+[.\s_-]*/i, '').replace(/[_\-]+/g, ' ').slice(0, 28) || '研究方案';
 }
 
 /** 「使用问题」：取命中规则的说明；没命中就给一句通用描述，不留空。 */
 function solQuestion(p) {
+  if (p.design) return ResearchPaths.question(p.design);
   const note = String(p.note || '').replace(/^模板[:：]\s*/, '').trim();
   if (note) {
     const tpl = PROJECT_TPL.find((t) => t.title === note);
@@ -1174,169 +1177,266 @@ function solQuestion(p) {
   return '由模板创建，未记录具体研究问题。';
 }
 
-/* 研究方案页有两个入口页签，对应两种起点：
- *  - 按研究类型：已经知道要做哪类研究，从模板建方案；
- *  - 按数据推荐方法：只知道手上是什么数据，规则推荐方法再一键运行（原 #/planner「方法推荐」）。
- * 两者产出都是「一条能执行的研究路线」，分成两个侧栏入口时用户得先猜该点哪个。 */
-const RP_MODES = [
-  { k: 'tpl', cn: '按研究类型', d: '知道要做哪类研究，挑一个模板建方案' },
-  { k: 'method', cn: '按数据推荐方法', d: '只知道手上是什么数据，先让规则推荐方法' },
-];
+const RP_FLOW_NEXT = ['数据准备', '分析设置', '指标汇总', '论文初稿'];
+const RP_MINE_LIMIT = 8;
 
-/* 页面顶部的流程。前两步在本页做，后四步是方案页（#/project/<id>）的四个页签，
- * 名字与页签一致：建完方案点进去，用户认得出是同一条路。
- * 后四步写在「建方案」按钮下面，不做成第二条阶段条（外壳顶部已有五阶段流程条）。 */
-const RP_FLOW_NEXT = ['数据分发', '参数队列', '指标汇总', '论文生成'];
-const RP_MINE_LIMIT = 8;  // 我的方案默认显示条数；本机有 40 多个方案，全铺开会把页面拉得很长
+function rpDownload(name, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff', content], {type: type + ';charset=utf-8'}));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
-/* 版式：顶部流程 → 起点切换 → 模板库（类型栏 | 模板列表 | 详情）→ 我的方案。
- * 原来模板和已建方案混在一张四列表里：已建方案也显示「建方案」按钮，
- * SCI 产出挤在窄列里折成圆形，分不清哪一行是模板、哪一行是自己建过的。
- * 现在两者分区；模板用「列表 + 详情」，一次只展开一个。 */
+function rpDraft(t, result) {
+  const line = cells => '| ' + cells.map(ResearchExamples.format).join(' | ') + ' |';
+  return ['# ' + t.title + ' · 本地示例初稿', '', '> 合成数据，仅用于流程演示。' + result.time, '',
+    '## 研究问题', t.desc, '', '## 数据与方法', result.source + '。' + result.method + '。', '',
+    '## 示例结果', result.summary, '', line(result.columns), line(result.columns.map(() => '---')),
+    ...result.rows.map(line), '', '## 讨论与局限', '以上结果仅覆盖所列示例分析。正式研究需补充数据来源、验证与局限性。',
+    '', '报告规范参考 ' + PROJECT_SCI[t.id].rep, ''].join('\n');
+}
+
+function rpExampleTable(data, chart) {
+  const max = Math.max(...data.rows.map(row => Math.abs(row[1]))) || 1;
+  const bars = chart && data.rows.every(row => row[1] >= 0);
+  return '<div class="rp-scroll"><table class="rp-results"><thead><tr>'
+    + data.columns.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>'
+    + data.rows.map(row => '<tr>' + row.map((cell, i) => '<td>'
+      + (bars && i === 1 ? '<i style="width:' + (100 * cell / max) + '%"></i>' : '')
+      + '<span>' + esc(ResearchExamples.format(cell)) + '</span></td>').join('') + '</tr>').join('')
+    + '</tbody></table></div>';
+}
+
+// 仅缓存随包示例的结果，模板预览与已建方案分别保存。
+function rpSaved(key, t) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('research.example.v1.' + key));
+    if (saved && saved.id === t.id && Array.isArray(saved.rows) && saved.rows.length) return saved;
+  } catch { /* 浏览器禁用存储时仍可当次运行与导出 */ }
+  return null;
+}
+
+function rpError(error) {
+  return /^401\b/.test(error.message) ? '请先在门户登录，再返回此页重试。' : error.message;
+}
+
+function rpExample(host, t, key, {onCreate, project, onSaved} = {}) {
+  const [source, method] = ResearchExamples.examples[t.id];
+  let result = project?.example || rpSaved(key, t);
+  const paint = () => {
+    host.innerHTML = `<div class="rp-demo-head">
+      <div><strong>本地示例</strong><span>${esc(source)}</span><p>${esc(method)}</p></div>
+      <div class="rp-actions"><button class="btn primary" id="rp-run">${result ? '重新运行' : '运行本地示例'}</button>
+      ${onCreate ? '<button class="btn ghost" id="rp-create">' + (result ? '带结果建方案' : '用模板建方案') + '</button>' : ''}</div>
+      </div><div role="status" class="rp-status"></div><div class="rp-outcome"></div>`;
+    const run = $('#rp-run', host);
+    const create = $('#rp-create', host);
+    if (create) create.onclick = async () => {
+      run.disabled = create.disabled = true;
+      try { await onCreate(result); }
+      catch (e) { status.textContent = rpError(e); }
+      finally { run.disabled = create.disabled = false; }
+    };
+    const status = $('.rp-status', host);
+    run.onclick = async () => {
+      run.disabled = true;
+      if (create) create.disabled = true;
+      const publish = $('#rp-publish', host);
+      if (publish) publish.disabled = true;
+      status.textContent = '正在用合成数据计算…';
+      try {
+        const next = await ResearchExamples.run(t.id);
+        if (project && 'has_example' in project) {
+          status.textContent = '正在保存示例结果…';
+          await api('/api/research/' + encodeURIComponent(key) + '/example', {
+            method: 'PUT', body: JSON.stringify({...next, draft:rpDraft(t, next)}),
+          });
+          project.has_example = true;
+        } else {
+          try { localStorage.setItem('research.example.v1.' + key, JSON.stringify(next)); }
+          catch { toast('浏览器存储不可用，请下载本次结果'); }
+        }
+        result = next;
+        if (project) project.example = result;
+        if (run.isConnected) paint();
+        if (host.isConnected && onSaved) onSaved();
+      } catch (e) {
+        status.textContent = '运行失败。' + rpError(e);
+        run.disabled = false;
+        if (create) create.disabled = false;
+        if (publish) publish.disabled = false;
+      }
+    };
+    if (!result) return;
+    const out = $('.rp-outcome', host);
+    out.innerHTML = `<div class="rp-finished"><b>示例已完成</b> · ${esc(result.time)}</div>
+      ${result.input ? '<details><summary>查看输入数据</summary>' + rpExampleTable(result.input, false) + '</details>' : ''}
+      <h3>指标汇总</h3><p>${esc(result.summary)}</p>${rpExampleTable(result, true)}
+      <div class="rp-actions"><button class="btn sm ghost" id="rp-csv">下载指标 CSV</button>
+      <button class="btn sm ghost" id="rp-paper">下载示例初稿</button>
+      ${project && 'study' in project && key.startsWith(t.id + '_')
+        ? '<button class="btn sm primary" id="rp-publish">生成图表与研究材料</button>' : ''}</div>`;
+    const publish = $('#rp-publish', host);
+    if (publish) publish.onclick = async () => {
+      publish.disabled = run.disabled = true;
+      status.textContent = '正在生成图表与研究材料…';
+      try {
+        const body = {...result, title:t.title, question:t.desc,
+          gap:'合成数据仅用于示例。正式研究需按 ' + PROJECT_SCI[t.id].rep + ' 补充独立数据验证。'};
+        await api('/api/research/' + encodeURIComponent(key) + '/study',
+          {method:'POST', body:JSON.stringify(body)});
+        if (host.isConnected) location.reload();
+      } catch (e) {
+        status.textContent = rpError(e);
+        publish.disabled = run.disabled = false;
+      }
+    };
+    $('#rp-csv', host).onclick = () => {
+      const csv = [result.columns, ...result.rows].map(row =>
+        row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+      rpDownload(t.id + '_示例.csv', csv, 'text/csv');
+    };
+    $('#rp-paper', host).onclick = () => rpDownload(t.id + '_示例初稿.md', rpDraft(t, result), 'text/markdown');
+  };
+  paint();
+}
+
+function rpTools(t) {
+  return '<div class="rp-d-tools">' + t.tools.map(x =>
+    '<a href="' + x.h + '">' + esc(x.t) + ' ↗</a>').join('') + '</div>';
+}
+
 Pages.projects = function (view, query) {
   setTitle('研究方案', '<a href="#/">概览</a> / 研究方案', 'projects');
-  const mode0 = (query && query.get && query.get('mode')) === 'method' ? 'method' : 'tpl';
-  let selId = PROJECT_TPL[0].id;
-  view.innerHTML = ''
-    + '<div class="rp-page">'
-    /* 起点与导览同处一行：先把「你在哪一步」说清楚，再给两种起点。
-     * 不另做一条流程条 —— 外壳顶部已经有五阶段流程条，
-     * 页面里再摆一条并列的阶段条，两条都像"总进度"，用户不知道该信哪条。
-     * 建完之后的四步放在详情区「建方案」按钮下方，说在真正要动手的地方。 */
-    + '<div class="rp-start">'
-    + '<div class="rp-mode" id="rp-modes" role="tablist" aria-label="从哪开始">'
-    + RP_MODES.map((m) => '<button class="rp-mb' + (m.k === mode0 ? ' on' : '')
-      + '" data-mode="' + m.k + '" role="tab" aria-selected="' + (m.k === mode0) + '">'
-      + '<b>' + esc(m.cn) + '</b><small>' + esc(m.d) + '</small></button>').join('')
-    + '</div>'
-    + '<details class="rp-guide"><summary>怎么写一个研究问题</summary>'
-    + '<div id="rp-slides"></div></details>'
-    + '</div>'
-    + '<section class="rp-pane" id="rp-method-sec"' + (mode0 === 'method' ? '' : ' hidden') + '>'
-    + '  <div id="rp-method"></div></section>'
-
-    + '<section class="rp-lib" id="rp-tpl-sec"' + (mode0 === 'tpl' ? '' : ' hidden') + '>'
-    + '<aside class="rp-cats" id="pt-tabs" aria-label="研究类型">'
-    + PROJECT_CATS.map((c) => '<button class="rp-cat' + (c.key === 'all' ? ' on' : '')
-      + '" data-cat="' + c.key + '">' + esc(c.cn)
-      + '<i>' + (c.key === 'all' ? PROJECT_TPL.length
-        : PROJECT_TPL.filter((t) => t.cat === c.key).length) + '</i></button>').join('')
-    + '</aside>'
-    + '<div class="rp-tpls" id="pt-list"></div>'
-    + '<div class="rp-detail" id="rp-detail"></div>'
-    + '</section>'
-
-    + '<section class="rp-mine">'
-    + '<div class="rp-mine-h"><b>我的方案</b><span id="mine-n"></span>'
-    + '<input class="rp-search" id="mine-q" type="search" placeholder="搜方案名或研究问题" aria-label="搜索我的方案">'
-    + '<button class="btn sm ghost" id="mine-more" hidden>显示全部</button>'
-    + '<button class="btn sm ghost" id="proj-new">新建空白方案</button></div>'
-    + '<div class="rp-mine-wrap"><table class="rp-table"><thead><tr>'
-    + '<th>方案</th><th>研究问题</th><th style="width:150px">进度</th>'
-    + '<th style="width:110px">创建</th><th style="width:96px"></th>'
-    + '</tr></thead><tbody id="proj-body"></tbody></table></div>'
-    + '</section>'
-    + '</div>';
-
-  $('#proj-body').innerHTML = '<tr><td colspan="5" class="rp-empty">读取方案列表…</td></tr>';
-  /* 四步引导默认收起（它占了首屏一半，而多数人是回来找方案的）。
-   * 第一次展开时才渲染：slide 里有插图与键盘监听，不收着就不该先付这份开销。 */
-  const guide = view.querySelector('.rp-guide');
-  guide.ontoggle = () => {
-    if (guide.open && !$('#rp-slides').childElementCount) paintRpSlides();
-  };
-
-  /* 模板卡：分类筛选后重绘；卡片里同时给出阶段、参数口径、工具与出处 */
-  const catCn = (k) => (PROJECT_CATS.find((c) => c.key === k) || {}).cn || '';
+  const modes = { tpl: '方案模板', method: '按数据推荐方法', mine: '我的方案' };
+  const mode0 = Object.hasOwn(modes, query.get('mode')) ? query.get('mode') : 'tpl';
+  let selId = query.get('tpl') || PROJECT_TPL[0].id;
   let ptCat = 'all';
-  const createFromTpl = async (tpl) => {
-    /* 不再用 prompt：部分浏览器/内嵌环境会拦截或直接返回 null，
-     * 用户看起来就是「点了没反应」。自动生成可读名字，建完再改名。 */
-    const stamp = new Date().toISOString().slice(5, 16).replace(/[-T:]/g, '');
-    const name = tpl.id + '_' + stamp;
-    try {
-      await api('/api/research', {
-        method: 'POST',
-        body: JSON.stringify({
-          name,
-          note: '模板：' + tpl.title,
-          files: { '方案说明.md': projectTplDoc(tpl) + '\n生成时间：' + new Date().toLocaleString() + '\n' },
-        }),
-      });
-      const d = await api('/api/research');
-      paintMine(d.projects || []);
-      toast('已按「' + tpl.title + '」建方案：' + name);
+  const catCn = key => PROJECT_CATS.find(c => c.key === key).cn;
+  view.innerHTML = `<div class="rp-page">
+    <div class="rp-start">
+      <nav id="rp-modes" aria-label="研究方案">${Object.entries(modes).map(([k, name]) =>
+        '<button data-mode="' + k + '">' + name + '</button>').join('')}</nav>
+      <button id="rp-guide-toggle" aria-expanded="false" aria-controls="rp-slides">研究问题写作指南</button>
+    </div>
+    <div id="rp-slides" hidden></div>
+    <section class="rp-pane" id="rp-method-sec" hidden><div id="rp-method"></div></section>
+    <section id="rp-tpl-sec" hidden>
+      <div class="rp-cats" id="pt-tabs" aria-label="研究类型">${PROJECT_CATS.map(c =>
+        '<button class="rp-cat" data-cat="' + c.key + '">' + esc(c.cn) + '<i>'
+        + (c.key === 'all' ? PROJECT_TPL.length : PROJECT_TPL.filter(t => t.cat === c.key).length)
+        + '</i></button>').join('')}</div>
+      <div class="rp-lib">
+        <aside class="rp-picker"><input type="search" id="rp-find" placeholder="搜索模板、方法或报告规范" aria-label="搜索模板">
+          <div id="pt-list" class="rp-tpls"></div></aside>
+        <article class="rp-detail" id="rp-detail"></article>
+      </div>
+    </section>
+    <section class="rp-mine" hidden>
+    <div class="rp-mine-head"><h2>我的方案</h2><span id="mine-n" role="status"></span>
+      <a href="#/market?sec=coverage">${ic('wizard', 17)}研究路径</a>
+      <button class="btn primary" id="proj-new">新建方案</button></div>
+    <div class="rp-mine-h">
+      <select id="mine-type" aria-label="筛选研究类型"><option value="">全部研究类型</option></select>
+      <select id="mine-stage" aria-label="筛选研究进度"><option value="">全部进度</option>
+        <option value="ready">待分析</option><option value="run">已有运行记录</option>
+        <option value="draft">已有初稿</option></select>
+      <input class="rp-search" id="mine-q" type="search" placeholder="搜索方案、研究问题或数据类型" aria-label="搜索我的方案"></div>
+    <div class="rp-mine-wrap"><table class="rp-table"><thead><tr>
+      <th>方案与数据</th><th>研究问题</th><th>进度与更新</th><th>下一步</th>
+    </tr></thead><tbody id="proj-body"><tr><td colspan="4" class="rp-empty">读取方案列表…</td></tr></tbody></table></div>
+    <button class="btn" id="mine-more" hidden>显示全部</button>
+    </section></div>`;
+
+  const page = $('.rp-page', view);
+  const guide = $('#rp-slides');
+  $('#rp-guide-toggle').onclick = e => {
+    guide.hidden = !guide.hidden;
+    e.currentTarget.setAttribute('aria-expanded', String(!guide.hidden));
+    if (!guide.childElementCount) paintRpSlides();
+  };
+
+  async function createFromTpl(t, result) {
+    const name = t.id + '_' + Date.now().toString(36);
+    const files = {'方案说明.md': projectTplDoc(t) + '\n生成时间：' + new Date().toLocaleString() + '\n'};
+    if (result) files['示例初稿.md'] = rpDraft(t, result);
+    const d = await api('/api/research', {method:'POST',
+      body: JSON.stringify({name, note:'模板：' + t.title, files, example:result})});
+    if (result && !d.project.has_example) {
+      try { localStorage.setItem('research.example.v1.' + name, JSON.stringify(result)); }
+      catch { toast('示例初稿已写入方案目录'); }
+    }
+    if (page.isConnected && $('.rp-tpl.on', page)?.dataset.tpl === t.id) {
       location.hash = '#/project/' + encodeURIComponent(name);
-    } catch (e) { toast(e.message, true); }
-  };
+    }
+  }
 
-  /* 模板库：左边挑类型，中间选模板，右边看详情再建方案。
-   * 一次只展开一个模板的阶段与参数 —— 24 个模板全铺开要滚三四屏，
-   * 而且用户挑模板时看的是「这类研究要做什么」，不是全部 160 个步骤。 */
-  const curTpl = () => PROJECT_TPL.find((t) => t.id === selId) || PROJECT_TPL[0];
-  const tplList = () => PROJECT_TPL.filter((t) => ptCat === 'all' || t.cat === ptCat);
+  const detail = $('#rp-detail');
+  const list = $('#pt-list');
+  const search = $('#rp-find');
+  function paintDetail(t) {
+    if (!t) {
+      detail.innerHTML = '<div class="rp-empty">没有匹配的模板，请更换关键词或研究类型。</div>';
+      return;
+    }
+    const sci = PROJECT_SCI[t.id];
+    detail.innerHTML = `<div class="rp-d-cat">${esc(catCn(t.cat))} <span>·</span> ${esc(sci.rep)}</div>
+      <h2 class="rp-d-t">${esc(t.title)}</h2><p class="rp-d-d">${esc(t.desc)}</p>
+      <div class="rp-demo"></div>
+      <div class="rp-design"><div><h3>研究流程</h3>
+        <ol class="rp-d-steps">${t.steps.map(x => '<li>' + esc(x) + '</li>').join('')}</ol></div>
+        <div><h3>关键参数与口径</h3><div class="rp-d-params">${t.params.map(x => '<span>' + esc(x) + '</span>').join('')}</div>
+        <h3>分析工具</h3>${rpTools(t)}</div></div>
+      <div class="rp-outputs"><h3>预期产出</h3>
+        <dl><dt>目标文章</dt><dd>${esc(sci.type)}</dd><dt>主图 / 主表</dt><dd>${esc(sci.fig)}</dd>
+        <dt>交付物</dt><dd>${esc(t.deliverable)}</dd></dl></div>
+      <div class="rp-d-next">建方案后${RP_FLOW_NEXT.map(x => '<span>' + x + '</span>').join('')}</div>
+      <div class="rp-d-src">出处 · ${esc(t.source)}</div>`;
+    rpExample($('.rp-demo', detail), t, t.id, {onCreate: result => createFromTpl(t, result)});
+  }
 
-  const paintList = () => {
-    $('#pt-list').innerHTML = tplList().map((t) => {
-      const sci = PROJECT_SCI[t.id];
-      return '<button class="rp-tpl' + (t.id === selId ? ' on' : '') + '" data-tpl="' + t.id + '">'
-        + '<span class="rp-tpl-t">' + esc(t.title) + '</span>'
-        + '<span class="rp-tpl-d">' + esc(catCn(t.cat)) + ' · ' + t.steps.length + ' 步'
-        + (sci ? ' · ' + esc(sci.rep) : '') + '</span></button>';
-    }).join('');
-  };
+  function select(t) {
+    if (t) selId = t.id;
+    for (const b of list.querySelectorAll('button')) {
+      b.classList.toggle('on', b.dataset.tpl === selId);
+      b.setAttribute('aria-pressed', String(b.dataset.tpl === selId));
+    }
+    paintDetail(t);
+  }
 
-  const paintDetail = () => {
-    const t = curTpl();
-    const sci = PROJECT_SCI[t.id] || {};
-    $('#rp-detail').innerHTML = ''
-      + '<div class="rp-d-cat">' + esc(catCn(t.cat)) + '</div>'
-      + '<h2 class="rp-d-t">' + esc(t.title) + '</h2>'
-      + '<p class="rp-d-d">' + esc(t.desc) + '</p>'
-      + '<div class="rp-d-sci">'
-      + '<div><span>目标文章</span><b>' + esc(sci.type || '按目标期刊') + '</b></div>'
-      + '<div><span>主图 / 主表</span><b>' + esc(sci.fig || '—') + '</b></div>'
-      + '<div><span>报告规范</span><b>' + esc(sci.rep || '—') + '</b></div>'
-      + '</div>'
-      + '<h3 class="rp-d-h">阶段</h3>'
-      + '<ol class="rp-d-steps">' + t.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>'
-      + '<h3 class="rp-d-h">关键参数与口径</h3>'
-      + '<div class="rp-d-params">' + t.params.map((x) =>
-        '<span>' + esc(x) + '</span>').join('') + '</div>'
-      + '<h3 class="rp-d-h">用到的工具</h3>'
-      + '<div class="rp-d-tools">' + t.tools.map((x) =>
-        '<a href="' + x.h + '">' + esc(x.t) + '</a>').join('') + '</div>'
-      + '<div class="rp-d-out"><span>交付物</span>' + esc(t.deliverable) + '</div>'
-      + '<div class="rp-d-src">出处：' + esc(t.source) + '</div>'
-      + '<div class="rp-d-f"><button class="btn primary" id="rp-create" type="button">'
-      + '用这个模板建方案</button>'
-      // 建完之后去哪：把四步写在按钮下面，用户点之前就知道下一步做什么
-      + '<div class="rp-d-next">建好后在方案页依次做：'
-      + RP_FLOW_NEXT.map((x) => '<span>' + esc(x) + '</span>').join('')
-      + '</div></div>';
-    $('#rp-create').onclick = () => createFromTpl(t);
+  function filter() {
+    const q = search.value.trim().toLowerCase();
+    const hits = PROJECT_TPL.filter(t => (ptCat === 'all' || t.cat === ptCat) &&
+      [t.title, t.desc, catCn(t.cat), PROJECT_SCI[t.id].rep, ...t.steps, ...t.params, ...t.tools.map(x => x.t)]
+        .join(' ').toLowerCase().includes(q));
+    $$('#pt-tabs button').forEach(b => {
+      b.classList.toggle('on', b.dataset.cat === ptCat);
+      b.setAttribute('aria-pressed', String(b.dataset.cat === ptCat));
+    });
+    list.innerHTML = hits.map(t => `<button class="rp-tpl" data-tpl="${t.id}">
+      <span class="rp-tpl-t">${esc(t.title)}</span>
+      <span class="rp-tpl-d">${esc(catCn(t.cat))} · ${t.steps.length} 步</span></button>`).join('');
+    select(hits.find(t => t.id === selId) || hits[0]);
+    list.scrollTop = 0;
+    const active = $('.on', list);
+    if (active) list.scrollTop = active.offsetTop - list.offsetTop;
+  }
+  search.oninput = filter;
+  $('#pt-tabs').onclick = e => {
+    const btn = e.target.closest('[data-cat]');
+    if (!btn) return;
+    ptCat = btn.dataset.cat;
+    filter();
   };
-
-  $('#pt-tabs').onclick = (e) => {
-    const b = e.target.closest('button[data-cat]');
-    if (!b) return;
-    ptCat = b.getAttribute('data-cat');
-    $$('#pt-tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    // 换分类后原选中项可能不在列表里：选中落到新分类的第一个
-    const list = tplList();
-    if (list.length && !list.some((t) => t.id === selId)) selId = list[0].id;
-    paintList();
-    paintDetail();
+  list.onclick = e => {
+    const btn = e.target.closest('[data-tpl]');
+    if (!btn) return;
+    select(PROJECT_TPL.find(t => t.id === btn.dataset.tpl));
+    history.replaceState(null, '', '#/projects?tpl=' + selId);
+    if (window.matchMedia('(max-width: 850px)').matches) detail.scrollIntoView({block:'start'});
   };
-  $('#pt-list').onclick = (e) => {
-    const b = e.target.closest('button[data-tpl]');
-    if (!b) return;
-    selId = b.getAttribute('data-tpl');
-    paintList();
-    paintDetail();
-  };
-  paintList();
-  paintDetail();
+  filter();
 
   /* ---------- 我的方案 ----------
    * 和模板分开：这里是「做过的、正在做的」，主动作是打开继续，
@@ -1353,46 +1453,55 @@ Pages.projects = function (view, query) {
     return { type: f[0], rep: f[1] || '' };
   };
 
+  const stageOf = p => p.study ? 'draft' : p.has_example || p.n_runs ? 'run' : 'ready';
   const mineRow = (p) => {
-    const href = '#/project/' + encodeURIComponent(p.id);
+    const href = ResearchPaths.link(p.id);
     const sci = sciOf(p);
-    const prog = p.n_runs
+    const tpl = PROJECT_TPL.find(t => solTitle(p) === t.title);
+    const hasDemo = p.has_example || (tpl && rpSaved(p.id, tpl));
+    const prog = p.study ? '已有示例初稿' : hasDemo ? '示例已完成' : p.n_runs
       ? (p.n_done + ' / ' + p.n_runs + ' 轮已完成')
-      : '还没跑过';
+      : '待分析';
     return '<tr>'
       + '<td><a class="rp-pj" href="' + href + '">' + esc(solTitle(p)) + '</a>'
-      + '<div class="rp-pj-sci">' + esc(sci.type) + '</div></td>'
+      + '<div class="rp-pj-sci">' + esc(p.design ? [p.design.task, p.design.inputs].filter(Boolean).join(' · ') : sci.type) + '</div></td>'
       + '<td class="rp-pj-q">' + esc(solQuestion(p)) + '</td>'
-      + '<td><div class="rp-prog' + (p.n_runs ? ' has' : '') + '">' + esc(prog) + '</div>'
-      + '<div class="rp-pj-sci mono" title="' + esc(p.path) + '">'
-      + esc(shortPath(p.path)) + '</div></td>'
-      + '<td class="rp-pj-d">' + esc(String(p.created || '').slice(0, 10)) + '</td>'
-      + '<td class="rp-pj-go"><a href="' + href + '">打开 →</a></td></tr>';
+      + '<td class="rp-phase"><span class="rp-prog ' + stageOf(p) + '">' + esc(prog) + '</span>'
+      + '<div class="rp-pj-sci">' + esc(String(p.study?.time || p.created || '').split(' ')[0].replaceAll('/', '-')) + '</div></td>'
+      + '<td class="rp-pj-go"><a href="' + href + '">' + (p.study ? '查看结果' : '进入方案') + ' →</a>'
+      + (p.study ? '<a class="rp-sci-link" href="' + href + '?manuscript=' + p.study.run + '">编辑 SCI 稿件</a>'
+        + '<a class="rp-report-link" href="' + studyUrl(p, 'study.zip') + '">下载材料</a>' : '') + '</td></tr>';
   };
 
   const paintMine = (list) => {
     mineAll = list || [];
     const kw = mineQ.trim().toLowerCase();
-    const hit = mineAll.filter((p) => !kw
+    const group = $('#mine-type').value;
+    const stage = $('#mine-stage').value;
+    const hit = mineAll.filter(p => !stage || stageOf(p) === stage)
+      .filter(p => !group || (p.design?.task || '其他研究') === group).filter((p) => !kw
       || solTitle(p).toLowerCase().includes(kw)
       || String(p.id).toLowerCase().includes(kw)
-      || solQuestion(p).toLowerCase().includes(kw));
+      || solQuestion(p).toLowerCase().includes(kw)
+      || (p.design?.inputs || '').toLowerCase().includes(kw)
+      || (p.study?.networks || []).join(' ').toLowerCase().includes(kw));
     // 搜的时候给全量：用户在找某一项，不该再让他点「显示全部」
-    const shown = kw ? hit : hit.slice(0, mineLimit);
+    const shown = kw || group || stage ? hit : hit.slice(0, mineLimit);
     const rest = hit.length - shown.length;
-    $('#mine-n').textContent = kw
+    $('#mine-n').textContent = kw || group || stage
       ? hit.length + ' 条命中'
-      : (mineAll.length ? '最近 ' + shown.length + ' / 共 ' + mineAll.length + ' 个' : '');
+      : (mineAll.length ? mineAll.length + ' 个方案 · ' + mineAll.filter(p => p.study).length + ' 份示例初稿' : '');
     $('#mine-more').hidden = !rest;
     $('#mine-more').textContent = '显示全部 ' + hit.length + ' 个';
     $('#proj-body').innerHTML = shown.length
       ? shown.map(mineRow).join('')
-      : '<tr><td colspan="5" class="rp-empty">'
-        + (kw ? '没有匹配「' + esc(mineQ.trim()) + '」的方案'
-          : '还没有方案。在上面挑一个模板，建第一个。')
+      : '<tr><td colspan="4" class="rp-empty">'
+        + (kw || group || stage ? '没有匹配的方案，请调整筛选条件。'
+          : '还没有方案。可从「方案模板」创建或新建空白方案。')
         + '</td></tr>';
   };
 
+  $('#mine-type').onchange = $('#mine-stage').onchange = () => paintMine(mineAll);
   $('#mine-q').oninput = (e) => {
     mineQ = e.target.value || '';
     paintMine(mineAll);
@@ -1411,39 +1520,133 @@ Pages.projects = function (view, query) {
       const d = await api('/api/research');
       paintMine(d.projects || []);
       toast('已创建 ' + name);
-    } catch (e) { toast(e.message, true); }
+    } catch (e) { toast(rpError(e), true); }
   };
 
-  /* 方法推荐表单只在第一次切到该页签时渲染：它会请求示例数据与画像，
-   * 按模板建方案的人不该为此多等两个请求。 */
   let methodReady = false;
-  const showMode = (m) => {
-    $('#rp-tpl-sec').hidden = m !== 'tpl';
-    $('#rp-method-sec').hidden = m !== 'method';
-    $$('#rp-modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
-    if (m === 'method' && !methodReady) {
+  function showMode(mode) {
+    $('#rp-tpl-sec').hidden = mode !== 'tpl';
+    $('#rp-method-sec').hidden = mode !== 'method';
+    $('.rp-mine', page).hidden = mode !== 'mine';
+    $$('#rp-modes button').forEach(b => {
+      b.classList.toggle('on', b.dataset.mode === mode);
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    });
+    if (mode === 'method' && !methodReady) {
       methodReady = true;
-      Pages.assistant($('#rp-method'), query, { embed: true });
+      Pages.assistant($('#rp-method'), query, {embed:true});
     }
-  };
-  $('#rp-modes').onclick = (e) => {
+  }
+  $('#rp-modes').onclick = e => {
     const b = e.target.closest('button[data-mode]');
     if (!b) return;
     showMode(b.dataset.mode);
-    // 只改地址栏不重绘：刷新或分享链接时能回到同一个页签
-    history.replaceState(null, '', '#/projects' + (b.dataset.mode === 'method' ? '?mode=method' : ''));
+    history.replaceState(null, '', '#/projects?' + new URLSearchParams({mode:b.dataset.mode, tpl:selId}));
   };
   showMode(mode0);
 
-  api('/api/research').then((d) => paintMine(d.projects || []))
-    .catch((e) => { $('#proj-body').innerHTML = '<tr><td colspan="5" class="rp-empty">'
-      + esc(e.message) + '</td></tr>'; });
+  api('/api/research').then(d => {
+    if (!page.isConnected) return;
+    const entries = d.projects || [];
+    for (const task of new Set(entries.map(p => p.design?.task || '其他研究'))) {
+      $('#mine-type').add(new Option(task, task));
+    }
+    paintMine(entries.sort((a,b) => String(b.created).localeCompare(String(a.created))));
+  }).catch(e => {
+    if (page.isConnected) $('#proj-body').innerHTML = '<tr><td colspan="4" class="rp-empty">' + esc(rpError(e)) + '</td></tr>';
+  });
 };
 
-Pages.project = function (view, pid, query) {
-  const tab0 = (query && query.get && query.get('tab')) || 'data';
+function studyUrl(project, name) {
+  return '/api/research/' + encodeURIComponent(project.id) + '/study/' + project.study.run + '/' + name;
+}
+
+function showStudy(view, project, template, onChange) {
+  const panel = document.createElement('section');
+  panel.className = 'rp-detail rp-project study-panel';
+  view.prepend(panel);
+  function paint() {
+    const r = project.study;
+    const info = r || project.design;
+    const link = (name, text, id) => '<a class="btn ghost sm" id="' + id + '" download href="'
+      + studyUrl(project, name) + '">' + text + '</a>';
+    panel.innerHTML = `<div class="rp-start"><a href="#/projects?mode=mine">← 我的方案</a>
+      <a href="#/market?sec=coverage">Kunai 研究路径 ↗</a></div>
+      <div class="study-heading"><div><strong>${esc(project.design ? solQuestion(project) : info.question)}</strong>
+      <p class="sub">${esc(studySource(info.source))}</p></div>
+      <button class="btn primary" id="rp-run">${r ? '重新运行示例' : '运行本地示例'}</button></div>
+      ${project.design?.clinical ? `<div class="study-flow">
+        <div><h3>临床终点</h3><p>${esc(project.design.clinical)}</p></div>
+        <div><h3>工程验证计划</h3><p>${esc(project.design.validation)}</p></div></div>` : ''}
+      <div role="status" class="rp-status"></div>
+      ${r ? `<div class="study-flow"><div><h3>数据与方法</h3><p>${esc(r.method)}</p></div>
+        <div><h3>验证结果</h3><p>${esc(r.summary)}</p></div></div>
+        <div class="study-results"><div>${rpExampleTable(r, false)}</div>
+        <img alt="本地示例的指标对照图" src="${studyUrl(project,'figure.png')}"></div>
+        ${r.training?.length ? `<details class="study-supplement"><summary>训练记录 · ${r.training.map(log =>
+          esc(log.name) + ' ' + log.history.length + ' 轮').join('、')}</summary>
+          ${r.training.map(log => '<p>' + esc(log.name) + ' · 训练 ' + log.train + ' 例 · '
+            + esc(log.optimizer) + ' · 学习率 ' + log.lr + ' · 种子 ' + log.seed + '</p><p>'
+            + esc(log.loss) + ' 每轮损失　' + log.history.map(v => v.toFixed(4)).join(' → ') + '</p>').join('')}
+        </details>` : ''}
+        ${r.diagnostics?.clinical ? `<details class="study-supplement"><summary>留出集校准与决策曲线</summary>
+          <img alt="分组校准图和探索性决策曲线" src="${studyUrl(project,'validation.png')}">
+          ${link('validation.png','下载校准与决策曲线','study-validation')}</details>` : ''}
+        <div class="study-gap"><b>投稿前待补</b>　${esc(r.gap)}</div>
+        <div class="rp-actions"><a class="btn primary sm" id="sci-open" href="${ResearchPaths.link(project.id)}?manuscript=${r.run}">编辑 SCI 稿件 · LaTeX</a>
+        ${link('study.zip','下载研究材料 ZIP','study-bundle')}
+        ${link('draft.md','论文初稿','rp-paper')}${link('metrics.csv','指标 CSV','rp-csv')}
+        ${link('figure.png','图表 PNG','study-fig')}${link('result.json','复算记录','study-log')}
+        <span class="sub">本地示例 · ${esc(r.time)}</span></div>` : '<p>' + esc(info.gap) + '</p>'}
+      ${template ? '<details><summary>模板流程与分析工具</summary><ol class="rp-d-steps">'
+        + template.steps.map(step => '<li>' + esc(step) + '</li>').join('') + '</ol>'
+        + rpTools(template) + '</details>' : ''}`;
+    const button = panel.querySelector('#rp-run');
+    const status = panel.querySelector('.rp-status');
+    button.onclick = async () => {
+      button.disabled = true;
+      status.textContent = '正在读取本地数据、复算指标并生成图表和初稿…';
+      try {
+        const body = project.design ? null : {...await ResearchExamples.run(template.id),
+          title:template.title, question:template.desc, gap:info.gap};
+        const response = await api('/api/research/' + encodeURIComponent(project.id) + '/study',
+          {method:'POST', body:JSON.stringify(body)});
+        project.study = response.study;
+        if (!panel.isConnected) return;
+        paint();
+        onChange();
+      } catch (error) {
+        button.disabled = false;
+        status.textContent = rpError(error);
+      }
+    };
+  }
+  paint();
+}
+
+function studySource(source) {
+  return String(source || '').replace(/^sol\s*\d+\s*自带模拟轨迹/i, '环境暴露模拟轨迹');
+}
+
+Pages.project = async function (view, key, query) {
+  setTitle('研究方案', '<a href="#/projects?mode=mine">我的方案</a>', 'projects');
+  view.innerHTML = '<div class="empty">正在读取研究方案…</div>';
+  const loading = view.firstElementChild;
+  let pid;
+  try {
+    pid = await ResearchPaths.resolve(key);
+  } catch (e) {
+    if (loading.isConnected) loading.textContent = rpError(e);
+    return;
+  }
+  if (!loading.isConnected) return;
+  const address = ResearchPaths.link(pid);
+  if (key === pid && address !== '#/project/' + encodeURIComponent(pid)) {
+    history.replaceState(null, '', address + (query?.size ? '?' + query : ''));
+  }
+  if (query?.get('manuscript')) return openResearchEditor(view, pid, query.get('manuscript'));
+  const tab0 = query?.get('tab') || 'data';
   const state = { pid, tab: tab0, proj: null, run: null, timer: null };
-  setTitle('方案 · ' + pid, '<a href="#/">概览</a> / <a href="#/projects">研究方案</a> / ' + esc(pid), 'projects');
 
   const tabs = [
     { k: 'data', label: '① 数据分发' },
@@ -1461,10 +1664,14 @@ Pages.project = function (view, pid, query) {
       + t.label + '</button>').join('') + '</div></div>'
     + '<div id="pj-body"></div>';
 
-  const body = () => $('#pj-body');
+  const projectBody = $('#pj-body');
+  const body = () => projectBody;
   const setTab = (k) => {
     state.tab = k;
-    $$('.tab').forEach((b) => b.classList.toggle('on', b.dataset.t === k));
+    const params = new URLSearchParams(query);
+    params.set('tab', k);
+    history.replaceState(null, '', address + '?' + params);
+    view.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === k));
     render();
   };
   view.querySelectorAll('.tab').forEach((b) => { b.onclick = () => setTab(b.dataset.t); });
@@ -1484,45 +1691,76 @@ Pages.project = function (view, pid, query) {
       + '  <div class="field"><label class="fl">Label CSV 文件 <b>*</b></label>'
       + '    <input id="pd-csv" placeholder="D:/data/clinical/label.csv"></div>'
       + '  <div class="field"><label class="fl">输出目录 <b>*</b></label>'
-      + '    <input id="pd-out" value="' + esc(state.proj.path + '/split_info') + '"></div>'
+      + '    <input id="pd-out" placeholder="默认保存在方案的 split_info 目录"></div>'
       + '</div><div class="grid3" style="margin-top:10px">'
+      + '  <div class="field"><label class="fl">样本编号列</label><input id="pd-id" value="ID"></div>'
+      + '  <div class="field"><label class="fl">标签列</label><input id="pd-label" value="label"></div>'
+      + '  <div class="field"><label class="fl">按中心分层（选填）</label><input id="pd-center" placeholder="center"></div>'
+      + '</div><div class="grid2" style="margin-top:10px">'
       + '  <div class="field"><label class="fl">验证集比例</label>'
-      + '    <input id="pd-val" type="number" step="0.05" value="0.2"></div>'
+      + '    <input id="pd-val" type="number" min="0" max="1" step="0.05" value="0.2"></div>'
       + '  <div class="field"><label class="fl">测试集比例</label>'
-      + '    <input id="pd-test" type="number" step="0.05" value="0"></div>'
-      + '  <div class="field"><label class="fl">按中心分层（列名，可空）</label>'
-      + '    <input id="pd-center" placeholder="center"></div>'
+      + '    <input id="pd-test" type="number" min="0" max="1" step="0.05" value="0"></div>'
       + '</div>'
       + '<div class="row" style="margin-top:12px;gap:8px">'
+      + '  <button class="btn ghost" id="pd-sample">填入本地临床示例</button>'
       + '  <button class="btn" id="pd-run">运行数据集划分</button>'
-      + '  <span class="sub" id="pd-status"></span></div>'
+      + '  <span class="sub" role="status" id="pd-status"></span></div>'
       + '<div id="pd-out-box"></div></div>';
-    $('#pd-run').onclick = async () => {
+    let defaultOut = state.proj.path + '/split_info';
+    $('#pd-sample').onclick = () => {
+      const root = state.proj.path.replace(/[/\\]solutions[/\\][^/\\]+$/, '');
+      $('#pd-csv').value = root + '/_data/demo/clinic.csv';
+      $('#pd-id').value = 'id';
+      $('#pd-label').value = 'y';
+      $('#pd-center').value = '';
+      defaultOut = root + '/_data/solutions/' + state.pid + '/demo_split';
+      $('#pd-out').value = '';
+      $('#pd-out').placeholder = '默认保存在示例的 demo_split 目录';
+    };
+    const run = $('#pd-run');
+    const status = $('#pd-status');
+    const output = $('#pd-out-box');
+    run.onclick = async () => {
       const label_csv = $('#pd-csv').value.trim();
-      const out_dir = $('#pd-out').value.trim();
-      if (!label_csv || !out_dir) { toast('Label CSV 与输出目录必填', true); return; }
-      $('#pd-status').textContent = '划分中…';
+      const out_dir = $('#pd-out').value.trim() || defaultOut;
+      const val_ratio = $('#pd-val').valueAsNumber;
+      const test_ratio = $('#pd-test').valueAsNumber;
+      output.replaceChildren();
+      if (!label_csv) { status.textContent = '请填写 Label CSV 文件路径'; return; }
+      if (!(val_ratio >= 0 && test_ratio >= 0 && val_ratio + test_ratio < 1)) {
+        status.textContent = '验证集与测试集比例需为非负数，且总和小于 1';
+        return;
+      }
+      run.disabled = true;
+      status.textContent = '划分中…';
       try {
         const d = await api('/api/research/' + encodeURIComponent(state.pid) + '/split', {
           method: 'POST',
           body: JSON.stringify({
-            label_csv, out_dir,
-            val_ratio: parseFloat($('#pd-val').value || '0.2'),
-            test_ratio: parseFloat($('#pd-test').value || '0'),
+            label_csv, out_dir, id_col: $('#pd-id').value.trim(), label_col: $('#pd-label').value.trim(),
+            val_ratio, test_ratio,
             center_col: $('#pd-center').value.trim(),
           }),
         });
-        $('#pd-status').textContent = '完成 · ' + d.n + ' 例';
-        $('#pd-out-box').innerHTML = '<div class="card" style="margin-top:12px"><b>划分结果</b>'
+        state.proj.n_runs++;
+        if (projectBody.isConnected) $('#pj-run-count').textContent = state.proj.n_runs + ' 次目录运行';
+        status.textContent = '完成 · ' + d.n + ' 例';
+        output.innerHTML = '<div class="card" style="margin-top:12px"><b>划分结果</b>'
           + '<div class="metrics">' + Object.keys(d.counts).map((k) =>
             '<div class="metric"><span>' + esc(k) + '</span><b>' + d.counts[k] + '</b></div>').join('')
           + '</div><div class="sub" style="margin-top:8px">写在 ' + esc(d.out) + '</div></div>';
-      } catch (e) { $('#pd-status').textContent = ''; toast(e.message, true); }
+      } catch (e) { status.textContent = rpError(e); }
+      finally { run.disabled = false; }
     };
   };
 
   /* ---- ② 参数队列 ---- */
   const renderQueue = () => {
+    if (!state.proj.modes.length) {
+      body().innerHTML = '<div class="card">此方案尚未配置 main.py 运行入口。可在分析工具中选择数据和参数运行，或复制已配置的方案。</div>';
+      return;
+    }
     const params = state.proj.tunable || [];
     body().innerHTML = ''
       + '<div class="card"><div class="sub">勾选要扫的参数，填多个值（逗号分隔）。'
@@ -1566,7 +1804,7 @@ Pages.project = function (view, pid, query) {
       if (!Object.keys(space).length) { toast('至少勾一个参数并填值', true); return; }
       try {
         const d = await api('/api/research/' + encodeURIComponent(state.pid) + '/grid', {
-          method: 'POST', body: { space } });
+          method: 'POST', body: JSON.stringify({ space }) });
         $('#pq-preview-box').innerHTML = '<div class="card" style="margin-top:12px">'
           + '<b>' + d.n_combos + ' 组参数</b><div class="tbl-wrap"><table class="grid sm">'
           + '<thead><tr><th>#</th>' + Object.keys(space).map((k) => '<th>' + esc(k) + '</th>').join('')
@@ -1581,7 +1819,7 @@ Pages.project = function (view, pid, query) {
       if (!Object.keys(space).length) { toast('至少勾一个参数并填值', true); return; }
       try {
         const d = await api('/api/research/' + encodeURIComponent(state.pid) + '/queue', {
-          method: 'POST', body: { space, mode: $('#pq-mode').value } });
+          method: 'POST', body: JSON.stringify({ space, mode: $('#pq-mode').value }) });
         state.run = d.run.id;
         $('#pq-status').textContent = '已启动 ' + d.run.n_total + ' 组';
         pollQueue();
@@ -1619,21 +1857,32 @@ Pages.project = function (view, pid, query) {
 
   /* ---- ③ 指标汇总 ---- */
   const renderMetrics = async () => {
-    body().innerHTML = '<div class="empty">读取指标中…</div>';
+    const loading = document.createElement('div');
+    loading.className = 'empty';
+    loading.textContent = '读取指标中…';
+    body().replaceChildren(loading);
     try {
       const d = await api('/api/research/' + encodeURIComponent(state.pid) + '/metrics');
+      if (!loading.isConnected) return;
       const cols = d.columns || [];
+      const example = state.proj.study || d.example || state.proj.example;
       let html = '<div class="card">';
+      if (example) {
+        html += '<h3>本地示例 · ' + esc(studySource(example.source)) + '</h3><p class="sub">' + esc(example.time) + ' · '
+          + esc(example.summary) + '</p>' + rpExampleTable(example, true);
+        if (d.n_rows) html += '<h3>方案目录指标</h3>';
+      }
       if (d.best && d.best['指标']) {
         html += '<div class="metrics"><div class="metric"><span>最优 ' + esc(d.best['指标'])
           + '</span><b>' + d.best['值'] + '</b></div>'
           + '<div class="metric"><span>来源</span><b class="mono">' + esc(d.best['来源'])
           + '</b></div></div>';
       }
-      if (!d.n_rows) {
-        html += '<div class="empty">这个方案还没有产出指标。先跑「参数队列」，'
-          + '或直接运行方案自带的 eval 阶段。</div>';
-      } else {
+      if (!d.n_rows && !example) {
+        html += '<div class="empty">' + (state.tpl ? '请先运行上方的本地示例。'
+          : '还没有指标，请先运行参数队列或方案的 eval 阶段。') + '</div>';
+      }
+      if (d.n_rows) {
         html += '<div class="tbl-wrap"><table class="grid sm"><thead><tr>'
           + cols.slice(0, 10).map((c) => '<th>' + esc(c) + '</th>').join('')
           + '</tr></thead><tbody>'
@@ -1643,35 +1892,44 @@ Pages.project = function (view, pid, query) {
       }
       html += '</div>';
       body().innerHTML = html;
-    } catch (e) { body().innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+    } catch (e) { loading.textContent = e.message; }
   };
 
   /* ---- ④ 论文生成 ---- */
   const renderPaper = () => {
-    body().innerHTML = ''
+    const example = state.proj.example;
+    const draft = state.proj.study ? '<div class="card"><a class="btn" download href="'
+      + studyUrl(state.proj, 'draft.md') + '">下载本次示例初稿</a></div>'
+      : state.tpl && example ? '<div class="card"><h3>本地示例初稿</h3>'
+      + '<p class="sub">合成数据 · ' + esc(example.time) + ' · ' + esc(example.summary) + '</p>'
+      + '<button class="btn" id="pp-example">下载最新示例初稿</button></div>' : '';
+    body().innerHTML = draft
       + '<div class="card"><div class="grid2">'
-      + '  <div class="field"><label class="fl">方案目录</label>'
-      + '    <input value="' + esc(state.proj.path) + '" disabled></div>'
+      + '  <div class="field"><label class="fl">研究方案</label>'
+      + '    <input value="' + esc(solTitle(state.proj)) + '" disabled></div>'
       + '  <div class="field"><label class="fl">标题（可空）</label>'
-      + '    <input id="pp-title" placeholder="默认用方案 ID"></div>'
+      + '    <input id="pp-title" placeholder="默认使用方案名称"></div>'
       + '</div><div class="grid2" style="margin-top:10px">'
       + '  <div class="field"><label class="fl">输出目录（可空）</label>'
       + '    <input id="pp-out" placeholder="默认 &lt;方案&gt;/paper"></div>'
       + '  <div class="field"><label class="fl">目标期刊（可空）</label>'
       + '    <input id="pp-tpl" placeholder="写进草稿抬头"></div></div>'
       + '<div class="row" style="margin-top:12px;gap:8px">'
-      + '  <button class="btn" id="pp-run">生成论文初稿</button>'
+      + '  <button class="btn" id="pp-run">用方案目录生成论文初稿</button>'
       + '  <span class="sub" id="pp-status"></span></div>'
       + '<div class="sub" style="margin-top:10px">只拼装已有配置、表与图；'
       + '方法与结论留 TODO，必须人工撰写 —— 草稿不能直接投稿。</div>'
       + '<div id="pp-box"></div></div>';
+    if ($('#pp-example')) $('#pp-example').onclick = () => {
+      rpDownload(state.tpl.id + '_示例初稿.md', rpDraft(state.tpl, example), 'text/markdown');
+    };
     $('#pp-run').onclick = async () => {
       $('#pp-status').textContent = '生成中…';
       try {
         const d = await api('/api/research/' + encodeURIComponent(state.pid) + '/paper', {
           method: 'POST',
-          body: { title: $('#pp-title').value.trim(), out_dir: $('#pp-out').value.trim() || null,
-                  template: $('#pp-tpl').value.trim() },
+          body: JSON.stringify({ title: $('#pp-title').value.trim() || solTitle(state.proj), out_dir: $('#pp-out').value.trim() || null,
+                  template: $('#pp-tpl').value.trim() }),
         });
         $('#pp-status').textContent = d.exists ? '已生成' : '未生成';
         $('#pp-box').innerHTML = '<div class="card" style="margin-top:12px">'
@@ -1682,10 +1940,56 @@ Pages.project = function (view, pid, query) {
   };
 
   api('/api/research/' + encodeURIComponent(pid)).then((d) => {
+    if (!projectBody.isConnected) return;
     state.proj = d.project;
-    $('#pj-path').textContent = d.project.path;
-    $('#pj-badges').innerHTML = '<span class="chip">' + (d.project.modes || []).length
-      + ' 个阶段</span><span class="chip">' + (d.project.n_runs || 0) + ' 次运行</span>';
+    const title = solTitle(d.project);
+    setTitle(title, '<a href="#/projects?mode=mine">我的方案</a> / ' + esc(title), 'projects');
+    const t = PROJECT_TPL.find(t => t.title === solTitle(d.project) || pid.startsWith(t.id + '_'));
+    const hasScript = Boolean(d.project.modes?.length);
+    if (!hasScript) {
+      view.querySelector('[data-t="queue"]').remove();
+      if (state.tab === 'queue') state.tab = 'data';
+      view.querySelectorAll('[data-t]').forEach(b => {
+        b.textContent = b.textContent.slice(2);
+        b.classList.toggle('on', b.dataset.t === state.tab);
+      });
+    }
+    if (d.project.design || (d.project.study && t)) {
+      const advanced = document.createElement('details');
+      advanced.className = 'rp-advanced';
+      advanced.open = Boolean(query?.get('tab'));
+      advanced.innerHTML = '<summary>工程工作区 · 数据划分、目录运行、指标与论文生成</summary>';
+      advanced.append(view.querySelector('#pj-path').closest('.card'), projectBody);
+      view.append(advanced);
+      showStudy(view, d.project, t, () => {
+        if (['metrics','paper'].includes(state.tab)) render();
+      });
+    } else if (t && !hasScript) {
+      setTitle(t.title, '<a href="#/projects?mode=mine">我的方案</a> / ' + esc(t.title), 'projects');
+      const panel = document.createElement('section');
+      panel.className = 'rp-detail rp-project';
+      panel.innerHTML = '<div class="rp-start"><a href="#/projects?mode=mine">← 我的方案</a>'
+        + '<a href="#/projects?tpl=' + t.id + '">查看模板与参数 ↗</a></div>'
+        + '<p class="rp-d-d">' + esc(t.desc) + '</p><div class="rp-demo"></div>'
+        + '<div class="rp-design"><div><h3>研究流程</h3><ol class="rp-d-steps">'
+        + t.steps.map(step => '<li>' + esc(step) + '</li>').join('') + '</ol></div>'
+        + '<div><h3>使用自己的数据</h3>' + rpTools(t)
+        + '<h3>预期交付物</h3><p class="rp-d-d">' + esc(t.deliverable) + '</p></div></div>';
+      const advanced = document.createElement('details');
+      advanced.className = 'rp-advanced';
+      advanced.open = Boolean(query?.get('tab'));
+      advanced.innerHTML = '<summary>方案文件 · 数据划分、指标汇总与论文初稿</summary>';
+      advanced.append(view.querySelector('#pj-path').closest('.card'), projectBody);
+      view.append(panel, advanced);
+      state.tpl = t;
+      d.project.example ||= rpSaved(pid, t);
+      rpExample($('.rp-demo', panel), t, pid, {project:d.project, onSaved:() => {
+        if (state.tab === 'metrics' || state.tab === 'paper') render();
+      }});
+    }
+    $('#pj-path').textContent = d.project.design ? title : d.project.path;
+    $('#pj-badges').innerHTML = (hasScript ? '<span class="chip">' + d.project.modes.length + ' 个阶段</span>' : '')
+      + '<span class="chip" id="pj-run-count">' + (d.project.n_runs || 0) + ' 次目录运行</span>';
     render();
   }).catch((e) => {
     body().innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
@@ -1912,7 +2216,7 @@ function paintRpSlides() {
     if (!document.body.contains(host)) {
       document.removeEventListener('keydown', onKey); return;
     }
-    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (host.hidden || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
     if (e.key === 'ArrowLeft') host._go(idx - 1);
     if (e.key === 'ArrowRight') host._go(idx + 1);
   };

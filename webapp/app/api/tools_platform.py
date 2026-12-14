@@ -41,7 +41,7 @@ def browse(q: str = "", kind: str | None = None, discipline: str | None = None,
 
 def _public_only() -> list[dict]:
     guest = {"id": 0, "role": "guest"}
-    return [t for t in tp.list_tools(guest) if t["visibility"] == "public"]
+    return [t for t in tp.list_tools(guest) if t["visibility"] == "public" and t["status"] == "published"]
 
 
 def _match(t: dict, q: str, kind: str | None, discipline: str | None) -> bool:
@@ -118,6 +118,7 @@ def upload_limits(user: dict = Depends(current_user)):
 def submit_files(kind: str = Form(...), files: list[UploadFile] = File(...),
                  tool_id: int = Form(0), name: str = Form(""), category: str = Form("tool"),
                  summary: str = Form(""), readme: str | None = Form(None), version: str = Form(""),
+                 entry: str | None = Form(None),
                  user: dict = Depends(current_user)):
     if category not in tp.KINDS or kind not in ("new", "maintenance"):
         raise HTTPException(400, "请选择有效的申请类型和工具类别")
@@ -132,6 +133,8 @@ def submit_files(kind: str = Form(...), files: list[UploadFile] = File(...),
         payload["version"] = version.strip()
     if kind == "new":
         payload.update(name=name.strip(), kind=category)
+    if entry is not None and category in ("stats", "figures"):
+        payload["entry"] = entry.strip()[:200]
     req = SubmitReq(kind=kind, tool_id=tool_id, payload=payload)
     remaining = config.MAX_UPLOAD_MB * 1024 * 1024
     attachments = []

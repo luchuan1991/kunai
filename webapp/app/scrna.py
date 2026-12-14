@@ -19,6 +19,9 @@ from __future__ import annotations
 import gzip
 import json
 import time
+from concurrent.futures import ProcessPoolExecutor
+from importlib.util import find_spec
+from multiprocessing import get_context
 import uuid
 import zipfile
 from pathlib import Path
@@ -126,8 +129,7 @@ def load(source: str, samples: list[str] | None = None, max_cells: int = MAX_CEL
             if genes is None:
                 genes = f
             elif f != genes:
-                if len(f) != len(genes):
-                    raise ScFailed(f"{s}: 基因表长度与其他样本不同")
+                raise ScFailed(f"{s}: 基因名称或顺序与其他样本不同，请先对齐基因表")
             mats.append(x)
             labels += [s] * x.shape[0]
         x = sp.vstack(mats, format="csr")
@@ -180,6 +182,17 @@ def _hvg(x: sp.csr_matrix, n: int) -> np.ndarray:
     return np.argsort(var)[::-1][:min(n, x.shape[1])]
 
 
+# Numba 编译会捕获进程内其他请求的警告。独立进程只接收降维后的矩阵，
+# 避免与并发加载的 sklearn 模型互相干扰，并复用首次编译的结果。
+_umap_pool = ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn"))
+
+
+def _fit_umap(pcs: np.ndarray, n_neighbors: int, min_dist: float) -> np.ndarray:
+    import umap
+    return umap.UMAP(n_neighbors=n_neighbors, min_dist=min_dist,
+                     random_state=0, n_jobs=1).fit_transform(pcs)
+
+
 def run(source: str, samples: list[str] | None = None, max_cells: int = 6000,
         min_genes: int = 200, min_cells: int = 3, n_hvg: int = 2000,
         n_pcs: int = 30, n_neighbors: int = 15, min_dist: float = 0.3,
@@ -196,20 +209,19 @@ def run(source: str, samples: list[str] | None = None, max_cells: int = 6000,
     n_pcs = int(max(2, min(n_pcs, sub.shape[1] - 1, sub.shape[0] - 1)))
     pcs = TruncatedSVD(n_components=n_pcs, random_state=0).fit_transform(sub)
 
-    try:
-        import umap
-        try:
-            emb = umap.UMAP(n_neighbors=n_neighbors, min_dist=min_dist,
-                            random_state=0, n_jobs=1, compatibility_layout=True).fit_transform(pcs)
-        except TypeError:
-            emb = umap.UMAP(n_neighbors=n_neighbors, min_dist=min_dist,
-                            random_state=0, n_jobs=1).fit_transform(pcs)
-        method = "UMAP"
-    except Exception:  # noqa: BLE001 - 没有 umap 就退回 t-SNE，并把方法名如实写出来
+    if find_spec("umap") is None:
         from sklearn.manifold import TSNE
         emb = TSNE(n_components=2, perplexity=30, random_state=0,
                    init="pca").fit_transform(pcs)
         method = "t-SNE"
+        reduction = "t-SNE（未安装 UMAP，perplexity=30）"
+    else:
+        try:
+            emb = _umap_pool.submit(_fit_umap, pcs, n_neighbors, min_dist).result()
+        except ModuleNotFoundError as exc:
+            raise ScFailed(f"UMAP 缺少运行依赖 {exc.name}") from exc
+        method = "UMAP"
+        reduction = f"UMAP（n_neighbors={n_neighbors}, min_dist={min_dist}）"
 
     k = int(max(2, min(n_clusters, max(2, x.shape[0] // 20))))
     cl = KMeans(n_clusters=k, n_init=10, random_state=0).fit_predict(pcs)
@@ -247,15 +259,15 @@ def run(source: str, samples: list[str] | None = None, max_cells: int = 6000,
         "genes": genes_hvg[:80],
         "figures": figs,
         "seconds": round(time.time() - t0, 1),
-        "note": (f"降维：TruncatedSVD({n_pcs}) → {method}（n_neighbors={n_neighbors}, "
-                 f"min_dist={min_dist}）；聚类：KMeans(k={k})。"
-                 "Scanpy 默认的 Leiden 需要 igraph/leidenalg，本机未装，故聚类算法明确标为 KMeans。"
-                 "标记基因：Wilcoxon 秩和检验（cluster vs 其余）+ log2FC，取每群前 5。"),
+        "note": (f"降维采用 TruncatedSVD({n_pcs}) → {reduction}。在 SVD 空间用 KMeans(k={k}) 聚类。"
+                 "标记基因使用单侧 Mann–Whitney U 检验，每簇全部高变基因做 BH 校正。"
+                 "log2FC 按归一化后平均表达量之比计算，伪计数为 1。每簇展示前 5 个，供探索性注释。"),
     }
 
 
 def _markers(sub: sp.csr_matrix, genes: list[str], cl: np.ndarray, top: int = 5) -> list[dict]:
-    n = sub.shape[0]
+    from scipy.stats import false_discovery_control
+
     out = []
     for c in range(int(cl.max()) + 1):
         mask = cl == c
@@ -266,6 +278,7 @@ def _markers(sub: sp.csr_matrix, genes: list[str], cl: np.ndarray, top: int = 5)
         if b.shape[0] < 5:
             continue
         rows = []
+        pvals = np.ones(len(genes))
         for j, g in enumerate(genes):
             va = np.asarray(a[:, j].todense()).ravel()
             vb = np.asarray(b[:, j].todense()).ravel()
@@ -275,15 +288,18 @@ def _markers(sub: sp.csr_matrix, genes: list[str], cl: np.ndarray, top: int = 5)
                 u, p = mannwhitneyu(va, vb, alternative="greater")
             except ValueError:
                 continue
-            lfc = (va.mean() - vb.mean()) / np.log(2)
+            pvals[j] = p
+            lfc = np.log2((np.expm1(va).mean() + 1) / (np.expm1(vb).mean() + 1))
             if lfc <= 0:
                 continue
-            rows.append({"cluster": int(c), "gene": g, "log2fc": round(float(lfc), 2),
+            rows.append({"index": j, "cluster": int(c), "gene": g, "log2fc": round(float(lfc), 2),
                          "p": float(p), "pct_in": round(float((va > 0).mean() * 100), 1),
                          "pct_out": round(float((vb > 0).mean() * 100), 1),
                          "score": float(lfc) * -np.log10(max(p, 1e-300))})
         rows.sort(key=lambda x: -x["score"])
+        adjusted = false_discovery_control(pvals)
         for r in rows[:top]:
+            r["fdr"] = float(adjusted[r.pop("index")])
             r["p"] = f"{r['p']:.3g}"
             out.append(r)
     return out
@@ -487,8 +503,8 @@ def manifest() -> dict:
         "steps": [
             ["QC", "细胞 ≥ 200 基因；基因 ≥ 3 个细胞"],
             ["归一化", "每细胞 1e4 计数 + log1p"],
-            ["HVG", "方差前 2000 基因"],
-            ["降维", "TruncatedSVD 30 维 → UMAP（n_neighbors=15, min_dist=0.3）"],
+            ["HVG", "按方差选取指定数量的高变基因"],
+            ["降维", "TruncatedSVD → UMAP，参数取自上方表单"],
             ["聚类", "KMeans（Leiden 需 igraph，本机未装）"],
             ["标记基因", "Wilcoxon 秩和（cluster vs 其余）+ log2FC"],
         ],

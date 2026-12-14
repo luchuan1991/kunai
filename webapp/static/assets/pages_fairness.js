@@ -1,205 +1,203 @@
-/* 模型公平性体检：同一模型在不同人群里的判别、漏诊与校准差异。
- *
- * 一句话立场：公平性不是「加个亚组分析」就完事，而是把 TPR/FPR/PPV/阳性率/校准
- * 分别摊开，看差异是否稳定存在。本页只审计，不做去偏。
- */
-
+/* 亚组审计。按组汇总判别、决策和校准，再与预设参照组比较。 */
 Pages.fairness = function (view) {
   setTitle('模型公平性体检',
     '<a href="#/">概览</a> / <a href="#/market?sec=analysis">技能市场</a> / 公平性体检', 'stats');
 
-  const S = { res: null, busy: false };
+  const el = (key) => view.querySelector('#fa-' + key);
+  const metrics = { auc: 'AUC', sens: '敏感度', fpr: '假阳性率', ppv: 'PPV',
+    pos_rate: '预测阳性率', ece: 'ECE', mean_pred: '平均预测概率' };
+  const keys = Object.keys(metrics);
+  const counts = { n: '例数', pos: '实际阳性', tp: 'TP', fp: 'FP', tn: 'TN', fn: 'FN' };
+  const fmt = (v) => v == null ? '—' : v.toFixed(4);
+  const signed = (v) => (v > 0 ? '+' : '') + fmt(v);
+  let revision = 0;
 
-  view.innerHTML = ''
-    + '<div class="card tight">'
-    + '  <div class="row spread" style="gap:12px;align-items:flex-start">'
-    + '    <div style="min-width:0">'
-    + '      <div class="row" style="gap:8px;align-items:center">'
-    + '        <b style="font-size:17px">模型公平性体检</b>'
-    + '        <span class="badge" style="background:#EAF1FF;color:#2F80ED">本地计算 · 亚组审计</span>'
-    + '      </div>'
-    + '      <div class="sub" style="margin-top:8px;line-height:1.8;max-width:920px">'
-    + '        整体 AUC 0.90 的模型，可能在某一组只有 0.78、漏诊三分之一 —— 这是临床 AI 最常见的翻车方式。'
-    + '        这里按亚组算判别、漏诊、误诊、预测一致性与校准，给出差距与 bootstrap 区间。'
-    + '      </div>'
-    + '    </div>'
-    + '    <button class="btn sm ghost" id="fa-back">← 返回分析工具</button>'
-    + '  </div>'
-    + '</div>'
+  view.innerHTML = `
+    <div class="card tight">
+      <div class="row spread"><b style="font-size:17px">模型公平性体检</b>
+        <button class="btn sm ghost" id="fa-back">← 返回分析工具</button></div>
+      <div class="sub">使用同一模型的独立验证数据，按预设亚组比较判别能力、误判率和校准误差。</div>
+      <div class="fa-sec row spread"><b>验证数据</b><span id="fa-hint"></span></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn sm" id="fa-demo">载入本地示例（3 组 825 例）</button>
+        <input type="file" id="fa-file" accept=".csv,.tsv,.txt" hidden>
+        <button class="btn sm ghost" id="fa-pick">导入 CSV / TSV</button>
+        <span class="sub">每人一行，依次为分组、预测概率（0–1）和实际结局（0/1）。</span>
+      </div>
+      <textarea id="fa-table" aria-label="验证数据" class="fa-ta" rows="5" placeholder="group,prob,label&#10;A,0.82,1&#10;B,0.31,0"></textarea>
+      <div class="fa-form">
+        <label>判定阈值<input class="fa-num" id="fa-thr" type="number" min="0.05" max="0.95" step="any" value="0.5"></label>
+        <label>参照组<input class="fa-num" id="fa-ref" placeholder="默认选最大组"></label>
+        <label>Bootstrap 次数<input class="fa-num" id="fa-boot" type="number" min="2" max="10000" value="400"></label>
+        <label>随机种子<input class="fa-num" id="fa-seed" type="number" min="0" value="11"></label>
+        <button class="btn primary" id="fa-run">开始审计</button>
+      </div>
+      <div class="sub" id="fa-st" role="status"></div>
+    </div>
+    <div id="fa-out"></div>`;
 
-    + '<div class="card tight" style="margin-top:12px">'
-    + '  <div class="row spread"><b>① 数据</b><span class="sub" id="fa-hint">表头 group,prob,label</span></div>'
-    + '  <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">'
-    + '    <button class="btn sm" id="fa-demo">载入示例（3 组 825 例）</button>'
-    + '    <input type="file" id="fa-file" accept=".csv,.tsv,.txt" hidden>'
-    + '    <button class="btn sm ghost" id="fa-pick">选 CSV</button>'
-    + '    <span class="sub">prob 是预测概率（0–1），label 是 0/1 结局</span>'
-    + '  </div>'
-    + '  <textarea id="fa-table" class="fa-ta" rows="6" placeholder="group,prob,label&#10;A,0.82,1&#10;B,0.31,0"></textarea>'
-    + '</div>'
+  function reset() {
+    revision++;
+    el('out').replaceChildren();
+    el('st').textContent = '';
+    el('run').disabled = false;
+    el('demo').disabled = false;
+  }
 
-    + '<div class="card tight" style="margin-top:12px">'
-    + '  <div class="row spread"><b>② 参数</b><span class="sub">参照组默认取样本量最大的一组</span></div>'
-    + '  <div class="row" style="gap:12px;margin-top:10px;flex-wrap:wrap;align-items:center">'
-    + '    <span class="sub">判定阈值</span><input class="fa-num" id="fa-thr" value="0.5">'
-    + '    <span class="sub">参照组</span><input class="fa-num" id="fa-ref" placeholder="留空=最大组" style="width:110px">'
-    + '    <span class="sub">bootstrap</span><input class="fa-num" id="fa-boot" value="400">'
-    + '    <button class="btn" id="fa-run">开始审计</button>'
-    + '    <span class="sub" id="fa-st"></span>'
-    + '  </div>'
-    + '</div>'
-
-    + '<div id="fa-out"></div>';
-
-  const kpi = (items) => '<div class="fa-kpi">' + items.map((x) => '<div><span>' + esc(x[0])
-    + '</span><b class="' + (x[2] || '') + '">' + x[1] + '</b></div>').join('') + '</div>';
-
-  /* 差距条形图：以 0 为中线，负值（该组更差）向左。
-   * 同一口径下多个组的对比要错开一点，否则 B vs A 与 C vs A 会完全重叠成一条。 */
-  const gapChart = (gaps) => {
-    if (!gaps.length) return '';
-    const keys = [['auc', 'AUC'], ['sens', '敏感度'], ['fpr', '假阳性率'], ['ppv', 'PPV']];
-    const rowH = 30, T = 26, B = 36, L = 74, R = 46;
-    const W = 520;
-    const all = [];
-    gaps.forEach((g) => keys.forEach((k) => { if (g[k[0]] != null) all.push(Math.abs(g[k[0]])); }));
-    const mx = Math.max(0.05, Math.max.apply(null, all.length ? all : [0.1])) * 1.1;
-    const X = (v) => L + ((v + mx) / (2 * mx)) * (W - L - R);
-    const H = T + rowH * keys.length + B;
-    const barH = Math.max(3, Math.min(7, (rowH - 8) / Math.max(1, gaps.length)));
-    let g0 = '<g font-size="10.5" fill="#7a8699">';
-    g0 += '<line x1="' + X(0) + '" y1="' + (T - 12) + '" x2="' + X(0) + '" y2="' + (H - B + 2)
-      + '" stroke="#c3ccdb"/>';
-    // 只标一次刻度，别每行都写一遍
-    g0 += '<text x="' + X(0) + '" y="' + (T - 14) + '" text-anchor="middle" font-size="10">0</text>';
-    g0 += '<text x="' + X(mx) + '" y="' + (T - 14) + '" text-anchor="middle" font-size="10">+'
-      + mx.toFixed(2) + '</text>';
-    g0 += '<text x="' + X(-mx) + '" y="' + (T - 14) + '" text-anchor="middle" font-size="10">−'
-      + mx.toFixed(2) + '</text>';
-    keys.forEach((k, i) => {
-      const y = T + i * rowH + rowH / 2;
-      g0 += '<text x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="#46506a">' + k[1] + '</text>';
-      gaps.forEach((gp, j) => {
-        const v = gp[k[0]];
-        if (v == null) return;
-        const oy = (j - (gaps.length - 1) / 2) * (barH + 2);
-        const w = Math.max(1, Math.abs(X(v) - X(0)));
-        const x = v >= 0 ? X(0) : X(v);
-        const col = v >= 0 ? '#2F6BFF' : '#C0392B';
-        g0 += '<rect x="' + x + '" y="' + (y - barH / 2 + oy) + '" width="' + w
-          + '" height="' + barH + '" rx="2" fill="' + col + '" opacity="'
-          + (0.45 + 0.55 * (1 - j / Math.max(1, gaps.length))).toFixed(2) + '"/>';
+  function gapChart(gaps) {
+    const colors = ['#2766bb', '#138478', '#9256b2', '#c57823', '#4d588d', '#ad4e6a', '#477f38'];
+    const extent = Math.max(0.05, ...gaps.flatMap((g) => keys.map((k) => Math.abs(g[k] ?? 0))));
+    const scale = Math.ceil(extent * 20) / 20;
+    const width = 560, mid = 310;
+    const step = 16 + 10 * gaps.length;
+    const height = 28 + keys.length * step;
+    let bars = '';
+    keys.forEach((key, i) => {
+      const center = 22 + (i + 0.5) * step;
+      bars += `<text x="82" y="${center + 4}" text-anchor="end">${metrics[key]}</text>`;
+      gaps.forEach((g, j) => {
+        if (g[key] == null) return;
+        const dx = 212 * g[key] / scale;
+        const y = center + (j - (gaps.length - 1) / 2) * 10 - 4;
+        bars += `<rect x="${mid + Math.min(0, dx)}" y="${y}" width="${Math.max(1, Math.abs(dx))}" height="8" rx="2" fill="${colors[j]}">
+          <title>${esc(g.name)} · ${metrics[key]} ${signed(g[key])}</title></rect>`;
       });
     });
-    g0 += '<text x="' + ((L + W - R) / 2) + '" y="' + (H - 12) + '" text-anchor="middle">与参照组的差（左 = 该组更差）</text></g>';
-    return '<svg class="fa-svg" viewBox="0 0 ' + W + ' ' + H + '">' + g0 + '</svg>';
-  };
+    return '<div class="fa-legend">' + gaps.map((g, i) =>
+      `<span><i style="background:${colors[i]}"></i>${esc(g.name)}</span>`).join('') + '</div>'
+      + `<div class="fa-scroll"><svg class="fa-svg" role="img" aria-label="各组与参照组的差值" viewBox="0 0 ${width} ${height}">
+        <g fill="#53667c" font-size="13"><line x1="${mid}" x2="${mid}" y1="18" y2="${height}" stroke="#a9b9ca"/>
+        <g text-anchor="middle"><text x="98" y="13">−${scale.toFixed(2)}</text><text x="${mid}" y="13">0</text>
+        <text x="522" y="13">+${scale.toFixed(2)}</text></g>${bars}</g></svg></div>`;
+  }
 
-  const paint = (r) => {
-    const rows = r.groups.map((g) => '<tr><td class="fa-n">' + esc(g.name) + '</td><td>' + g.n
-      + '</td><td>' + g.pos + '</td><td class="' + (g.auc < 0.8 ? 'fa-bad' : '') + '">' + g.auc
-      + '</td><td class="' + (g.sens < 0.7 ? 'fa-bad' : '') + '">' + g.sens
-      + '</td><td>' + g.fpr + '</td><td>' + g.ppv + '</td><td>' + g.ece + '</td></tr>').join('');
-    const gapRows = r.gaps.map((g) => '<tr><td class="fa-n">' + esc(g.name) + ' vs ' + esc(r.reference) + '</td>'
-      + '<td class="' + ((g.auc || 0) < -0.05 ? 'fa-bad' : '') + '">' + (g.auc == null ? '—' : g.auc)
-      + (g.ci_auc ? ' <span class="sub">[' + g.ci_auc[0] + ', ' + g.ci_auc[1] + ']</span>' : '') + '</td>'
-      + '<td class="' + ((g.sens || 0) < -0.1 ? 'fa-bad' : '') + '">' + (g.sens == null ? '—' : g.sens)
-      + (g.ci_sens ? ' <span class="sub">[' + g.ci_sens[0] + ', ' + g.ci_sens[1] + ']</span>' : '') + '</td>'
-      + '<td>' + (g.fpr == null ? '—' : g.fpr) + '</td><td>' + (g.ppv == null ? '—' : g.ppv)
-      + '</td><td>' + (g.ece == null ? '—' : g.ece) + '</td></tr>').join('');
-    const flags = r.flags.length
-      ? '<ul class="fa-flags">' + r.flags.map((f) => '<li class="' + f.level + '"><b>'
-        + esc(f.group) + '</b>：' + esc(f.msg) + '</li>').join('') + '</ul>'
-      : '<div class="sub">未检出实质性差距</div>';
-
-    $('#fa-out').innerHTML = ''
-      + '<div class="card tight" data-task="fair" style="margin-top:12px">'
-      + '  <div class="row spread"><b>③ 审计结果</b><span class="sub">' + r.n + ' 例 · ' + r.n_groups
-      + ' 组 · 阈值 ' + r.threshold + ' · 参照组 ' + esc(r.reference) + '</span></div>'
-      + kpi([['整体 AUC', String(r.overall.auc)],
-        ['整体敏感度', String(r.overall.sens)],
-        ['组间 AUC 最差', String(Math.min.apply(null, r.groups.map((g) => g.auc))),
-          Math.min.apply(null, r.groups.map((g) => g.auc)) < 0.8 ? 'fa-bad' : ''],
-        ['提示条数', String(r.flags.length), r.flags.some((f) => f.level === 'high') ? 'fa-bad' : '']])
-      + '<div class="fa-sec">各组指标</div>'
-      + '<table class="fa-tbl"><thead><tr><th>组</th><th>n</th><th>阳性</th><th>AUC</th>'
-      + '<th>敏感度</th><th>假阳性率</th><th>PPV</th><th>ECE</th></tr></thead><tbody>' + rows + '</tbody></table>'
-      + '<div class="fa-sec">与参照组的差距</div>'
-      + '<table class="fa-tbl"><thead><tr><th>对比</th><th>AUC</th><th>敏感度</th><th>假阳性率</th>'
-      + '<th>PPV</th><th>ECE</th></tr></thead><tbody>' + gapRows + '</tbody></table>'
-      + '<div class="sub" style="margin-top:6px">[ ] 是 bootstrap 95% 区间；跨 0 说明这一组样本量还不足以支撑结论</div>'
-      + '<div class="fa-sec">差距量级</div>' + gapChart(r.gaps)
-      + '<div class="fa-sec">提示</div>' + flags
-      + '<ul class="fa-notes">' + r.notes.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>'
-      + '<div class="sub" style="margin-top:8px;line-height:1.8">' + esc(r.caveat) + '</div>'
-      + '</div>'
-      + '<div class="card tight" style="margin-top:12px"><details class="fa-method">'
-      + '<summary>口径与边界（点开）</summary><div class="fa-mtd">'
-      + '<p><b>四个口径别混</b>：均等机会（TPR 差）看漏诊是否对等；均等赔率（TPR + FPR）更严；'
-      + '预测一致性（PPV 差）看「同一句阳性预测」对不同组意味着什么；'
-      + '人口学均等（阳性率差）只看判定结果、不看真值。</p>'
-      + '<p><b>为什么四者不能同时满足</b>：当各组患病率不同时，数学上不可能同时满足均等赔率与预测一致性'
-      + '（Kleinberg 等的不可能性结果）。所以要事先说清本研究以哪一个为准，而不是事后挑一个好看的。</p>'
-      + '<p><b>样本量</b>：一组少于 50 例或阳性少于 10 个时，敏感度与 PPV 的区间会宽到没有信息量。'
-      + '页面上会直接把这类组标出来。</p>'
-      + '<p><b>只审计不去偏</b>：重加权、分组阈值、重新采样都会改变整体性能与收益，'
-      + '必须在方案里写清代价，并在独立队列复核。</p>'
-      + '<p><b>出处</b>：《最新 AI 技术全景图谱》第 12 节（公平性 / 偏差检测，Aequitas 口径）；'
-      + 'Nature Medicine 2025 关于 LLM 医疗决策社会人口学偏见的报告（PMID 40195448）。</p>'
-      + '</div></details></div>';
-
-    const out = $('#fa-out');
-    if (out && typeof out.scrollIntoView === 'function') out.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  };
-
-  const run = async () => {
-    if (S.busy) return;
-    const table = ($('#fa-table').value || '').trim();
-    if (!table) { toast('先贴数据或载入示例', true); return; }
-    S.busy = true;
-    $('#fa-st').textContent = '审计中…';
-    try {
-      const body = {
-        table,
-        threshold: parseFloat($('#fa-thr').value) || 0.5,
-        boot: parseInt($('#fa-boot').value, 10) || 400,
-      };
-      const ref = ($('#fa-ref').value || '').trim();
-      if (ref) body.reference = ref;
-      const d = await api('/api/tools/fairness/run', { method: 'POST', body: JSON.stringify(body) });
-      S.res = d;
-      paint(d);
-      $('#fa-st').textContent = '完成 · ' + d.n_groups + ' 组 · ' + d.flags.length + ' 条提示';
-    } catch (e) {
-      $('#fa-st').textContent = '失败';
-      toast(e.message, true);
-    } finally {
-      S.busy = false;
+  function download(r) {
+    const fields = { ...counts, prev: '实际阳性率', ...metrics, spec: '特异度', npv: 'NPV' };
+    const rows = [['范围', '组名', '参照组', '阈值', 'Bootstrap 次数', '随机种子', ...Object.values(fields),
+      ...keys.flatMap((k) => ['差值', '95%下限', '95%上限', '有效重复'].map((item) => metrics[k] + item))]];
+    for (const group of [r.overall, ...r.groups]) {
+      const diff = r.gaps.find((g) => g.name === group.name);
+      rows.push([group.name == null ? '总体' : '亚组', group.name, r.reference, r.threshold, r.boot, r.seed,
+        ...Object.keys(fields).map((k) => group[k]),
+        ...keys.flatMap((k) => [diff?.[k], diff?.['ci_' + k]?.[0], diff?.['ci_' + k]?.[1], diff?.['valid_' + k]])]);
     }
-  };
-
-  $('#fa-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
-  $('#fa-demo').onclick = async () => {
-    try {
-      const d = await api('/api/tools/fairness/demo');
-      $('#fa-table').value = d.table;
-      const n = d.table.split('\n').filter((x) => x.trim()).length - 1;
-      $('#fa-hint').textContent = n + ' 行';
-      if (d.note) toast(d.note);
-    } catch (e) { toast(e.message, true); }
-  };
-  $('#fa-pick').onclick = () => $('#fa-file').click();
-  $('#fa-file').onchange = () => {
-    const f = $('#fa-file').files && $('#fa-file').files[0];
-    if (!f) return;
-    const rd = new FileReader();
-    rd.onload = () => {
-      $('#fa-table').value = String(rd.result || '');
-      const n = ($('#fa-table').value || '').split('\n').filter((x) => x.trim()).length - 1;
-      $('#fa-hint').textContent = n + ' 行';
-      toast('已读入 ' + f.name);
+    const cell = (value) => {
+      const safe = typeof value === 'string' && /^[=+@-]/.test(value) ? "'" + value : value;
+      return '"' + String(safe ?? '').replace(/"/g, '""') + '"';
     };
-    rd.readAsText(f, 'utf-8');
+    const csv = rows.map((row) => row.map(cell).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = '模型公平性_亚组审计.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function table(headers, rows) {
+    return `<div class="fa-scroll"><table class="fa-tbl"><thead><tr>${headers.map((h) => '<th>' + h + '</th>').join('')}</tr></thead>
+      <tbody>${rows.map((row) => '<tr>' + row.map((v) => '<td>' + v + '</td>').join('') + '</tr>').join('')}</tbody></table></div>`;
+  }
+
+  function paint(r) {
+    const groupName = (g) => esc(g.name) + (g.name === r.reference ? '（参照）' : '');
+    const kpi = [['整体 AUC', fmt(r.overall.auc)], ['整体敏感度', fmt(r.overall.sens)],
+      ['整体假阳性率', fmt(r.overall.fpr)], ['整体 ECE', fmt(r.overall.ece)]];
+    const groupRows = r.groups.map((g) => [groupName(g), g.n, g.pos, ...keys.map((k) => fmt(g[k]))]);
+    const gapRows = r.gaps.map((g) => [esc(g.name), ...keys.map((k) => {
+      if (g[k] == null) return '—';
+      const ci = g['ci_' + k];
+      const valid = g['valid_' + k];
+      return signed(g[k]) + '<small>' + (ci ? '[' + ci.map(fmt).join(', ') + ']' : '区间不可估')
+        + (valid < r.boot ? '<br>有效 ' + valid + '/' + r.boot : '') + '</small>';
+    })]);
+    const details = r.groups.map((g) => [groupName(g), ...Object.keys(counts).map((k) => g[k]), fmt(g.spec), fmt(g.npv)]);
+    el('out').innerHTML = `
+      <div class="card tight" data-task="fair" style="margin-top:12px">
+        <div class="row spread"><b>审计结果</b><button class="btn sm ghost" id="fa-csv">下载指标与区间 CSV</button></div>
+        <div class="sub">${r.n} 例 · ${r.n_groups} 组 · 预测概率 ≥ ${r.threshold} 判阳性 · 参照组 ${esc(r.reference)}</div>
+        <div class="fa-kpi">${kpi.map(([label, val]) => `<div><span>${label}</span><b>${val}</b></div>`).join('')}</div>
+        <div class="fa-sec">各组指标</div>
+        ${table(['组别', '例数', '实际阳性', ...Object.values(metrics)], groupRows)}
+        <div class="fa-sec">本组 − 参照组 · 差值及 95% Bootstrap 区间</div>
+        ${table(['组别', ...Object.values(metrics)], gapRows)}
+        <div class="sub">正值表示本组指标较高。缺少阳性或阴性结局时 AUC 无法估计，分母为零的指标同样显示为“—”。</div>
+        <div class="fa-two"><div><div class="fa-sec">组间差值</div>${gapChart(r.gaps)}</div>
+        <div><div class="fa-sec">复核提示</div>
+        ${r.flags.length ? '<ul class="fa-flags">' + r.flags.map((f) =>
+          `<li class="${f.level}"><b>${esc(f.group)}</b> · ${esc(f.msg)}</li>`).join('') + '</ul>' : '<div class="sub">各组均未触发预设提示。</div>'}
+        <ul class="fa-notes">${r.notes.map((note) => '<li>' + esc(note) + '</li>').join('')}</ul></div></div>
+        <details class="fa-method"><summary>混淆矩阵与计算方法</summary>
+          ${table(['组别', ...Object.values(counts), '特异度', 'NPV'], details)}
+          <div class="fa-mtd">
+            <p>敏感度为 TP / (TP + FN)，假阳性率为 FP / (FP + TN)，阳性预测值 PPV 为 TP / (TP + FP)。预测阳性率分母为全组例数。</p>
+            <p>每组按 8 个等宽概率区间计算预测均值与实际阳性率的绝对差，再按箱内例数加权得到 ECE。AUC 对同分的正负例对计 0.5。</p>
+            <p>组内少于 50 例、指标分母少于 10 例时提示样本稀疏。敏感度或假阳性率相差至少 10 个百分点、ECE 相差至少 5 个百分点时提示复核。${esc(r.caveat)}</p>
+          </div>
+        </details>
+      </div>`;
+    el('csv').onclick = () => download(r);
+    el('out').scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }
+
+  async function run() {
+    reset();
+    const request = revision;
+    const table = el('table').value.trim();
+    const threshold = el('thr').valueAsNumber;
+    const boot = el('boot').valueAsNumber;
+    const seed = el('seed').valueAsNumber;
+    const reference = el('ref').value.trim();
+    el('run').disabled = true;
+    el('st').textContent = '正在按组重抽样…';
+    try {
+      if (!table) throw new Error('请导入验证数据或载入本地示例');
+      if (!(threshold >= 0.05 && threshold <= 0.95)) throw new Error('判定阈值应在 0.05–0.95 之间');
+      if (!Number.isInteger(boot) || boot < 2 || boot > 10000) throw new Error('Bootstrap 次数应为 2–10000 的整数');
+      if (!Number.isSafeInteger(seed) || seed < 0) throw new Error('随机种子应为非负整数');
+      const result = await api('/api/tools/fairness/run', {
+        method: 'POST', body: JSON.stringify({ table, threshold, boot, seed, reference }),
+      });
+      if (request !== revision || !el('out')) return;
+      paint(result);
+      el('st').textContent = '已完成 · ' + result.n_groups + ' 组 · ' + result.flags.length + ' 条提示';
+    } catch (e) {
+      if (request === revision && el('st')) el('st').textContent = e.message;
+    } finally {
+      if (request === revision && el('run')) el('run').disabled = false;
+    }
+  }
+
+  async function loadData(file) {
+    reset();
+    const request = revision;
+    el('demo').disabled = el('run').disabled = true;
+    try {
+      const table = file ? await file.text() : (await api('/api/tools/fairness/demo')).table;
+      if (request !== revision || !el('table')) return;
+      el('table').value = table;
+      el('ref').value = '';
+      if (!file) {
+        el('thr').value = '0.5';
+        el('boot').value = '400';
+        el('seed').value = '11';
+      }
+      el('hint').textContent = file ? file.name : '本地示例 · 825 例';
+    } catch (e) {
+      if (request === revision && el('st')) el('st').textContent = e.message;
+    } finally {
+      if (request === revision && el('demo')) el('demo').disabled = el('run').disabled = false;
+    }
+  }
+
+  el('back').onclick = () => { location.hash = '#/market?sec=analysis'; };
+  el('demo').onclick = () => loadData();
+  el('pick').onclick = () => el('file').click();
+  el('file').onchange = () => {
+    const file = el('file').files[0];
+    el('file').value = '';
+    if (file) loadData(file);
   };
-  $('#fa-run').onclick = run;
+  el('table').oninput = () => { reset(); el('hint').textContent = ''; };
+  for (const id of ['thr', 'ref', 'boot', 'seed']) el(id).oninput = reset;
+  el('run').onclick = run;
 };

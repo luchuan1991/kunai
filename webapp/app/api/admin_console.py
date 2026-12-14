@@ -16,10 +16,14 @@
 
 from __future__ import annotations
 
+import re
+import time
+
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from .. import accounts, admin_console, billing, notify, rewards
+from .. import accounts, admin_console, agent_files, billing, notify, rewards
 from ..auth_dep import admin_guard
 
 router = APIRouter(prefix="/api/admin", tags=["admin-console"])
@@ -28,16 +32,19 @@ router = APIRouter(prefix="/api/admin", tags=["admin-console"])
 def _audit_view(admin: dict, kind: str, summary: str, detail: dict | None = None) -> None:
     """查看明文凭据留痕：谁、在什么时候、看了谁的哪一条。
 
-    审计是旁路，写不进去也不能把查询搞失败；但也**绝不把凭据值写进日志**。
+    模型密钥必须先成功审计才能展示；记录中不包含密钥。
     """
     from .. import audit_log
 
     try:
-        audit_log.record("credential_view", "", summary, detail=detail or {"kind": kind},
-                         actor=str(admin.get("nickname") or admin.get("phone_tail")
-                                   or admin.get("id") or "admin"))
-    except Exception:  # noqa: BLE001
-        pass
+        result = audit_log.record("credential_view", "", summary,
+                                  detail={**(detail or {"kind": kind}), "admin_id": admin.get("id")},
+                                  actor=str(admin.get("nickname") or admin.get("phone_tail")
+                                            or admin.get("id") or "admin"))
+    except Exception:
+        result = {"ok": False}
+    if kind == "llm" and not result.get("ok"):
+        raise HTTPException(503, "审计暂不可用，无法显示密钥")
 
 
 # ---------------------------------------------------------------------------
@@ -46,6 +53,10 @@ def _audit_view(admin: dict, kind: str, summary: str, detail: dict | None = None
 class PlanReq(BaseModel):
     plan: str = Field(description="free / plus / pro / max / ultra")
     note: str = ""
+
+
+class UserLookupReq(BaseModel):
+    account: str = Field(max_length=254)
 
 
 class CreateUserReq(BaseModel):
@@ -91,6 +102,7 @@ class PushReq(BaseModel):
 
     title: str
     body: str = ""
+    expected_count: int | None = Field(default=None, ge=0)
     targets: list[str] = Field(default_factory=lambda: ["all"],
                                description="all | payers | free | active7d | low_compute | user:<id>")
     kind: str = "system"
@@ -113,19 +125,36 @@ def console_users(q: str = "", limit: int = 200, admin: dict = Depends(admin_gua
     return {"ok": True, "users": rows, "count": len(rows)}
 
 
+@router.post("/console/users/lookup")
+def console_lookup_user(req: UserLookupReq, admin: dict = Depends(admin_guard)):
+    account = req.account.strip()
+    if re.fullmatch(r"#[1-9][0-9]{0,17}", account):
+        user = accounts.get_user(int(account[1:]))
+    elif accounts.is_email(account):
+        user = accounts.find_by_identity("email", account)
+    elif (re.fullmatch(r"\+?[0-9][0-9 ()-]*", account)
+          and 8 <= len(accounts.normalize_phone(account).lstrip("+")) <= 15):
+        user = accounts.find_by_phone(account)
+    else:
+        raise HTTPException(400, detail="请输入 #账号ID、完整注册手机号或邮箱")
+    if not user:
+        raise HTTPException(404, detail="没有找到对应的账号")
+    return {"ok": True, "user_id": user["id"]}
+
+
 @router.get("/console/integrations")
 def console_integrations(admin: dict = Depends(admin_guard)):
     """每个用户接入了什么：大模型 API 与 GPU 节点。
 
-    默认只回末四位/末段。管理员要看明文时走下面两个显式接口，
-    每点一次就是一次可审计的动作，而不是让整页数据都带明文。
+    模型 Key 默认脱敏；仅在管理员单独查看时短暂显示。
     """
     from .. import gpu_nodes
 
     with accounts._conn() as conn:  # noqa: SLF001
         llm = [dict(r) for r in conn.execute(
             "SELECT c.user_id, u.nickname, u.phone_tail, c.provider, c.model, c.base_url,"
-            " c.key_tail, c.active, c.updated_at FROM user_llm c"
+            " CASE WHEN length(c.key_tail)=4 THEN c.key_tail ELSE '' END AS key_tail,"
+            " (c.key_enc <> '') AS has_key, c.active, c.updated_at FROM user_llm c"
             " LEFT JOIN users u ON u.id=c.user_id ORDER BY c.user_id, c.provider"
         ).fetchall()]
     nodes = gpu_nodes.list_nodes(0, True, "all")
@@ -145,7 +174,10 @@ def console_reveal_llm(uid: int, provider: str, admin: dict = Depends(admin_guar
         raise HTTPException(404, detail="没有这条配置")
     _audit_view(admin, "llm", f"查看用户 {uid} 的 {provider} Key",
                 {"kind": "llm", "target_uid": uid, "provider": provider})
-    return {"ok": True, "key": key}
+    return JSONResponse({"ok": True, "key": key}, headers={
+        "Cache-Control": "private, no-store", "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.get("/console/reveal/gpu/{nid}")
@@ -251,6 +283,27 @@ def console_user(user_id: int, admin: dict = Depends(admin_guard)):
         return {"ok": True, **d}
     except ValueError as exc:
         raise HTTPException(404, detail=str(exc)) from exc
+
+
+@router.get("/console/users/{user_id}/cloud")
+def console_cloud(user_id: int, admin: dict = Depends(admin_guard)):
+    if not accounts.get_user(user_id):
+        raise HTTPException(404, detail="用户不存在")
+    fields = ("file_id", "name", "size", "kind", "created_at", "rows", "columns")
+    items = [{key: item[key] for key in fields if key in item}
+             for item in agent_files.list_items(user_id)]
+    admin_console.record_cloud_access(admin["id"], user_id)
+    return JSONResponse({"ok": True, "items": items}, headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/console/users/{user_id}/cloud/{file_id}")
+def console_cloud_download(user_id: int, file_id: str, admin: dict = Depends(admin_guard)):
+    if not accounts.get_user(user_id):
+        raise HTTPException(404, detail="用户不存在")
+    item, path = agent_files.get(user_id, file_id)
+    admin_console.record_cloud_access(admin["id"], user_id, file_id)
+    return FileResponse(path, filename=item["name"], media_type="application/octet-stream",
+                        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/console/users/{user_id}/activity")
@@ -371,42 +424,47 @@ def console_refund(order_id: int, req: RefundReq, admin: dict = Depends(admin_gu
 # ---------------------------------------------------------------------------
 # 群发通知
 # ---------------------------------------------------------------------------
+def _push_audience():
+    """按同一时点统计预览与实际发送使用的各人群，保留原有用户范围。"""
+    users = admin_console.user_rows(limit=5000, include_balances=False)
+    cutoff = time.time() - 7 * 86400
+    groups = {"all": [], "payers": [], "free": [], "active7d": [], "low_compute": []}
+    for row in users:
+        uid = int(row["id"])
+        groups["all"].append(uid)
+        if row["payer"]:
+            groups["payers"].append(uid)
+        if row["plan"] == "free":
+            groups["free"].append(uid)
+        if row["last_active"] > cutoff:
+            groups["active7d"].append(uid)
+        if row["compute"] < 500:
+            groups["low_compute"].append(uid)
+    return users, groups
+
+
+@router.get("/console/push/audience")
+def console_push_audience(admin: dict = Depends(admin_guard)):
+    _, groups = _push_audience()
+    return {"ok": True, "groups": groups}
+
+
 @router.post("/console/push")
 def console_push(req: PushReq, admin: dict = Depends(admin_guard)):
-    """按口径群发。返回实际发出条数与目标人数，前端据此显示"发给了 12 人"。"""
-    rows = admin_console.user_rows(limit=5000)
-    picked: dict[int, str] = {}
-    for t in req.targets:
-        t = (t or "").strip()
-        if t == "all":
-            for r in rows:
-                picked[int(r["id"])] = r["nickname"]
-        elif t == "payers":
-            for r in rows:
-                if r["payer"]:
-                    picked[int(r["id"])] = r["nickname"]
-        elif t == "free":
-            for r in rows:
-                if r["plan"] == "free":
-                    picked[int(r["id"])] = r["nickname"]
-        elif t == "active7d":
-            import time as _t
-            cut = _t.time() - 7 * 86400
-            for r in rows:
-                if r["last_active"] > cut:
-                    picked[int(r["id"])] = r["nickname"]
-        elif t == "low_compute":
-            for r in rows:
-                if r["compute"] < 500:
-                    picked[int(r["id"])] = r["nickname"]
-        elif t.startswith("user:"):
+    users, groups = _push_audience()
+    ids = set()
+    for target in req.targets:
+        key = target.strip()
+        if key.startswith("user:"):
             try:
-                uid = int(t.split(":", 1)[1])
+                ids.add(int(key.split(":", 1)[1]))
             except ValueError:
                 continue
-            hit = next((r for r in rows if int(r["id"]) == uid), None)
-            if hit:
-                picked[uid] = hit["nickname"]
+        else:
+            ids.update(groups.get(key, ()))
+    picked = {int(r["id"]): r["nickname"] for r in users if int(r["id"]) in ids}
+    if req.expected_count is not None and len(picked) != req.expected_count:
+        raise HTTPException(409, detail="接收人数已变化，请更新数据后重新确认。")
     if not picked:
         raise HTTPException(400, detail="没有命中任何用户，检查下发对象")
     sent = 0
@@ -427,12 +485,8 @@ def console_push(req: PushReq, admin: dict = Depends(admin_guard)):
 # ---------------------------------------------------------------------------
 @router.get("/console/audit")
 def console_audit(limit: int = 100, admin: dict = Depends(admin_guard)):
-    """把"发放 + 订单 + 通知"三类事件合成一条时间线，用于事后追责。
-
-    真实系统应该有独立的 audit_log 表，这里先用现成的三张表拼——
-    每一条都能追到具体行，不会出现"只记了'管理员操作过'"。
-    """
-    items: list[dict] = []
+    """合并额度发放、订单和管理员访问云空间的时间线。"""
+    items = admin_console.cloud_access_history(max(1, min(limit, 300)))
     for g in rewards.grant_ledger(max(1, min(int(limit), 300))):
         items.append({
             "at": g["created_at"], "kind": "grant",

@@ -7,7 +7,7 @@
 Pages.tool_geneid = function (view, it) {
   const S = {
     rows: null, parsed: null, res: null, busy: false,
-    style: { type: 'ENSEMBL', species: 'homo_sapiens', online: true },
+    style: { type: 'ENSEMBL', species: 'homo_sapiens', online: false },
   };
 
   const ui = TK.shell(view, {
@@ -53,8 +53,8 @@ Pages.tool_geneid = function (view, it) {
       tip: '本地库没有的 ID 会实时请求 Ensembl REST / MyGene。医院内网打不开外网时会自动降级为本地库，不报错。' },
       S.style.online)
     + '<div class="tk-sec"><b>内置库</b>'
-    + '<div class="tk-hint" style="margin-top:4px">人源 ' + GD.GENES.length + ' 条注释，覆盖示例数据的 35 个 ID。'
-    + '其余 ID 需联网补全；ENSEMBL 类型离线时只能命中这 34 条。</div></div>');
+    + '<div class="tk-hint" style="margin-top:4px">内置 ' + GD.GENES.length + ' 条人源注释。'
+    + '示例包含 35 个 ID，其中 1 个用于演示未匹配情况。需要补全时可手动开启联网。</div></div>');
 
   /* ---------------- 页签 3：说明 ---------------- */
   ui.pane('说明',
@@ -106,6 +106,7 @@ Pages.tool_geneid = function (view, it) {
   }
 
   /* ---------------- 转换 ---------------- */
+  const grid = view.querySelector('#gi-grid');
   let seq = 0;
   async function run() {
     if (!S.rows) { Tools.toast('先载入数据，或点「示例数据」', true); return; }
@@ -114,8 +115,10 @@ Pages.tool_geneid = function (view, it) {
       S.parsed = GD.parse(S.rows, S.style.type);
       ui.setStatus('转换中…');
       ui.setChips('<span class="chip">输入 <b>' + S.parsed.n + '</b></span>');
-      S.res = await GD.convert(S.parsed, S.style);
+      const result = await GD.convert(S.parsed, S.style);
       if (my !== seq) return;                       /* 期间又换了参数，丢掉这次结果 */
+      if (!view.contains(grid)) return;
+      S.res = result;
       ui.setPlot(GD.tableHtml(S.res));
       const r = S.res;
       ui.setChips('<span class="chip ok">输入 <b>' + r.n + '</b></span>'
@@ -134,7 +137,7 @@ Pages.tool_geneid = function (view, it) {
       if (el) el.innerHTML = '<b>' + r.n + '</b> 个 ID，匹配 <b>' + r.matched + '</b>，'
         + '未匹配 <b>' + r.failed + '</b>' + (r.onlineHit ? '，在线补全 ' + r.onlineHit : '') + '。';
     } catch (err) {
-      if (my !== seq) return;
+      if (my !== seq || !grid.isConnected) return;
       console.error(err);
       ui.setStatus('');
       ui.setChips('');
@@ -154,7 +157,11 @@ Pages.tool_geneid = function (view, it) {
 
   async function loadDemo() {
     try {
-      const txt = await (await fetch('/static/tools/geneid/demo1.csv', { cache: 'no-store' })).text();
+      const request = seq;
+      const response = await fetch('/static/tools/geneid/demo1.csv', { cache: 'no-store' });
+      if (!response.ok) throw new Error('示例加载失败');
+      const txt = await response.text();
+      if (request !== seq || !grid.isConnected) return;
       setTable(Tools.parseCsv(txt), '示例数据（35 个 ENSG）');
       await run();
     } catch (e) {

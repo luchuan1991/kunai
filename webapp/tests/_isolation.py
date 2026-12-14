@@ -37,6 +37,8 @@ def isolate(tmp: Path) -> None:
     from app import accounts, agent_store
     from app import config as cfg
 
+    from app import llm_config
+    llm_config.SETTINGS = tmp / "llm_settings.json"
     cfg.VAR_DIR = tmp
     cfg.UPLOADS_DIR = tmp / "uploads"
     cfg.ANALYSIS_DIR = tmp / "analysis"

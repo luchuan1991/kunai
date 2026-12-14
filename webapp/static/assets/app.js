@@ -71,10 +71,29 @@ function markNav(key) {
 
 /* 路由外壳：先渲染页面，再按流程骨架（workflow.js）补流程条与统一面包屑。
  * 放在外层而不是每个分支里写，是因为分支有 80 多个、各自 return，逐个补必漏。 */
+let routeVersion = 0;
 async function route() {
-  await routeInner();
+  const version = ++routeVersion;
+  const hash = location.hash;
+  try {
+    await routeInner(version, hash);
+  } catch (error) {
+    if (version === routeVersion && hash === location.hash) routeFail(error);
+    return;
+  }
+  if (version !== routeVersion || hash !== location.hash) return;
   if (!window.KWF) return;
-  const head = parseHash().seg[0] || '';
+  const { seg, query } = parseHash();
+  const head = seg[0] === 'project' && query.get('manuscript') ? 'jobs' : seg[0] || '';
+  const category = (head === 'line' && seg[1] === 'stats') ? 'stats' :
+    ({market: 'skill', figure: 'figures', project: 'projects'})[head] || head;
+  const apps = $('#creator-link');
+  if (apps) {
+    const module = ['projects', 'datasets', 'stats', 'figures', 'figlab', 'skill'].includes(category);
+    apps.hidden = !(module || head === 'admin') || (head === 'figlab' && seg[1] === 'e');
+    apps.href = head === 'admin' ? '#/opentools?tab=review' : '#/opentools?kind=' + category;
+    apps.textContent = head === 'admin' ? '应用审核' : '官方应用与投稿';
+  }
   KWF.mountBar(head);
   const loc = KWF.locate(head);
   if (loc && loc.stage.flow) {
@@ -85,12 +104,42 @@ async function route() {
   document.body.classList.toggle('on-studio', head === '' || head === 'studio' || head === 'account');
 }
 
-async function routeInner() {
-  if (!App.catalog && App.ready) await App.ready;   // 首次加载可能还在等目录
+let catalogPending;
+function ensureCatalog() {
+  if (App.catalog) return Promise.resolve(App.catalog);
+  if (!catalogPending) {
+    catalogPending = api('/api/caps/catalog').then(data => {
+      App.catalog = data;
+      buildNav();
+      mountQuickEntry();
+      return data;
+    }).finally(() => { catalogPending = null; });
+  }
+  return catalogPending;
+}
+
+async function routeInner(version, hash) {
   const { seg, query } = parseHash();
-  /* 插图排版那套矢量素材按需加载：首屏不再背一兆的示意图库 */
-  if (window.EnsureRoute) await EnsureRoute(seg[0] || '');
+  const name = seg[0] || '';
+  const deps = [window.EnsureRoute && EnsureRoute(name)];
+  if (name === 'market' && window.EnsureRoute) {
+    const section = query.get('sec');
+    if (['analysis', 'batch', 'online'].includes(section)) deps.push(EnsureRoute('market-tools'));
+    if (section === 'tool') deps.push(EnsureRoute('market-software'));
+  }
+  if (['overview', 'stats', 'line', 'run', 'project'].includes(name)
+      || (name === 'market' && query.get('sec') === 'tool')
+      || (name === 'figures' && ['commands', 'abilities'].includes(seg[1]))) {
+    deps.push(ensureCatalog());
+  }
+  if (name === 'overview') deps.push(App.environmentReady, loadJobs());
+  if ((name === 'gap' || name === 'gaps') && !App.gaps) {
+    deps.push(api('/api/gaps/catalog').then(data => { App.gaps = data; }));
+  }
+  await Promise.all(deps);
+  if (version !== routeVersion || hash !== location.hash) return;
   const view = $('#view');
+  document.getElementById('ot-modal')?.remove();
   if (App.runner) { App.runner.destroy(); App.runner = null; }
   window.scrollTo({ top: 0 });
 
@@ -100,6 +149,21 @@ async function routeInner() {
   if (seg.length === 0) { markNav('studio'); setTitle('科研工作台', '首页', 'studio'); Pages.studio(view); return; }
 
   const head = seg[0];
+  if (seg[1] && ['microbiome', 'tumor', 'sc', 'tr', 'om', 'table'].includes(head)) {
+    view.onclick = null;
+    Pages[head + 'Item'](view, seg[1]);
+    if (query.get('demo') === '1') {
+      // 独立工具自己载入示例。矩阵工作台按数据、附表、分析的顺序运行。
+      const work = view.querySelector('.figwork');
+      if (work && seg[1] !== 'ml-flow') {
+        work.querySelector('#mb-tree-demo, #mb-demo, #tb-demo, #sc-demo, #tr-demo, #om-demo')?.click();
+        work.querySelector('#mb-env-demo')?.click();
+        work.querySelector('#mb-run, #tb-run, #sc-run, #tr-run, #om-run')?.click();
+      }
+    }
+    markNav('figures');
+    return;
+  }
   // 管理后台：用户资产 / 资源分配 / 收款退款 / 群发。后端 admin_guard 兜底权限，
   // 前端只控制入口可见性——藏链接不是权限控制，但把「点了才 403」换成「本来就不显示」
   // 对普通用户更友好。
@@ -176,38 +240,32 @@ async function routeInner() {
   if (head === 'ml') { markNav('mlwizard'); Pages.ml(view, seg[1] || null); return; }
   if (head === 'microbiome') {
     markNav('figures');
-    if (seg[1]) Pages.microbiomeItem(view, seg[1]);
-    else Pages.microbiome(view);
+    Pages.microbiome(view);
     return;
   }
   if (head === 'tumor') {
     markNav('figures');
-    if (seg[1]) Pages.tumorItem(view, seg[1]);
-    else Pages.tumor(view);
+    Pages.tumor(view);
     return;
   }
   if (head === 'sc') {
     markNav('figures');
-    if (seg[1]) Pages.scItem(view, seg[1]);
-    else Pages.sc(view);
+    Pages.sc(view);
     return;
   }
   if (head === 'tr') {
     markNav('figures');
-    if (seg[1]) Pages.trItem(view, seg[1]);
-    else Pages.tr(view);
+    Pages.tr(view);
     return;
   }
   if (head === 'om') {
     markNav('figures');
-    if (seg[1]) Pages.omItem(view, seg[1]);
-    else Pages.om(view);
+    Pages.om(view);
     return;
   }
   if (head === 'table') {
     markNav('figures');
-    if (seg[1]) Pages.tableItem(view, seg[1]);
-    else Pages.table(view);
+    Pages.table(view);
     return;
   }
   // 科研工作台：#/studio（任务→步骤→产物→实验室 + 对话模式）。
@@ -231,7 +289,7 @@ async function routeInner() {
   // 工具开放平台：#/opentools 浏览 + 提交申请；管理员多出管理页签
   if (head === 'opentools') {
     markNav('opentools');
-    setTitle('工具开放平台', '<a href="#/">首页</a> / 工具开放平台', null);
+    setTitle('创作中心', '<a href="#/">首页</a> / 创作中心', null);
     Pages.opentools(view);
     return;
   }
@@ -391,6 +449,14 @@ function initSidebarToggle() {
 
 /* 侧栏用户区：登录态只在服务端 cookie 里，这里只负责显示。
  * 未登录时保持「点此登录」的入口——本机单人使用也允许不登录，不强制。 */
+let accountPending;
+function fetchCurrentAccount() {
+  if (!accountPending) {
+    accountPending = api('/api/account/me').finally(() => { accountPending = null; });
+  }
+  return accountPending;
+}
+
 async function loadNavUser() {
   const name = $('#nav-user-name');
   const sub = $('#nav-user-sub');
@@ -398,7 +464,7 @@ async function loadNavUser() {
   const wrap = $('#nav-user');
   if (!name || !wrap) return;
   let me = null;
-  try { me = await (await fetch('/api/account/me', { credentials: 'same-origin' })).json(); }
+  try { me = await fetchCurrentAccount(); }
   catch (e) { me = null; }
   if (me && me.logged_in && me.user) {
     const u = me.user;
@@ -477,38 +543,16 @@ async function boot() {
   loadNavUser();
   window.addEventListener('hashchange', route);
 
-  App.ready = (async () => {
-    try {
-      App.env = await api('/api/caps/env');
-    } catch (e) {
-      App.env = {};
-      toast('后端未连接：' + e.message, true);
-    }
+  App.environmentReady = api('/api/caps/env').catch(() => ({})).then(data => {
+    App.env = data;
     paintEnv();
-    try {
-      App.catalog = await api('/api/caps/catalog');
-      buildNav();
-    } catch (e) {
-      $('#view').innerHTML = '<div class="empty">能力目录载入失败：' + esc(e.message)
-        + '。首次启动需要导出一遍命令签名，稍等几秒后刷新。</div>';
-    }
-    try { App.gaps = await api('/api/gaps/catalog'); } catch (e) { App.gaps = { gaps: [] }; }
-    // 图库目录顺带预热一次：医生点「数据作图」时不该再等一次导出
-    try {
-      FigState.catalog = await api('/api/charts/catalog');
-      const c = $('#nav-fig-count');
-      if (c) c.textContent = FigState.catalog.n_ready + ' 张';
-    } catch (e) { /* 图库不可用不影响其他页面 */ }
-    mountQuickEntry();
-    await loadJobs();
-  })();
-
-  await App.ready;
+  });
   // route() 是 async 的，不 catch 的话一次异常会让页面永久停在
   // index.html 里那句「载入中…」——没有任何提示，看着就像"页面坏了"。
   // 这里显式兜住：把错误画到 view 上，并把可用的页面入口列出来。
   try {
-    await route();
+    App.ready = route();
+    await App.ready;
   } catch (e) {
     routeFail(e);
   }

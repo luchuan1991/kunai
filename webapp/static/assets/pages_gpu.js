@@ -1,321 +1,389 @@
-/* GPU 节点：登记自己的 AutoDL 实例 SSH。
- *
- * 为什么单独一页：平台级 AutoDL Token 只有部署者能配；用户手里的实例
- * （`ssh -p 41139 root@connect.bjb1.seetacloud.com`）本来就是现成算力。
- * 这一页只做三件事：登记 → 探活 → 设默认。凭据只进不出，列表里只显示末四位。
- *
- * 权限在界面上也要看得见：共享节点带「平台」标记，普通用户拿到的操作按钮
- * 只有「测试」——按了才报 403 是更差的做法。
- */
+/* GPU 节点：本地试跑、登记 SSH 实例、检查连接和指定计算任务。 */
 'use strict';
 
-const GN = {
-  nodes: [], scope: 'mine', isAdmin: false, ssh: true,
-  editing: 0, busy: '', msg: null, err: '', needLogin: false,
-};
-
 Pages.gpu = function (view) {
-  setTitle('GPU 节点', '<a href="#/">科研工作台</a> / <a href="#/compute">算力与选型</a> / GPU 节点',
-    'serving');
+  setTitle('GPU 节点', '<a href="#/">科研工作台</a> / GPU 节点', 'serving');
   view.onclick = null;
-  view.innerHTML = '<div class="gn"><div class="empty">正在读取节点…</div></div>';
-  gnLoad(view);
+  const root = document.createElement('div');
+  root.className = 'gn';
+  view.replaceChildren(root);
+  const find = (selector) => root.querySelector(selector);
+  const base = '/api/gpu/nodes';
+  const autoDLUrl = 'https://www.autodl.com/home';
+  let nodes = [];
+  let admin = false;
+  let scope = 'mine';
+  let ssh = false;
+  let selected = null;
+  let busy = false;
+  let editing = null;
+
+  root.innerHTML = `
+    <section class="gn-local" aria-label="本地计算环境">
+      <img src="assets/img/gpu-server.webp" alt="" width="720" height="480">
+      <div class="gn-local-body">
+        <div class="gn-line"><h2>本地计算环境</h2><span id="gn-mode" role="status">正在检测…</span></div>
+        <div id="gn-specs"></div>
+        <div class="gn-line">
+          <a class="gn-btn primary" href="#/run/kunai_std.ml.split%3Asplit_cohort"
+            title="在本地打开临床队列划分示例，确认参数后运行">${ic('ml', 16)} 打开 CPU 示例</a>
+          <a class="gn-btn" href="#/compute" title="根据任务类型和数据规模估算资源需求">算力选型 ${ic('arrowUpRight', 15)}</a>
+        </div>
+      </div>
+    </section>
+    <div class="gn-layout">
+      <section class="gn-panel gn-pool" aria-label="远程节点">
+        <header class="gn-between"><div class="gn-line"><h2>远程节点</h2><span id="gn-count"></span></div>
+          <button class="gn-btn primary" type="button" id="gn-add" hidden>＋ 接入节点</button></header>
+        <div id="gn-filters" hidden>
+          <div id="gn-scope" class="gn-segment" role="group" aria-label="查看范围" hidden>
+            <button data-scope="mine" title="显示我的节点和平台共享节点">我可用的</button>
+            <button data-scope="all" title="管理所有用户的节点">全部用户</button>
+          </div>
+          <input type="search" id="gn-search" aria-label="搜索节点" placeholder="搜索名称、主机或所有者" hidden>
+        </div>
+        <div id="gn-list" aria-live="polite">正在读取节点…</div>
+        <div id="gn-ssh-state" hidden></div>
+      </section>
+      <section class="gn-panel gn-side" id="gn-side" aria-label="节点配置" tabindex="-1" hidden></section>
+    </div>
+    <section class="gn-panel gn-autodl" aria-labelledby="gn-autodl-title">
+      <header class="gn-between">
+        <h2 id="gn-autodl-title">AutoDL 云 GPU</h2>
+        <a class="gn-btn" href="${autoDLUrl}" target="_blank" rel="noopener noreferrer">
+          新窗口打开 ${ic('arrowUpRight', 15)}
+        </a>
+      </header>
+      <iframe src="${autoDLUrl}" title="AutoDL 云 GPU 选型与租用" loading="lazy" referrerpolicy="no-referrer"></iframe>
+    </section>`;
+
+  function metric(icon, title, value) {
+    return `<div><span>${ic(icon, 15)}${title}</span><strong>${esc(String(value))}</strong></div>`;
+  }
+
+  async function hardware() {
+    try {
+      const { hardware: hw } = await gnRequest('/api/compute/status?local_only=true');
+      if (!root.isConnected) return;
+      const gpu = hw.gpu && hw.gpu !== '无 NVIDIA 显卡';
+      find('#gn-mode').textContent = gpu ? '已检测到 GPU' : 'CPU 模式';
+      find('#gn-specs').innerHTML = metric('cpu', '逻辑处理器', hw.cpus ? hw.cpus + ' 核' : '未知')
+        + metric('layers', '系统内存', hw.ram_gb ? Number(hw.ram_gb.toFixed(1)) + ' GB' : '未知')
+        + metric('serving', 'NVIDIA GPU', gpu ? hw.gpu : '未检测到')
+        + metric('dl', 'PyTorch', hw.torch || '未安装');
+    } catch (error) {
+      find('#gn-mode').textContent = '检测失败';
+      find('#gn-specs').innerHTML = '<button class="gn-btn" id="gn-retry-hw">重新检测本机</button>';
+      find('#gn-retry-hw').onclick = hardware;
+    }
+  }
+
+  const status = (node) => node.status === 'ok' ? '连接成功' : node.status === 'fail' ? '连接失败' : '待测试';
+  const address = (node) => node.username + '@' + node.host + ':' + node.port;
+  const owner = (node) => node.shared ? '平台共享' : node.mine ? '个人' : node.owner_name;
+  const preferred = () => nodes.find((n) => n.mine && n.is_default)
+    || nodes.find((n) => n.shared && n.is_default) || nodes[0];
+
+  function list() {
+    find('#gn-count').textContent = nodes.length;
+    find('#gn-add').hidden = !nodes.length;
+    find('#gn-filters').hidden = !admin && nodes.length < 5;
+    find('#gn-scope').hidden = !admin;
+    root.querySelectorAll('[data-scope]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
+    });
+    const search = find('#gn-search');
+    search.hidden = nodes.length < 5;
+    const q = search.hidden ? '' : search.value.trim().toLowerCase();
+    const results = nodes.filter((n) => [n.name, address(n), owner(n)].join(' ').toLowerCase().includes(q));
+    const host = find('#gn-list');
+    if (!nodes.length) {
+      host.innerHTML = `<div class="gn-guide">
+        <h3>接入你的第一台 GPU</h3>
+        <p>已有 AutoDL 实例或其他 SSH 服务器？按以下步骤连接。</p>
+        <ol>
+          <li><i>${ic('cloud', 20)}</i><div><b>获取连接信息</b><p>启动实例，在控制台复制 SSH 登录指令。</p></div></li>
+          <li><i>${ic('privacy', 20)}</i><div><b>保存并测试</b><p>填入密码或私钥，检查能否连接远程主机。</p></div></li>
+          <li><i>${ic('jobs', 20)}</i><div><b>创建计算任务</b><p>选择节点和任务模板，上传数据后提交运行。</p></div></li>
+        </ol></div>`;
+    } else {
+      host.innerHTML = results.map((n) => `
+        <button type="button" class="gn-node" data-node="${n.id}" aria-pressed="${n.id === selected}">
+          <i>${ic('serving', 20)}</i>
+          <span class="gn-node-copy"><span class="gn-line"><b>${esc(n.name)}</b>
+            ${n.is_default ? '<small>默认</small>' : ''}</span>
+            <span class="gn-address">${esc(address(n))}</span>
+            <span class="gn-line">${esc(owner(n))}<span class="gn-state" data-state="${esc(n.status)}">${status(n)}</span></span>
+          </span>${ic('chevron', 16)}
+        </button>`).join('') || '<p class="gn-muted">没有匹配的节点，请更换关键词。</p>';
+    }
+    const client = find('#gn-ssh-state');
+    client.hidden = false;
+    client.dataset.state = ssh ? 'ok' : 'warn';
+    client.innerHTML = ic('tune', 16) + (ssh ? 'SSH 客户端已就绪' : '未检测到 SSH 客户端。安装后刷新页面再测试。');
+  }
+
+  function showNode(n, message = '', failed = false) {
+    const side = find('#gn-side');
+    editing = null;
+    selected = n.id;
+    list();
+    side.hidden = false;
+    const writable = n.mine || admin;
+    const runnable = n.mine || n.shared;
+    const checked = n.last_check_at ? new Date(n.last_check_at * 1000).toLocaleString('zh-CN', { hour12: false }) : '尚未测试';
+    const row = (label, value) => `<dt>${label}</dt><dd>${esc(value)}</dd>`;
+    side.innerHTML = `
+      <header class="gn-between"><h2>${esc(n.name)}</h2>
+        <span class="gn-state" data-state="${esc(n.status)}">${status(n)}</span></header>
+      <div class="gn-detail">
+        <dl>
+          ${row('所属范围', owner(n) + (n.is_default ? ' · 默认节点' : ''))}
+          ${row('登录地址', address(n))}
+          ${row('认证方式', (n.auth === 'key' ? 'SSH 私钥' : 'SSH 密码') + (n.mine && n.secret_hint ? ' · ' + n.secret_hint : ''))}
+          ${row('工作目录', n.workdir || '自动分配')}
+          ${row('上次测试', checked)}
+        </dl>
+        ${n.message ? `<div class="gn-response" data-state="${esc(n.status)}">${esc(n.message)}</div>` : ''}
+        <div id="gn-message" role="status" data-state="${failed ? 'fail' : 'ok'}">${esc(message)}</div>
+        <div class="gn-line">
+          <button class="gn-btn ${n.status === 'ok' ? '' : 'primary'}" data-test="${n.id}"
+            title="检查 SSH 连接和远程运行环境" ${ssh ? '' : 'disabled'}>${ic('scan', 16)} 测试连接</button>
+          ${runnable && ssh ? `<a class="gn-btn ${n.status === 'ok' ? 'primary' : ''}" href="#/compute?node=${n.id}"
+            title="选择模板并将数据发送到该节点">创建任务 ${ic('arrowRight', 15)}</a>` : ''}
+        </div>
+        ${writable ? `<div class="gn-line gn-manage">
+          <button class="gn-btn" data-edit="${n.id}">${ic('tune', 15)} 编辑</button>
+          ${n.is_default ? '' : `<button class="gn-btn" data-default="${n.id}" title="优先显示在同一所属范围的节点中">设为默认</button>`}
+          <button class="gn-btn danger" data-del="${n.id}" title="移除登记和已保存的凭据">删除</button>
+        </div>` : ''}
+      </div>`;
+  }
+
+  function showForm(node) {
+    selected = node?.id || null;
+    editing = node || null;
+    list();
+    const side = find('#gn-side');
+    side.hidden = false;
+    side.innerHTML = gnForm(node, admin, ssh, nodes.length > 0);
+    const form = find('#gn-form');
+    const syncAuth = () => {
+      const key = form.elements['gn-auth'].value === 'key';
+      const keep = node && node.auth === (key ? 'key' : 'password') && node.shared === !!find('#gn-shared')?.checked;
+      find('#gn-pass-row').hidden = !key;
+      find('#gn-pass').disabled = !key;
+      find('#gn-secret-l').textContent = (key ? 'SSH 私钥' : 'SSH 密码') + (keep ? '（留空保留原凭据）' : '');
+      const attrs = 'id="gn-secret" autocomplete="new-password" spellcheck="false"' + (keep ? '' : ' required');
+      find('#gn-secret-field').innerHTML = key
+        ? `<textarea ${attrs} rows="4" placeholder="粘贴完整的多行私钥"></textarea>`
+        : `<input type="password" ${attrs} placeholder="输入实例登录密码">`;
+      find('#gn-pass').value = '';
+    };
+    form.onchange = (event) => {
+      if (event.target.name === 'gn-auth' || event.target.id === 'gn-shared') syncAuth();
+    };
+    syncAuth();
+    find('#gn-ssh').oninput = (event) => gnFillFromCommand(form, event.target);
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const test = event.submitter?.id === 'gn-save-test';
+      const auth = form.elements['gn-auth'].value;
+      const body = {
+        name: find('#gn-name').value.trim(), host: find('#gn-host').value.trim(),
+        port: Number(find('#gn-port').value), username: find('#gn-user').value.trim(),
+        auth, secret: find('#gn-secret').value, passphrase: auth === 'key' ? find('#gn-pass').value : '',
+        workdir: find('#gn-workdir').value.trim(), shared: !!find('#gn-shared')?.checked,
+        is_default: find('#gn-default').checked,
+      };
+      await change(async () => {
+        const result = await gnRequest(node ? base + '/' + node.id : base, body, node ? 'PATCH' : 'POST');
+        if (!root.isConnected) return;
+        const saved = result.node;
+        const value = { ...node, ...saved, mine: !saved.shared && (!node || node.mine || node.shared) };
+        nodes = [value, ...nodes.filter((n) => n.id !== value.id)];
+        if (value.is_default) markDefault(value);
+        find('#gn-search').value = '';
+        showNode(value, '节点已保存');
+        if (test) await check(value);
+      }, '正在保存…');
+    };
+  }
+
+  function markDefault(node) {
+    for (const n of nodes) {
+      if (n.owner_id === node.owner_id) n.is_default = n.id === node.id;
+    }
+  }
+
+  function message(text, failed = false) {
+    const box = find('#gn-message');
+    if (!box) return;
+    box.dataset.state = failed ? 'fail' : 'ok';
+    box.textContent = text;
+  }
+
+  async function check(node) {
+    message('正在测试连接，最多约 45 秒…');
+    const result = await gnRequest(base + '/' + node.id + '/test', {}, 'POST');
+    Object.assign(node, result.node);
+    showNode(node, node.message ? '' : result.ok ? '连接成功' : '连接失败，请检查实例状态和登录信息', !result.ok);
+  }
+
+  async function change(action, progress) {
+    if (busy) return;
+    busy = true;
+    root.setAttribute('aria-busy', 'true');
+    if (progress) message(progress);
+    find('.gn-layout').inert = true;
+    try {
+      await action();
+    } catch (error) {
+      message(error.message, true);
+    } finally {
+      busy = false;
+      find('.gn-layout').inert = false;
+      root.removeAttribute('aria-busy');
+    }
+  }
+
+  async function load(nextScope) {
+    try {
+      const d = await gnRequest(base + '?scope=' + nextScope);
+      if (!root.isConnected) return;
+      scope = d.scope;
+      nodes = d.nodes;
+      admin = d.is_admin;
+      ssh = d.ssh_available;
+      find('#gn-search').value = '';
+      if (nodes.length) showNode(preferred());
+      else showForm();
+    } catch (error) {
+      find('#gn-side').hidden = true;
+      find('#gn-filters').hidden = find('#gn-add').hidden = find('#gn-ssh-state').hidden = true;
+      find('#gn-count').textContent = '';
+      find('#gn-list').innerHTML = `<div class="gn-guide" role="alert"><p>${esc(error.message)}</p>
+        ${error.status === 401 ? '<a href="/portal.html" class="gn-btn primary">去登录</a>'
+          : '<button type="button" class="gn-btn" id="gn-retry">重新加载</button>'}</div>`;
+    }
+  }
+
+  find('#gn-search').oninput = list;
+  root.onclick = (event) => {
+    const b = event.target.closest('button');
+    if (!b || busy) return;
+    const current = nodes.find((n) => n.id === selected);
+    if (b.id === 'gn-retry') return change(() => load(scope));
+    if (b.dataset.scope) {
+      if (scope !== b.dataset.scope) change(() => load(b.dataset.scope));
+      return;
+    }
+    if (b.id === 'gn-add' || b.dataset.edit || b.dataset.node || b.id === 'gn-cancel') {
+      if (b.dataset.node) showNode(nodes.find((n) => n.id === Number(b.dataset.node)));
+      else if (b.id === 'gn-cancel') showNode(editing || preferred());
+      else showForm(b.dataset.edit ? current : null);
+      find('#gn-side').focus({ preventScroll: true });
+      if (root.clientWidth < 800) find('#gn-side').scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (!current) return;
+    if (b.dataset.test) change(() => check(current));
+    if (b.dataset.default) change(async () => {
+      await gnRequest(base + '/' + current.id + '/default', {}, 'POST');
+      markDefault(current);
+      showNode(current, '已设为默认节点');
+    }, '正在设置…');
+    if (b.dataset.del && confirm('删除节点「' + current.name + '」及保存的登录凭据？')) {
+      change(async () => {
+        await gnRequest(base + '/' + current.id, null, 'DELETE');
+        await load(scope);
+      }, '正在删除…');
+    }
+  };
+  hardware();
+  load(scope);
 };
 
-async function gnApi(path, body, method) {
-  const opt = { method: method || (body ? 'POST' : 'GET'), credentials: 'same-origin' };
+async function gnRequest(path, body, method = 'GET') {
+  const options = { method };
   if (body) {
-    opt.headers = { 'Content-Type': 'application/json' };
-    opt.body = JSON.stringify(body);
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(body);
   }
-  const r = await fetch(path, opt);
-  let d = {};
-  try { d = await r.json(); } catch (e) { d = {}; }
-  if (!r.ok || d.ok === false) {
-    const det = d.detail;
-    const msg = (typeof det === 'string' ? det : (det && det.message)) || d.error
-      || ('请求失败（' + r.status + '）');
-    const err = new Error(msg);
-    err.status = r.status;
-    throw err;
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || (data.ok === false && !data.node) || !Object.keys(data).length) {
+    const reason = typeof data.detail === 'string' ? data.detail : data.detail?.message;
+    const error = new Error(reason || data.message || data.error || '请求失败，请刷新后重试');
+    error.status = response.status;
+    throw error;
   }
-  return d;
+  return data;
 }
 
-async function gnLoad(view) {
-  try {
-    const d = await gnApi('/api/gpu/nodes?scope=' + encodeURIComponent(GN.scope));
-    GN.nodes = d.nodes || [];
-    GN.isAdmin = !!d.is_admin;
-    GN.ssh = d.ssh_available !== false;
-    GN.err = '';
-    GN.needLogin = false;
-  } catch (e) {
-    GN.nodes = [];
-    GN.err = e.message;
-    GN.needLogin = e.status === 401;
-    if (e.status === 401) GN.isAdmin = false;
-  }
-  gnRender(view);
+function gnForm(node, admin, ssh, canCancel) {
+  const key = node?.auth === 'key';
+  return `
+    <header class="gn-between"><h2>${node ? '编辑节点' : '接入节点'}</h2>
+      ${canCancel ? '<button class="gn-btn" id="gn-cancel" type="button">取消</button>'
+        : '<span class="gn-muted">AutoDL / SSH</span>'}</header>
+    <form id="gn-form">
+      <label class="gn-field"><span>SSH 登录指令 <small>自动填入下方连接信息</small></span>
+        <input id="gn-ssh" autocomplete="off" spellcheck="false" placeholder="ssh -p 41139 root@connect.example.com"></label>
+      <div class="gn-connection">
+        <label class="gn-field"><span>主机地址</span>
+          <input id="gn-host" required spellcheck="false" value="${esc(node?.host || '')}" placeholder="域名或 IP"></label>
+        <label class="gn-field"><span>端口</span>
+          <input id="gn-port" type="number" min="1" max="65535" required value="${node?.port || 22}"></label>
+        <label class="gn-field"><span>用户名</span>
+          <input id="gn-user" required value="${esc(node?.username || 'root')}" autocomplete="off"></label>
+      </div>
+      <label class="gn-field"><span>节点名称 <small>可选</small></span>
+        <input id="gn-name" maxlength="60" value="${esc(node?.name || '')}" placeholder="例如 影像训练 · 4090"></label>
+      <fieldset class="gn-credentials">
+        <legend>认证方式</legend>
+        <div class="gn-segment">
+          <label><input type="radio" name="gn-auth" value="password" ${key ? '' : 'checked'}>密码</label>
+          <label><input type="radio" name="gn-auth" value="key" ${key ? 'checked' : ''}>私钥</label>
+        </div>
+        <label class="gn-field" for="gn-secret"><span id="gn-secret-l"></span><div id="gn-secret-field"></div></label>
+        <label class="gn-field" id="gn-pass-row" hidden><span>私钥口令 <small>加密私钥选填</small></span>
+          <input id="gn-pass" type="password" autocomplete="new-password" placeholder="${node?.has_passphrase ? '留空保留原口令' : '未设置口令可留空'}"></label>
+      </fieldset>
+      <div class="gn-options gn-line">
+        <label title="优先显示此节点，创建任务时仍可选择运行位置">
+          <input type="checkbox" id="gn-default" ${node?.is_default ? 'checked' : ''}>设为默认</label>
+        ${admin ? `<label title="共享节点对所有用户开放">
+          <input type="checkbox" id="gn-shared" ${node?.shared ? 'checked' : ''}>平台共享</label>` : ''}
+        <details ${node?.workdir ? 'open' : ''}>
+          <summary>${ic('tune', 14)} 工作目录</summary>
+          <label class="gn-field"><input id="gn-workdir" aria-label="远端工作目录" placeholder="~/kunai/jobs"
+            value="${esc(node?.workdir || '')}"></label>
+        </details>
+      </div>
+      <div id="gn-message" role="status"></div>
+      <footer class="gn-between">
+        <span class="gn-muted" title="登录凭据加密保存，编辑时可以留空沿用">${ic('privacy', 14)} 凭据加密保存</span>
+        <div class="gn-line">
+          <button type="submit" class="gn-btn ${ssh ? '' : 'primary'}" id="gn-save">${ssh ? '仅保存' : '保存节点'}</button>
+          ${ssh ? `<button type="submit" class="gn-btn primary" id="gn-save-test">${ic('scan', 16)} 保存并测试</button>` : ''}
+        </div>
+      </footer>
+    </form>`;
 }
 
-function gnChip(txt, cls) {
-  return '<span class="chip ' + (cls || '') + '">' + esc(txt) + '</span>';
-}
-
-function gnRender(view) {
-  const n = GN.nodes;
-  const shell = document.createElement('div');
-  shell.className = 'gn';
-  shell.innerHTML = ''
-    + '<section class="gn-hero">'
-    + '  <div><h2>GPU 节点</h2>'
-    + '  <p class="sub">把 AutoDL 实例的 SSH 填进来，任务就可以直接在这台机器上跑：'
-    + '不占平台 GPU 小时额度，也不受平台 AutoDL 余额限制。凭据加密保存，只显示末四位。</p></div>'
-    + (GN.isAdmin ? '<div class="prow" role="group" aria-label="查看范围">'
-      + '<button type="button" class="pchip' + (GN.scope === 'mine' ? ' on' : '')
-      + '" data-scope="mine">我的</button>'
-      + '<button type="button" class="pchip' + (GN.scope === 'all' ? ' on' : '')
-      + '" data-scope="all">全部用户</button></div>' : '')
-    + '</section>'
-    + (!GN.ssh ? '<div class="note warn">本机找不到 SSH 客户端：Windows 装 PuTTY（plink/pscp）'
-      + '或启用 OpenSSH，Linux/macOS 装 sshpass。装好后刷新本页。</div>' : '')
-    + (GN.err ? '<div class="note err">' + esc(GN.err)
-      + (GN.needLogin ? ' <a href="/portal.html">去登录</a>' : '') + '</div>' : '')
-    + (GN.msg ? '<div class="note ' + GN.msg.cls + '">' + GN.msg.html + '</div>' : '')
-    + '<section class="gn-main">'
-    + '  <div class="gn-list-col">' + gnListHtml(n) + '</div>'
-    + '  <div class="gn-form-col">' + gnFormHtml() + '</div>'
-    + '</section>';
-  view.innerHTML = '';
-  view.appendChild(shell);
-  gnBind(view);
-}
-
-function gnListHtml(nodes) {
-  if (!nodes.length) {
-    return '<div class="pr-empty">还没有登记节点。右边填一台 AutoDL 实例，'
-      + '或让管理员加一台平台共享机器。</div>';
-  }
-  return '<ul class="gn-list">' + nodes.map((n) => {
-    const canWrite = GN.isAdmin || !!n.mine;
-    const st = n.status === 'ok' ? ['可用', 'ok'] : n.status === 'fail' ? ['连接失败', 'err'] : ['未测试', 'wait'];
-    const authTxt = n.auth === 'key' ? '私钥' : '密码';
-    return '<li class="gn-row' + (GN.editing === n.id ? ' editing' : '') + '">'
-      + '<div class="gn-row-h"><b>' + esc(n.name) + '</b>'
-      + gnChip(st[0], st[1])
-      + (n.is_default ? gnChip('默认', 'run') : '')
-      + (n.shared ? gnChip('平台共享', '') : '')
-      + (GN.scope === 'all' && !n.shared ? '<span class="sub">' + esc(n.owner_name || '') + '</span>' : '')
-      + '</div>'
-      + '<div class="sub gn-addr mono">' + esc(n.username + '@' + n.host + ':' + n.port)
-      + ' · ' + authTxt + ' ' + esc(n.secret_hint || '—')
-      + (n.workdir ? ' · ' + esc(n.workdir) : '') + '</div>'
-      + (n.message ? '<div class="gn-msg">' + esc(n.message) + '</div>' : '')
-      + '<div class="gn-act">'
-      + '<button class="btn sm" type="button" data-test="' + n.id + '"'
-      + (GN.busy === 'test' + n.id ? ' disabled' : '') + '>'
-      + (GN.busy === 'test' + n.id ? '连接中…' : '测试连接') + '</button>'
-      + (canWrite ? '<button class="btn sm ghost" type="button" data-edit="' + n.id + '">编辑</button>' : '')
-      + (canWrite && !n.is_default ? '<button class="btn sm ghost" type="button" data-default="'
-        + n.id + '">设为默认</button>' : '')
-      + (canWrite ? '<button class="btn sm danger" type="button" data-del="' + n.id + '">删除</button>' : '')
-      + '</div></li>';
-  }).join('') + '</ul>';
-}
-
-function gnFormHtml() {
-  const e = GN.editing ? GN.nodes.find((x) => x.id === GN.editing) : null;
-  const v = (k, d) => (e && e[k] != null && e[k] !== '' ? e[k] : (d || ''));
-  return '<form class="gn-form" id="gn-form" novalidate>'
-    + '<div class="gn-form-h"><h3>' + (e ? '编辑节点' : '登记新节点') + '</h3>'
-    + (e ? '<button class="btn sm ghost" type="button" id="gn-cancel">取消</button>' : '')
-    + '</div>'
-    + '<label class="field"><span>粘贴 AutoDL 的 ssh 命令（自动识别主机与端口）</span>'
-    + '<input id="gn-ssh" autocomplete="off" spellcheck="false"'
-    + ' placeholder="ssh -p 41139 root@connect.bjb1.seetacloud.com"></label>'
-    + '<div class="gn-grid">'
-    + '<label class="field"><span>主机</span><input id="gn-host" value="' + esc(v('host')) + '"'
-    + ' placeholder="connect.bjb1.seetacloud.com"></label>'
-    + '<label class="field"><span>端口</span><input id="gn-port" inputmode="numeric"'
-    + ' value="' + esc(v('port', '')) + '" placeholder="41139"></label>'
-    + '<label class="field"><span>用户名</span><input id="gn-user" value="' + esc(v('username', 'root')) + '"></label>'
-    + '<label class="field"><span>名称（可选）</span><input id="gn-name" maxlength="60"'
-    + ' value="' + esc(v('name')) + '" placeholder="我的 4090"></label>'
-    + '</div>'
-    + '<div class="gn-auth" role="group" aria-label="认证方式">'
-    + '<label><input type="radio" name="gn-auth" value="password"'
-    + ((v('auth', 'password') === 'key') ? '' : ' checked') + '> 密码</label>'
-    + '<label><input type="radio" name="gn-auth" value="key"'
-    + ((v('auth') === 'key') ? ' checked' : '') + '> 私钥</label>'
-    + '</div>'
-    + '<label class="field"><span id="gn-secret-l">SSH 密码' + (e ? '（留空表示不改）' : '') + '</span>'
-    + '<input id="gn-secret" type="password" autocomplete="new-password"'
-    + ' placeholder="' + (e ? '不修改就留空' : 'AutoDL 实例详情里的 root 密码') + '"></label>'
-    + '<label class="field"><span>远端工作目录（可选）</span><input id="gn-workdir"'
-    + ' value="' + esc(v('workdir')) + '" placeholder="~/kunai/jobs"></label>'
-    // 私钥口令：加密私钥的第二段凭据，密码登录用不到
-    + '<label class="field" id="gn-pass-row"><span>私钥口令（加密私钥才需要，可留空）</span>'
-    + '<input id="gn-pass" type="password" autocomplete="new-password"'
-    + ' placeholder="' + (e && e.has_passphrase ? '已保存 ' + esc(e.passphrase_hint || '****') + '，留空不改' : '没有口令就留空') + '"></label>'
-    + '<div class="gn-opts">'
-    + (GN.isAdmin ? '<label><input type="checkbox" id="gn-shared"' + (e && e.shared ? ' checked' : '')
-      + '> 平台共享（所有用户可用）</label>' : '')
-    + '<label><input type="checkbox" id="gn-default"'
-      + ((e ? e.is_default : GN.nodes.length === 0) ? ' checked' : '') + '> 设为默认节点</label>'
-    + '</div>'
-    + '<div class="gn-form-f">'
-    + '<button class="btn primary" type="submit"' + (GN.busy === 'save' ? ' disabled' : '') + '>'
-    + (GN.busy === 'save' ? '保存中…' : (e ? '保存修改' : '添加节点')) + '</button>'
-    + '<span class="sub">保存后可点「测试连接」验证</span>'
-    + '</div></form>';
-}
-
-function gnBind(view) {
-  const shell = $('.gn', view);
-  if (!shell) return;
-  shell.addEventListener('submit', (ev) => {
-    if (ev.target.id === 'gn-form') { ev.preventDefault(); gnSave(view); }
-  });
-  shell.addEventListener('input', (ev) => {
-    if (ev.target.id === 'gn-ssh') gnFillFromCommand(ev.target.value);
-    if (ev.target.name === 'gn-auth') gnSyncSecretField();
-  });
-  shell.addEventListener('change', (ev) => {
-    if (ev.target.name === 'gn-auth') gnSyncSecretField();
-  });
-  view.onclick = (ev) => {
-    const sc = ev.target.closest('[data-scope]');
-    if (sc) { GN.scope = sc.dataset.scope; gnLoad(view); return; }
-    const t = ev.target.closest('[data-test]');
-    if (t) { gnTest(view, +t.dataset.test); return; }
-    const ed = ev.target.closest('[data-edit]');
-    if (ed) { GN.editing = +ed.dataset.edit; GN.msg = null; gnRender(view); return; }
-    if (ev.target.closest('#gn-cancel')) { GN.editing = 0; gnRender(view); return; }
-    const df = ev.target.closest('[data-default]');
-    if (df) { gnDefault(view, +df.dataset.default); return; }
-    const dl = ev.target.closest('[data-del]');
-    if (dl) { gnDelete(view, +dl.dataset.del); }
-  };
-}
-
-/* 粘贴整行 ssh 命令时把主机/端口/用户名带出来，省得用户自己拆 */
-function gnFillFromCommand(text) {
-  const s = String(text || '').trim();
-  if (!s) return;
-  let host = '';
-  let port = 0;
-  let user = '';
-  const mp = s.match(/(?:^|\s)-p\s*(\d{1,5})(?:\s|$)/);
-  if (mp) port = +mp[1];
-  const mu = s.match(/([A-Za-z0-9._-]+)@([A-Za-z0-9._-]+)/);
-  if (mu) { user = mu[1]; host = mu[2]; }
-  if (!host) {
-    const tok = s.split(/\s+/).pop();
-    if (tok.indexOf('@') >= 0) { const p = tok.split('@'); user = p[0]; host = p[1]; }
-    else host = tok;
-    const hp = host.split(':');
-    if (hp.length === 2 && /^\d+$/.test(hp[1])) { host = hp[0]; port = +hp[1]; }
-  }
-  if (host) $('#gn-host').value = host;
-  if (port) $('#gn-port').value = port;
-  if (user) $('#gn-user').value = user;
-}
-
-function gnSyncSecretField() {
-  const key = document.querySelector('input[name="gn-auth"]:checked')?.value === 'key';
-  const f = $('#gn-secret');
-  const l = $('#gn-secret-l');
-  const row = $('#gn-pass-row');
-  if (!f) return;
-  f.type = key ? 'text' : 'password';
-  f.placeholder = key ? '粘贴私钥全文（-----BEGIN …）' : 'AutoDL 实例详情里的 root 密码';
-  if (l) l.textContent = key ? 'SSH 私钥' + (GN.editing ? '（留空表示不改）' : '')
-    : 'SSH 密码' + (GN.editing ? '（留空表示不改）' : '');
-  // 口令只对私钥有意义：密码登录时藏起来，免得用户以为还要再填一个密码
-  if (row) row.hidden = !key;
-}
-
-async function gnSave(view) {
-  const authEl = document.querySelector('input[name="gn-auth"]:checked');
-  const body = {
-    name: ($('#gn-name') || {}).value || '',
-    host: ($('#gn-host') || {}).value || '',
-    port: parseInt(($('#gn-port') || {}).value || '0', 10) || 0,
-    username: ($('#gn-user') || {}).value || '',
-    auth: authEl ? authEl.value : 'password',
-    secret: ($('#gn-secret') || {}).value || '',
-    passphrase: ($('#gn-pass') || {}).value || '',
-    workdir: ($('#gn-workdir') || {}).value || '',
-    shared: !!($('#gn-shared') && $('#gn-shared').checked),
-    is_default: !!($('#gn-default') && $('#gn-default').checked),
-  };
-  GN.busy = 'save';
-  gnSetBusy(view);
-  try {
-    const d = GN.editing
-      ? await gnApi('/api/gpu/nodes/' + GN.editing, body, 'PATCH')
-      : await gnApi('/api/gpu/nodes', body);
-    GN.msg = { cls: 'ok', html: '已保存：' + esc(d.node.name) + '。可点「测试连接」验证。' };
-    GN.editing = 0;
-  } catch (e) {
-    GN.msg = { cls: 'err', html: esc(e.message) };
-  }
-  GN.busy = '';
-  await gnLoad(view);
-}
-
-async function gnTest(view, id) {
-  GN.busy = 'test' + id;
-  GN.msg = null;
-  gnSetBusy(view);
-  try {
-    const d = await gnApi('/api/gpu/nodes/' + id + '/test', {});
-    GN.msg = d.ok
-      ? { cls: 'ok', html: '连接成功：' + esc((d.message || '').slice(0, 160) || '已连通') }
-      : { cls: 'err', html: '连接失败：' + esc((d.message || '未知错误').slice(0, 200)) };
-  } catch (e) {
-    GN.msg = { cls: 'err', html: '连接失败：' + esc(e.message) };
-  }
-  GN.busy = '';
-  await gnLoad(view);
-}
-
-async function gnDefault(view, id) {
-  try {
-    await gnApi('/api/gpu/nodes/' + id + '/default', {});
-    GN.msg = { cls: 'ok', html: '已设为默认节点。' };
-  } catch (e) {
-    GN.msg = { cls: 'err', html: esc(e.message) };
-  }
-  await gnLoad(view);
-}
-
-async function gnDelete(view, id) {
-  const node = GN.nodes.find((x) => x.id === id);
-  if (!window.confirm('删除节点「' + (node ? node.name : id) + '」？保存的凭据会一起删掉。')) return;
-  try {
-    await gnApi('/api/gpu/nodes/' + id, null, 'DELETE');
-    GN.msg = { cls: 'ok', html: '已删除。' };
-    if (GN.editing === id) GN.editing = 0;
-  } catch (e) {
-    GN.msg = { cls: 'err', html: esc(e.message) };
-  }
-  await gnLoad(view);
-}
-
-function gnSetBusy(view) {
-  /* 只改按钮文案，不整页重绘：重绘会把用户正在填的表单清空 */
-  const shell = $('.gn', view);
-  if (!shell) return;
-  shell.querySelectorAll('[data-test]').forEach((b) => {
-    const on = GN.busy === 'test' + b.dataset.test;
-    b.disabled = on;
-    if (on) b.textContent = '连接中…';
-  });
-  const sub = shell.querySelector('.gn-form button[type="submit"]');
-  if (sub) {
-    sub.disabled = GN.busy === 'save';
-    sub.textContent = GN.busy === 'save' ? '保存中…' : (GN.editing ? '保存修改' : '添加节点');
-  }
+/* 只识别连接参数；用户仍可直接填写下方三个字段。 */
+function gnFillFromCommand(form, input) {
+  const text = input.value.trim();
+  const port = text.match(/(?:^|\s)-p\s*(\d+)(?=\s|$)/);
+  const target = text.replace(/(?:^|\s)-p\s*\d+(?=\s|$)/, ' ')
+    .replace(/^ssh\s+/, '').trim().replace(/^ssh:\/\//, '');
+  const match = target.match(/^(?:([\w.-]+)@)?([\w.-]+)(?::(\d+))?$/);
+  const valid = !text || (match && target !== 'ssh');
+  input.setCustomValidity(valid ? '' : '请粘贴完整的 SSH 登录指令，或清空后手动填写下方字段');
+  if (!valid || !text) return;
+  form.querySelector('#gn-user').value = match[1] || 'root';
+  form.querySelector('#gn-host').value = match[2];
+  form.querySelector('#gn-port').value = port?.[1] || match[3] || 22;
 }

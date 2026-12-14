@@ -3,7 +3,7 @@
  */
 Pages.tool_doenrich = function (view, it) {
   const S = {
-    ids: [], res: null, info: null,
+    demoText: null, res: null, info: null,
     fig: 'bar',
     params: { minSize: 5, maxSize: 500, pCut: 1 },
     style: Object.assign({}, DO.DEFAULTS, {
@@ -100,7 +100,8 @@ Pages.tool_doenrich = function (view, it) {
     }
     const r = S.res;
     const sig = r.rows.filter((x) => x.padj < 0.05).length;
-    ui.setChips('<span class="chip ' + (r.rows.length ? 'ok' : 'warn') + '">背景 <b>' + r.background.genes + '</b> 基因</span>'
+    ui.setChips((r.species === 'demo' ? '<span class="chip warn">教学示例 · 模拟注释</span>' : '')
+      + '<span class="chip ' + (r.rows.length ? 'ok' : 'warn') + '">背景 <b>' + r.background.genes + '</b> 基因</span>'
       + '<span class="chip">输入 <b>' + r.input.mapped + '</b>/' + r.input.total + '</span>'
       + '<span class="chip">命中 <b>' + r.rows.length + '</b> 个术语</span>'
       + '<span class="chip">padj&lt;0.05 <b>' + sig + '</b></span>');
@@ -133,7 +134,8 @@ Pages.tool_doenrich = function (view, it) {
   }
 
   async function run() {
-    const ids = S.ids.length ? S.ids : view.querySelector('#do-ids').value.split(/\r?\n/)
+    const input = view.querySelector('#do-ids').value;
+    const ids = input.split(/\r?\n/)
       .map((l) => (l.split(/[,\t;]+/)[0] || '').trim()).filter(Boolean);
     if (!ids.length) { Tools.toast('先填 Ensembl ID', true); return; }
     ui.setStatus('计算中…');
@@ -142,7 +144,7 @@ Pages.tool_doenrich = function (view, it) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ids,
+          ids, demo: input === S.demoText,
           minSize: S.params.minSize,
           maxSize: S.params.maxSize,
           pCut: S.params.pCut,
@@ -171,7 +173,7 @@ Pages.tool_doenrich = function (view, it) {
     view.querySelectorAll('#do-figs .tk-figbtn').forEach((x) => x.classList.toggle('on', x === b));
     paint();
   });
-  view.querySelector('#do-run').addEventListener('click', () => { S.ids = []; run(); });
+  view.querySelector('#do-run').addEventListener('click', run);
   view.querySelector('#do-csv').addEventListener('click', () => {
     if (!S.res) return;
     Tools.download(DO.tableCsv(S.res), 'do_enrich_' + Tools.stamp() + '.csv');
@@ -183,7 +185,7 @@ Pages.tool_doenrich = function (view, it) {
       const lines = rows.filter((r) => r.length && r[0] && !/^name$/i.test(String(r[0]).trim()))
         .map((r) => String(r[0]).trim());
       view.querySelector('#do-ids').value = lines.join('\n');
-      S.ids = [];
+      S.demoText = null;
       run();
       Tools.toast('已载入 ' + lines.length + ' 行');
     } catch (err) { Tools.toast('读取失败：' + err.message, true); }
@@ -195,7 +197,7 @@ Pages.tool_doenrich = function (view, it) {
     try {
       const d = await (await fetch('/api/do/demo?limit=200')).json();
       view.querySelector('#do-ids').value = (d.rows || []).map((r) => r.id).join('\n');
-      S.ids = [];
+      S.demoText = d.demo ? view.querySelector('#do-ids').value : null;
       run();
     } catch (err) { Tools.toast('示例数据取不到：' + err.message, true); }
   }

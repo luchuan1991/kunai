@@ -95,6 +95,13 @@ _USER_COLUMNS = """
 
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS users ({_USER_COLUMNS});
+CREATE TABLE IF NOT EXISTS admin_cloud_access (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    admin_id    INTEGER NOT NULL,
+    owner_id    INTEGER NOT NULL,
+    file_id     TEXT NOT NULL,
+    created_at  REAL NOT NULL
+);
 -- 登录身份：一个账号可绑手机号、邮箱和网站微信。
 -- 为什么不直接在 users 上加 email 列：加一个渠道加一列，每加一次都要改表、
 -- 每个查询都要判空。identities 是"一对多"，加渠道不改 schema。

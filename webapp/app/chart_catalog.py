@@ -1544,12 +1544,15 @@ CHARTS: list[dict] = [
     C("panel", "多面板拼图", "Panel assembly", "flow", "kunai_std.viz.result:panel_result",
       "把多张图拼成 Figure 1A/1B/1C，自动加字母标号",
       thumb="panel", preset={"ncol": 2}, no_data=True,
+      demo={"panels": "packages/meduncertainty/meduncertainty/demo_reliability.png,"
+                      "packages/meduncertainty/meduncertainty/demo_ood_roc.png"},
       fields=[F("panels", "图片路径（逗号分隔）", "text")],
       need="已生成的图：多个文件路径"),
     C("save", "投稿格式导出", "Export", "flow",
       "kunai_std.viz.export:export_figures",
       "把已生成的图转成 PDF / TIFF / PNG 并按目标 dpi 折算宽度；换容器不增像素",
       thumb="save", preset={"formats": "pdf,png", "dpi": 600}, no_data=True,
+      demo={"paths": "packages/medtools/journal_style/demo_styles.png"},
       fields=[F("paths", "图片路径（逗号分隔）", "text"),
               F("formats", "输出格式（pdf,png,tiff）", "text", "pdf,png"),
               F("dpi", "目标 dpi", "number", "600")],
@@ -2186,7 +2189,7 @@ CHARTS: list[dict] = [
       thumb="polar", tool="polarhangbar", badge="新",
       need="宽表：第一行第一格是分组列名，其后每个表头是一个物质 ID；第一列每行一个分组，同组多行=重复观测",
       demo={}, fields=[]),
-    C("matrix_bar", "矩阵柱状图", "Matrix of small bar charts", "basic", "",
+    C("matrix_bar_small", "矩阵柱状图", "Matrix of small bar charts", "basic", "",
       "一个 GP 一格小柱状图，格内按 Gene 画柱、按 Tissue 上色，格底一条同色窄带标归属；变量多时不糊",
       thumb="bar", tool="matrixbar", badge="新",
       need="GP / Gene / Weight（可选第 4 列 Tissue）；缺 Tissue 时全归一组，格内按 Weight 降序",
@@ -2485,6 +2488,8 @@ def demo_plan(cid: str) -> dict:
         return {"ref": None, "fills": {}, "file": "", "note": "没有这张卡片"}
 
     fills = dict(c.get("demo") or {})
+    if c.get("no_data"):
+        return {"ref": None, "fills": fills, "file": "", "note": ""}
     # 文件类字段（sankey.flows、enrich.genes、volcano.expr）本身就是路径，
     # 第一个文件当主表，其余继续留在 fills 里当参数
     refs = [v for v in fills.values()
@@ -2506,6 +2511,23 @@ def demo_plan(cid: str) -> dict:
         return {"ref": f"{_DEMO_DIR}/clinic.csv", "fills": fills,
                 "file": "clinic.csv", "note": ""}
     return {"ref": None, "fills": {}, "file": "", "note": "这张卡还没有配套示例"}
+
+
+def viz_examples() -> dict:
+    """每条作图命令复用一个模板的本地示例和字段映射。"""
+    examples = {}
+    for card in CHARTS:
+        entry = card["entry"]
+        if not entry.startswith("kunai_std.viz.") or entry in examples:
+            continue
+        plan = demo_plan(card["id"])
+        params = {**card["preset"], **plan["fills"]}
+        params.pop("data", None)
+        examples[entry] = {"data": plan["ref"], "params": params, "chart": card["id"]}
+    # 生存曲线的图库模板走统计命令，此处用相同的随访表。
+    examples["kunai_std.viz.result:km_risk_result"] = {
+        "data": "_data/demo/clinic.csv", "params": {"time": "time", "event": "event", "group": "group"}}
+    return examples
 
 
 def catalog() -> dict:

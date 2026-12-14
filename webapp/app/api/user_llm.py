@@ -8,7 +8,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .. import llm_providers, user_llm
+from .. import llm_providers, membership, user_llm
+from kunai_std.llm import vault
 from ..auth_dep import current_user
 
 router = APIRouter(prefix="/api/my/llm", tags=["user-llm"])
@@ -49,7 +50,9 @@ class ProbeReq(BaseModel):
 @router.get("")
 def list_mine(user: dict = Depends(current_user)):
     uid = _uid(user)
+    balance = membership.balance(uid)
     return {"ok": True, "configs": user_llm.list_configs(uid),
+            "vip_ai": balance["vip_ai"], "card_until": balance["card_until"],
             "own_key": user_llm.has_own_key(uid),
             "providers": llm_providers.list_providers()}
 
@@ -88,6 +91,5 @@ def probe(req: ProbeReq, user: dict = Depends(current_user)):
     if not p:
         raise HTTPException(status_code=400, detail=f"未知服务商：{req.provider}")
     base = (req.base_url or p.get("base_url") or "").strip()
-    if not base.startswith(("http://", "https://")):
-        raise HTTPException(status_code=400, detail="请填写以 http:// 或 https:// 开头的端点地址")
+    base = _run(vault.endpoint, base)
     return {"ok": True, "result": user_llm.probe(base, req.api_key.strip(), p.get("protocol", "openai"))}

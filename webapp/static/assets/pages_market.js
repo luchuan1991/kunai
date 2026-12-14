@@ -9,8 +9,8 @@
   if (!window.Pages) window.Pages = {};
 
   const S = {
-    rows: [], cats: [], catsCn: [], cat: '', stage: '', q: '', tab: 'all', isAdmin: false,
-    stats: null, loading: false,
+    rows: [], catsCn: [], cat: '', stage: '', q: '', tab: 'all', isAdmin: false,
+    total: 0, tabCounts: {}, partial: false, error: '',
   };
 
   /* 卡片简介截断：优先在标点处断开，不要在词中间切。
@@ -56,7 +56,7 @@
         const d = await r.json();
         msg = (d.detail && (d.detail.message || d.detail)) || msg;
       } catch (e) { /* 非 JSON */ }
-      throw new Error(msg);
+      throw Object.assign(new Error(msg), { status: r.status });
     }
     return r.json();
   }
@@ -73,7 +73,7 @@
   const stages = ['全流程', '选题', '检索', '设计', '实施', '分析', '写作', '转化'];
 
   function stageFilters(matching) {
-    if (S.cat !== clinical) return '';
+    if (S.cat !== clinical || S.partial) return '';
     const items = matching.filter((r) => r.cat_cn === clinical);
     return '<div class="mk-stages" aria-label="临床研究阶段">' + ['', ...stages].map((v) => {
       const count = v ? items.filter((r) => r.stage === v).length : items.length;
@@ -83,17 +83,8 @@
     }).join('') + '</div>';
   }
 
-  function paint(view) {
-    window.__mkView = view;      // 详情页里的安装/卸载要靠它刷新列表
-    const matching = filterRows();
-    const counts = new Map();
-    matching.forEach((r) => counts.set(r.cat_cn, (counts.get(r.cat_cn) || 0) + 1));
-    const rows = matching.filter((r) => (!S.cat || r.cat_cn === S.cat) && (!S.stage || r.stage === S.stage));
-    if (S.cat === clinical) rows.sort((a, b) => stages.indexOf(a.stage) - stages.indexOf(b.stage));
-    const cards = rows.length ? rows.map(card).join('')
-      : '<div class="mk-empty">' + (S.q ? '没有匹配「' + esc(S.q) + '」的技能'
-        : '当前筛选下没有技能') + '<button type="button" class="btn ghost sm" id="mk-reset">清除筛选</button></div>';
-
+  function mount(view) {
+    window.__mkView = view;
     view.innerHTML = '<div class="mk">'
       + '<div class="mk-head">'
       + '  <div><h2>技能市场</h2>'
@@ -104,41 +95,16 @@
         + '⟳ 同步全部</button>' : '')
       + '  <button class="btn primary" id="mk-add">+ 添加技能</button>'
       + '</div>'
-      + '<div class="mk-tabs" id="mk-tabs">'
-      + tabBtn('all', '全部技能', S.rows.length)
-      + tabBtn('installed', '已安装', S.rows.filter((r) => r.installed).length)
-      + (S.isAdmin ? tabBtn('pending', '待审核', S.rows.filter((r) => r.status === 'uploaded').length) : '')
-      + (S.rows.some(isSubmission)
-        ? tabBtn('mine', '我的提交', S.rows.filter(isSubmission).length) : '')
-      + '</div>'
-      + '<div class="mk-body">'
-      + '  <aside class="mk-side">'
-      // 分类用**中文**，按科研流程排序（后端 skill_categories.ORDER 决定顺序）。
-      // 原来直接渲染上游的英文 category（research / writing / literature…），
-      // 用户得先把英文翻译成"我该在哪一步用"，而且 research 那 24 个里
-      // 混杂了选题、统计、检索三种用途，本身就不该是一个分类。
-      + '    <div class="mk-side-t">按用途分类</div>'
-      + '    <button class="mk-cat' + (S.cat === '' ? ' on' : '') + '" data-cat="">'
-      + ic('layers', 15) + '全部分类 <i>' + matching.length + '</i></button>'
-      + (S.catsCn || []).map((c) => '<button class="mk-cat'
-        + (S.cat === c.name ? ' on' : '') + '" data-cat="' + esc(c.name) + '"'
-        + ' title="' + esc(c.desc || '') + '">'
-        + ic(categoryIcons[c.name] || 'misc', 15) + esc(c.name) + ' <i>' + (counts.get(c.name) || 0) + '</i></button>').join('')
-      + '  </aside>'
-      + '  <div class="mk-main">'
-      + '    <div class="mk-search"><input id="mk-q" type="search" aria-label="搜索技能" placeholder="搜索技能、用途或标签"'
-      + '      value="' + esc(S.q) + '"><span role="status">' + rows.length + ' 项技能</span></div>'
-      + stageFilters(matching)
-      + '    <div class="mk-grid">' + cards + '</div>'
-      + '  </div>'
-      + '</div></div>';
+      + '<div class="mk-tabs" id="mk-tabs"></div>'
+      + '<div class="mk-body"><aside class="mk-side"></aside>'
+      + '<div class="mk-main">'
+      + '<div class="mk-search"><input id="mk-q" type="search" aria-label="搜索技能"'
+      + ' placeholder="搜索技能、用途或标签" value="' + esc(S.q) + '"><span role="status"></span></div>'
+      + '<div class="mk-grid"></div>'
+      + '<button type="button" class="btn ghost sm" id="mk-more" hidden>加载更多</button>'
+      + '</div></div></div>';
 
     view.querySelector('#mk-add').onclick = openAdd;
-    const reset = view.querySelector('#mk-reset');
-    if (reset) reset.onclick = () => {
-      Object.assign(S, { cat: '', stage: '', q: '', tab: 'all' });
-      paint(view);
-    };
     const gb = view.querySelector('#mk-groups');
     if (gb) gb.onclick = openGroups;
     // 管理员：一键把磁盘上的全部技能同步进市场。
@@ -152,7 +118,6 @@
         try {
           const d = await api('/api/market/admin/sync-disk', { method: 'POST' });
           toast(`已同步：新增 ${d.added}，更新 ${d.updated}，共 ${d.scanned} 个`);
-          S.loading = false;
           location.reload();
         } catch (e) {
           toast('同步失败：' + e.message, true);
@@ -162,48 +127,99 @@
       };
     }
     const q = view.querySelector('#mk-q');
-    let t = null;
+    let timer;
     q.oninput = () => {
-      clearTimeout(t);
-      t = setTimeout(() => {
-        if (!q.isConnected) return;
-        const cursor = q.selectionStart;
-        S.q = q.value;
-        paint(view);
-        const input = view.querySelector('#mk-q');
-        input.focus({ preventScroll: true });
-        input.setSelectionRange(cursor, cursor);
-      }, 160);
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (q.isConnected) paint(view); }, 120);
     };
-    view.querySelectorAll('.mk-cat').forEach((b) => {
-      b.onclick = () => { S.cat = b.dataset.cat; S.stage = ''; paint(view); };
-    });
-    view.querySelectorAll('[data-stage]').forEach((b) => {
-      b.onclick = () => { S.stage = b.dataset.stage; paint(view); };
-    });
-    view.querySelectorAll('.mk-tab').forEach((b) => {
-      b.onclick = () => {
-        Object.assign(S, { tab: b.dataset.tab, cat: '', stage: '', q: '' });
-        paint(view);
-      };
-    });
-    view.querySelectorAll('[data-install]').forEach((b) => {
-      b.onclick = () => install(b.dataset.install, view);
-    });
-    view.querySelectorAll('[data-uninstall]').forEach((b) => {
-      b.onclick = () => uninstall(b.dataset.uninstall, view);
-    });
-    view.querySelectorAll('[data-review]').forEach((b) => {
-      b.onclick = () => reviewOne(b.dataset.review, b.dataset.act, view);
-    });
-    view.querySelectorAll('.mk-card[data-detail]').forEach((b) => {
-      /* 整张卡都能点开详情，但按钮（安装/审核/已安装）要留给自己的动作 */
-      b.querySelector('.mk-c-t').onclick = () => Pages.pkgDetail(b.dataset.detail);
-      b.onclick = (e) => {
-        if (e.target.closest('button, a')) return;
-        Pages.pkgDetail(b.dataset.detail);
-      };
-    });
+    // 一次绑定，后续批次及筛选结果都可直接操作。
+    view.querySelector('.mk').onclick = (event) => {
+      const b = event.target.closest('button, a');
+      if (b?.matches('[data-install]')) return install(b.dataset.install, view);
+      if (b?.matches('[data-uninstall]')) return uninstall(b.dataset.uninstall, view);
+      if (b?.matches('[data-review]')) return reviewOne(b.dataset.review, b.dataset.act, view);
+      const item = event.target.closest('.mk-card[data-detail]');
+      if (item && (!b || b.matches('.mk-c-t'))) return Pages.pkgDetail(item.dataset.detail);
+      if (b?.id === 'mk-retry') return load(view);
+      if (b?.matches('[data-cat]')) {
+        S.cat = b.dataset.cat;
+        S.stage = '';
+      } else if (b?.matches('[data-stage]')) {
+        S.stage = b.dataset.stage;
+      } else if (b?.matches('.mk-tab, #mk-reset')) {
+        Object.assign(S, { tab: b.dataset.tab || 'all', cat: '', stage: '' });
+        q.value = '';
+      } else return;
+      clearTimeout(timer);
+      paint(view);
+    };
+  }
+
+  let moreObserver;
+  function paint(view, keep = false, retainDepth = false) {
+    moreObserver?.disconnect();
+    moreObserver = null;
+    S.q = view.querySelector('#mk-q').value;
+    const matching = filterRows();
+    const counts = new Map();
+    matching.forEach((r) => counts.set(r.cat_cn, (counts.get(r.cat_cn) || 0) + 1));
+    const rows = matching.filter((r) => (!S.cat || r.cat_cn === S.cat) && (!S.stage || r.stage === S.stage));
+    if (S.cat === clinical) rows.sort((a, b) => stages.indexOf(a.stage) - stages.indexOf(b.stage));
+    const completeCounts = S.partial && !S.q && S.tab === 'all';
+    const count = n => S.partial && !completeCounts ? '…' : n;
+    view.querySelector('#mk-tabs').innerHTML = tabBtn('all', '全部技能', S.total)
+      + tabBtn('installed', '已安装', S.tabCounts.installed)
+      + (S.isAdmin ? tabBtn('pending', '待审核', S.tabCounts.pending) : '')
+      + (S.tabCounts.mine ? tabBtn('mine', '我的提交', S.tabCounts.mine) : '');
+    view.querySelector('.mk-side').innerHTML = '<div class="mk-side-t">按用途分类</div>'
+      + '<button class="mk-cat' + (S.cat === '' ? ' on' : '') + '" data-cat="">'
+      + ic('layers', 15) + '全部分类 <i>' + count(completeCounts ? S.total : matching.length) + '</i></button>'
+      + S.catsCn.map((c) => '<button class="mk-cat'
+        + (S.cat === c.name ? ' on' : '') + '" data-cat="' + esc(c.name) + '"'
+        + ' title="' + esc(c.desc || '') + '">'
+        + ic(categoryIcons[c.name] || 'misc', 15) + esc(c.name)
+        + ' <i>' + count(completeCounts ? c.n : counts.get(c.name) || 0) + '</i></button>').join('');
+    const grid = view.querySelector('.mk-grid');
+    const more = view.querySelector('#mk-more');
+    const status = view.querySelector('.mk-search span');
+    status.textContent = S.partial ? (S.error ? '列表未加载完' : '正在加载其余技能…') : rows.length + ' 项技能';
+    grid.setAttribute('aria-busy', String(S.partial && !S.error));
+    view.querySelector('.mk-stages')?.remove();
+    grid.insertAdjacentHTML('beforebegin', stageFilters(matching));
+    more.hidden = true;
+    if (S.error) {
+      status.innerHTML = '其余技能加载失败 <button type="button" class="btn ghost sm" id="mk-retry">重试</button>';
+      status.title = S.error;
+    } else status.removeAttribute('title');
+    if (!rows.length) {
+      grid.innerHTML = S.partial ? '' : '<div class="mk-empty">'
+        + (S.q ? '没有匹配「' + esc(S.q) + '」的技能' : '当前筛选下没有技能')
+        + '<button type="button" class="btn ghost sm" id="mk-reset">清除筛选</button></div>';
+      return;
+    }
+
+    // 保留已显示的首批卡片和按钮焦点；下滑接近末尾时再追加下一屏。
+    const previous = grid.querySelectorAll('.mk-card');
+    let shown = keep && previous.length && previous.length <= rows.length
+      && Array.from(previous).every((el, i) => el.dataset.detail === rows[i].name) ? previous.length : 0;
+    if (!shown) grid.replaceChildren();
+    const first = retainDepth ? Math.max(12, previous.length) : 12;
+    const append = () => {
+      const end = Math.min(rows.length, shown + (shown ? 24 : first));
+      grid.insertAdjacentHTML('beforeend', rows.slice(shown, end).map(card).join(''));
+      shown = end;
+      more.hidden = shown === rows.length;
+      if (more.hidden) moreObserver?.disconnect();
+    };
+    if (!shown || shown < rows.length) append();
+    more.onclick = append;
+    if (!more.hidden && window.IntersectionObserver) {
+      const observer = new IntersectionObserver(entries => {
+        if (observer === moreObserver && more.isConnected && entries.some(e => e.isIntersecting)) append();
+      }, { rootMargin: '500px' });
+      moreObserver = observer;
+      observer.observe(more);
+    }
   }
 
   function tabBtn(k, label, n) {
@@ -285,29 +301,59 @@
   }
 
   /* ---------------- 数据 ---------------- */
+  let activeLoad;
   async function load(view) {
-    S.loading = true;
-    // 服务端按当前身份裁剪，首次进入也能加载待审核或自己提交的技能。
+    if (!view?.isConnected) return;
+    activeLoad?.abort();
+    const request = new AbortController();
+    activeLoad = request;
+    const current = () => !request.signal.aborted && view.isConnected;
+    const mounted = () => !!view.querySelector('.mk');
+    const fresh = !mounted();
+    // 已有筛选或安装、审核后刷新，直接取完整快照，不闪回默认页。
+    let preview = fresh && !S.q && !S.cat && S.tab === 'all';
+    if (!fresh && S.error) {
+      S.error = '';
+      paint(view, true);
+    }
     try {
-      const d = await api('/api/market/skills?status=all');
-      if (!view.isConnected) return;
-      S.rows = d.rows || [];
-      S.stats = d.stats || {};
-      S.isAdmin = !!d.is_admin;
-      if ((S.tab === 'pending' && !S.isAdmin) || (S.tab === 'mine' && !S.rows.some(isSubmission))) {
-        S.tab = 'all';
-      }
-      SEC_N.skill = S.rows.length;
-      const nav = document.getElementById('mk-secs');
-      if (nav && view.isConnected) paintSecs(nav, 'skill');
-      S.cats = (d.categories || []).filter(([c]) => c);
-      // 中文分类：后端已按科研流程排好序，前端只管渲染
-      S.catsCn = d.categories_cn || [];
-      paint(view);
+      do {
+        const d = await api('/api/market/skills?status=all&cards=' + (preview ? 'preview' : 'all'),
+          { signal: request.signal });
+        if (!current()) return;
+        const rows = d.rows || [];
+        const remount = !mounted() || !!d.is_admin !== S.isAdmin;
+        const keep = !remount && S.partial && S.rows.every((r, i) =>
+          JSON.stringify(r) === JSON.stringify(rows[i]));
+        S.rows = rows;
+        S.total = d.total ?? rows.length;
+        S.isAdmin = !!d.is_admin;
+        S.catsCn = d.categories_cn || [];
+        S.tabCounts = d.tab_counts || {
+          installed: rows.filter(r => r.installed).length,
+          pending: rows.filter(r => r.status === 'uploaded').length,
+          mine: rows.filter(isSubmission).length,
+        };
+        S.partial = preview && rows.length < S.total;
+        S.error = '';
+        if ((S.tab === 'pending' && !S.isAdmin) || (S.tab === 'mine' && !S.tabCounts.mine)) S.tab = 'all';
+        SEC_N.skill = S.total;
+        const nav = document.getElementById('mk-secs');
+        if (nav) paintSecs(nav, 'skill');
+        if (remount) mount(view);
+        paint(view, keep, !fresh);
+        preview = false;
+      } while (S.partial);
     } catch (e) {
-      view.innerHTML = '<div class="mk-empty">加载失败：' + esc(e.message) + '</div>';
-    } finally {
-      S.loading = false;
+      if (!current()) return;
+      if (mounted() && S.partial && ![401, 403].includes(e.status)) {
+        S.error = e.message;
+        paint(view, true);
+      } else {
+        view.innerHTML = '<div class="mk-empty">加载失败：' + esc(e.message)
+          + '<button type="button" class="btn ghost sm" id="mk-retry">重试</button></div>';
+        view.querySelector('#mk-retry').onclick = () => load(view);
+      }
     }
   }
 
@@ -615,8 +661,8 @@
       + '      <div class="add-tip">在科研工作台描述输入和预期产物，生成可编辑的技能草稿。</div></div>'
       + '    <div class="add-sec"><div class="add-sec-h">'
       + '      <b>提交工具</b><button class="btn sm ghost" id="ad-tool">去提交</button></div>'
-      + '      <div class="add-tip">分析脚本、批处理流程、绘图模板提交到「工具开放平台」，'
-      + '审核通过后按可见范围开放下载。</div></div>'
+      + '      <div class="add-tip">分析脚本、批处理流程、绘图模板提交到「创作中心」，'
+      + '审核通过后作为官方应用发布。</div></div>'
       + '  </div>'
       + '</div></div>';
     document.body.appendChild(box);
@@ -761,13 +807,14 @@
    * 分区写在 URL 里（#/market?sec=analysis），刷新和分享都能回到同一处。 */
   const SECS = [
     ['skill', '技能', '可安装的工作方法，装好后智能体任务里可直接调用'],
+    ['coverage', '研究路径', '按研究问题查找方案、分析方法和配套技能'],
     ['analysis', '分析工具', '平台内可运行的分析：对接、ADMET、富集、孟德尔随机化等'],
     ['batch', '批处理工具', '影像与数据批处理，目录进目录出'],
     ['online', '在线平台', '外部科研网站与软件，官网直达'],
     ['tool', '软件环境', '平台预装的运行时、Python/R 包与命令行程序'],
     ['model', '预训练模型', '基础模型与权重'],
   ];
-  const sectionIcons = { skill: 'layers', analysis: 'chartGrid', batch: 'convert',
+  const sectionIcons = { skill: 'layers', coverage: 'wizard', analysis: 'chartGrid', batch: 'convert',
     online: 'cloud', tool: 'tools', model: 'cpu' };
   const TOOL_SECS = ['analysis', 'batch', 'online'];
   const SEC_N = {};
@@ -788,6 +835,115 @@
       + (SEC_N[k] != null ? ' <i>' + SEC_N[k] + '</i>' : '') + '</a>').join('');
   }
 
+  function pathCard(row, symbol) {
+    const href = row.pid ? ResearchPaths.link(row.pid) : '#/projects?tpl=' + encodeURIComponent(row.template);
+    return `<article class="kr-card">
+      <div class="kr-meta">${ic(symbol, 18)}${esc(row.group)}<span>${esc(row.task)}</span></div>
+      <h3><a href="${href}">${esc(row.title)}</a></h3>
+      <p>${esc(row.question)}</p>
+      <div class="kr-inputs"><b>数据</b>${esc(row.inputs)}</div>
+      <details><summary>研究步骤与验证要点 ${ic('chevron', 15)}</summary>
+        <ol>${row.steps.map(step => '<li>' + esc(step) + '</li>').join('')}</ol>
+        <div class="kr-check"><b>待验证</b> ${esc(row.gap)}</div>
+      </details>
+      <a class="kr-open" href="${href}">${row.pid ? '进入方案' : '使用模板'} ${ic('arrowRight', 16)}</a>
+    </article>`;
+  }
+
+  function methodCard(row, symbol) {
+    return `<article class="kr-card kr-method">
+      <div class="kr-meta">${ic(symbol, 18)}${esc(row.group)}</div>
+      <h3>${esc(row.title)}</h3>
+      ${row.pid ? `<a class="kr-related" href="${ResearchPaths.link(row.pid)}">相关方案 · ${esc(row.target)} ${ic('arrowUpRight', 14)}</a>` : ''}
+      ${row.skill ? `<button class="kr-open" data-skill="${esc(row.skill)}">${esc(row.skillName)} ${ic('arrowRight', 16)}</button>`
+        : '<span class="kr-pending">暂无配套技能</span>'}
+    </article>`;
+  }
+
+  async function showCoverage(host) {
+    try {
+      const [{items}, {projects}] = await Promise.all([api('/api/research/coverage'), api('/api/research')]);
+      if (!host.isConnected) return;
+      const {paths, methods, topics} = ResearchPaths.catalogue(items, projects);
+      host.innerHTML = `<section class="kr-library">
+        <header class="kr-head">
+          <div><h2>Kunai 研究路径</h2>
+            <p id="kr-intro"></p></div>
+          <a href="#/projects?mode=mine">${ic('projects', 17)}我的方案 ${ic('arrowRight', 15)}</a>
+        </header>
+        <div class="kr-tools">
+          <div class="kr-views" role="group" aria-label="浏览方式">
+            <button data-view="paths">研究路径 <span>${paths.length}</span></button>
+            <button data-view="methods">分析方法 <span>${methods.length}</span></button>
+          </div>
+          <select id="coverage-group" aria-label="研究方向"></select>
+          <select id="coverage-status" aria-label="筛选可用内容"></select>
+          <label class="kr-search">${KWF.icon('search', 18)}
+            <input type="search" id="coverage-q" aria-label="搜索研究路径或分析方法">
+          </label>
+        </div>
+        <div id="coverage-count" role="status"></div>
+        <div class="kr-grid"></div></section>`;
+      const group = host.querySelector('#coverage-group');
+      const status = host.querySelector('#coverage-status');
+      const search = host.querySelector('#coverage-q');
+      const grid = host.querySelector('.kr-grid');
+      const switches = host.querySelectorAll('[data-view]');
+      let isPath = true;
+
+      function paint() {
+        const q = search.value.trim().toLowerCase();
+        const visible = (isPath ? paths : methods).filter(row => {
+          if (group.value && row.group !== group.value) return false;
+          if (status.value === 'gap' && row.skill) return false;
+          if (status.value === 'linked' && !row.skill) return false;
+          if (status.value === 'template' && !row.template) return false;
+          if (status.value === 'project' && !row.pid) return false;
+          return [row.group, row.title, row.task, row.question, row.inputs, row.target,
+            row.skill, row.skillName, row.gap, ...(row.steps || [])].join(' ').toLowerCase().includes(q);
+        });
+        host.querySelector('#coverage-count').textContent = visible.length + (isPath ? ' 条研究路径' : ' 种分析方法');
+        const card = isPath ? pathCard : methodCard;
+        grid.innerHTML = visible.map(row => card(row, topics[row.group])).join('')
+          || '<div class="kr-empty">没有符合条件的内容<button class="btn" id="kr-reset">清除筛选</button></div>';
+      }
+
+      function switchView(mode) {
+        isPath = mode === 'paths';
+        switches.forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.view === mode));
+        host.querySelector('#kr-intro').textContent = isPath
+          ? '从研究问题出发，核对数据、分析步骤和验证要求，再进入方案。'
+          : '按分析任务查找相关技能。使用前请核对输入格式和方法适用范围。';
+        search.placeholder = isPath ? '搜索研究问题、数据或方法' : '搜索分析方法或技能';
+        const groups = new Set((isPath ? paths : methods).map(row => row.group));
+        const previous = group.value;
+        group.replaceChildren(new Option('全部研究方向', ''));
+        for (const name of Object.keys(topics)) if (groups.has(name)) group.add(new Option(name, name));
+        if (groups.has(previous)) group.value = previous;
+        status.innerHTML = isPath
+          ? '<option value="">全部类型</option><option value="project">可进入方案</option><option value="template">研究模板</option>'
+          : '<option value="">全部技能状态</option><option value="linked">已关联技能</option><option value="gap">暂无技能</option>';
+        paint();
+      }
+
+      switches.forEach(btn => { btn.onclick = () => switchView(btn.dataset.view); });
+      group.onchange = status.onchange = search.oninput = paint;
+      grid.onclick = e => {
+        const btn = e.target.closest('[data-skill]');
+        if (btn) Pages.pkgDetail(btn.dataset.skill);
+        if (e.target.closest('#kr-reset')) {
+          group.value = status.value = search.value = '';
+          paint();
+          search.focus();
+        }
+      };
+      switchView('paths');
+    } catch (e) {
+      host.innerHTML = '<div class="mk-empty">' + esc(e.message) + ' <button class="btn">重试</button></div>';
+      host.querySelector('button').onclick = () => showCoverage(host);
+    }
+  }
+
   /* ---------------- 页面入口 ---------------- */
   Pages.market = function (view) {
     const sec = curSec();
@@ -797,13 +953,23 @@
     const bar = view.querySelector('#mk-secs');
     const body = view.querySelector('#mk-sec-body');
     paintSecs(bar, sec);
-    if (sec === 'skill') load(body);
-    else if (TOOL_SECS.includes(sec)) {
+    activeLoad?.abort();
+    moreObserver?.disconnect();
+    if (sec === 'skill') {
+      load(body).then(() => { if (bar.isConnected) loadCounts(bar, sec); });
+      return;
+    } else if (sec === 'coverage') {
+      showCoverage(body);
+    } else if (TOOL_SECS.includes(sec)) {
       // Pages.tools 内部用 $('#tool-list') 等全局 id 查节点，body 已在文档里，可以直接渲染
       if (Pages.tools) Pages.tools(body, sec);
       else body.innerHTML = '<div class="mk-empty">工具脚本没有加载，按 Ctrl+F5 刷新。</div>';
     } else if (Pages.labPanel) Pages.labPanel(body, sec);
     else body.innerHTML = '<div class="mk-empty">工具箱脚本没有加载，按 Ctrl+F5 刷新。</div>';
+    loadCounts(bar, sec);
+  };
+
+  function loadCounts(bar, sec) {
     // 科研工具三个分区的角标：一次 /api/tools/catalog 就够
     fetchToolsCatalog().then((d) => {
       SEC_N.analysis = (d.analyses || []).length;
@@ -813,19 +979,25 @@
     }).catch(() => { /* 角标缺失不影响使用 */ });
     if (Pages.labCounts) {
       Pages.labCounts().then((n) => {
+        if (!bar.isConnected) return;
         Object.assign(SEC_N, n);
-        if (S.stats && S.stats.market_total != null) SEC_N.skill = S.rows.length;
-        if (document.body.contains(bar)) paintSecs(bar, sec);
+        if (S.total || sec === 'skill') SEC_N.skill = S.total;
+        paintSecs(bar, sec);
       });
     }
-  };
+  }
   Pages.market._reload = load;
 
   /* 详情弹窗对外暴露：实验室页（#/lab）也用它。
    * 两处各写一遍的话，改一次样式要改两处，很快就会分叉。 */
   // 新版详情（pkg_detail.js）：文件树按类型筛选，.py / .md / 配置都能逐个打开看源码。
   // 旧的 showDetail 留作兜底，新脚本没加载时仍能用。
-  Pages.pkgDetail = function (name) {
+  Pages.pkgDetail = async function (name) {
+    if (!window.KunaiPkg && window.EnsureRoute) {
+      const route = location.hash;
+      try { await EnsureRoute('pkg'); } catch (e) { /* 旧详情仍可用 */ }
+      if (route !== location.hash) return;
+    }
     if (window.KunaiPkg && KunaiPkg.open) {
       return KunaiPkg.open(name, { onChange: () => { if (window.__mkView) load(window.__mkView); } });
     }

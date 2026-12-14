@@ -316,7 +316,7 @@ def _registered_hashes(run_dir: Path) -> dict[str, str]:
             if a.get("name") and a.get("sha256")}
 
 
-def find_runs(file_id: str) -> list[dict[str, Any]]:
+def find_runs(file_id: str, uid: int = 0) -> list[dict[str, Any]]:
     """找出该上传文件跑过的分析。
 
     关联键优先用 ``provenance.json`` 的 ``input.file_id``（去标识化快照里记的就是它），
@@ -326,7 +326,11 @@ def find_runs(file_id: str) -> list[dict[str, Any]]:
     base = Path(ANALYSIS_DIR)
     if not base.is_dir():
         return out
-    for sp in base.glob("*/spec.json"):
+    # 新产物位于各自的用户目录，历史单机产物属于 u0。
+    folders = [base / f"u{int(uid)}"]
+    if uid == 0:
+        folders.append(base)
+    for sp in (path for folder in folders for path in folder.glob("*/spec.json")):
         run_dir = sp.parent
         try:
             spec = json.loads(sp.read_text(encoding="utf-8"))
@@ -344,7 +348,7 @@ def find_runs(file_id: str) -> list[dict[str, Any]]:
                 pass
         if not matched:
             inp = str(spec.get("input_path") or "")
-            matched = bool(file_id) and file_id in Path(inp).name
+            matched = bool(file_id) and file_id == Path(inp).stem
         if not matched:
             continue
 

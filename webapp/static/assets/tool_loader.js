@@ -31,7 +31,10 @@
   }
 
   function loadManifest() {
-    if (!manP) manP = loadSrc('/assets/tool_manifest.js');
+    if (!manP) manP = loadSrc('/assets/tool_manifest.js').catch(function (error) {
+      manP = null;
+      throw error;
+    });
     return manP;
   }
 
@@ -41,15 +44,32 @@
     catch (e) { return root.Pages || null; }
   }
 
+  const sharedCores = {
+    gplannt: ['geoannt'], de2: ['edger'], go: ['kegg'], doenrich: ['kegg'],
+    kegggene: ['kegg', 'doenrich'], gogene: ['kegg', 'doenrich'], gsva: ['ssgsea'],
+  };
+  for (const id of ['betaheat', 'betabar', 'annotree', 'alphadiv', 'pcoa', 'pcoacen']) {
+    sharedCores[id] = ['betatree'];
+  }
+  for (const id of [
+    'abletter', 'cdfcomp', 'bezierbox', 'corbubble', 'corrhist', 'diffbox', 'diffbubble',
+    'difflin', 'diffbar', 'linebar', 'matrixstar', 'matrixletter', 'multiline', 'pairedscatter',
+    'plink', 'posthoc', 'rsopt', 'propensity', 'twocnt', 'twovanova', 'twoline', 'tseries', 'stackbox',
+  ]) {
+    sharedCores[id] = ['corrheat'];
+  }
+
   function ensure(id) {
     return loadManifest().then(function () {
       const m = (root.TOOL_MANIFEST || {})[id];
       if (!m) throw new Error('没有这张卡的前端脚本：' + id);
-      let chain = Promise.resolve();
-      (m.c || []).forEach(function (src) {
-        chain = chain.then(function () { return loadSrc(src); });
-      });
-      return chain.then(function () { return loadSrc(m.p); });
+      // 部分内核跨目录调用，初次直达时也必须先载入其依赖。
+      const sources = [];
+      for (const dependency of sharedCores[id] || []) {
+        sources.push(...root.TOOL_MANIFEST[dependency].c);
+      }
+      sources.push(...(m.c || []));
+      return Promise.all(sources.map(loadSrc)).then(function () { return loadSrc(m.p); });
     });
   }
 
@@ -66,24 +86,27 @@
       '/assets/draw_assets_ext2.js?v=20261127q',
       '/assets/draw_assets_medical.js?v=20261213d',
       '/assets/draw_assets_ai_grid.js?v=20261127q',
-      '/assets/draw_vectors.js?v=20261213c',
-      '/assets/pages_draw.js?v=20261213p'
+      '/assets/draw_vectors.js?v=20261214creator',
+      '/assets/pages_draw.js?v=20261214creator'
     ]
   };
-  const routeDone = Object.create(null);
+  // Inert template: the server versions each URL, and only the requested page downloads it.
+  const routes = new Map();
+  const template = document.getElementById('route-scripts');
+  if (template) {
+    for (const script of template.content.querySelectorAll('script[data-routes]')) {
+      for (const name of script.dataset.routes.split(' ')) {
+        if (!routes.has(name)) routes.set(name, []);
+        routes.get(name).push(script.getAttribute('src'));
+      }
+    }
+  }
 
   root.EnsureRoute = function (head) {
-    const list = ROUTE_ASSETS[head];
-    if (!list || routeDone[head]) return Promise.resolve();
-    routeDone[head] = true;
-    let chain = Promise.resolve();
-    list.forEach(function (src) {
-      chain = chain.then(function () { return loadSrc(src); });
-    });
-    return chain.catch(function (e) {
-      routeDone[head] = false;      /* 失败下次再来 */
-      if (root.console) console.warn('[route]', head, e && e.message);
-    });
+    // async=false preserves classic script execution order while downloads overlap.
+    const list = routes.get(head) || [];
+    const extra = Object.hasOwn(ROUTE_ASSETS, head) ? ROUTE_ASSETS[head] : [];
+    return Promise.all(list.concat(extra).map(loadSrc));
   };
 
   root.OpenToolPage = function (view, item, retry) {
@@ -99,13 +122,16 @@
       view.innerHTML = '<div class="empty" style="padding:28px">正在载入「'
         + String(item.name || item.tool) + '」…</div>';
     }
+    const route = location.hash;
     ensure(item.tool).then(function () {
+      if (route !== location.hash) return;
       const P2 = pagesOf();
       if (P2 && P2['tool_' + item.tool]) { retry(); return; }
       item.__noFront = true;
       if (root.console) console.warn('[tool] 脚本已加载但没注册页面：' + item.tool);
       retry();
     }).catch(function (e) {
+      if (route !== location.hash) return;
       item.__noFront = true;
       if (root.console) console.warn('[tool]', item.tool, e && e.message);
       retry();

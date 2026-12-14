@@ -389,7 +389,10 @@ Pages.netPerturb = function (view) {
   $('#np-back').onclick = () => { location.hash = '#/market?sec=analysis'; };
   $('#np-demo').onclick = () => {
     if (!S.man) return;
+    S.sel = [S.man.example.nodes[0]];
     setNet({ nodes: S.man.example.nodes, weights: S.man.example.weights });
+    $('#np-out').replaceChildren();
+    $('#np-st').textContent = '已选示例目标「' + S.sel[0] + '」，可更换目标后运行';
   };
   $('#np-toggle').onclick = () => {
     const box = $('#np-import');

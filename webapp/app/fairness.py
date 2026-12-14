@@ -1,228 +1,153 @@
-"""模型公平性体检：亚组之间的判别、校准与决策差异。
-
-对应《最新 AI 技术全景图谱》第 12 节「公平性 / 偏差检测」：临床 AI 的偏见审计不是
-一句「我们做了亚组分析」，而是把四个口径分别算出来：
-
-- **判别**：各组 AUC（同样的人群，模型是不是对某一组更「看得准」）；
-- **均等机会 / 均等赔率**：TPR 差、FPR 差（漏诊与误诊在各组是否对等）；
-- **预测一致性**：PPV 差（同样的阳性预测，落在不同组意味着什么）；
-- **人口学均等**：各组阳性率差（是不是某一组被系统性地多判阳性）；
-- **校准**：各组 ECE 差（概率在不同组是否同样可信）。
-
-只做评估，不做「去偏」：重加权、阈值分组调整这些要回到建模流程里，且必须写清
-干预后的代价 —— 平台上不做「一键消除偏见」这种承诺。
-"""
+"""按独立个体比较二分类模型在各亚组的判别、决策与校准。"""
 
 from __future__ import annotations
 
-import math
-
 import numpy as np
 
-from .uncertainty import _auc
+from .uncertainty import _auc, _prediction_table
 
 MAX_ROWS = 20000
-MIN_GROUP = 50          # 小于这个数，任何差异都可能是噪声
-
-
-def _parse(text: str):
-    lines = [ln for ln in str(text or "").replace("\r", "").split("\n") if ln.strip()]
-    if len(lines) < 6:
-        raise ValueError("至少要有表头 + 5 行数据")
-    delim = "\t" if "\t" in lines[0] else ","
-    head = [x.strip().lower() for x in lines[0].split(delim)]
-    alias = {
-        "group": ("group", "组", "分组", "亚组", "subgroup", "cohort"),
-        "prob": ("prob", "p", "y_prob", "概率", "预测概率", "risk", "score"),
-        "label": ("label", "y", "outcome", "结局", "标签", "真值", "truth"),
-    }
-    idx = {}
-    for k, names in alias.items():
-        for i, h in enumerate(head):
-            if h in names:
-                idx[k] = i
-                break
-    miss = [k for k in ("group", "prob", "label") if k not in idx]
-    if miss:
-        raise ValueError("缺列：" + "、".join({"group": "分组", "prob": "预测概率",
-                                            "label": "结局"}[k] for k in miss))
-    groups, probs, labels = [], [], []
-    for n, ln in enumerate(lines[1:]):
-        c = [x.strip() for x in ln.split(delim)]
-        try:
-            g = c[idx["group"]]
-            p = float(c[idx["prob"]])
-            y = int(float(c[idx["label"]]))
-        except (ValueError, IndexError) as exc:
-            raise ValueError(f"第 {n + 2} 行读不出来") from exc
-        if not 0 <= p <= 1:
-            raise ValueError(f"第 {n + 2} 行的概率不在 0–1 之间")
-        if y not in (0, 1):
-            raise ValueError(f"第 {n + 2} 行的结局不是 0/1")
-        groups.append(g)
-        probs.append(p)
-        labels.append(y)
-    if len(probs) > MAX_ROWS:
-        raise ValueError(f"行数太多（{len(probs)}），上限 {MAX_ROWS}")
-    return np.array(groups), np.array(probs, dtype=float), np.array(labels, dtype=int)
-
-
-def _ece(p: np.ndarray, y: np.ndarray, bins: int = 8) -> float:
-    edges = np.linspace(0, 1, bins + 1)
-    idx = np.clip(np.digitize(p, edges) - 1, 0, bins - 1)
-    tot = 0.0
-    for b in range(bins):
-        m = idx == b
-        if m.any():
-            tot += m.sum() / len(p) * abs(y[m].mean() - p[m].mean())
-    return float(tot)
+MIN_GROUP = 50
+GAP_KEYS = ("auc", "sens", "fpr", "ppv", "pos_rate", "ece", "mean_pred")
 
 
 def _metrics(p: np.ndarray, y: np.ndarray, thr: float) -> dict:
-    pred = (p >= thr).astype(int)
-    tp = int(((pred == 1) & (y == 1)).sum())
-    fp = int(((pred == 1) & (y == 0)).sum())
-    fn = int(((pred == 0) & (y == 1)).sum())
-    tn = int(((pred == 0) & (y == 0)).sum())
-    sens = tp / (tp + fn) if tp + fn else float("nan")
-    spec = tn / (tn + fp) if tn + fp else float("nan")
-    ppv = tp / (tp + fp) if tp + fp else float("nan")
-    npv = tn / (tn + fn) if tn + fn else float("nan")
+    pred = p >= thr
+    pos = int(y.sum())
+    neg = len(y) - pos
+    tp = int(y[pred].sum())
+    fp = int(pred.sum()) - tp
+    tn, fn = neg - fp, pos - tp
+    # 每箱的预测和与观察和之差已经包含箱内样本数权重。
+    bins = np.minimum((p * 8).astype(int), 7)
+    ece = np.abs(np.bincount(bins, weights=p - y)).sum() / len(y)
     return {
-        "n": int(len(y)),
-        "pos": int(y.sum()),
-        "prev": round(float(y.mean()), 4),
-        "pos_rate": round(float(pred.mean()), 4),
-        "auc": round(float(_auc(y, p)), 4),
-        "sens": round(float(sens), 4),
-        "spec": round(float(spec), 4),
-        "ppv": round(float(ppv), 4),
-        "npv": round(float(npv), 4),
-        "fpr": round(float(1 - spec), 4) if not math.isnan(spec) else None,
-        "ece": round(_ece(p, y), 4),
-        "mean_pred": round(float(p.mean()), 4),
+        "n": len(y), "pos": pos, "tp": tp, "fp": fp, "tn": tn, "fn": fn,
+        "prev": pos / len(y), "pos_rate": (tp + fp) / len(y),
+        "auc": _auc(y, p) if pos and neg else None,
+        "sens": tp / pos if pos else None,
+        "spec": tn / neg if neg else None,
+        "ppv": tp / (tp + fp) if tp + fp else None,
+        "npv": tn / (tn + fn) if tn + fn else None,
+        "fpr": fp / neg if neg else None,
+        "ece": float(ece), "mean_pred": float(p.mean()),
     }
 
 
+def _bootstrap(p, y, threshold, boot, rng):
+    # 在各组内对个体有放回抽样，每次重抽的全部指标共享同一组行号。
+    draws = np.empty((boot, len(GAP_KEYS)))
+    for i in range(boot):
+        idx = rng.integers(0, len(y), len(y))
+        metrics = _metrics(p[idx], y[idx], threshold)
+        draws[i] = [metrics[key] for key in GAP_KEYS]
+    return draws
+
+
+def _compare(row, ref, draws):
+    name = row["name"]
+    gap = {"name": name}
+    for i, key in enumerate(GAP_KEYS):
+        gap[key] = gap["ci_" + key] = None
+        gap["valid_" + key] = 0
+        if row[key] is None or ref[key] is None:
+            continue
+        gap[key] = round(row[key] - ref[key], 4)
+        if name in draws:
+            diff = draws[name][:, i] - draws[ref["name"]][:, i]
+            valid = diff[np.isfinite(diff)]
+            gap["valid_" + key] = len(valid)
+            if len(valid) >= 2:
+                gap["ci_" + key] = np.quantile(valid, [0.025, 0.975]).round(4).tolist()
+    return gap
+
+
+def _flags(groups, gaps):
+    flags = []
+    for row in groups:
+        name = row["name"]
+        if row["n"] < MIN_GROUP:
+            flags.append({"level": "high", "group": name,
+                          "msg": f"仅 {row['n']} 例，差异可能受抽样噪声影响。"})
+        for count, label, metric in (
+            (row["pos"], "实际阳性", "敏感度"),
+            (row["n"] - row["pos"], "实际阴性", "假阳性率和特异度"),
+            (row["tp"] + row["fp"], "预测阳性", "阳性预测值"),
+            (row["tn"] + row["fn"], "预测阴性", "阴性预测值"),
+        ):
+            if count < 10:
+                status = "无法估计" if count == 0 else "估计可能不稳定"
+                flags.append({"level": "high", "group": name,
+                              "msg": f"{label} {count} 例，{metric}{status}。"})
+    for gap in gaps:
+        for key, label, cutoff in (("sens", "敏感度", 0.10), ("fpr", "假阳性率", 0.10),
+                                   ("ece", "校准误差 ECE", 0.05)):
+            delta = gap[key]
+            if delta is None or abs(delta) < cutoff:
+                continue
+            direction = "高" if delta > 0 else "低"
+            ci = gap["ci_" + key]
+            level = "high" if ci and (ci[0] > 0 or ci[1] < 0) else "mid"
+            flags.append({"level": level, "group": gap["name"],
+                          "msg": f"{label}比参照组{direction} {abs(delta)*100:.1f} 个百分点。"})
+    return flags
+
+
+def _rounded(row):
+    return {key: round(value, 4) if isinstance(value, float) else value
+            for key, value in row.items()}
+
+
 def run(payload: dict) -> dict:
-    g, p, y = _parse(payload.get("table") or "")
-    thr = float(payload.get("threshold") or 0.5)
+    g, p, y = _prediction_table(payload.get("table"), grouped=True, max_rows=MAX_ROWS)
+    thr = float(payload.get("threshold", 0.5))
     if not 0.05 <= thr <= 0.95:
         raise ValueError("阈值应在 0.05–0.95 之间")
-    boot = int(payload.get("boot") or 400)
-
+    boot = float(payload.get("boot", 400))
+    if not boot.is_integer() or not 2 <= boot <= 10000:
+        raise ValueError("Bootstrap 次数应为 2–10000 的整数")
+    boot = int(boot)
+    seed = int(payload.get("seed", 11))
+    if seed < 0:
+        raise ValueError("随机种子应为非负整数")
     names = sorted(set(g.tolist()))
-    if len(names) < 2:
-        raise ValueError("只有一个分组，没法比较")
-    if len(names) > 8:
-        raise ValueError(f"分组太多（{len(names)}），最多 8 组；请先合并过小的组")
-    overall = _metrics(p, y, thr)
+    if not 2 <= len(names) <= 8:
+        raise ValueError("比较需要 2–8 个分组")
+    if y.min() == y.max():
+        raise ValueError("整体数据需同时包含 0 和 1 两种结局")
+
+    data = {}
     groups = []
     for name in names:
-        m = g == name
-        row = {"name": name}
-        row.update(_metrics(p[m], y[m], thr))
-        groups.append(row)
-    groups.sort(key=lambda r: -r["n"])
-
-    ref_name = str(payload.get("reference") or groups[0]["name"])
-    ref = next((r for r in groups if r["name"] == ref_name), None)
+        mask = g == name
+        data[name] = p[mask], y[mask]
+        groups.append({"name": name, **_metrics(*data[name], thr)})
+    groups.sort(key=lambda row: -row["n"])
+    ref_name = str(payload.get("reference") or "").strip() or groups[0]["name"]
+    ref = next((row for row in groups if row["name"] == ref_name), None)
     if ref is None:
         raise ValueError(f"参照组「{ref_name}」不在数据里")
 
-    rng = np.random.default_rng(int(payload.get("seed") or 11))
-
-    def boot_gap(name: str, key: str) -> list[float] | None:
-        a, b = g == name, g == ref["name"]
-        if a.sum() < 10 or b.sum() < 10:
-            return None
-        vals = []
-        for _ in range(boot):
-            ia = rng.integers(0, a.sum(), a.sum())
-            ib = rng.integers(0, b.sum(), b.sum())
-            pa, ya = p[a][ia], y[a][ia]
-            pb, yb = p[b][ib], y[b][ib]
-            if key == "auc":
-                va = _auc(ya, pa)
-                vb = _auc(yb, pb)
-            else:
-                va = _metrics(pa, ya, thr)[key]
-                vb = _metrics(pb, yb, thr)[key]
-            if not (math.isnan(va) or math.isnan(vb)):
-                vals.append(va - vb)
-        if not vals:
-            return None
-        vals.sort()
-        lo = vals[int(0.025 * len(vals))]
-        hi = vals[int(0.975 * len(vals)) - 1]
-        return [round(float(lo), 4), round(float(hi), 4)]
-
-    # 与参照组的差距（该组 − 参照组；负值表示这一组更差）
-    gaps = []
-    for row in groups:
-        if row["name"] == ref["name"]:
-            continue
-        gap = {"name": row["name"]}
-        for k in ("auc", "sens", "fpr", "ppv", "mean_pred", "ece"):
-            if row.get(k) is None or ref.get(k) is None:
-                gap[k] = None
-            else:
-                gap[k] = round(row[k] - ref[k], 4)
-        gap["ci_auc"] = boot_gap(row["name"], "auc")
-        gap["ci_sens"] = boot_gap(row["name"], "sens")
-        gaps.append(gap)
-
-    flags = []
-    for row in groups:
-        if row["n"] < MIN_GROUP:
-            flags.append({"level": "high", "group": row["name"],
-                          "msg": f"只有 {row['n']} 例（<{MIN_GROUP}），这一组的任何差异都可能是噪声，"
-                                 "不能写进结论"})
-        if row["pos"] < 10:
-            flags.append({"level": "high", "group": row["name"],
-                          "msg": f"只有 {row['pos']} 个阳性事件，敏感度与 PPV 极不稳定"})
-    for gap in gaps:
-        if gap["ci_sens"] and (gap["ci_sens"][0] > 0 or gap["ci_sens"][1] < 0) \
-                and abs(gap["sens"] or 0) >= 0.1:
-            flags.append({"level": "high", "group": gap["name"],
-                          "msg": f"敏感度比参照组差 {abs(gap['sens']):.0%}"
-                                 f"（95%CI {gap['ci_sens'][0]:+.2f}~{gap['ci_sens'][1]:+.2f}，不含 0）"})
-        elif abs(gap["sens"] or 0) >= 0.15:
-            flags.append({"level": "mid", "group": gap["name"],
-                          "msg": f"敏感度低 {abs(gap['sens']):.0%}，但样本量不足，CI 跨 0 —— 提示存在，需扩样"})
-        if abs(gap["fpr"] or 0) >= 0.1:
-            flags.append({"level": "mid", "group": gap["name"],
-                          "msg": f"假阳性率差 {gap['fpr']:+.1%}"})
-        if abs(gap["ece"] or 0) >= 0.05:
-            flags.append({"level": "mid", "group": gap["name"],
-                          "msg": f"校准差 {gap['ece']:+.3f}：概率在这一组不可直接当风险用"})
-
-    worst = min(groups, key=lambda r: (r["auc"] if not math.isnan(r["auc"]) else 9))
-    notes = [f"{len(names)} 组、{overall['n']} 例；阈值 {thr}，参照组「{ref['name']}」"]
-    notes.append(f"判别最弱的一组是「{worst['name']}」（AUC {worst['auc']}，"
-                 f"比整体 {overall['auc']}）")
-    if not flags:
-        notes.append("未检出实质性差距；但「没检出」不等于「没有」—— 小样本组的把握度本来就不足")
-    else:
-        hi = sum(1 for f in flags if f["level"] == "high")
-        notes.append(f"共 {len(flags)} 条提示，其中 {hi} 条属于「不能写进结论」的级别")
-    notes.append("公平性不是统计显著性问题：即使差异不显著，只要方向上系统性偏向某一人群，"
-                 "也需要在讨论里交代，并说明打算怎么处理")
-
+    rng = np.random.default_rng(seed)
+    draws = {}
+    if ref["n"] >= 10:
+        for name, (probs, labels) in data.items():
+            if len(labels) >= 10:
+                draws[name] = _bootstrap(probs, labels, thr, boot, rng)
+    gaps = [_compare(row, ref, draws) for row in groups if row != ref]
+    notes = [
+        f"组内按个体有放回抽样 {boot} 次，随机种子 {seed}。取有效差值的第 2.5 和 97.5 百分位数。"
+        "任一比较组少于 10 例或有效重复少于 2 次时省略区间。",
+        "各区间单独计算，未做多重比较校正。区间包含 0 时，数据与零差异相容。",
+    ]
+    if any(gap["valid_" + k] < boot for gap in gaps for k in GAP_KEYS if gap[k] is not None):
+        notes.append("部分区间缺少有效重复，见差值表中的有效次数。稀疏数据下区间可能失真。")
     return {
-        "n": overall["n"],
-        "n_groups": len(names),
-        "threshold": thr,
-        "overall": overall,
-        "groups": groups,
-        "reference": ref["name"],
-        "gaps": gaps,
-        "flags": flags,
-        "notes": notes,
-        "caveat": "这里只做审计，不做去偏。重加权、分组阈值、重新采样都会改变整体性能与收益，"
-                  "必须在方案里写清干预的代价，并在独立队列上复核；"
-                  "另外，分组变量本身可能是代理变量（如「就诊机构」代理了经济状况），"
-                  "解释时要说明这一点。",
+        "n": len(y), "n_groups": len(names), "threshold": thr, "boot": boot, "seed": seed,
+        "overall": _rounded(_metrics(p, y, thr)),
+        "groups": [_rounded(row) for row in groups], "reference": ref_name,
+        "gaps": gaps, "flags": _flags(groups, gaps), "notes": notes,
+        "caveat": "提示阈值仅供筛查。请结合亚组基线风险、误判代价和预先指定的差异界值解释结果。",
     }
 
 

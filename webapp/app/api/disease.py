@@ -25,12 +25,13 @@ class DoEnrichRequest(BaseModel):
     maxSize: int = 500
     pCut: float = 1.0
     top: int = 0
+    demo: bool = False
 
 
 @router.post("/enrich")
 def do_enrich(req: DoEnrichRequest):
     try:
-        return do_service.enrich(req.ids, req.minSize, req.maxSize, req.pCut, req.top)
+        return do_service.enrich(req.ids, req.minSize, req.maxSize, req.pCut, req.top, demo=req.demo)
     except FileNotFoundError as e:
         raise HTTPException(status_code=503, detail=str(e)) from e
     except ValueError as e:

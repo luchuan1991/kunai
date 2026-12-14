@@ -68,3 +68,27 @@ def test_demo_fills_match_declared_columns(chart):
 def test_demo_plan_unknown_chart():
     plan = chart_catalog.demo_plan("no_such_chart")
     assert plan["ref"] is None and plan["note"]
+
+
+def test_distinct_gallery_routes():
+    ids = [card["id"] for card in chart_catalog.CHARTS]
+    assert len(ids) == len(set(ids))
+
+
+def test_viz_commands_have_local_inputs():
+    from app import cap_catalog
+
+    commands = [c for c in cap_catalog.catalog()["caps"] if c["line"] == "viz"]
+    assert commands
+    for command in commands:
+        demo = command["example"]
+        params = cap_catalog.coerce(command, demo["params"])
+        if demo["data"]:
+            assert (REPO / demo["data"]).is_file()
+        else:
+            paths = params.get("panels") or params["paths"]
+            assert paths
+            for path in paths.split(",") if isinstance(paths, str) else paths:
+                assert (REPO / path).is_file()
+        if command["entry"].endswith(":export_figures"):
+            assert params["formats"] == "pdf,png"

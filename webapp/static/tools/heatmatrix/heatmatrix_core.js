@@ -314,5 +314,5 @@
     return lines.join('\n');
   }
 
-  root.HTM = { DEFAULT_STYLE, PALETTES, PALETTE_NAMES, parse, render, toCsv, rampAt, lum, RAMP_ORIGINAL };
+  root.HTM = { fmtNum, DEFAULT_STYLE, PALETTES, PALETTE_NAMES, parse, render, toCsv, rampAt, lum, RAMP_ORIGINAL };
 })(typeof window !== 'undefined' ? window : this);

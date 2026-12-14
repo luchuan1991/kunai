@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import advisor, chart_catalog, paper_plan
-from .analysis_service import UPLOADS_DIR, inspect_file
+from .analysis_service import _resolve_upload, inspect_file
 from .backfill import find_runs
 
 # ---------------------------------------------------------------------------
@@ -122,13 +122,13 @@ _DISCLAIMER = (
 # ---------------------------------------------------------------------------
 # 二、预测产物：ROC/校准/DCA 的概率列从哪来
 # ---------------------------------------------------------------------------
-def collect_prob(file_id: str) -> dict[str, Any] | None:
+def collect_prob(file_id: str, uid: int = 0) -> dict[str, Any] | None:
     """找这份数据跑出来的预测概率（``predictions.xlsx``）。
 
     概率列只存在于分析产物里——这是 ROC / 校准 / DCA 的硬前置。
     没有它就不该说「可以出图」，所以要明确返回 ``None`` 让上游标 ``blocked``。
     """
-    for run in find_runs(file_id):
+    for run in find_runs(file_id, uid=uid):
         p = Path(run["dir"]) / "predictions.xlsx"
         if not p.is_file():
             continue
@@ -269,24 +269,10 @@ def bind_fields(fields: Iterable[dict], columns: list[dict], ident: dict,
 # ---------------------------------------------------------------------------
 # 四、主流程
 # ---------------------------------------------------------------------------
-def _upload_relpath(file_id: str) -> str | None:
-    """上传文件的仓库相对路径（caps 的 ``data`` 参数吃这种写法）。"""
-    hits = sorted(UPLOADS_DIR.glob(f"{file_id}.*"))
-    if not hits:
-        return None
-    try:
-        root = Path(__file__).resolve().parents[2]
-        return hits[0].relative_to(root).as_posix()
-    except ValueError:
-        return None
-
-
-def _artifact_relpath(p: Path) -> str | None:
-    try:
-        root = Path(__file__).resolve().parents[2]
-        return p.relative_to(root).as_posix()
-    except ValueError:
-        return None
+def _artifact_relpath(p: Path) -> str:
+    """仓库外的工作目录使用绝对路径，交由 caps 校验配置的上传和产物目录。"""
+    root = Path(__file__).resolve().parents[2]
+    return p.relative_to(root).as_posix() if p.is_relative_to(root) else str(p.resolve())
 
 
 def _figure_entry(chart_id: str, columns: list[dict], ident: dict,
@@ -319,11 +305,6 @@ def _figure_entry(chart_id: str, columns: list[dict], ident: dict,
                         "hint": "多模型 ROC 至少需要两个模型；换一个多模型任务再跑。",
                         "engine": fam["entry"]}
             ref = _artifact_relpath(prob["path"])
-            if not ref:
-                return {**base, "family": fam_id, "status": "blocked",
-                        "status_label": "产物不在仓库内",
-                        "hint": "预测产物不在仓库目录内，科研作图引擎读不到。",
-                        "engine": fam["entry"]}
             params = {"y": prob["y"], "prob": prob["probs"][0]}
             if fam_id == "roc_multi":
                 params = {"y": prob["y"], "cols": prob["probs"][:6],
@@ -383,9 +364,9 @@ def _figure_entry(chart_id: str, columns: list[dict], ident: dict,
 
 
 def build(file_id: str, plan_id: str | None = None,
-          overrides: dict | None = None) -> dict[str, Any]:
+          overrides: dict | None = None, *, uid: int = 0) -> dict[str, Any]:
     """生成配图方案。``plan_id`` 为空时取匹配度最高的路线。"""
-    preview = inspect_file(file_id)
+    preview = inspect_file(file_id, uid=uid)
     columns = preview["columns"]
     rows = int(preview["rows"])
     ident = advisor.detect_columns(columns, rows)
@@ -399,8 +380,8 @@ def build(file_id: str, plan_id: str | None = None,
     if plan is None:
         raise KeyError(f"没有这条路线：{plan_id}")
 
-    prob = collect_prob(file_id)
-    up_ref = _upload_relpath(file_id)
+    prob = collect_prob(file_id, uid=uid)
+    up_ref = _artifact_relpath(_resolve_upload(file_id, uid=uid))
 
     figs = [_figure_entry(f["chart"], columns, ident, prob, up_ref)
             for f in plan["figures"]]

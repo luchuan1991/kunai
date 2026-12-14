@@ -1,11 +1,4 @@
-/* 账号与工单（#/my）新版外壳：左侧身份卡 + 分区导航，右侧内容。
- *
- * 替换 pages_account.js 里的 accShell / renderGeneral / renderProfile（同名顶层函数，后加载的生效）。
- * 工单、邀请、发票三个分区的内容沿用原实现，只是放进新外壳。
- *
- * 分区顺序按用户的实际动线：概览（额度够不够、有没有待回复工单）→ 工单 → 邀请 → 发票 → 资料与安全。
- * 原「通用」页的按钮指向 #/account/tickets，那个地址会打开工作台的账户弹窗而不是工单页，这里改正为 #/my/*。
- */
+/* 账号概览、分区导航与资料设置。 */
 'use strict';
 
 const ACC_NAV = [
@@ -30,83 +23,87 @@ function accAvatar(u, size) {
 
 function accShell(active, inner) {
   const u = AccState.me || {};
-  const logged = !!u.id;
-  const role = u.role === 'admin' && u.nickname !== '管理员' ? '<span class="acx-chip">管理员</span>' : '';
-  return '<div class="acx">'
-    + '<aside class="acx-side">'
-    + (logged ? '<div class="acx-me">' + accAvatar(u, 44)
-      + '<div><b>' + esc(u.nickname || '') + '</b>' + role
-      + '<small>' + (u.phone_tail ? '手机尾号 ' + esc(u.phone_tail) : esc(u.email || (u.wechat_bound ? '微信扫码' : ''))) + '</small></div></div>' : '')
-    + '<nav class="acx-nav" aria-label="账号与工单">'
-    + ACC_NAV.map(([k, href, name, ico]) => '<a class="acx-link' + (k === active ? ' on' : '') + '" href="' + href + '"'
-      + (k === active ? ' aria-current="page"' : '') + '>'
-      + '<span class="acx-ico">' + accIcon(ico, 18) + '</span>' + name + '</a>').join('')
-    + (u.role === 'admin' ? '<a class="acx-link acx-admin" href="#/admin"><span class="acx-ico">'
-      + accIcon('admin', 18) + '</span>管理后台</a>' : '')
-    + '</nav>'
-    + '<p class="acx-help">遇到问题先提工单；急事加微信 <b>tcmenglish</b>。</p>'
-    + '</aside>'
-    + '<div class="acc-body acx-body">' + inner + '</div></div>';
+  return `<div class="acx">
+    <div class="desk-nav">
+      <nav class="acx-nav" aria-label="账号与工单">
+        ${ACC_NAV.map(([key, href, name, icon]) => `
+          <a class="acx-link${key === active ? ' on' : ''}" href="${href}"
+            ${key === active ? 'aria-current="page"' : ''}>${accIcon(icon, 17)}${name}</a>`).join('')}
+      </nav>
+      ${u.role === 'admin' ? `<a class="desk-more" href="#/admin">管理后台 ${ic('arrowUpRight', 15)}</a>` : ''}
+    </div>
+    <div class="acc-body acx-body">${inner}</div>
+  </div>`;
 }
 
 async function renderGeneral(view) {
-  const u = AccState.me || {};
-  view.innerHTML = accShell('general', '<div class="acc-card"><p class="adm-hint">读取中…</p></div>');
-  const [mb, tk] = await Promise.all([
+  const u = AccState.me;
+  view.innerHTML = accShell('general', '<div class="tk-empty">读取中…</div>');
+  const host = view.querySelector('.acx-body');
+  const [mb, result] = await Promise.all([
     accApi('/api/membership/me').catch(() => null),
     accApi('/api/tickets').catch(() => null),
   ]);
-  const b = (mb && mb.balance) || {};
-  const tickets = (tk && tk.tickets) || [];
-  const waiting = tickets.filter((t) => t.status === 'open' || t.status === 'in_progress');
-  const unread = tickets.filter((t) => t.unread_user).length;
-  const day = (ts) => (ts ? new Date(ts * 1000).toLocaleDateString('zh-CN') : '');
-  const n = (x) => Number(x || 0).toLocaleString('zh-CN');
-  const tiles = [
-    ['会员额度', n(b.member), b.member_period_end ? '本期至 ' + day(b.member_period_end) : '未开通会员'],
-    ['积分', n(b.points), b.trial ? '含体验积分 ' + b.trial + '，至 ' + day(b.trial_until) : '永久有效'],
-    ['会员到期', b.card_until ? day(b.card_until) : '—', b.card_days_left ? '剩 ' + b.card_days_left + ' 天' : '续费加微信 tcmenglish'],
-    ['进行中的工单', waiting.length, unread ? unread + ' 条有新回复' : '没有新回复'],
+  if (!host.isConnected) return;
+  const b = mb?.balance;
+  const tickets = result?.tickets || [];
+  const waiting = tickets.filter(t => ['open', 'in_progress'].includes(t.status)).length;
+  const unread = tickets.filter(t => t.unread_user).length;
+  const day = ts => new Date(ts * 1000).toLocaleDateString('zh-CN');
+  const n = x => Number(x || 0).toLocaleString('zh-CN');
+  const recent = tickets.slice().sort((a, b) => Number(!!b.unread_user) - Number(!!a.unread_user)
+    || b.updated_at - a.updated_at).slice(0, 5);
+  const member = b?.card_days_left > 0;
+  const identity = u.phone_tail ? '手机尾号 ' + u.phone_tail : u.email || (u.wechat_bound ? '微信登录' : '');
+  const services = [
+    ['gear', '连接大模型', mb?.own_key ? '已使用自己的模型 Key' : '配置模型和 Key', ''],
+    ['papers', '申请发票', '已付款订单与开票进度', '#/my/invoices'],
+    ['account', '邀请同事', '邀请码与奖励记录', '#/my/invite'],
   ];
-  const steps = [
-    ['chat', '提交工单', '#/my/tickets?new=1', '使用问题、功能建议、账单申诉'],
-    ['gear', '连接大模型', 'llm', '用自己的 Key，智能体任务不扣额度'],
-    ['account', '邀请同事', '#/my/invite', '好友首次付费后双方各得 1,500 积分'],
-    ['papers', '申请发票', '#/my/invoices', '付款后可申请开票'],
-  ];
-  const recent = tickets.slice(0, 4).map((t) => '<a class="acx-tk" href="#/my/tickets" data-tk="' + t.id + '">'
-    + '<span class="adm-badge ' + (TICKET_STATUS_CLS[t.status] || 'g') + '">' + esc(t.status_text) + '</span>'
-    + '<b>' + esc(t.title) + '</b>' + (t.unread_user ? '<i class="tk-dot"></i>' : '')
-    + '<small>' + agoT(t.updated_at) + '</small></a>').join('')
-    || '<div class="tk-empty">还没有工单。遇到问题点上面的「提交工单」，3 天内回复。</div>';
-
-  view.innerHTML = accShell('general', ''
-    + '<section class="acx-hero">' + accAvatar(u, 56)
-    + '<div><h2>' + esc(u.nickname || '') + '</h2><p>'
-    + (b.card_days_left > 0 ? '会员 · 剩 ' + b.card_days_left + ' 天' : '未开通会员')
-    + (mb && mb.own_key ? ' · 已用自己的模型 Key，智能体任务不扣额度' : '') + '</p></div></section>'
-    + '<div class="acx-tiles">' + tiles.map(([k, v, s]) => '<div class="acx-tile"><span>' + k + '</span><b>' + v
-      + '</b><small>' + esc(s) + '</small></div>').join('') + '</div>'
-    + ((b.total != null && b.total <= 0) ? '<p class="acx-warn">额度和积分都已用完，智能体任务暂停；手工作图、做表不受影响。'
-      + '充值请加微信 <b>tcmenglish</b>。</p>' : '')
-    + '<h3 class="acx-h">常用操作</h3>'
-    + '<div class="acx-steps">' + steps.map(([ic, name, go, d]) => '<button type="button" class="acx-step" data-go="'
-      + go + '"><span class="acx-step-ic">' + accIcon(ic, 20) + '</span><span><b>' + name + '</b><small>' + d
-      + '</small></span></button>').join('') + '</div>'
-    + '<h3 class="acx-h">最近工单 <a href="#/my/tickets">全部</a></h3>'
-    + '<div class="acx-tks">' + recent + '</div>');
-
-  view.querySelectorAll('[data-go]').forEach((el) => {
-    el.onclick = () => {
-      const go = el.dataset.go;
-      if (go === 'llm') {
-        if (window.KunaiLLM && KunaiLLM.open) KunaiLLM.open();
-        else if (typeof window.chatShowConfig === 'function') window.chatShowConfig();
-        return;
-      }
-      location.hash = go;
-    };
-  });
+  host.innerHTML = `
+    <div class="acx-identity">
+      ${accAvatar(u, 50)}
+      <div><h2>${esc(u.nickname || '用户')}${u.role === 'admin' && u.nickname !== '管理员' ? '<small>管理员</small>' : ''}</h2>
+        <a href="#/my/profile">${esc(identity || '资料与安全')} ${ic('chevron', 13)}</a></div>
+      <a class="btn primary" href="#/my/tickets?new=1">＋ 新建工单</a>
+    </div>
+    <div class="acx-balance">
+      ${b ? `<div><span>会员额度</span><b>${n(b.member)}</b>
+          <small>${b.member_period_end ? '本期至 ' + day(b.member_period_end) : '暂无生效额度'}</small></div>
+        <div><span>可用积分</span><b>${n(b.points)}</b>
+          <small>${b.trial ? '含体验积分 ' + n(b.trial) + (b.trial_until ? '，至 ' + day(b.trial_until) : '') : '永久有效'}</small></div>
+        <div><span>会员状态</span><b>${member ? '剩 ' + n(b.card_days_left) + ' 天' : '未开通'}</b>
+          <small>${member && b.card_until ? day(b.card_until) + ' 到期' : '开通或续费请联系支持'}</small></div>`
+        : '<div class="acx-error">暂时无法读取会员余额</div>'}
+      <a href="#/my/tickets?filter=active"><span>进行中工单 ${ic('arrowUpRight', 14)}</span>
+        <b>${result ? waiting : '—'}</b><small>${result ? '待处理和处理中' : '读取失败'}</small></a>
+    </div>
+    ${b?.total != null && b.total <= 0 && !mb.own_key
+      ? '<p class="acx-warn">额度和积分已用完。可联系支持充值，或连接自己的模型继续使用智能体。</p>' : ''}
+    <div class="acx-columns">
+      <section>
+        <div class="desk-heading"><h2>最近工单</h2>
+          ${unread ? `<a class="acx-unread" href="#/my/tickets?filter=unread">${unread} 条新回复</a>` : ''}
+          <a class="desk-more" href="#/my/tickets">查看全部 ${ic('chevron', 14)}</a>
+        </div>
+        ${recent.map(ticketRow).join('') || `<div class="desk-empty">${accIcon('chat', 30)}
+          <b>${result ? '暂无工单' : '工单读取失败'}</b>
+          ${result ? '有使用问题或账单疑问？提交工单后将在 3 天内收到回复。' : '<a href="#/my/tickets">重新读取</a>'}</div>`}
+      </section>
+      <section class="acx-services">
+        <div class="desk-heading"><h2>常用服务</h2></div>
+        ${services.map(([icon, name, desc, href]) => `
+          <${href ? 'a href="' + href + '"' : 'button id="acx-model"'} class="acx-service">
+            <span class="desk-symbol">${accIcon(icon, 19)}</span><span><b>${name}</b><small>${desc}</small></span>
+            ${ic('chevron', 15)}</${href ? 'a' : 'button'}>`).join('')}
+        <p class="acx-help">支持微信 <b>tcmenglish</b></p>
+      </section>
+    </div>`;
+  $('#acx-model').onclick = () => {
+    if (window.KunaiLLM?.open) KunaiLLM.open();
+    else if (window.chatShowConfig) window.chatShowConfig();
+    else toast('模型设置暂时无法打开', true);
+  };
 }
 
 function renderProfile(view) {

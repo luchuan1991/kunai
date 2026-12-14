@@ -2161,17 +2161,24 @@ const FIG_VIEWS = [
   { id: 'omics', cn: '组学分析' },
 ];
 
-/* 四个视图共用一条页头：左边视图切换，中间放本视图的搜索或说明，右边放本视图的操作。
- * #fig-seg / .segbtn[data-view] 保持原样，各视图的切换监听不用改。 */
 function figHeadHtml(active, mid, right) {
-  return '<div class="figbar fx-head">'
-    + '<div class="seg" id="fig-seg" role="tablist" aria-label="数据作图视图">'
-    + FIG_VIEWS.map((v) => '<button class="segbtn' + (v.id === active ? ' on' : '') + '" data-view="' + v.id
-      + '" role="tab" aria-selected="' + (v.id === active ? 'true' : 'false') + '">' + v.cn + '</button>').join('')
-    + '</div>'
-    + '<div class="fx-mid">' + (mid || '') + '</div>'
-    + '<div class="fx-right">' + (right || '') + '</div>'
-    + '</div>';
+  const tabs = FIG_VIEWS.map((v) => '<a class="segbtn' + (v.id === active ? ' on' : '')
+    + '" href="#/figures/' + v.id + '" data-view="' + v.id + '"'
+    + (v.id === active ? ' aria-current="page"' : '') + '>' + v.cn + '</a>').join('');
+  return '<div class="figbar fx-head"><nav class="seg" id="fig-seg" aria-label="数据作图">'
+    + tabs + '</nav><div class="fx-mid">' + mid + '</div><div class="fx-right">'
+    + (right || '') + '</div></div>';
+}
+
+function figSearch(id, label, value = '') {
+  return '<label class="fx-search">' + FX_SEARCH_ICO + '<input class="search" type="search" id="'
+    + id + '" autocomplete="off" aria-label="' + label + '" placeholder="' + label
+    + '" value="' + esc(value) + '"></label>';
+}
+
+function figLink(chart, demo = false) {
+  if (chart.id === 'ml_workflow' && !demo) return '#/ml';
+  return '#/figure/' + encodeURIComponent(chart.id) + (demo ? '?demo=1' : '');
 }
 
 /* 打开一张卡就记一笔，图库顶部「最近打开」据此排 */
@@ -2188,23 +2195,23 @@ Pages.figures = function (view, sub) {
   // 都会叠一层监听器，点一次卡片跳转两次。
   view.onclick = null;
   view.onkeydown = null;
-  // 视图也可由 hash 决定（#/figures/abilities），便于直接分享到某一视图
-  if (sub === 'abilities') FigState.view = 'abilities';
-  if (sub === 'commands') FigState.view = 'commands';
-  if (sub === 'omics') FigState.view = 'omics';
-  if (sub === 'gallery') FigState.view = 'gallery';
+  const route = location.hash;
+  FigState.repaint = null;
+  FigState.view = FIG_VIEWS.some((v) => v.id === sub) ? sub : 'gallery';
   loadEngine();
   /* ?cat=model：直接落到某个分类。图库有 200 多张卡，微信里发"去统计与模型里找"
    * 不如直接给链接；顺手也让分类页能被截图核对。 */
   const _fq = new URLSearchParams((location.hash.split('?')[1] || ''));
   if (_fq.get('cat')) FigState.cat = _fq.get('cat');
   loadFigCatalog().then(() => {
+    if (location.hash !== route) return;
     if (sub === 'mine') { renderFigMine(view); return; }
-    if (FigState.view === 'abilities') { renderFigAbilities(view); return; }
+    if (FigState.view === 'abilities') return renderFigAbilities(view);
     if (FigState.view === 'commands') { renderFigCommands(view); return; }
-    if (FigState.view === 'omics') { renderFigOmics(view); return; }
+    if (FigState.view === 'omics') return renderFigOmics(view);
     renderFigGallery(view);
   }).catch((e) => {
+    if (location.hash !== route) return;
     view.innerHTML = '<div class="card"><b>图库载入失败</b><div class="sub">' + esc(e.message)
       + '</div><div class="hint">后端可能还在导出能力目录，几秒后刷新重试。</div></div>';
   });
@@ -2219,9 +2226,7 @@ function renderFigGallery(view) {
    * 原来视图切换、搜索、收藏分散在两行，流程条下面再叠一行，首屏看不到卡片。 */
   view.innerHTML = '<div class="figx">'
     + figHeadHtml('gallery',
-      '<label class="fx-search">' + FX_SEARCH_ICO
-      + '<input class="search" id="fig-search" type="search" autocomplete="off"'
-      + ' placeholder="搜图名或用途：箱线、误差线、富集…" value="' + esc(FigState.kw) + '"></label>',
+      figSearch('fig-search', '搜索图表、英文名或用途', FigState.kw),
       '<button class="btn sm" id="fig-onlyfav" aria-pressed="' + (FigState.onlyFav ? 'true' : 'false') + '">'
       + (FigState.onlyFav ? '★ 仅收藏 ' : '☆ 收藏 ') + FigState.fav.length + '</button>'
       + '<a class="btn sm" href="#/figures/mine">我的图表 <b>' + FigState.mine.length + '</b></a>')
@@ -2249,15 +2254,12 @@ function renderFigGallery(view) {
   $('#fig-cats').innerHTML = catBtn({ id: 'all', cn: '全部图表', count: charts.length })
     + groups.filter((g) => g.items.length).map((g) => '<div class="fx-grp"><div class="fx-grp-t">'
       + esc(g.t) + '</div>' + g.items.map(catBtn).join('') + '</div>').join('')
-    + '<div class="figtip">'
-    + '  <b>三步出一张图</b>'
-    + '  <p>选图，给数据（或先用本卡示例试跑），生成后导出 SVG / PNG / PDF / TIFF，'
-    + '或点「拼版」送去插图排版。</p>'
-    + '  <p>每张图只问 2–4 个字段，其余参数按期刊惯例预置。</p>'
-    + '</div>';
+    + '<div class="fx-outputs"><a href="#/figlab">插图排版 ↗</a><a href="#/figure/save">格式导出 ↗</a></div>';
 
   let paintGen = 0;
   const paint = () => {
+    if (!view.querySelector('#fig-main') || FigState.repaint && FigState.repaint !== paint) return;
+    const gen = ++paintGen;
     const kw = FigState.kw.trim().toLowerCase();
     const favSet = new Set(FigState.fav);
     let list = charts.filter((c) => {
@@ -2287,10 +2289,9 @@ function renderFigGallery(view) {
       const byId = {};
       charts.forEach((c) => { byId[c.id] = c; });
       const recent = FigState.recent.map((id) => byId[id]).filter(Boolean).slice(0, 6);
-      const must = charts.filter((c) => c.ready && /投稿必备|高频/.test(c.badge || ''))
-        .sort((a, b) => (/投稿必备/.test(b.badge) ? 1 : 0) - (/投稿必备/.test(a.badge) ? 1 : 0))
-        .slice(0, 12);
-      if (must.length) secs.unshift({ pin: true, meta: { cn: '投稿常用', desc: '审稿人最常要的图，先从这里挑' }, items: must });
+      const common = ['box', 'scatter', 'heatmap', 'forest', 'bar', 'roc', 'km', 'volcano']
+        .map((id) => byId[id]).filter(Boolean);
+      secs.unshift({ pin: true, meta: { cn: '常用图表', desc: '选择模板或直接试跑本地示例' }, items: common });
       if (recent.length) secs.unshift({ pin: true, meta: { cn: '最近打开', desc: '本机记录' }, items: recent });
     }
 
@@ -2306,9 +2307,8 @@ function renderFigGallery(view) {
     const CHUNK = 12;          /* 每帧最多 12 张：先看见第一屏，剩下的在空闲时间铺 */
     /* 引擎探测回来、搜索、切分类都会重画：旧一轮的分帧循环必须停下，
      * 否则它会按同样的 data-sec 往新网格里再填一遍，卡片成双出现。 */
-    const gen = ++paintGen;
     const step = () => {
-      if (gen !== paintGen) return;
+      if (gen !== paintGen || !main.isConnected) return;
       const t0 = performance.now();
       while (si < secs.length && performance.now() - t0 < 10) {
         const grid = main.querySelector('[data-sec="' + si + '"]');
@@ -2333,20 +2333,16 @@ function renderFigGallery(view) {
       + '" data-open="' + esc(c.id) + '"'
       + (noR ? ' title="这台机器没检测到 R，这张卡需要 R 才能算"' : '') + '>'
       + '<div class="figthumb">' + figThumbCached(c.thumb || 'bar', c.id.length * 13 + 5)
-      + (c.badge ? '<span class="figbadge">' + esc(c.badge) + '</span>' : '')
+      + '<button class="star' + (fav ? ' on' : '') + '" data-fav="' + esc(c.id)
+      + '" aria-label="收藏' + esc(c.name) + '" aria-pressed="' + fav + '">' + (fav ? '★' : '☆') + '</button>'
       + (noR ? '<span class="figbadge off">缺 R</span>' : '')
       + (!c.ready ? '<span class="figbadge off">需配套数据</span>' : '')
       + '</div>'
       + '<div class="figmeta"><b>' + esc(c.name) + '</b><span class="en">' + esc(c.en) + '</span></div>'
       + '<div class="figdesc">' + esc(c.desc) + '</div>'
-      + '<div class="figfoot"><span class="chip ' + (c.ready && !noR ? 'ok' : 'warn') + '">'
-      + (noR ? '需安装 R'
-        : (c.id === 'ml_workflow' ? '四步向导'
-          : (c.tool ? '可运行' : (c.ready ? '可出图' : '需数据')))) + '</span>'
-      + '<button class="btn sm ghost" data-combine="' + esc(c.id) + '" title="拼入 插图排版">拼版</button>'
-      + '<button class="star' + (fav ? ' on' : '') + '" data-fav="' + esc(c.id) + '" title="收藏">'
-      + (fav ? '★' : '☆') + '</button></div>'
-      + '</div>';
+      + '<div class="figfoot"><a href="' + figLink(c) + '">' + (c.tool ? '打开工具' : '打开模板') + '</a>'
+      + (noR || !c.ready ? '<span class="sub">' + (noR ? '需安装 R' : '需数据') + '</span>'
+        : '<a class="fx-try" href="' + figLink(c, true) + '">试跑示例</a>') + '</div></div>';
   };
 
   paint();
@@ -2359,17 +2355,16 @@ function renderFigGallery(view) {
     clearTimeout(kwTimer);
     kwTimer = setTimeout(paint, 120);      /* 敲字时不要每键都重排三百张卡 */
   });
-  $('#fig-seg').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-view]');
-    if (!b || b.dataset.view === 'gallery') return;
-    FigState.view = b.dataset.view;
-    location.hash = b.dataset.view === 'gallery' ? '#/figures' : '#/figures/' + b.dataset.view;
-  });
   $('#fig-cats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat]');
     if (!b) return;
     FigState.cat = b.dataset.cat;
-    $$('.figcat').forEach((x) => x.classList.toggle('on', x === b));
+    $$('.figcat', view).forEach((x) => {
+      x.classList.toggle('on', x === b);
+      if (x === b) x.setAttribute('aria-current', 'true');
+      else x.removeAttribute('aria-current');
+    });
+    $('#fig-main').scrollIntoView({ block: 'start' });
     paint();
   });
   const favBtn = $('#fig-onlyfav');
@@ -2380,18 +2375,7 @@ function renderFigGallery(view) {
     paint();
   });
   view.onclick = (e) => {
-    const combine = e.target.closest('[data-combine]');
-    if (combine) {
-      e.stopPropagation();
-      const chart = (FigState.catalog && FigState.catalog.charts || [])
-        .find((c) => c.id === combine.dataset.combine);
-      if (!chart) return;
-      sessionStorage.setItem('kunai.figlab.handoff', JSON.stringify({
-        name: chart.name, svg: figThumb(chart.thumb || 'bar', chart.id.length * 13 + 5),
-      }));
-      location.hash = '#/figlab';
-      return;
-    }
+    if (e.target.closest('a')) return;
     const star = e.target.closest('[data-fav]');
     if (star) {
       e.stopPropagation();
@@ -2399,67 +2383,119 @@ function renderFigGallery(view) {
       const i = FigState.fav.indexOf(id);
       if (i >= 0) FigState.fav.splice(i, 1); else FigState.fav.push(id);
       FigStore.save('kunai.fig.fav', FigState.fav);
-      star.classList.toggle('on', i < 0);
-      star.textContent = i < 0 ? '★' : '☆';
+      view.querySelectorAll('[data-fav]').forEach((button) => {
+        if (button.dataset.fav !== id) return;
+        button.classList.toggle('on', i < 0);
+        button.setAttribute('aria-pressed', String(i < 0));
+        button.textContent = i < 0 ? '★' : '☆';
+      });
       favBtn.textContent = (FigState.onlyFav ? '★ 仅收藏' : '☆ 收藏') + ' ' + FigState.fav.length;
       if (FigState.onlyFav) paint();
       return;
     }
     const card = e.target.closest('[data-open]');
     if (!card) return;
-    // 机器学习不是一个"图表模板"，而是四步向导：卡片直接进向导，
-    // 免得同一套流程在平台里出现两个入口、两份表单
-    location.hash = card.dataset.open === 'ml_workflow'
-      ? '#/ml'
-      : '#/figure/' + encodeURIComponent(card.dataset.open);
+    location.hash = figLink({ id: card.dataset.open });
   };
 }
 
-/* ============================ 全部命令（原「出版图表」线） ============================ */
-/* 这条线原来单独占一个侧栏入口，28 条命令里 17 条挤在「其他」。
- * 合并到数据作图后，图库模板与这些命令是同一批代码，分成两个入口只会让人
- * 以为图库跑的不是真命令。 */
+function figAnalysisItem(active, item) {
+  const href = '#/figures/' + active + '?analysis=' + encodeURIComponent(item.id);
+  return { ...item, analysis: true, code: item.en, href, action: '打开分析', demo: href + '&demo=1' };
+}
+
+function openOmicsAnalysis(item) {
+  const link = figAnalysisItem('omics', item);
+  location.replace(parseHash().query.get('demo') === '1' ? link.demo : link.href);
+}
+
+/* 能力、命令和组学共用目录，按研究任务筛选后可直接进入对应示例。 */
+async function figDirectory(view, active, groups, searchId, placeholder) {
+  const items = groups.flatMap((g) => g.items);
+  const query = parseHash().query;
+  const analysis = items.find((item) => item.analysis && item.id === query.get('analysis'));
+  const result = items.find((item) => (item.analysis || item.result) && item.id === query.get('result'));
+  if (analysis || result) {
+    const route = location.hash;
+    await EnsureRoute('figresults');
+    if (result?.id === 'mb-pcoa3d') await EnsureTool('scat3d');
+    if (route !== location.hash) return;
+    if (analysis) return renderFigAnalysis(view, active, analysis, query.get('demo') === '1');
+    return renderFigResult(view, active, result);
+  }
+  const available = items.filter((item) => item.demo).length;
+  const pending = items.filter((item) => item.result).length;
+  const filters = [{ id: '', cn: '全部', items }, ...groups];
+  let selected = '';
+  view.innerHTML = '<div class="figx">' + figHeadHtml(active, figSearch(searchId, placeholder),
+    '<span class="fx-count">本地示例 <b>' + available + '</b></span>'
+    + (pending ? '<button class="btn sm" aria-pressed="false" id="fx-pending">仅结果作图 ' + pending + '</button>' : ''))
+    + '<div class="figwrap"><aside class="figcats" aria-label="分类">'
+    + filters.map((g) => '<button class="figcat" data-group="' + esc(g.id) + '"><b>'
+      + esc(g.cn) + '</b><i>' + g.items.length + '</i></button>').join('')
+    + '</aside><div class="figmain" id="fx-list"></div></div></div>';
+  const list = $('#fx-list');
+  const search = $('#' + searchId);
+  const pendingButton = $('#fx-pending');
+  const row = (item) => '<article class="fx-row"><div><b>' + esc(item.name) + '</b>'
+    + (item.code ? '<code>' + esc(item.code) + '</code>' : '')
+    + '<p>' + esc(item.desc) + '</p>'
+    + (item.note ? '<details><summary>查看说明</summary>' + esc(item.note) + '</details>' : '') + '</div>'
+    + '<div class="fx-actions">' + (item.href ? '<a href="' + esc(item.href) + '">' + item.action + '</a>' : '')
+    + (item.demo ? '<a class="fx-try" href="' + esc(item.demo) + '">' + (item.result ? '结果表示例' : '试跑示例') + '</a>'
+      : '<span class="sub">待接入</span>') + '</div></article>';
+  function paint() {
+    const kw = search.value.trim().toLowerCase();
+    const onlyPending = pendingButton?.getAttribute('aria-pressed') === 'true';
+    view.querySelectorAll('[data-group]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.group === selected);
+      b.setAttribute('aria-pressed', String(b.dataset.group === selected));
+    });
+    list.innerHTML = groups.filter((g) => !selected || g.id === selected).map((g) => {
+      const matches = g.items.filter((item) => (!onlyPending || item.result)
+        && [g.cn, item.name, item.code, item.desc, item.note].join(' ').toLowerCase().includes(kw));
+      if (!matches.length) return '';
+      const ordered = matches.sort((a, b) => Number(!!a.result) - Number(!!b.result));
+      return '<section class="figsec"><div class="figsec-h">'
+        + (g.icon ? ic(g.icon, 18) : '') + '<b>' + esc(g.cn) + '</b><i>' + matches.length + '</i>'
+        + (g.href ? '<a href="' + g.href + '">进入模块 →</a>' : '') + '</div>'
+        + '<div class="fx-rows">' + ordered.map(row).join('') + '</div></section>';
+    }).join('') || '<div class="empty">没有匹配项，请调整分类或搜索词。</div>';
+  }
+  view.querySelector('.figcats').onclick = (e) => {
+    const button = e.target.closest('[data-group]');
+    if (!button) return;
+    selected = button.dataset.group;
+    paint();
+    list.scrollIntoView({ block: 'start' });
+  };
+  if (pendingButton) pendingButton.onclick = () => {
+    pendingButton.setAttribute('aria-pressed', String(pendingButton.getAttribute('aria-pressed') !== 'true'));
+    paint();
+  };
+  search.oninput = paint;
+  paint();
+}
+
+function figCommandItem(cap, model) {
+  const href = '#/run/' + encodeURIComponent(cap.entry)
+    + (model ? '?p=' + encodeURIComponent(JSON.stringify({ model })) : '');
+  return { href, action: '设置参数', demo: cap.example ? href + (model ? '&' : '?') + 'demo=1' : '' };
+}
+
 function renderFigCommands(view) {
-  view.onclick = null;
-  // 分组顺序按投稿动线排：先出图，再关系图，最后拼图与导出 ——
-  // renderLineTable 按"分组首次出现"排序，不重排会变成拼图排在最前
-  const ORDER = ['基础图形', '关系与矩阵', '生存曲线', '组图与导出', '图库合集'];
-  const rank = (c) => {
-    const i = ORDER.indexOf(c.group);
-    return i < 0 ? ORDER.length : i;
-  };
-  const all = ((App.catalog && App.catalog.caps) || [])
-    .filter((c) => c.line === 'viz')
-    .sort((a, b) => rank(a) - rank(b));
-  view.innerHTML = '<div class="figx">'
-    + figHeadHtml('commands',
-      '<span class="sub">' + all.length + ' 条底层命令，图库模板跑的就是它们；拼图与导出在这里直接跑</span>',
-      '<a class="btn sm" href="#/line/serving">去投稿交付</a>')
-    + '<div class="figflow">'
-    + '  <span class="ff-step"><b>1</b>选模板出图</span><span class="ff-arrow">→</span>'
-    + '  <span class="ff-step"><b>2</b>拼图 panel</span><span class="ff-arrow">→</span>'
-    + '  <span class="ff-step"><b>3</b>导出 export</span><span class="ff-arrow">→</span>'
-    + '  <span class="ff-step"><b>4</b>图注与编号</span>'
-    + '  <span class="sub" style="margin-left:6px">前三步在本页，第四步在「投稿交付」的产物清单里生成</span>'
-    + '</div>'
-    + '<div id="fig-cmd-host"></div></div>';
-
-  renderLineTable($('#fig-cmd-host'), 'viz', all, {
-    desc: '按用途分组：基础图形 / 关系与矩阵 / 生存曲线 / 组图与导出 / 图库合集',
-  });
-
-  $('#fig-seg').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-view]');
-    if (!b || b.dataset.view === 'commands') return;
-    FigState.view = b.dataset.view;
-    location.hash = b.dataset.view === 'gallery' ? '#/figures' : '#/figures/' + b.dataset.view;
-  });
+  const caps = (App.catalog?.caps || []).filter((c) => c.line === 'viz');
+  const order = new Set(['基础图形', '关系与矩阵', '生存曲线', '图库合集', '组图与导出', ...caps.map((c) => c.group)]);
+  const groups = [...order].map((id) => ({
+    id, cn: id, items: caps.filter((c) => c.group === id).map((c) => ({
+      ...figCommandItem(c), name: c.title || c.desc.split(/[：:。]/)[0], code: c.name,
+      desc: (c.example?.data || '示例图片').split('/').pop() + ' · ' + c.params.length + ' 个参数',
+      note: [c.desc, ...(c.needs || [])].join(' · '),
+    })),
+  })).filter((g) => g.items.length);
+  return figDirectory(view, 'commands', groups, 'cap-search', '搜索命令名或说明');
 }
 
-/* ============================ 组学分析 ============================ */
-/* 这 5 个模块原先在侧栏占一个折叠组，和「数据作图」是两套入口 —— 但它们做的是
- * 同一件事：载表 → 选分析 → 出图出表。合并后侧栏少一级，用户也不用先判断
- * "这次算不算作图"。模块页仍在原地址（#/microbiome 等），这里只做入口与索引。 */
 const OMICS_MODULES = [
   { cn: '微生物生信', href: '#/microbiome', icon: 'omics',
     desc: 'OTU 表 → α/β 多样性、物种组成、差异、共现网络、进化树',
@@ -2488,100 +2524,36 @@ function omList(getter) {
 }
 
 function renderFigOmics(view) {
-  view.onclick = null;
-  const cards = OMICS_MODULES.map((m) => {
-    const items = omList(m.items);
-    const ready = items.filter((x) => x.status === 'ready');
-    const examples = ready.slice(0, 3).map((x) => '<span class="omtag">' + esc(x.name) + '</span>').join('');
-    return '<a class="omcard" href="' + m.href + '">'
-      + '<div class="omtop"><span class="omico">' + ic(m.icon, 18) + '</span>'
-      + '<b>' + esc(m.cn) + '</b>'
-      + '<span class="omcnt">' + items.length + ' 个分析'
-      + (ready.length && ready.length < items.length ? ' · 可算 ' + ready.length : '') + '</span></div>'
-      + '<div class="omdesc">' + esc(m.desc) + '</div>'
-      + (examples ? '<div class="omtags">' + examples + '</div>' : '')
-      + '<div class="omfoot">打开 <span class="omgo">→</span></div></a>';
-  }).join('');
-
-  view.innerHTML = '<div class="figx">'
-    + figHeadHtml('omics',
-      '<span class="sub">载表 → 选分析 → 出图出表。计算在浏览器里完成，数据不上传；'
-      + '标「需后端」的项写明了原因与替代方案。</span>',
-      '<a class="btn sm" href="#/line/serving">去投稿交付</a>')
-    + '<div class="omgrid">' + cards + '</div></div>';
-
-  $('#fig-seg').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-view]');
-    if (!b || b.dataset.view === 'omics') return;
-    FigState.view = b.dataset.view;
-    location.hash = b.dataset.view === 'gallery' ? '#/figures' : '#/figures/' + b.dataset.view;
-  });
+  const groups = OMICS_MODULES.map((m) => ({
+    ...m, id: m.href.slice(2), items: omList(m.items).map((item) => {
+      if (item.analysis) return figAnalysisItem('omics', item);
+      const href = m.href + '/' + encodeURIComponent(item.id);
+      return { id: item.id, result: item.status === 'planned', name: item.name, code: item.en, desc: item.desc, href,
+        action: item.status === 'ready' ? '打开分析' : '查看要求',
+        demo: item.id === 'ml-flow' ? '#/figure/ml_workflow?demo=1'
+          : item.status === 'ready' ? href + '?demo=1' : '#/figures/omics?result=' + encodeURIComponent(item.id) };
+    }),
+  }));
+  return figDirectory(view, 'omics', groups, 'om-search', '搜索分析方法、数据类型或模块');
 }
 
-/* ============================ 能力清单 ============================ */
-/* 医生拿着别人的教程来找功能时，问的是"有没有 Boruta / 一致性聚类"，
- * 不是"有没有 penalized_regression"。这里按能力列，每条三态：
- * ready（进模板）/ data（去运行，写清要什么数据）/ planned（缺什么、可用什么替代）。 */
 async function renderFigAbilities(view) {
-  view.onclick = null;
-  if (!FigState.abilities) {
-    view.innerHTML = '<div class="empty">载入能力清单…</div>';
-    FigState.abilities = await api('/api/charts/abilities');
-  }
+  const route = location.hash;
+  if (!FigState.abilities) FigState.abilities = await api('/api/charts/abilities');
+  if (route !== location.hash) return;
   const d = FigState.abilities;
-  const st = d.by_status || {};
-  view.innerHTML = '<div class="figx">'
-    + figHeadHtml('abilities',
-      '<label class="fx-search">' + FX_SEARCH_ICO
-      + '<input class="search" id="ab-search" type="search" autocomplete="off"'
-      + ' placeholder="搜能力：Boruta、共定位、时间依赖 ROC…" value="' + esc(FigState.abKw || '') + '"></label>',
-      '<span class="chip ok">可出图 ' + (st.ready || 0) + '</span>'
-      + '<span class="chip run">需数据 ' + (st.data || 0) + '</span>'
-      + '<span class="chip warn">待接入 ' + (st.planned || 0) + '</span>')
-    + '<div class="card tight"><div class="sub">'
-    + '「可出图」点进去填字段即可；「需数据」命令已实现，但要有 GWAS 汇总/表达矩阵/概率列这类数据，'
-    + '点「去运行」直达参数表单；「待接入」写明缺什么、当前能拿什么替代 —— 不放点了必报错的入口。</div></div>'
-    + '<div id="ab-main"></div></div>';
-
-  const paint = () => {
-    const kw = (FigState.abKw || '').trim().toLowerCase();
-    const list = (d.abilities || []).filter((a) => !kw
-      || (a.name + a.desc + a.note).toLowerCase().includes(kw));
-    const groups = (d.groups || []).filter((g) => list.some((a) => a.group === g.id));
-    $('#ab-main').innerHTML = groups.map((g) => {
-      const arr = list.filter((a) => a.group === g.id);
-      return '<section class="absec"><div class="absec-h"><b>' + esc(g.cn) + '</b>'
-        + '<span class="sub">' + esc(g.desc) + '</span><i>' + arr.length + '</i></div>'
-        + '<div class="abgrid">' + arr.map(abCard).join('') + '</div></section>';
-    }).join('') || '<div class="empty">没有匹配的能力。</div>';
-  };
-
-  const abCard = (a) => {
-    const badge = a.status === 'ready' ? '<span class="badge ok">可出图</span>'
-      : a.status === 'data' ? '<span class="badge run">需数据</span>'
-        : '<span class="badge warn">待接入</span>';
-    const action = a.status === 'ready'
-      ? '<a class="btn sm" href="#/figure/' + encodeURIComponent(a.chart) + '">打开模板</a>'
-      : a.status === 'data'
-        ? '<a class="btn sm" href="#/run/' + encodeURIComponent(a.entry) + '">去运行</a>'
-        : '<button class="btn sm" disabled>待接入</button>';
-    return '<div class="abcard ' + a.status + '">'
-      + '<div class="abtop">' + badge + '</div>'
-      + '<b>' + esc(a.name) + '</b>'
-      + '<div class="abdesc">' + esc(a.desc) + '</div>'
-      + (a.note ? '<div class="abnote">' + esc(a.note) + '</div>' : '')
-      + '<div class="abfoot">' + action + '</div>'
-      + '</div>';
-  };
-
-  paint();
-  $('#ab-search').addEventListener('input', (e) => { FigState.abKw = e.target.value; paint(); });
-  $('#fig-seg').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-view]');
-    if (!b || b.dataset.view === 'abilities') return;
-    FigState.view = b.dataset.view;
-    location.hash = b.dataset.view === 'gallery' ? '#/figures' : '#/figures/' + b.dataset.view;
-  });
+  const groups = d.groups.map((g) => ({
+    ...g, items: d.abilities.filter((a) => a.group === g.id).map((a) => {
+      if (a.route?.startsWith('figures/abilities?analysis=')) return figAnalysisItem('abilities', a);
+      if (a.status === 'planned') return { ...a, result: true, demo: '#/figures/abilities?result=' + encodeURIComponent(a.id) };
+      if (a.route) return { ...a, action: '打开分析', href: '#/' + a.route, demo: '#/' + a.route + '?demo=1' };
+      const chart = FigState.catalog.charts.find((c) => c.id === a.chart);
+      if (chart) return { ...a, action: '打开模板', href: figLink(chart), demo: figLink(chart, true) };
+      const cap = App.catalog?.caps.find((c) => c.entry === a.entry);
+      return cap ? { ...a, ...figCommandItem(cap, a.model) } : a;
+    }),
+  }));
+  return figDirectory(view, 'abilities', groups, 'ab-search', '搜索能力、模型或统计方法');
 }
 
 /* ============================ 我的图表 ============================ */
@@ -2634,13 +2606,23 @@ function renderFigMine(view) {
 /* ============================ 工作台 ============================ */
 Pages.figure = function (view, cid) {
   const chart = (FigState.catalog && FigState.catalog.charts || []).find((c) => c.id === cid);
+  if (!chart && FigState.catalog) {
+    view.innerHTML = '<div class="empty">没有这张图：' + esc(cid) + '</div>';
+    return;
+  }
   if (!chart) {
-    loadFigCatalog().then(() => Pages.figure(view, cid)).catch(() => {
+    const route = location.hash;
+    loadFigCatalog().then(() => {
+      if (route === location.hash) Pages.figure(view, cid);
+    }).catch(() => {
+      if (route !== location.hash) return;
       view.innerHTML = '<div class="empty">没有这张图：' + esc(cid) + '</div>';
     });
     return;
   }
   setTitle(chart.name, '<a href="#/">概览</a> / <a href="#/figures">数据作图</a> / ' + esc(chart.name), 'figures');
+  view.onclick = null;
+  FigState.repaint = null;
   figTouchRecent(chart.id);
   /* 前端工具页：同一套「左图右面板」交互，数据与算法都在浏览器里，不走后端命令 */
   if (window.OpenToolPage && OpenToolPage(view, chart, function () { Pages.figure(view, cid); })) return;
@@ -2893,19 +2875,23 @@ Pages.figure = function (view, cid) {
     + '<div class="sub">' + (chart.no_data
       ? '这张图直接用文件操作，不需要数据表：在右侧填好参数，再点「生成图表」。'
       : '在右侧选数据、确认字段，再点「生成图表」。第一次可以先用示例数据看效果。') + '</div>'
-    + (chart.no_data ? ''
-      : '<div class="row" style="justify-content:center;margin-top:12px">'
+    + ('<div class="row" style="justify-content:center;margin-top:12px">'
         + '<button class="btn primary" id="fig-trydemo">用示例数据试跑</button></div>')
     + '</div>';
   paintOut(emptyHtml);
   out.addEventListener('click', (e) => {
     if (!e.target.closest('#fig-trydemo')) return;
+    if (chart.no_data) {
+      applyFills(chart.demo);
+      run();
+      return;
+    }
     const sel = $('#fig-demo');
     const opt = sel && sel.querySelector('optgroup option');
     if (!opt) { toast('这张图没有内置示例，请上传自己的数据', true); return; }
     sel.value = opt.value;
     sel.dispatchEvent(new Event('change', { bubbles: true }));
-    setTimeout(run, 120);
+    run();
   });
 
   /* 出图前导出按钮置灰（仍可点，点了会提示「还没有图可导出」） */
@@ -3103,6 +3089,7 @@ Pages.figure = function (view, cid) {
     const tick = async () => {
       try {
         const d = await api('/api/caps/jobs/' + encodeURIComponent(jobId));
+        if (!out.isConnected || st.jobId !== jobId) return;
         const j = d.job;
         if (j.status === 'running' || j.status === 'finishing') {
           if (++tries > 180) {          // 3 分钟还不结束，别让轮询永远挂着
@@ -3137,13 +3124,13 @@ Pages.figure = function (view, cid) {
             + '数值列里混有文本、分组水平过多。</div></div>'));
         }
       } catch (e) {
-        st.polling = setTimeout(tick, 1600);
+        if (out.isConnected && st.jobId === jobId) st.polling = setTimeout(tick, 1600);
       }
     };
     tick();
   }
 
-  function showFig(j, m) {
+  function showFig(j, m, index = 0) {
     const figs = m.figures || [];
     if (!figs.length) {
       // 表类模板（基线表、差异性分析）本来就不出图：把表直接摆出来，
@@ -3155,7 +3142,7 @@ Pages.figure = function (view, cid) {
         + '<a href="#/jobs">到运行记录</a>里看完整输出。</div></div>');
       return;
     }
-    const f = figs[0];
+    const f = figs[index];
     const url = '/api/caps/jobs/' + encodeURIComponent(j.id) + '/file?rel=' + encodeURIComponent(f.rel);
     const note = (m.text || []).join(' ');
     const params = j.params || {};
@@ -3170,10 +3157,10 @@ Pages.figure = function (view, cid) {
     FIG.name = chart.name;
     FIG.svg = '';
     setExportReady(true);
-    fetch(url.replace(/\.png(\?|$)/i, '.svg$1'))
+    if (f.svg !== false && /\.png$/i.test(f.rel)) fetch(url.replace(/\.png(\?|$)/i, '.svg$1'))
       .then((r2) => (r2.ok ? r2.text() : ''))
       .then((txt) => {
-        if (!txt || txt.indexOf('<svg') < 0) return;
+        if (!out.isConnected || FIG.pngUrl !== url || !txt || txt.indexOf('<svg') < 0) return;
         FIG.svg = txt;
         const img = document.querySelector('#fig-out .figbig img');
         if (img) img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(txt);
@@ -3196,6 +3183,10 @@ Pages.figure = function (view, cid) {
       + '<div class="card figresult">'
       + '  <div class="row spread"><b>' + esc(chart.name) + '</b>'
       + '    <span class="chip ok">已完成 · ' + fmtDur(j.elapsed || 0) + '</span></div>'
+      + (figs.length > 1 ? '<div class="row" style="margin-top:12px;flex-wrap:wrap">'
+        + figs.map((figure, i) => '<button class="btn sm' + (i === index ? ' primary' : '')
+          + '" data-output="' + i + '" aria-pressed="' + (i === index) + '">'
+          + esc(figure.name) + '</button>').join('') + '</div>' : '')
       + '  <div class="figbig"><img src="' + url + '" data-zoom="' + url + '" data-name="'
       + esc(f.name) + '" alt="' + esc(chart.name) + '"></div>'
       + '  <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">'
@@ -3213,6 +3204,9 @@ Pages.figure = function (view, cid) {
       + '<div class="hint" style="margin-top:10px">投稿前记得核对图注里的 n、误差线口径与统计方法；'
       + '平台负责画对，写对仍是作者的责任。</div></div>');
 
+    out.querySelectorAll('[data-output]').forEach((button) => {
+      button.onclick = () => showFig(j, m, Number(button.dataset.output));
+    });
     $('#fig-save').addEventListener('click', () => {
       const rec = {
         cid: chart.id, name: chart.name, thumb: chart.thumb, jobId: j.id,
@@ -3290,7 +3284,8 @@ Pages.figure = function (view, cid) {
     });
   }
 
-  api('/api/caps/demo-files?chart=' + encodeURIComponent(chart.id)).then((d) => {
+  if (!chart.no_data) api('/api/caps/demo-files?chart=' + encodeURIComponent(chart.id)).then((d) => {
+    if (!out.isConnected) return;
     const sel = $('#fig-demo');
     if (!sel) return;
     const files = d.files || [];
@@ -3344,14 +3339,17 @@ Pages.figure = function (view, cid) {
     /* ?demo=1：打开就自动用示例数据跑一次。
      * 给分享链接、截图和演示用——合作者点开就能看到图，不用先自己找数据。 */
     if (_qs.get('demo') === '1' && !st.ref) {
-      const pick = own || files.find((x) => /clinic/i.test(x.name || '')) || files[0];
-      if (pick) {
-        st.ref = pick.ref;
-        setColumns(pick.columns || [], pick.rows || 0, pick.name || '');
-        setTimeout(() => { try { run(); } catch (e) { /* 静默 */ } }, 400);
+      if (!own) {
+        toast('缺少本卡示例数据，请检查本地示例文件', true);
+        return;
       }
+      st.ref = own.ref;
+      setColumns(own.columns || [], own.rows || 0, own.name || '');
+      run();
     }
-  }).catch(() => { /* 没有示例不阻塞 */ });
+  }).catch((error) => {
+    if (out.isConnected) toast('示例载入失败：' + error.message, true);
+  });
 
   /* 最近上传：平台里传过的表（含工具页「存为数据集」的产物）可以直接选，
    * 省掉「下载到本地再上传」这一步。接口不通时只剩本机上传，不影响原流程。 */
@@ -3404,5 +3402,9 @@ Pages.figure = function (view, cid) {
   }
 
   renderFields();
+  if (chart.no_data && _qs.get('demo') === '1') {
+    applyFills(chart.demo);
+    run();
+  }
   if (App.runner) { App.runner.destroy(); App.runner = null; }
 };

@@ -24,6 +24,7 @@ import urllib.request
 from pathlib import Path
 
 import pymupdf
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "webapp"
@@ -31,7 +32,9 @@ ITEMS = WEB / "var" / "ai_icon_items.json"
 MANIFEST = WEB / "var" / "ai_icon_manifest.json"
 CATALOG = WEB / "static" / "assets" / "draw_assets_ai.js"
 OUT = WEB / "static" / "draw" / "ai"
-CFG = WEB / "var" / "llm_settings.json"
+sys.path.insert(0, str(WEB))
+from app import llm_config
+from kunai_std.llm import vault
 
 STYLE_PROMPT = {
     "schematic": (
@@ -64,7 +67,7 @@ BATCH_PROMPT = """你是科研插图矢量美术师。为下列名词各画一�
 
 
 def load_cfg() -> dict:
-    return json.loads(CFG.read_text(encoding="utf-8"))
+    return llm_config.connection()
 
 
 def call_deepseek(cfg: dict, prompt: str) -> str:
@@ -80,7 +83,7 @@ def call_deepseek(cfg: dict, prompt: str) -> str:
         cfg["base_url"].rstrip("/") + "/chat/completions", data=body, method="POST",
         headers={"Content-Type": "application/json",
                  "Authorization": "Bearer " + cfg["api_key"]})
-    with urllib.request.urlopen(req, timeout=600) as resp:
+    with vault.open_model(req, timeout=600) as resp:
         data = json.loads(resp.read().decode("utf-8", "replace"))
     return data["choices"][0]["message"].get("content") or ""
 
