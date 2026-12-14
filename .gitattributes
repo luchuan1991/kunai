@@ -1,0 +1,8 @@
+# 桌面客户端构建文件的换行符。macOS 上 bash 遇到 CRLF 会报错，所以 .sh/.swift 固定 LF。
+# 只约束这几个文件：仓库里已有的脚本换行不统一，全局规则会让它们全部显示为已修改。
+release/win/build-studio.ps1 text eol=crlf
+release/win/Studio.cs        text eol=crlf
+release/mac/build-studio.sh  text eol=lf
+release/mac/Studio.swift     text eol=lf
+release/common/scan_secrets.py text eol=lf
+.github/workflows/desktop.yml  text eol=lf

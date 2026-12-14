@@ -1,5 +1,44 @@
 # release/win · Windows 安装包
 
+## Windows x64 联网工作台
+
+在仓库根目录运行 `pwsh -File release/win/build-studio.ps1 -PythonExe python`，
+产物为 `release/dist/<版本>/kunai-<版本>-win-x64.zip`。构建脚本校验 WebView2 SDK 并运行发布审计。
+
+解压后双击 `Kunai.exe`，需要 Windows 10/11 x64 和 Edge WebView2 运行时。
+首次连接可填写已部署的 HTTPS 地址，或使用本机 Kunai 服务（默认 `http://127.0.0.1:8000`）。
+登录后通过「选择工作目录」设置下载路径。客户端按 Windows 用户记住服务地址与目录，
+上传的资料、任务和分析计算由所连接的 Kunai 服务管理。
+
+### 用 GitHub Actions 构建
+
+`.github/workflows/desktop.yml` 同时构建 Windows x64、macOS Apple 芯片和 macOS Intel 三个客户端。
+在 GitHub 仓库的 Actions 页选择 `desktop` → Run workflow，或推送 `v*` 标签（如 `v0.2.0`）。
+推标签时会自动创建 GitHub Release 并附上全部安装包和 `SHA256SUMS.txt`。
+每个包都会经过 `release/common/scan_secrets.py` 门禁，包内出现 `sk-` Key、`api_key`、
+`KUNAI_LLM_*` 或私钥字样即构建失败。工作流不注入任何模型 Key。
+
+## 平台 AI 和密钥
+
+- 桌面端使用所连接服务的账号与会员记录。对外分发时连接运营方的 HTTPS 服务；
+  本机 127.0.0.1 上的独立实例不自动同步线上 VIP。客户端不含服务商密钥。
+- 有效月卡、季卡和年卡用户使用平台 AI 不另扣模型次数。到期后按剩余有效次数判断。
+  算力、图像计价限制、平台模型价格和预算仍独立生效。用户启用自带 Key 时优先使用它。
+- 平台服务端设置 KUNAI_REQUIRE_LOGIN=1、KUNAI_SECURITY=strict。通过管理员平台模型页设置
+  服务商、地址、默认模型和 Key，或通过部署系统注入 KUNAI_LLM_PROVIDER、KUNAI_LLM_MODEL、
+  KUNAI_LLM_BASE_URL 和 KUNAI_LLM_API_KEY。不要把运营方 Key 写进客户机或发布包。
+  服务端还需按真实费率和预算设置 KUNAI_LLM_PRICES_JSON、KUNAI_LLM_MAX_CALL_YUAN、
+  KUNAI_LLM_MONTHLY_BUDGET_YUAN。缺少价格或预算时，平台远程付费调用会被拒绝。
+- 升级前先关闭旧版后端，确认使用原运行账户，并对数据库、旧配置和密钥做加密备份。
+  首次启动会迁移旧模型配置。Windows 的密钥绑定运行账户；非 Windows 后端需安装
+  cryptography 并保管独立的 32 字节 KUNAI_LLM_MASTER_FILE（绝对路径，权限 0600；
+  未指定时默认生成在服务账户的 ~/.kunai/llm-master.key）。多实例使用相同的受控密钥存储。
+  已经分发、进入旧备份或曾以明文存储的密钥建议在服务商处轮换。不要混跑新旧版本。
+- 管理员可以按需查看用户个人 Key，必须成功记录审计，页面 15 秒后遮回。
+  平台 Key 不提供查看接口。本机管理员或控制同一 Windows 登录账户的人不在本机加密防护范围内。
+
+## 内置后端的安装包构建规划
+
 **目标形态**：医生双击 `.exe` 装好，桌面图标双击即用。后端在本机 `127.0.0.1` 随机端口跑，
 外壳是 Tauri（WebView2），前端是 `webapp/static/` 那一份原生 JS。
 

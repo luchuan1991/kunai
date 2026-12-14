@@ -1,0 +1,91 @@
+# Kunai 桌面客户端：Windows x64、macOS Apple 芯片、macOS Intel。
+#
+# 这三个包都是连接 Kunai 服务的轻客户端，不含后端，也不含任何大模型 Key。
+# 平台模型的 Key 只在服务器上配置；VIP 能否使用平台模型由服务端判断。
+# 不要在本工作流里注入任何 KUNAI_LLM_* 变量。
+#
+# 触发：推送 v* 标签（同时创建 GitHub Release），或在 Actions 页手动运行。
+# 可选 Secrets（mac 签名与公证，缺省时 ad-hoc 签名）：
+#   APPLE_SIGN_ID / APPLE_ID / TEAM_ID / APP_SPECIFIC_PASSWORD
+name: desktop
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: 构建 Windows x64 客户端
+        shell: pwsh
+        run: ./release/win/build-studio.ps1 -PythonExe python -OutputDirectory "$env:RUNNER_TEMP/out"
+      - name: 密钥门禁
+        shell: pwsh
+        run: python release/common/scan_secrets.py (Get-ChildItem "$env:RUNNER_TEMP/out/*.zip").FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kunai-win-x64
+          path: ${{ runner.temp }}/out/*.zip
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # GitHub 的 Intel runner（macos-13）已退役。Intel 版在 Apple 芯片 runner 上
+          # 交叉编译（swiftc -target x86_64-apple-macos12），构建日志里的 lipo -info 会打印实际架构。
+          - { runner: macos-latest, arch: arm64,  name: kunai-mac-arm64 }
+          - { runner: macos-latest, arch: x86_64, name: kunai-mac-x64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: 构建 macOS ${{ matrix.arch }} 客户端
+        env:
+          ARCH: ${{ matrix.arch }}
+          PYTHON: python
+          OUTPUT_DIR: ${{ runner.temp }}/out
+          APPLE_SIGN_ID: ${{ secrets.APPLE_SIGN_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+          APP_SPECIFIC_PASSWORD: ${{ secrets.APP_SPECIFIC_PASSWORD }}
+        run: bash release/mac/build-studio.sh
+      - name: 密钥门禁
+        run: python release/common/scan_secrets.py "$RUNNER_TEMP"/out/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/out/*.zip
+            ${{ runner.temp }}/out/*.dmg
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: 校验和
+        run: cd dist && sha256sum * | tee SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

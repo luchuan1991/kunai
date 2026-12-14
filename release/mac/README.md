@@ -1,5 +1,29 @@
 # release/mac · macOS 应用包
 
+## macOS 联网工作台（Apple 芯片 / Intel）
+
+`Studio.swift` 是与 `release/win/Studio.cs` 功能对等的轻客户端（AppKit + WKWebView）：
+填写服务地址（HTTPS，或本机 `http://127.0.0.1`）、选择工作目录、下载落到工作目录、
+站外链接用系统浏览器打开。客户端不含后端，也不含任何模型 Key，账号、VIP 和平台模型
+都由所连接的服务端判断。设置保存在 `~/Library/Application Support/Kunai/Studio`。
+
+构建需 macOS 12+ 与 Xcode 命令行工具：
+
+```bash
+ARCH=arm64  bash release/mac/build-studio.sh   # Apple 芯片 → kunai-<版本>-mac-arm64.zip/.dmg
+ARCH=x86_64 bash release/mac/build-studio.sh   # Intel 芯片 → kunai-<版本>-mac-x64.zip/.dmg
+```
+
+通常不必本机构建：GitHub Actions 的 `desktop` 工作流在 `macos-14`（arm64）和
+`macos-13`（x86_64）上分别出包，见 `release/win/README.md` 的「用 GitHub Actions 构建」。
+
+**签名**：配置仓库 Secrets `APPLE_SIGN_ID`、`APPLE_ID`、`TEAM_ID`、`APP_SPECIFIC_PASSWORD`
+后会用 Developer ID 签名并公证。未配置时使用 ad-hoc 签名，用户首次打开会被 Gatekeeper 拦截：
+在「应用程序」里右键 Kunai → 打开 → 再点「打开」；或在「系统设置 → 隐私与安全性」里点「仍要打开」。
+如果提示「已损坏」，执行 `xattr -dr com.apple.quarantine /Applications/Kunai.app`。
+
+以下是内置后端的 Tauri 方案规划，尚未实现。
+
 **目标形态**：`.app` 拖进「应用程序」即用；`.dmg` 分发。后端本机 `127.0.0.1` 随机端口，
 外壳 Tauri（WKWebView），前端仍是 `webapp/static/` 那份原生 JS。
 

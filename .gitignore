@@ -133,3 +133,6 @@ env/logs/
 /tools/typst/
 /tools/typst-*/
 /tools/*.zip
+
+# ---- 桌面客户端构建产物（由 GitHub Actions 生成，不进版本库）----
+/release/dist/
