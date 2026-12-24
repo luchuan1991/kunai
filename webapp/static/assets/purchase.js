@@ -30,7 +30,8 @@
   function pointsQuote(amount, pricing) {
     const rate = Number(pricing && pricing.points_per_yuan) || 50;
     const base = Math.floor(amount * rate);
-    const tiers = (pricing && pricing.tiers) || [];
+    const tiers = ((pricing && pricing.tiers) || []).slice()
+      .sort((a, b) => Number(b.yuan || 0) - Number(a.yuan || 0));
     const tier = tiers.find((t) => amount >= Number(t.yuan || 0));
     const bonus = tier ? Math.floor(base * Number(tier.rate || 0)) : 0;
     return { base, bonus, points: base + bonus, tier };
@@ -44,10 +45,12 @@
     el.className = 'pur-mask';
     el.hidden = true;
     el.innerHTML = '<div class="pur-card" role="dialog" aria-modal="true" aria-labelledby="pur-title">'
-      + '<button type="button" class="pur-x" id="pur-close" aria-label="关闭">×</button>'
+      + '<div class="pur-head"><div><span class="pur-eyebrow">KUNAI 会员与积分</span>'
       + '<h3 id="pur-title">开通会员 / 单独购买积分</h3>'
-      + '<p class="pur-reason" id="pur-reason" hidden></p>'
-      + '<div id="pur-body"><p class="pur-tip">正在读取价目…</p></div></div>';
+      + '<p class="pur-sub">会员按月发放平台模型额度与 GPU 标准时；积分永久有效，按实际用量扣减。</p></div>'
+      + '<button type="button" class="pur-x" id="pur-close" aria-label="关闭">×</button></div>'
+      + '<div class="pur-body"><p class="pur-reason" id="pur-reason" hidden></p>'
+      + '<div id="pur-body"><p class="pur-tip">正在读取价目…</p></div></div></div>';
     document.body.appendChild(el);
     el.addEventListener('click', (e) => { if (e.target === el) close(); });
     el.querySelector('#pur-close').onclick = close;
@@ -85,56 +88,76 @@
   function render() {
     const body = document.getElementById('pur-body');
     const o = options;
-    const cards = (o.cards || []).map((c) => {
+    const fmt = (n) => Number(n || 0).toLocaleString('zh-CN');
+    const list = o.cards || [];
+    const monthCard = list.find((c) => Number(c.days) > 0 && Number(c.days) <= 31) || null;
+    const perDay = (c) => (Number(c.days) > 0 ? Number(c.price) / Number(c.days) : 0);
+    const bestPerDay = list.length > 1 ? Math.min.apply(null, list.map(perDay)) : -1;
+    const cards = list.map((c) => {
+      const pd = perDay(c);
+      const isBest = list.length > 1 && Math.abs(pd - bestPerDay) < 1e-9;
+      const periods = monthCard ? Math.max(1, Math.round(Number(c.days) / Number(monthCard.days))) : 1;
+      const save = monthCard && c !== monthCard ? Math.round(Number(monthCard.price) * periods - Number(c.price)) : 0;
+      const badge = isBest
+        ? '<span class="pur-plan-badge">最划算</span>'
+        : (save > 0 ? '<span class="pur-plan-badge">省 ' + yuan(save) + '</span>' : '');
+      const meta = '约 ¥' + pd.toFixed(2) + '/天' + (save > 0 ? ' · 立省 ' + yuan(save) : '');
       const buy = o.wechat_pay
-        ? '<button type="button" class="btn primary" data-buy="card:' + esc(c.code) + '">微信支付 ' + yuan(c.price) + '</button>'
+        ? '<button type="button" class="pur-buy" data-buy="card:' + esc(c.code) + '">微信支付 ' + yuan(c.price) + '</button>'
         : '';
-      return '<div class="pur-card-item"><div class="pur-card-top"><b>' + esc(c.name) + '</b>'
-        + '<span class="pur-price">' + yuan(c.price) + '<small> / ' + c.days + ' 天</small></span></div>'
-        + '<p class="pur-tag">' + esc(c.tagline || '') + '</p>'
-        + '<ul class="pur-benefits"><li>每 30 天 ' + c.member_per_month + ' 会员额度</li>'
-        + '<li>每月 ' + c.ai_yuan_per_month + ' 元平台大模型额度</li>'
-        + '<li>每 30 天 ' + c.gpu_per_month + ' GPU 标准时（1 标准时按 ¥'
+      return '<div class="pur-plan' + (isBest ? ' best' : '') + '">'
+        + '<div class="pur-plan-head"><span class="pur-plan-name">' + esc(c.name) + '</span>' + badge + '</div>'
+        + '<div class="pur-plan-price"><span class="cur">¥</span><b>' + fmt(c.price) + '</b>'
+        + '<span class="unit">/ ' + fmt(c.days) + ' 天</span></div>'
+        + '<div class="pur-plan-meta">' + meta + '</div>'
+        + '<p class="pur-plan-tag">' + esc(c.tagline || '') + '</p>'
+        + '<ul class="pur-plan-list">'
+        + '<li>每 30 天 ' + fmt(c.member_per_month) + ' 会员额度</li>'
+        + '<li>每月 ' + fmt(c.ai_yuan_per_month) + ' 元平台大模型额度</li>'
+        + '<li>每 30 天 ' + fmt(c.gpu_per_month) + ' GPU 标准时（1 标准时按 ¥'
         + esc(o.gpu_unit_yuan || 2) + ' 抵扣）</li>'
-        + (c.bonus_member ? '<li>开卡赠送 ' + c.bonus_member + ' 会员额度</li>' : '')
+        + (c.bonus_member ? '<li class="bonus">开卡赠送 ' + fmt(c.bonus_member) + ' 会员额度</li>' : '')
         + '</ul>' + buy + '</div>';
     }).join('');
-    const gpuPerPeriod = ((o.cards || [])[0] || {}).gpu_per_month || 0;
+    const gpuPerPeriod = (list[0] || {}).gpu_per_month || 0;
     const gpuAllowed = (o.gpu_cards || []).filter((g) => g.allowed);
     const gpuBlocked = (o.gpu_cards || []).filter((g) => !g.allowed);
     const gpuNote = gpuAllowed.length
-      ? '<p class="pur-tip pur-gpu"><b>GPU 按需代租</b>（任务结束自动释放，过期作废）：'
-        + gpuPerPeriod + ' 标准时 ≈ '
+      ? '<div class="pur-note"><span class="pur-note-k">GPU 按需代租</span><span>任务结束自动释放、过期作废。每 30 天 '
+        + fmt(gpuPerPeriod) + ' 标准时 ≈ '
         + gpuAllowed.map((g) => esc(g.name) + '（¥' + g.price + '/时）约 '
           + (gpuPerPeriod * g.hours_per_unit).toFixed(1) + ' 小时').join('、')
         + '。' + (gpuBlocked.length
           ? '高于 ¥' + esc(o.gpu_unit_yuan || 2) + '/时的卡型（'
             + gpuBlocked.map((g) => esc(g.name)).join('、') + '）不支持会员额度，请自带 GPU 节点。'
           : '')
-        + '</p>'
+        + '</span></div>'
       : '';
     const rate = o.points ? o.points.points_per_yuan : 50;
     const presets = POINT_PRESETS.map((amt) => '<button type="button" class="pur-chip" data-amt="'
       + amt + '">' + yuan(amt) + '</button>').join('');
-    const pointsBlock = '<div class="pur-card-item pur-points" id="pur-points">'
-      + '<div class="pur-card-top"><b>单独购买积分</b>'
-      + '<span class="pur-price">1 元 = ' + rate + ' 积分</span></div>'
-      + '<p class="pur-tag">会员额度、平台大模型额度用完后，按积分继续使用；积分永久有效，按平台模型实际费用扣减。</p>'
+    const pointsBlock = '<div class="pur-points" id="pur-points">'
+      + '<div class="pur-points-head"><div><div class="pur-points-title">单独购买积分</div>'
+      + '<p class="pur-points-desc">会员额度、平台大模型额度用完后，按积分继续使用；积分永久有效，按平台模型实际费用扣减。</p></div>'
+      + '<div class="pur-rate">1 元 = <b>' + fmt(rate) + '</b> 积分</div></div>'
       + (o.wechat_pay
         ? '<div class="pur-chips" role="group" aria-label="快捷金额">' + presets + '</div>'
-          + '<div class="pur-row"><input id="pur-yuan" type="number" min="1" max="30000" step="1" value="50" inputmode="numeric" aria-label="购买积分金额（元）">'
-          + '<span>元</span><button type="button" class="btn primary" id="pur-points-buy">'
+          + '<div class="pur-buy-row"><label class="pur-amt"><span class="pur-amt-cur">¥</span>'
+          + '<input id="pur-yuan" type="number" min="1" max="30000" step="1" value="50" inputmode="numeric" aria-label="购买积分金额（元）"></label>'
+          + '<button type="button" class="btn primary pur-amt-btn" id="pur-points-buy">'
           + (canJsapi() ? '微信支付购买积分' : '微信扫码购买积分') + '</button></div>'
-          + '<p class="pur-tip" id="pur-points-tip"></p>'
+          + '<p class="pur-est" id="pur-points-tip"></p>'
         : '<p class="pur-tip">在线支付尚未开通，请联系管理员微信 <b>'
           + esc(o.admin_wechat || '') + '</b> 购买积分。</p>')
       + '</div>';
     const wxNote = (WX_UA && !canJsapi())
-      ? '<p class="pur-tip pur-wxnote">当前在微信内打开：微信内支付尚未开通，请复制本页链接到电脑浏览器打开后扫码支付，或联系管理员微信 <b>'
+      ? '<p class="pur-wxnote">当前在微信内打开：微信内支付尚未开通，请复制本页链接到电脑浏览器打开后扫码支付，或联系管理员微信 <b>'
         + esc(o.admin_wechat || '') + '</b>。</p>'
       : '';
     body.innerHTML =
-      '<div class="pur-grid">' + cards + '</div>' + wxNote + gpuNote + pointsBlock
+      (cards ? '<div class="pur-sec"><h4>开通会员</h4><span>微信支付成功后自动开通</span></div>'
+        + '<div class="pur-grid">' + cards + '</div>' : '')
+      + wxNote + gpuNote + pointsBlock
       + (o.wechat_pay ? '' : '<p class="pur-tip">在线支付尚未开通，请联系管理员微信 <b>'
         + esc(o.admin_wechat || '') + '</b> 开通会员或购买积分。</p>')
       + '<p class="pur-err" role="alert" hidden></p>'
@@ -146,14 +169,19 @@
     if (pointsBtn) {
       const input = body.querySelector('#pur-yuan');
       const tip = body.querySelector('#pur-points-tip');
+      const tiers = (o.points && o.points.tiers) || [];
       const updateTip = () => {
         const amt = Number(input.value) || 0;
         const q = pointsQuote(amt, o.points);
-        tip.textContent = amt > 0
-          ? '预计到账 ' + q.points.toLocaleString('zh-CN') + ' 积分'
-            + (q.base ? '（基础 ' + q.base.toLocaleString('zh-CN') + ' + 档位赠送 ' + q.bonus.toLocaleString('zh-CN') + '）' : '')
-            + (q.tier ? ' · 已享' + q.tier.name : '')
-          : '';
+        if (!(amt > 0)) { tip.innerHTML = ''; return; }
+        const next = tiers.filter((t) => Number(t.yuan) > amt)
+          .sort((a, b) => Number(a.yuan) - Number(b.yuan))[0];
+        tip.innerHTML = '预计到账 <b>' + q.points.toLocaleString('zh-CN') + '</b> 积分'
+          + (q.bonus > 0
+            ? ' <span class="pur-bonus-txt">含 ' + esc(q.tier ? q.tier.name : '') + '赠送 +'
+              + q.bonus.toLocaleString('zh-CN') + '</span>'
+            : '')
+          + (next ? ' <span class="pur-next">· 再充 ' + yuan(next.yuan) + ' 可享 ' + esc(next.name) + '</span>' : '');
       };
       input.oninput = () => {
         body.querySelectorAll('[data-amt]').forEach((c) => c.classList.toggle('on', Number(c.dataset.amt) === Number(input.value)));
@@ -218,10 +246,10 @@
       showWechatPay(order);
       return;
     }
-    host.innerHTML = '<div class="pur-pay-box"><img src="' + esc(order.qr) + '" alt="微信支付二维码" width="220" height="220">'
-      + '<div><b>请使用微信扫一扫支付 ' + yuan(order.amount) + (activeItem === 'points' ? '（购买积分）' : '') + '</b>'
-      + '<p class="pur-tip">订单号 ' + esc(order.order_no) + '</p>'
-      + '<p class="pur-tip" id="pur-status">等待支付…</p>'
+    host.innerHTML = '<div class="pur-pay-box"><img src="' + esc(order.qr) + '" alt="微信支付二维码" width="208" height="208">'
+      + '<div class="pur-pay-info"><div class="pur-pay-title">请使用微信扫一扫支付 ' + yuan(order.amount) + (activeItem === 'points' ? '（购买积分）' : '') + '</div>'
+      + '<p class="pur-pay-status" id="pur-status"><span class="pur-dot"></span>等待支付…</p>'
+      + '<p class="pur-pay-order">订单号 ' + esc(order.order_no) + '</p>'
       + '<button type="button" class="btn sm ghost" id="pur-refresh">我已完成支付，刷新状态</button></div></div>';
     host.scrollIntoView({ block: 'nearest' });
     const check = () => poll(order.order_no);
@@ -252,9 +280,9 @@
   function showWechatPay(order) {
     const host = document.getElementById('pur-pay');
     const label = activeItem === 'points' ? '（购买积分）' : '';
-    host.innerHTML = '<div class="pur-pay-box"><div><b>微信支付 ' + yuan(order.amount) + label + '</b>'
-      + '<p class="pur-tip">订单号 ' + esc(order.order_no) + '</p>'
-      + '<p class="pur-tip" id="pur-status">正在调起微信支付…</p>'
+    host.innerHTML = '<div class="pur-pay-box"><div class="pur-pay-info"><div class="pur-pay-title">微信支付 ' + yuan(order.amount) + label + '</div>'
+      + '<p class="pur-pay-status" id="pur-status"><span class="pur-dot"></span>正在调起微信支付…</p>'
+      + '<p class="pur-pay-order">订单号 ' + esc(order.order_no) + '</p>'
       + '<button type="button" class="btn sm ghost" id="pur-wxpay-again" hidden>重新支付</button></div></div>';
     host.scrollIntoView({ block: 'nearest' });
     host.querySelector('#pur-wxpay-again').onclick = () => {
