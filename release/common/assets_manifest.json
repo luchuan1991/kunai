@@ -1,6 +1,6 @@
 {
   "_comment": "四端分发的资源清单。include=必须随包分发；exclude=绝不入包（安全红线）；runtime_created=首次运行时由程序创建。维护此文件是 release 构建的前置校验依据。",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "include": {
     "webapp/app": "后端服务层源码（编译前）或编译产物",
     "webapp/static": "前端界面（原生 JS，四端共用同一份）",
