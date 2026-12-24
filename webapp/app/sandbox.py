@@ -174,11 +174,16 @@ class SandboxDriver:
         return res
 
     def _guard_args(self, argv: list[str], work: Path) -> None:
-        """参数里不许出现工作区之外的绝对路径。
+        """参数里不许出现工作区之外的路径。
 
         为什么命令白名单还不够：``git`` 在白名单里，而 ``git -C D:/kunai/kunai
         checkout -- .`` 能直接把平台源码改回去。同理 ``cat C:/Users/x/.ssh/id_rsa``。
         这里做的是**参数级**拦截：只看"像一个指向外面的路径"的参数，不做语义解析。
+
+        **相对路径同样要判**（2026-12-15 实测补的洞）：原实现只检查绝对路径，
+        于是 ``cat ../../../secret.txt`` 能读到工作区外的文件——cwd 边界是对的，
+        但参数里的相对路径没有被解析成绝对路径再比对，等于边界只挡了一半。
+        现在统一按"相对 work 解析后的真实路径"判断，穿越与符号链接一并拦住。
 
         这不是内核级边界（脚本内部仍可用绝对路径），真正对外部署要靠 Docker 只读挂载；
         但它挡住了最容易被顺手指令误伤/利用的一类写法。
@@ -187,10 +192,14 @@ class SandboxDriver:
             if not token or token.startswith("-"):
                 continue
             cand = token.split("=", 1)[-1] if token.startswith("--") else token
+            if not (("/" in cand) or ("\\" in cand) or cand.startswith("~")):
+                continue          # 裸词（列名、选项值）不是路径，跳过
             try:
-                p = Path(cand)
+                # Windows 风格的反斜杠在 POSIX 上不是分隔符，若不归一化，
+                # ``..\..\secret.txt`` 会当成普通文件名放行，跨平台的守卫要统一按 / 判。
+                p = Path(cand.replace("\\", "/")).expanduser()
                 if not p.is_absolute():
-                    continue
+                    p = work / p          # ← 关键：相对路径按 cwd 解析后再判
                 rp = p.resolve()
             except (OSError, ValueError):
                 continue

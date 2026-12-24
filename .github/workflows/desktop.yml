@@ -38,11 +38,13 @@ jobs:
         run: ./release/win/build-studio.ps1 -PythonExe python -OutputDirectory "$env:RUNNER_TEMP/out"
       - name: 密钥门禁
         shell: pwsh
-        run: python release/common/scan_secrets.py (Get-ChildItem "$env:RUNNER_TEMP/out/*.zip").FullName
+        run: python release/common/scan_secrets.py (Get-ChildItem "$env:RUNNER_TEMP/out/*.zip","$env:RUNNER_TEMP/out/*.exe").FullName
       - uses: actions/upload-artifact@v4
         with:
           name: kunai-win-x64
-          path: ${{ runner.temp }}/out/*.zip
+          path: |
+            ${{ runner.temp }}/out/*.zip
+            ${{ runner.temp }}/out/*.exe
           if-no-files-found: error
 
   macos:

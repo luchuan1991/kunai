@@ -957,6 +957,159 @@ DATABASES = [
          "用 BLAST 库 的 16S 库鉴定我上传的 16S Sanger 测序序列，列出前五个匹配及其一致度",
          "用 BLAST 库 的 swissprot 库搜索我上传的蛋白序列，每条保留 E 值小于 1e-10 的最佳命中"],
      "manifest": {"refdata": "blast"}},
+
+    # ------------------------------------------------------------------
+    # 公开临床与组学数据库（占位条目）。
+    #
+    # 这些库全部要注册申请或签署数据使用协议才能拿到，平台**不预置任何数据**，
+    # 也不去联网探测——探测只会得到"没有"，和真正的"需要申请"是两回事。
+    # 所以 manifest 里用 apply_url + access 表达获取方式，available 恒为 False，
+    # 前端据此显示「需注册申请」而不是「缺少依赖」，并在卡片上给出官网入口。
+    #
+    # 为什么不让 available 为 None：那样前端不显示任何状态，用户以为条目是坏的，
+    # 也不知道该去哪申请。明确标"需注册申请"并给链接，用户才知道下一步做什么。
+    # ------------------------------------------------------------------
+    {"slug": "mimic-iv", "name": "MIMIC-IV 重症监护数据库", "version": "v3.1 · 2008–2019",
+     "discipline": "医学与临床研究",
+     "summary": "麻省理工学院与 Beth Israel Deaconess 医学中心共建的公开重症监护数据库，"
+        "覆盖 2008–2019 年、超过 40 万名患者与约 5 万次 ICU 住院记录，"
+        "含内科、外科、心脏外科等多个 ICU 单元。数据高度详细、时间分辨率高、跨模块关联强，"
+        "是重症与围术期真实世界研究的首选库。需在 PhysioNet 完成认证并通过 CITI 培训。",
+     "examples": [
+         "用 MIMIC-IV 重症监护数据库 提取 ICU 患者的液体出入量与乳酸，评估液体平衡对 28 天死亡的影响",
+         "用 MIMIC-IV 重症监护数据库 按 SOFA 评分分层，比较早期与延迟机械通气患者的预后"],
+     "manifest": {"apply_url": "https://physionet.org/content/mimiciv/3.1/",
+                  "access": "需注册 PhysioNet 账号、完成 CITI 研究诚信培训并通过实名认证后申请",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "charls", "name": "CHARLS 中国健康与养老追踪调查", "version": "2011–2020 多期",
+     "discipline": "医学与临床研究",
+     "summary": "面向中国中老年人群的大规模跨学科追踪调查，探讨中老年常见病的发病规律、"
+        "危险因素与长期预后。已跨越十余年追踪，覆盖全国 28 个省（区、市），"
+        "约 1.24 万户家庭、近 1.9 万名受访者，含体格检查、血检与问卷。需注册后申请下载。",
+     "examples": [
+         "用 CHARLS 中国健康与养老追踪调查 分析中老年人群中抑郁症状与心血管事件的关联",
+         "用 CHARLS 中国健康与养老追踪调查 构建老年综合征的预测模型并做内部验证"],
+     "manifest": {"apply_url": "https://charls.pku.edu.cn/",
+                  "access": "需在 CHARLS 官网注册账号并提交数据使用申请",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "nhanes", "name": "NHANES 美国国家健康与营养调查", "version": "1999 年起连续调查",
+     "discipline": "医学与临床研究",
+     "summary": "美国 CDC 主导的国家健康与营养调查，每位参与者都有详尽的体检测量、"
+        "实验室检测与问卷信息。自 1999 年进入连续调查阶段，含约 10 个周期、"
+        "超过 5 万名参与者，研究变量超过 5 万个，是研究疾病风险因素与制定临床指南的重要依据。",
+     "examples": [
+         "用 NHANES 美国国家健康与营养调查 分析美国成人中血清尿酸与代谢综合征的关系",
+         "用 NHANES 美国国家健康与营养调查 比较不同种族人群的糖尿病患病率与血糖控制情况"],
+     "manifest": {"apply_url": "https://www.cdc.gov/nchs/nhanes/",
+                  "access": "公开数据可直接下载，无需申请；部分限制数据需向 NCHS 提交申请",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "uk-biobank", "name": "UK Biobank  UKB", "version": "50 万人 · 随访 20 年+",
+     "discipline": "医学与临床研究",
+     "summary": "英国大型前瞻性人群研究数据库，50 万名 40–69 岁志愿者，已完成超过 20 年随访。"
+        "整合超大规模遗传数据与深度表型数据：问卷、体检、基因分型，部分参与者有全基因组（WGS）"
+        "与全外显子组（WES）测序，另有脑、心脏、腹部 MRI 与全身 DEXA 影像，以及血液生物标志物。"
+        "需机构申请并签署数据使用协议。",
+     "examples": [
+         "用 UK Biobank  UKB 分析 BMI 与全因死亡的剂量反应关系，并按基因型做分层",
+         "用 UK Biobank  UKB 的心脏 MRI 影像与临床表型，评估左心室质量与心衰风险的关联"],
+     "manifest": {"apply_url": "https://www.ukbiobank.ac.uk/enable-your-research/apply-for-access",
+                  "access": "需由机构提交申请、签署数据使用协议并支付费用",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "seer", "name": "SEER 美国癌症监测数据库", "version": "覆盖美国 48% 人口",
+     "discipline": "医学与临床研究",
+     "summary": "美国最具权威的癌症监测数据库之一，覆盖地区人口约占美国总人口的 48%，"
+        "含数百万例癌症患者。提供诊断年份、原发部位、肿瘤分期、组织学类型、"
+        "初诊治疗方式（手术、放疗、化疗）与生存随访等变量，并持续更新。"
+        "需注册并签署数据使用协议。",
+     "examples": [
+         "用 SEER 美国癌症监测数据库 分析不同分期的胰腺癌患者手术与未手术的 5 年生存差异",
+         "用 SEER 美国癌症监测数据库 按组织学类型分层，估计罕见肿瘤的长期生存趋势"],
+     "manifest": {"apply_url": "https://seer.cancer.gov/data/access.html",
+                  "access": "需注册 SEER 账号并签署数据使用协议（DUA）后申请",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "faers", "name": "FAERS FDA 不良事件报告系统", "version": "数千万份报告",
+     "discipline": "医学与临床研究",
+     "summary": "FDA 建立并维护的药物安全监测系统，收集全球自发上报的药品与治疗性生物制品"
+        "不良事件报告。每条报告含患者基本信息、怀疑药品、合并用药、不良反应与事件结局，"
+        "为药物警戒与合理用药提供真实世界证据。公开数据可按季度下载。",
+     "examples": [
+         "用 FAERS FDA 不良事件报告系统 统计某药物上报的肝损伤事件数，并计算报告比值比（ROR）",
+         "用 FAERS FDA 不良事件报告系统 比较两种同类药物的不良反应谱差异"],
+     "manifest": {"apply_url": "https://www.fda.gov/drugs/fdas-adverse-event-monitoring-system-faers",
+                  "access": "公开季度数据可直接下载；个案数据需通过 FDA 开放数据接口获取",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "gbd", "name": "GBD 全球疾病负担研究", "version": "1990 年起 · 204 个国家",
+     "discipline": "医学与临床研究",
+     "summary": "系统性、全球性的科学研究项目，量化自 1990 年以来覆盖全球 204 个国家和地区的"
+        "年度数据，涵盖超过 350 种疾病与伤害、80 多种风险因素的健康影响。"
+        "可用于揭示某种疾病或风险因素在特定地区、年龄段与时期的真实负担和变化趋势。",
+     "examples": [
+         "用 GBD 全球疾病负担研究 绘制 1990–2021 年中国慢性肾病年龄标化死亡率的变化趋势",
+         "用 GBD 全球疾病负担研究 比较不同国家糖尿病伤残调整寿命年（DALY）的差异"],
+     "manifest": {"apply_url": "https://vizhub.healthdata.org/gbd-results/",
+                  "access": "结果查询工具可直接使用；批量数据需注册 IHME 账号后申请下载",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "tcga", "name": "TCGA 癌症基因组图谱", "version": "33 种癌症类型",
+     "discipline": "生命科学",
+     "summary": "美国国家癌症研究所与国家人类基因组研究所联合发起的大型癌症研究计划，"
+        "覆盖 33 种常见癌症类型，整合基因组测序、基因表达、甲基化、蛋白质组、"
+        "病理分期与生存数据。可用于探索癌症机制、分析基因突变与差异表达基因、"
+        "挖掘潜在治疗靶点，并通过生存分析明确基因与患者生存的联系。",
+     "examples": [
+         "用 TCGA 癌症基因组图谱 比较某基因在肿瘤与癌旁组织中的表达差异，并做生存分析",
+         "用 TCGA 癌症基因组图谱 按突变负荷分层，评估免疫治疗潜在获益人群"],
+     "manifest": {"apply_url": "https://portal.gdc.cancer.gov/",
+                  "access": "开放数据可经 GDC 数据门户直接下载；受保护数据需申请 dbGaP 授权",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "geo", "name": "GEO 基因表达综合数据库", "version": "NCBI 维护",
+     "discipline": "生命科学",
+     "summary": "由美国国家生物技术信息中心（NCBI）权威维护的基因表达综合数据库，"
+        "开放共享海量高通量数据，涵盖 RNA-seq、基因芯片、DNA 甲基化等多类型数据，"
+        "覆盖人类、小鼠等多物种。可用于基因差异表达分析、筛选疾病相关生物标志物、"
+        "探究生物学过程、挖掘疾病分子机制与筛选药物靶点。",
+     "examples": [
+         "用 GEO 基因表达综合数据库 下载某疾病的 RNA-seq 数据集，做差异表达分析并画火山图",
+         "用 GEO 基因表达综合数据库 筛选某通路的关键基因，并在独立数据集中验证"],
+     "manifest": {"apply_url": "https://www.ncbi.nlm.nih.gov/geo/",
+                  "access": "公开数据可通过 NCBI GEO 界面或 E-utilities 接口直接下载",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "uniprot", "name": "UniProt 蛋白质序列数据库", "version": "1.5 亿+ 条序列",
+     "discipline": "生命科学",
+     "summary": "由欧洲生物信息研究所（EBI）、瑞士生物信息研究所（SIB）与美国国家生物技术"
+        "信息中心（NCBI）共同维护的蛋白质序列数据库，整合 1.5 亿条以上蛋白质序列，"
+        "涵盖从人类到微生物的多物种数据。可用于解析疾病相关蛋白质功能、筛选癌症靶点、"
+        "预测药物相互作用，以及大规模蛋白质鉴定与定量分析。",
+     "examples": [
+         "用 UniProt 蛋白质序列数据库 查询某蛋白的结构域、功能注释与亚细胞定位",
+         "用 UniProt 蛋白质序列数据库 批量获取一组靶点蛋白的序列，用于分子对接"],
+     "manifest": {"apply_url": "https://www.uniprot.org/",
+                  "access": "公开数据可通过网站或 REST API 直接下载；本平台已内置 Swiss-Prot 子集",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "tcmid", "name": "TCMID 中医药信息数据库", "version": "4.7 万处方 · 8159 草药",
+     "discipline": "医学与临床研究",
+     "summary": "由新加坡国立大学药学系生物信息学与药物设计（BIDD）小组维护的综合性中医药数据库。"
+        "汇聚超过 4.7 万条经典处方、8159 种草药、2.5 万余种化合物，"
+        "关联 6828 种药物、3791 种疾病与 1.7 万多个靶点，可用于解析中药复方机理、"
+        "筛选活性成分，常用于网络药理学研究。",
+     "examples": [
+         "用 TCMID 中医药信息数据库 检索某经方的组成与活性成分，构建成分-靶点网络",
+         "用 TCMID 中医药信息数据库 筛选某中药的活性成分并预测作用靶点，做网络药理学分析"],
+     "manifest": {"apply_url": "http://www.megabionet.org/tcmid/",
+                  "access": "需在 TCMID 官网注册账号后下载完整数据集",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
+    {"slug": "gwas-catalog", "name": "GWAS Catalog 全基因组关联研究库", "version": "3300+ 篇研究 · 6 万 SNP-性状",
+     "discipline": "生命科学",
+     "summary": "由美国国家人类基因组研究所（NHGRI）与欧洲生物信息研究所（EBI）联合打造。"
+        "汇聚超过 3300 篇已发表的全基因组关联研究论文，囊括近 6 万种独特 SNP-性状关联，"
+        "覆盖癌症、心血管病、糖尿病等常见疾病以及身高、体重等复杂性状。"
+        "主要用于挖掘与复杂疾病相关的基因变异、研究疾病遗传机制，"
+        "也是孟德尔随机化研究的核心数据来源。",
+     "examples": [
+         "用 GWAS Catalog 全基因组关联研究库 检索某疾病的显著 SNP，作为孟德尔随机化的工具变量",
+         "用 GWAS Catalog 全基因组关联研究库 汇总某性状相关的遗传变异，做富集分析"],
+     "manifest": {"apply_url": "https://www.ebi.ac.uk/gwas/",
+                  "access": "公开数据可通过网站或 REST API 直接下载；本平台已内置 MR 工具变量参考集",
+                  "available": False, "detail": "需注册申请", "placeholder": True}},
 ]
 
 MODELS = [
@@ -1714,6 +1867,25 @@ PY_PACKAGES = [
          "用 lifelines 对我上传的队列以年龄、性别、分期拟合 Cox 模型，画风险比森林图",
          "用 lifelines 自带的 Rossi 数据集拟合 Cox 模型，逐个协变量检验比例风险假定"],
      "manifest": {"modules": ["lifelines"]}},
+    # ------------------------------------------------------------------
+    # 动态预测的 Python 侧实现。R 侧见 R_PACKAGES 里的 jmbayes2 / lcmm /
+    # dynforest / dynamiclm / dynamic-eval；这里给不会 R 的用户一条等价路径。
+    # 口径与 R 侧一致：必须按预测时点 × horizon 分别报告，不能只报一个总体 C-index。
+    # ------------------------------------------------------------------
+    {"slug": "dynamic-prediction-py", "name": "动态预测评价 sksurv + lifelines",
+     "version": "scikit-survival v0.24 / lifelines v0.30", "discipline": "医学与临床研究",
+     "summary": "动态预测的 Python 实现与评价。scikit-survival 提供累积风险估计、"
+                "时间依赖 AUC 与 Brier Score、IPCW 加权的 C-index，以及随机生存森林 RSF；"
+                "lifelines 提供带时依协变量的 Cox 与参数模型。"
+                "两者配合可完成「界标法」路线：在每个界标时点重建风险集，"
+                "用界标前的最近一次观测预测未来窗口的条件生存概率。"
+                "需要深度生存模型时，同环境的 pycox 可在 CPU 上训练 DeepSurv、DeepHit 与 Cox-Time。"
+                "评价须按预测时点与 horizon 分别输出，判别好不等于好用，"
+                "校准与决策净获益才决定能否用于临床决策。",
+     "examples": [
+         "用 动态预测评价 sksurv + lifelines 以 1 到 6 个月为界标时点，输出各时点的 12 个月时间依赖 AUC",
+         "用 动态预测评价 sksurv + lifelines 拟合随机生存森林，对我上传的纵向特征做动态预测并画 Brier Score 曲线"],
+     "manifest": {"modules": ["sksurv", "lifelines"]}},
     {"slug": "totalsegmentator", "name": "TotalSegmentator / HD-BET / lungmask",
      "version": "v2.18 / v2.0 / v0.2", "discipline": "医学与临床研究",
      "summary": "CT 与 MR 全身器官分割、脑 MRI 去颅骨与肺分割。"
@@ -2367,7 +2539,7 @@ R_PACKAGES = [
                 "admiral 从 SDTM 派生 ADSL、ADAE 等 ADaM 数据集，rtables 与 tern 排出临床研究报告所需的表格与清单。"
                 "xportr 导出申报用的 SAS 传输文件（XPT）。附带 pharmaverse 的 SDTM 与 ADaM 示例数据，"
                 "不用真实试验数据也能走通整套流程。",
-     "manifest": {"r_packages": ["admiral", "rtables", "tern"]}},
+     "manifest": {"r_packages": ["admiral", "rtables", "tern", "xportr"]}},
     {"slug": "openebgm", "name": "openEBGM / pvLRT", "version": "v0.10 / v0.5",
      "discipline": "医学与临床研究",
      "summary": "药物警戒不良反应信号挖掘（FAERS 等报告库）。"
@@ -2488,6 +2660,77 @@ R_PACKAGES = [
                 "把基因划分为共表达模块，并把模块特征基因与样本性状关联，以找出枢纽基因。"
                 "作者不建议用于少于 15 个样本的数据集。较低方案上可先筛出变异最大的基因，或分块建网，以控制内存占用。",
      "manifest": {"r_packages": ["WGCNA"]}},
+
+    # ------------------------------------------------------------------
+    # 动态预测（dynamic prediction）方法组。
+    #
+    # 来源：晚期胆道癌 iDREM-BTC 公开课（JHEP Reports 2026）与动态预测模型课程大纲。
+    # 这批包的共同点是"纵向重复测量 + 生存结局"，与既有 survival / riskregression
+    # 条目是互补关系：那两个做静态预测与竞争风险，这里做随时间更新的个体风险。
+    #
+    # 单独列条目而不是塞进 survival：四类方法的前提假设、评价指标与适用数据形态
+    # 差别很大（联合模型假设多但能处理测量误差，界标法假设少但对时点选择敏感），
+    # 混在一起用户没法按数据形态选。
+    # ------------------------------------------------------------------
+    {"slug": "jmbayes2", "name": "JMbayes2 / JM / joineR", "version": "v0.5 / v1.10 / v0.1",
+     "discipline": "医学与临床研究",
+     "summary": "联合模型：把纵向重复测量过程和生存过程连起来建模。"
+                "纵向子模型用线性混合效应刻画标志物轨迹，生存子模型用 Cox 刻画事件风险，"
+                "连接项把两者接起来——value-updating 让标志物当前值影响即时风险，"
+                "也可取轨迹斜率或累积暴露（AUC）。可处理测量误差与事件截断，"
+                "并给出每个时间点的个体化动态生存概率。JMbayes2 用 MCMC 估计，"
+                "支持多条纵向结局、多种分布与竞争风险；假设多（PH、随机效应数量、轨迹函数）、"
+                "参数估计复杂、计算量大。起源为 1997 年 Wulfsohn & Tsiatis。",
+     "examples": [
+         "用 JMbayes2 / JM / joineR 把 CA19-9 的重复测量与生存结局联合建模，预测 12 个月生存概率",
+         "用 JMbayes2 / JM / joineR 比较 value-updating、slope 与 area 三种连接项的动态 AUC，选出最优参数化"],
+     "manifest": {"r_packages": ["JMbayes2", "JM", "joineR"]}},
+    {"slug": "lcmm", "name": "lcmm 潜类别混合模型", "version": "v2.1",
+     "discipline": "医学与临床研究",
+     "summary": "潜类别混合模型：识别纵向指标的异质性发展轨迹，并把人群分成潜类别组。"
+                "链接函数可选线性、样条与阈值模型，用 BIC 确定类别数，"
+                "给出后验分类概率与轨迹可视化。Jointlcmm 能同时分析纵向过程与生存结局，"
+                "适合「轨迹有异质性」这类问题——先分型，再看各型的预后差异。",
+     "examples": [
+         "用 lcmm 潜类别混合模型 对我上传的重复测量数据拟合 2 到 5 个潜类别，用 BIC 选出类别数并画轨迹图",
+         "用 lcmm 潜类别混合模型 的 Jointlcmm 同时建模纵向轨迹与生存结局，比较各潜类别的死亡风险"],
+     "manifest": {"r_packages": ["lcmm"]}},
+    {"slug": "dynforest", "name": "DynForest 动态随机森林", "version": "v0.2",
+     "discipline": "医学与临床研究",
+     "summary": "随机森林整合时间固定与时间依赖预测变量，用于纵向与生存数据的动态预测。"
+                "先从纵向数据中提取特征（最近值、斜率、累积暴露），再作为分裂候选进入森林。"
+                "适合高维、非线性、交互复杂的场景；变量重要性可用 VIMP、最小深度与 OOB 误差评估。"
+                "代价是解释性弱于联合模型。",
+     "examples": [
+         "用 DynForest 动态随机森林 对我上传的纵向与生存数据拟合模型，输出各时点的动态生存概率",
+         "用 DynForest 动态随机森林 的 VIMP 与最小深度比较各预测变量的重要性"],
+     "manifest": {"r_packages": ["DynForest"]}},
+    {"slug": "dynamiclm", "name": "dynamicLM 超级界标模型（已下架）", "version": "CRAN 已移除",
+     "discipline": "医学与临床研究",
+     "summary": "超级界标模型：在每个界标时间点重建风险集，按临床意义或随访节点设定界标，"
+                "用界标前的最近一次观测值预测未来窗口的条件生存概率；支持竞争风险下的动态预测，"
+                "二阶段界标可先估计界标时点真实值再建 Cox 以减少测量误差。"
+                "**该包已从 CRAN 与国内镜像彻底下架**（GitHub 原仓库也已 404），本平台无法预装。"
+                "替代方案：用 `dynamic-prediction` 技能包的界标法脚本（`03_landmark.R`），"
+                "它实现同样的朴素界标逻辑；需要竞争风险时配合 `cmprsk` / `riskRegression` 条目。",
+     "examples": [
+         "用 dynamic-prediction 技能的 03_landmark.R 以 1 到 6 个月为界标，预测 12 个月生存概率并画动态 AUC",
+         "用 riskRegression 在竞争风险设定下做界标法动态预测，输出各时点的累积发生率"],
+     "manifest": {"r_packages": ["dynamicLM"], "available": False,
+                  "detail": "该包已从 CRAN 下架，无法安装",
+                  "hint": "改用 dynamic-prediction 技能的 03_landmark.R（等价朴素界标）"}},
+    {"slug": "dynamic-eval", "name": "动态预测评价 timeROC / pec / riskRegression",
+     "version": "v0.4 / v2025 / v2025",
+     "discipline": "医学与临床研究",
+     "summary": "动态预测的评价四件套。timeROC 给时间依赖 ROC 与 AUC（0.5 随机、1 完美）；"
+                "pec 与 riskRegression 给时间依赖 Brier Score（综合判别与校准，越小越好）"
+                "与 IPCW 加权的 C-index。关键口径：动态预测必须**在每个预测时点、每个 horizon "
+                "上分别评价**，不能只报一个总体 C-index；判别好不等于好用，"
+                "校准与决策净获益才决定能不能用于临床决策。校准曲线与 DCA 另见 dcurves 条目。",
+     "examples": [
+         "用 动态预测评价 timeROC / pec / riskRegression 计算我上传模型的 12 与 24 个月时间依赖 AUC 和 Brier Score",
+         "用 动态预测评价 timeROC / pec / riskRegression 按随访时点分别输出动态 AUC，并画成随时间变化的曲线"],
+     "manifest": {"r_packages": ["timeROC", "pec", "riskRegression"]}},
 ]
 
 
@@ -2920,7 +3163,8 @@ def _probe_manifest(manifest: dict, probes: dict) -> dict:
         m["available"] = bool(exists)
         m["detail"] = str(root) if exists else f"未安装（期望路径 {root}）"
         if not exists:
-            m["hint"] = "该库预装在云主机的 /opt/refdata 下，本机没有"
+            m["hint"] = (f"权重还没下载：把模型文件放到 {root} 即可离线使用。"
+                         "国内可用 HF_ENDPOINT=https://hf-mirror.com 或 ModelScope 镜像拉取。")
 
     # 写法为 "import xxx" 的 check：按模块能否导入判定。
     # 早先这段逻辑只写在 seed() 里，_probe_manifest 本身不认 check，
@@ -2991,40 +3235,28 @@ def seed(include_caps: bool = True) -> int:
     for it in items:
         if it.get("kind") == "database":
             it["manifest"] = _probe_manifest(it.get("manifest") or {}, probes)
-    items += [{"kind": "model", **m} for m in MODELS]
-    # 模型也要探测：/opt/refdata 下那些权在本机通常没有，
+    # 服务商类模型（DeepSeek / 通义千问 / Ollama…）不进「预训练模型」：它们不是权重文件，
+    # 而是要填 Key 的连接项，统一在「连接大模型」（模型设置）里配置。
+    items += [{"kind": "model", **m} for m in MODELS
+              if not (m.get("manifest") or {}).get("provider")]
+    # 模型也要探测：/opt/refdata 下那些权重在本机通常没有，
     # 不探测就显示成没有状态的卡片，点「使用」才失败。
     for it in items:
         if it.get("kind") == "model":
             # check（"import xxx"）也由 _probe_manifest 处理，这里不重复判。
             # 判定逻辑只放一处，否则直接调 _probe_manifest 的地方会拿到 None。
             it["manifest"] = _probe_manifest(it.get("manifest") or {}, probes)
-
-    # 云端模型（provider 类）：判定标准是"当前配置的服务商是不是它"。
-    # 之前这几条 available 为空，卡片既无「已就绪」也无「未安装」，
-    # 用户看不出到底在用什么模型。
-    try:
-        from . import llm_config
-
-        cur_provider = (llm_config.effective("provider") or "").strip()
-    except Exception:                                            # noqa: BLE001
-        cur_provider = ""
-    for it in items:
-        if it.get("kind") != "model":
-            continue
-        prov = str((it.get("manifest") or {}).get("provider") or "")
-        if not prov:
-            continue
-        if not cur_provider:
-            it["manifest"]["available"] = False
-            it["manifest"]["detail"] = "未配置服务商"
-            it["manifest"]["hint"] = "在前端「模型设置」里填写服务商与密钥后可用"
-        else:
-            ok = prov.lower() == cur_provider.lower()
-            it["manifest"]["available"] = ok
-            it["manifest"]["detail"] = ("当前服务商" if ok
-                                        else f"当前用的是 {cur_provider}")
     items += skills_from_disk()
+    # 桌面应用（GUI）在无图形界面的服务器上装了也用不了：与其让卡片干巴巴写
+    # 「缺少依赖」，不如把原因说清楚——用户才知道该在自己电脑上跑，而不是等我们装。
+    for it in items:
+        if it.get("category") != "桌面应用":
+            continue
+        man = it.get("manifest") or {}
+        if man.get("available") is False:
+            man["detail"] = "需要桌面环境（服务器无图形界面）"
+            man["hint"] = ("该软件是桌面应用，需在本地电脑运行；服务器没有 X 服务，"
+                           "装上也无法交互使用。")
     for it in items:
         it.setdefault("source", "shelf")
         it.setdefault("status", "approved")

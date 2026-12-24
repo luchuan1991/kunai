@@ -1,5 +1,6 @@
 ---
 name: dag-development
+version: 1.0.0
 description: Develop causal diagrams (DAGs) from social-science research questions and literature, then render publication-ready figures using Mermaid, R, or Python.
 ---
 
@@ -97,3 +98,15 @@ Provide:
 - An **Identification Memo** (Phase 1)
 - A **DAG source file** (Mermaid `.mmd`, R `.R`, or Python `.py`)
 - **Rendered figure(s)** in SVG/PNG (and PDF when available)
+
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「DAG Development」Develop causal diagrams (DAGs) from social-sci…。
+
+本技能为提示词型，无需脚本；把材料与目标说清楚即可。
+
+## 依赖与限制
+
+依赖与边界以上文说明为准；正文未列出时，使用前先确认运行环境与外部服务是否可用。

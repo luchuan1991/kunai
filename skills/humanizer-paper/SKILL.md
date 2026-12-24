@@ -160,3 +160,15 @@ The pattern taxonomy is from
 [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing),
 maintained by WikiProject AI Cleanup. This skill (MIT) re-gates that taxonomy for
 academic register and adds two norm packs and a mechanical linter.
+
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Humanizer (Academic): register-aware AI-tell removal」Polish academic drafts in any format, not only…。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。
+
+## 依赖与限制
+
+依赖与边界以上文说明为准；正文未列出时，使用前先确认运行环境与外部服务是否可用。

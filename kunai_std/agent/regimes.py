@@ -261,8 +261,16 @@ REGIMES: dict[str, Regime] = {
         purpose="按方案跑分析与建模，产出轨迹表供评测",
         # 只列注册表里**真实存在**的工具（test_regime_tools_exist_in_registry 守这条）。
         # 影像/组学四条已封装：radiomics_extract / dl_train / omics_cluster / omics_enrich。
+        # 统计线 2026-12 补齐到 20 个：原先只有 4 个，模型遇到"单因素多因素回归""PSM"
+        # 这类高频需求只能干看着；补齐后 R5 能覆盖论文方法学段的大多数统计操作。
+        # 注意：**verify_results 仍然不在这一格**（跑数据与判结果分离，见 SKILL.md）。
         tools=["data_profile", "stats_table1", "stats_compare", "stats_survival",
-               "stats_logistic", "ml_train", "kg_query",
+               "stats_logistic", "stats_describe", "stats_batch", "stats_uni_multivar",
+               "stats_cox", "stats_km", "stats_psm", "stats_subgroup", "stats_rcs",
+               "stats_mediation", "stats_corr", "stats_ols", "stats_three_line",
+               "stats_sample_size", "stats_meta", "stats_missing", "stats_diagnostic",
+               "stats_dca",
+               "ml_train", "kg_query",
                "radiomics_extract", "dl_train", "omics_cluster", "omics_enrich"],
         inputs=[ARTIFACTS["R4_design"]], artifact=ARTIFACTS["R5_execute"],
         guards=[], next="R6_verify", mem_kinds=["tool", "coding"],

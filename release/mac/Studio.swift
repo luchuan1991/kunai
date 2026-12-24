@@ -124,7 +124,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigat
         let saved = (try? String(contentsOf: settingsFile, encoding: .utf8))?
             .split(whereSeparator: \.isNewline).map(String.init) ?? []
         address.stringValue = saved.first ??
-            ProcessInfo.processInfo.environment["KUNAI_SERVER_URL"] ?? "http://127.0.0.1:8000"
+            ProcessInfo.processInfo.environment["KUNAI_SERVER_URL"] ?? "https://kunai.gz.cn"
         var isDir: ObjCBool = false
         let last = saved.count > 1 ? saved[1] : ""
         let work: URL

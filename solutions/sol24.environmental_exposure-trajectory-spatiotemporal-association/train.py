@@ -253,7 +253,12 @@ def run_pipeline(meta=None, df_cov=None, indoor_factor=0.6, idw_power=2.0):
                               df_cov["smoke"].astype(float), df_cov["ses"]])
         Xc = (Xc - Xc.mean(0)) / (Xc.std(0) + 1e-8)
         ps = prop_score(Xc, treat)
-        ate, ci = ipw_est(y, treat, ps)
+        estimate = ipw_est(y, treat, ps)
+        if isinstance(estimate, dict):
+            ate = estimate["effect"]
+            ci = (estimate["ci_low"], estimate["ci_high"])
+        else:
+            ate, ci = estimate
         smd_before = smd_fn(Xc, treat)
         smd_after = _weighted_smd(Xc, treat, ps)
         iptw = {"ate": ate, "ci": ci,

@@ -472,7 +472,7 @@ function bindDrawer(u, cards, balance) {
     if (!out) return;
     const src = cap.override_yuan != null ? '管理员单独设置' : cap.card_yuan ? '按卡种默认' : '未持卡，无平台额度';
     out.textContent = '本月上限 ' + fmtMoney(cap.cap_yuan) + '（' + src + '），已用 ' + fmtMoney(cap.month_spent_yuan)
-      + '，剩余 ' + fmtMoney(cap.left_yuan) + (cap.month_points ? '；超出部分已扣 ' + count(cap.month_points) + ' 积分' : '');
+      + '，剩余 ' + fmtMoney(cap.left_yuan) + (cap.month_points ? '；超出部分已扣 ' + Number(cap.month_points).toLocaleString('zh-CN') + ' 积分' : '');
     out.classList.toggle('warn', cap.cap_yuan > 0 && cap.left_yuan <= 0);
     $('#adm-cap-yuan').placeholder = cap.card_yuan ? '卡种默认 ' + cap.card_yuan : '如 30';
     if (cap.override_yuan != null) $('#adm-cap-yuan').value = cap.override_yuan;
@@ -528,13 +528,13 @@ function bindDrawer(u, cards, balance) {
   });
   $$('[data-refund]', g).forEach((b) => {
     b.onclick = async () => {
-      if (!confirm('退款并回收这笔订单对应的额度？')) return;
+      if (!confirm('退款并回收这笔订单对应的额度？微信支付的订单会原路退回微信零钱。')) return;
       const reason = prompt('退款原因（会写进通知与审计，可留空）：', '');
       if (reason === null) return;
       try {
-        await admApi('/api/admin/console/orders/' + b.dataset.refund + '/refund', { method: 'POST',
+        const r = await admApi('/api/admin/console/orders/' + b.dataset.refund + '/refund', { method: 'POST',
           body: JSON.stringify({ reason, revoke: true }) });
-        await refresh('已退款');
+        await refresh(r && r.result && r.result.wechat_refund ? '已退款并原路退回微信' : '已退款');
       } catch (e) { toast('退款失败：' + e.message, true); }
     };
   });

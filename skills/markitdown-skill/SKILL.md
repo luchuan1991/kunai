@@ -145,7 +145,7 @@ brew install tesseract
 - [Microsoft MarkItDown](https://github.com/microsoft/markitdown) - Upstream library
 
 ## 依赖
-依赖: medtools / 文档解析工具
+依赖: 文档解析工具 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.tools`）
 
 ## 输入
 输入: PDF / 文档文件

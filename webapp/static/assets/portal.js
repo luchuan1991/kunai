@@ -27,7 +27,7 @@ let modalTrigger;
 // 从门户工具卡或外部方案链接进入时，保留登录前的目标。
 function enterWorkspace() {
   const route = selectedRoute || location.hash;
-  location.href = /^#\/(?:projects|project\/[\w.-]+|market|figures|stats|my\/(?:tickets|profile))(?:\?|$)/.test(route) ? '/' + route : '/';
+  location.href = /^#\/(?:projects|project\/[\w.-]+|market|figures|stats|my(?:\/[\w.-]+)?)(?:\?|$)/.test(route) ? '/' + route : '/';
 }
 
 async function call(path, body) {
@@ -109,17 +109,34 @@ async function syncWho() {
       who.textContent = u.nickname + (u.role === 'admin' && u.nickname !== '管理员' ? ' · 管理员' : '');
     }
     $('#btn-register').hidden = true;
+    $('#btn-logout').hidden = false;
     $('#btn-login').textContent = '进入工作台';
     $('#btn-login').onclick = enterWorkspace;
     const st = $('#btn-start');
     if (st) st.onclick = enterWorkspace;
   } else {
     if (who) who.textContent = '';
-    $('#btn-register').hidden = !signupPolicy.allow_self_signup;
+    $('#btn-logout').hidden = true;
+    $('#btn-register').hidden = !(signupPolicy.allow_self_signup || signupPolicy.phone_signup);
     $('#btn-login').textContent = $('#wechat-login').hidden ? '登录' : '登录 / 注册';
     $('#btn-login').onclick = () => openModal('login');
   }
   paintCheckin();
+}
+
+/* 门户退出登录：清掉服务端会话与 cookie，回到未登录状态。 */
+async function logout() {
+  const btn = $('#btn-logout');
+  if (btn) btn.disabled = true;
+  try {
+    await fetch('/api/account/logout', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+  } catch (e) { /* 网络异常也刷新状态：会话可能已在服务端失效 */ }
+  if (btn) btn.disabled = false;
+  signedIn = false;
+  await syncWho();
 }
 
 /* ---------------- 遮罩 ---------------- */
@@ -223,8 +240,8 @@ function paintDesktop(data) {
     macHost.innerHTML = mac.map((r, i) => dlButton(r, i === 0)).join('');
     const any = mac.some((r) => r.available);
     if (macMeta) {
-      macMeta.innerHTML = 'v' + ver + ' · macOS 11+ · '
-        + (any ? 'DMG · <b>首次打开需在「隐私与安全性」里放行</b>'
+      macMeta.innerHTML = 'v' + ver + ' · macOS 12+ · '
+        + (any ? 'DMG · 打开后把 Kunai 拖到「应用程序」即可安装'
                : '<b>尚未发布</b>，可先使用网页版');
     }
   }
@@ -238,7 +255,7 @@ function paintDesktop(data) {
     if (winMeta) {
       winMeta.innerHTML = 'v' + ver + ' · Windows 10/11 x64 · '
         + (any
-            ? '免安装 zip · 解压到有写权限的目录后双击 <b>kunai.exe</b>'
+            ? 'exe 安装包 · 双击安装，自动创建桌面快捷方式（无需管理员权限）'
             : '<b>尚未发布</b>，可先使用网页版');
     }
   }
@@ -391,6 +408,58 @@ async function refreshCaptcha() {
   }
 }
 
+let signupChannel = 'email';
+
+/* 当前场景可用的验证方式：邮箱注册 / 手机号注册 / 邮箱找回 / 手机号找回。 */
+function signupChannels(mode) {
+  const list = [];
+  if (mode === 'register') {
+    if (signupPolicy.allow_self_signup) list.push('email');
+    if (signupPolicy.phone_signup) list.push('phone');
+  } else if (mode === 'reset') {
+    if (signupPolicy.email_reset) list.push('email');
+    if (signupPolicy.phone_reset) list.push('phone');
+  }
+  return list;
+}
+
+function applyChannel(mode, channel) {
+  const form = $('#form-email');
+  const signup = mode === 'register';
+  const channels = signupChannels(mode);
+  if (!channels.includes(channel)) channel = channels[0] || 'email';
+  signupChannel = channel;
+  const phone = channel === 'phone';
+  form.dataset.channel = channel;
+  $('#signup-channel').hidden = channels.length < 2;
+  $$('#signup-channel [data-channel]').forEach(btn => {
+    btn.hidden = !channels.includes(btn.dataset.channel);
+    btn.setAttribute('aria-selected', String(btn.dataset.channel === channel));
+  });
+  $('#email-field').hidden = phone;
+  $('#phone-field').hidden = !phone;
+  form.elements.email.required = !phone;
+  form.elements.phone.required = phone;
+  $('#mail-status').hidden = true;
+  $('#auth-title').textContent = signup ? (phone ? '手机号注册' : '邮箱注册')
+    : (phone ? '手机号找回密码' : '找回密码');
+  let subtitle;
+  if (signup) {
+    subtitle = signupPolicy.signup_credit
+      ? '新账号获 ' + signupPolicy.signup_credit + ' 体验积分，7 天内有效。'
+      : (phone ? '验证手机号后即可进入工作台。' : '验证邮箱后即可进入工作台。');
+    if (phone ? signupPolicy.local_sms : signupPolicy.local_mail) {
+      subtitle += phone ? ' 本机测试短信写入 webapp/var/accounts/test-sms 目录。'
+        : ' 本机测试请使用 @example.test 邮箱，验证码写入本地测试信箱。';
+    }
+  } else {
+    subtitle = phone ? '输入手机号和短信验证码重设密码。' : '仅绑定手机号的账号，请联系管理员重置密码。';
+  }
+  $('#auth-subtitle').textContent = subtitle;
+  if (phone && signupPolicy.local_sms) form.elements.phone.placeholder = '11 位手机号';
+  if (!phone && signup && signupPolicy.local_mail) form.elements.email.placeholder = 'name@example.test';
+}
+
 function showEmailForm(mode) {
   const form = $('#form-email');
   const signup = mode === 'register';
@@ -402,13 +471,6 @@ function showEmailForm(mode) {
   $('#auth-subtitle').textContent = '使用手机号或邮箱登录';
   if (form.hidden) return;
   form.reset();
-  $('#auth-subtitle').textContent = signup
-    ? (signupPolicy.signup_credit ? '新账号获 ' + signupPolicy.signup_credit + ' 体验积分，7 天内有效。' : '验证邮箱后即可进入工作台。')
-    : '仅绑定手机号的账号，请联系管理员重置密码。';
-  if (signupPolicy.local_mail) {
-    form.elements.email.placeholder = 'name@example.test';
-    $('#auth-subtitle').textContent += ' 本机测试请使用 @example.test 邮箱，验证码写入本地测试信箱。';
-  }
   const loginId = $('#form-login').elements.phone.value.trim();
   if (!signup && loginId.includes('@')) form.elements.email.value = loginId;
   $('#invite-field').hidden = !signup;
@@ -420,13 +482,14 @@ function showEmailForm(mode) {
   $('#email-submit').textContent = signup ? '免费注册' : '重设密码';
   $('#password-label').textContent = signup ? '设置密码' : '设置新密码';
   $('.modal-card').scrollTop = 0;
-  refreshCaptcha();
+  applyChannel(mode, signupChannel);
 }
 
 async function requestMail() {
   const form = $('#form-email');
   const fields = form.elements;
-  if (!fields.email.reportValidity() || !fields.invite.reportValidity()) return;
+  const phone = form.dataset.channel === 'phone';
+  if (!fields[phone ? 'phone' : 'email'].reportValidity() || !fields.invite.reportValidity()) return;
   if (!fields.answer.value.trim() || !form.dataset.challenge) {
     err('请先输入图形验证码，点击图片可以换一张');
     fields.answer.focus();
@@ -438,13 +501,22 @@ async function requestMail() {
   status.hidden = true;
   err('');
   try {
-    await call('/api/account/email-code', {
-      email: fields.email.value.trim(), purpose: form.dataset.mode, invite: fields.invite.value.trim(),
+    const common = {
+      purpose: form.dataset.mode, invite: fields.invite.value.trim(),
       challenge: form.dataset.challenge, answer: fields.answer.value.trim(),
-    });
-    status.textContent = signupPolicy.local_mail
-      ? '请查看 webapp/var/accounts/test-mail 中的最新邮件，验证码 5 分钟内有效。'
-      : '若邮箱符合条件，验证码将在几分钟内送达。请同时检查垃圾邮件。';
+    };
+    if (phone) {
+      await call('/api/account/sms-code', { phone: fields.phone.value.trim(), ...common });
+    } else {
+      await call('/api/account/email-code', { email: fields.email.value.trim(), ...common });
+    }
+    status.textContent = phone
+      ? (signupPolicy.local_sms
+        ? '请查看 webapp/var/accounts/test-sms 中的最新短信，验证码 5 分钟内有效。'
+        : '若手机号符合条件，验证码短信将在几分钟内送达。')
+      : (signupPolicy.local_mail
+        ? '请查看 webapp/var/accounts/test-mail 中的最新邮件，验证码 5 分钟内有效。'
+        : '若邮箱符合条件，验证码将在几分钟内送达。请同时检查垃圾邮件。');
     status.hidden = false;
     fields.code.focus();
     const end = Date.now() + 60000;
@@ -477,10 +549,12 @@ async function submitEmail(event) {
     return;
   }
   const signup = form.dataset.mode === 'register';
+  const phone = form.dataset.channel === 'phone';
   $('#email-submit').disabled = true;
   err('');
   try {
-    const payload = {email: fields.email.value.trim(), password: fields.password.value,
+    const ident = { [phone ? 'phone' : 'email']: phone ? fields.phone.value.trim() : fields.email.value.trim() };
+    const payload = { ...ident, password: fields.password.value,
       code: fields.code.value.trim(), invite: fields.invite.value.trim(), accepted: fields.accepted.checked};
     await call(signup ? '/api/account/register' : '/api/account/reset-password', payload);
     form.reset();
@@ -488,7 +562,7 @@ async function submitEmail(event) {
       enterWorkspace();
     } else {
       $('#form-login').reset();
-      $('#form-login').elements.phone.value = payload.email;
+      $('#form-login').elements.phone.value = payload.email || payload.phone;
       openModal('login');
       $('#auth-subtitle').textContent = '密码已更新，请使用新密码登录。';
     }
@@ -501,31 +575,46 @@ async function submitEmail(event) {
 
 function setupEmail(policy) {
   signupPolicy = policy;
-  const open = policy.allow_self_signup;
+  const open = policy.allow_self_signup || policy.phone_signup;
   $('#btn-register').hidden = !open || $('#btn-login').textContent === '进入工作台';
   $('#btn-register').onclick = () => openModal('register');
   $('[data-auth="register"]').hidden = !open;
-  $('[data-auth="reset"]').hidden = !policy.email_reset;
+  $('[data-auth="reset"]').hidden = !(policy.email_reset || policy.phone_reset);
   $('#login-hint').hidden = open;
   $$('[data-auth]').forEach(button => {
     button.onclick = () => openModal(button.dataset.auth);
   });
+  $$('#signup-channel [data-channel]').forEach(button => {
+    button.onclick = () => {
+      applyChannel($('#form-email').dataset.mode || 'register', button.dataset.channel);
+      refreshCaptcha();
+    };
+  });
+  $('#btn-logout').onclick = logout;
   $('#refresh-captcha').onclick = refreshCaptcha;
   $('#send-code').onclick = requestMail;
   $('#form-email').onsubmit = submitEmail;
   if (open) {
+    const both = policy.allow_self_signup && policy.phone_signup;
+    const how = both ? '邮箱或手机号' : (policy.phone_signup ? '手机号' : '邮箱');
     const link = $('#access-first a');
     link.href = '#register';
-    link.textContent = '验证邮箱';
+    link.textContent = both ? '验证邮箱或手机号' : (policy.phone_signup ? '验证手机号' : '验证邮箱');
     link.onclick = event => { event.preventDefault(); openModal('register'); };
-    $('#intro-access').textContent = policy.invite_required ? '使用邀请码和邮箱注册。' : '首次使用可通过邮箱免费注册。';
-    $('#access-first p').textContent = '输入邮箱并完成图形验证，获取 6 位邮箱验证码。';
+    $('#intro-access').textContent = policy.invite_required
+      ? `使用邀请码和${how}注册。` : `首次使用可通过${how}免费注册。`;
+    $('#access-first p').textContent = policy.phone_signup
+      ? (policy.allow_self_signup
+        ? '选择邮箱或手机号，完成图形验证，获取 6 位验证码。'
+        : '输入手机号并完成图形验证，获取 6 位短信验证码。')
+      : '输入邮箱并完成图形验证，获取 6 位邮箱验证码。';
     $('#access-second h3').textContent = '设置密码';
-    $('#access-second p').textContent = '注册后可使用邮箱和密码登录，原手机号账号仍可使用。';
-    $('#access-faq').textContent = policy.invite_required ? '输入邀请码并完成邮箱验证，即可注册。' : '点击免费注册并验证邮箱，即可进入工作台。';
+    $('#access-second p').textContent = '注册后可使用邮箱或手机号和密码登录，原手机号账号仍可使用。';
+    $('#access-faq').textContent = policy.invite_required
+      ? `输入邀请码并完成${how}验证，即可注册。` : `点击免费注册并完成${how}验证，即可进入工作台。`;
   }
   if (location.hash === '#register') openModal(open ? 'register' : 'login');
-  if (location.hash === '#reset' && policy.email_reset) openModal('reset');
+  if (location.hash === '#reset' && (policy.email_reset || policy.phone_reset)) openModal('reset');
 }
 
 async function setupWechat() {

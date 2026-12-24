@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from kunai_std.core.config import RunContext  # noqa: E402
-from kunai_std.stats.predflow import prediction_flow, validate_prediction  # noqa: E402
+from kunai_std.stats.predflow import check_auc_order, prediction_flow, validate_prediction  # noqa: E402
 
 
 def _cohort(n: int, intercept: float, seed: int) -> pd.DataFrame:
@@ -80,10 +80,17 @@ def test_validate_prediction_three_way_reports_external(run, tmp_path):
     assert m["n_train"] == 500 and m["n_valid"] == 220 and m["n_test"] == 180
     perf = res.tables["performance"].set_index("数据集")
     assert set(perf.index) == {"训练集", "验证集", "测试集"}
+    assert "auc_compare" not in res.tables
     # 表观校准斜率按定义就是 1；若不是 1 说明斜率算错了（不是模型问题）
     assert abs(float(perf.loc["训练集", "校准斜率"]) - 1.0) < 0.05
     # 外部集基线风险更高 → 校准截距应为正（模型低估风险），不该接近 0
     assert float(perf.loc["测试集", "校准截距"]) > 0.15
+
+
+def test_auc_performance_order_is_not_a_validity_check():
+    result = check_auc_order(auc_train=0.72, auc_test=0.84, auc_valid=0.79)
+    assert result["ok"] is True
+    assert result["issues"] == []
 
 
 def test_validate_prediction_without_test_is_two_way(run):

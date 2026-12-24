@@ -145,3 +145,7 @@ This skill ships no helper scripts; handle these tasks directly:
 ---
 
 **Final Note**: Grant writing is both an art and a science. Success requires not only excellent research ideas but also clear communication, strategic positioning, and meticulous attention to detail. Start early, seek feedback, and remember that even the best researchers face rejection—persistence and revision are key to funding success.
+
+## 输入
+
+按上文要求提供材料（Writes NSF, NIH, DOE, DARPA and Taiwan NSTC gr…）。正文未声明固定格式时，先在对话里说明数据来源、规模与目标。

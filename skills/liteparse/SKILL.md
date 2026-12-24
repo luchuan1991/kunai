@@ -227,7 +227,7 @@ Ready-to-use wrappers exist for EasyOCR and PaddleOCR in the LiteParse repo.
 Office documents require LibreOffice; images require ImageMagick. LiteParse auto-converts these formats to PDF before parsing.
 
 ## 依赖
-依赖: medtools / 文档解析工具
+依赖: 文档解析工具 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.tools`）
 
 ## 输入
 输入: PDF / 文档文件
@@ -238,3 +238,14 @@ Office documents require LibreOffice; images require ImageMagick. LiteParse auto
 ## 错误处理
 错误处理: 解析失败时回退 OCR 或提示人工核对
 
+## 步骤
+
+按上文流程逐步执行；涉及脚本时使用文中给出的命令与参数。
+
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「LiteParse Skill」文档解析（PDF/文档转结构化文本）。触发词：文档解析、PDF 解析。
+
+本技能为提示词型，无需脚本；把材料与目标说清楚即可。

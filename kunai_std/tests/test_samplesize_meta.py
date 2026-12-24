@@ -57,6 +57,47 @@ def test_power_default_is_kept_when_not_given():
     assert res.metrics["主要结果"]["power"] == 0.8
 
 
+def test_means_integer_target_by_independent_t_power():
+    from statsmodels.stats.power import TTestIndPower
+
+    metrics = sample_size("means", delta=5, sd=12).metrics["主要结果"]
+    n = metrics["每组样本量"]
+    test = TTestIndPower()
+    assert n == 92
+    assert test.power(5/12, n-1, .05) < .8 <= test.power(5/12, n, .05)
+    assert metrics["实际把握度"] == pytest.approx(test.power(5/12, n, .05))
+
+
+def test_noninferiority_uses_signed_success_difference():
+    from scipy.stats import norm
+
+    metrics = sample_size("noninferiority", p1=.85, p2=.88, margin=.07).metrics["主要结果"]
+    n = metrics["试验组样本量"]
+    variance = .85 * .15 + .88 * .12
+    assert metrics["距非劣效边界"] == pytest.approx(.04)
+    assert norm.cdf(.04 * np.sqrt((n-1)/variance) - norm.isf(.025)) < .8
+    assert norm.cdf(.04 * np.sqrt(n/variance) - norm.isf(.025)) >= .8
+    assert n > sample_size("noninferiority", p1=.88, p2=.85, margin=.07).metrics["主要结果"]["试验组样本量"]
+
+
+@pytest.mark.parametrize("margin", [.03, .02, 0, -.03])
+def test_invalid_noninferiority_alternative(margin):
+    with pytest.raises(ValueError):
+        sample_size("noninferiority", p1=.85, p2=.88, margin=margin)
+
+
+def test_cox_total_is_sum_of_arms():
+    result = sample_size("cox_total", hr=.7, event_rate=.35, ratio=1.3).metrics["主要结果"]
+    assert sum(result["各组样本量"]) == result["总样本量"]
+    assert result["预计事件数"] >= result["所需事件数"]
+
+
+def test_epv_accounts_for_expected_events_in_training_set():
+    result = sample_size("epv", event_rate=.2, params={"n_candidates": 10}).metrics["主要结果"]
+    assert result["所需事件数"] == 100
+    assert result["训练集所需例数"] == 500 and result["总样本量"] == 715
+
+
 # ---------------------------------------------------------------- Meta 族
 def _meta_df(seed=5, k=6):
     rng = np.random.default_rng(seed)

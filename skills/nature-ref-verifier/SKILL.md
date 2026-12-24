@@ -197,7 +197,7 @@ agent_created: true
 - 基础 WebSearch / FetchURL：通用兜底
 
 ## 依赖
-依赖: medstat / medcausal / 统计知识
+依赖: 统计知识 / `kunai_std`（旧版写 medstat / medcausal，核心方法已迁入 `kunai_std.stats` / `kunai_std.causal`，且这两个旧包带 statsmodels + lifelines 重依赖链）
 
 ## 输入
 输入: 论文 / 数据 / 结论
@@ -208,3 +208,10 @@ agent_created: true
 ## 错误处理
 错误处理: 证据不足时明确标注，不臆造结论
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「nature-ref-verifier — 学术参考文献多源验证技能」文献真实性核查（引用/DOI/PMID 逐项校验）。触发词：文献核查、引用核查、真实性验证。
+
+本技能为提示词型，无需脚本；把材料与目标说清楚即可。

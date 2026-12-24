@@ -1,5 +1,6 @@
 ---
 name: beamer
+version: 1.0.0
 description: "Beamer LaTeX slides: create from a paper PDF or notes, compile with XeLaTeX, proofread, visual audit, pedagogy review, TikZ diagrams, figure extraction, quality scoring. For lectures, seminar and conference talks, 讨论班, 论文讲解. Chinese thesis defense: latex-defense-zh; PowerPoint: pptx, scholar-ppt-cn."
 allowed-tools: ["Read", "Write", "Edit", "Bash", "Grep", "Glob", "Agent", "AskUserQuestion", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet"]
 ---

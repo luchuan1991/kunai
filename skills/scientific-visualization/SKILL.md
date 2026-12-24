@@ -1,6 +1,6 @@
 ---
 name: scientific-visualization
-description: 科学可视化。触发词：科学可视化
+description: 科研数据可视化：用 matplotlib/seaborn/plotly 出期刊级多面板图，含误差线、显著性标记与色盲友好配色，可导出 PDF/EPS/TIFF。触发词：科学可视化、期刊配图、多面板图、投稿图
 category: figures
 license: MIT license
 metadata:
@@ -790,4 +790,3 @@ Use this skill to ensure scientific figures meet the highest publication standar
 
 ## 错误处理
 错误处理: 绘图失败时回退到基础图表并说明
-

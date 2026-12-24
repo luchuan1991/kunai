@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from .. import accounts, billing, rewards
+from .. import accounts, billing, payments, rewards
 from ..auth_dep import admin_guard, current_user, public_user
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
@@ -128,3 +129,84 @@ def me_summary(user: dict = Depends(public_user)):
             "checkin": rewards.checkin_status(uid),
             "orders": billing.list_orders(uid, 20),
             "invites": rewards.list_invites(uid)}
+
+
+# ---------------------------------------------------------------------------
+# 在线购买（微信支付 Native 扫码）：会员卡 / 积分充值
+# ---------------------------------------------------------------------------
+@router.get("/purchase-options")
+def purchase_options():
+    """购买页价目：会员卡与积分档位是公开信息；wechat_pay 为 False 时门户不展示在线支付。"""
+    return {"ok": True, **payments.options()}
+
+
+class PurchaseReq(BaseModel):
+    item: str = Field(description="card:month | card:quarter | card:year | points")
+    yuan: float | None = Field(default=None, description="仅积分充值需要：充值金额（元）")
+    channel: str = Field(default="native", description="native（桌面扫码）| jsapi（微信内支付）")
+    next: str = Field(default="/", description="微信授权完成后跳回的站内路径")
+
+
+@router.post("/purchase-orders")
+def purchase_order(req: PurchaseReq, user: dict = Depends(current_user)):
+    uid = int(user.get("id") or 0)
+    if not uid:
+        raise HTTPException(status_code=401, detail="请先登录再购买")
+    try:
+        order = payments.create_order(uid, req.item, req.yuan, req.channel, req.next)
+    except payments.OAuthRequired as exc:
+        # 微信内首次支付：前端拿到 oauth_url 后跳公众号静默授权，回来再自动下单
+        return JSONResponse(status_code=409, content={"detail": {
+            "message": str(exc), "code": "wechat_oauth_required", "oauth_url": exc.oauth_url}})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "order": order}
+
+
+@router.get("/wechat/oauth/start")
+def wechat_oauth_start(next: str = "/", user: dict = Depends(current_user)):
+    """微信内支付前的公众号网页授权入口（snsapi_base 静默授权，只拿 openid）。"""
+    uid = int(user.get("id") or 0)
+    if not uid:
+        raise HTTPException(status_code=401, detail="请先登录")
+    try:
+        url = payments.oauth_start(uid, next)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return RedirectResponse(url, status_code=302,
+                            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+@router.get("/wechat/oauth/callback", include_in_schema=False)
+def wechat_oauth_callback(state: str = "", code: str = ""):
+    """公众号网页授权回调：state 对应发起时的登录用户，code 换 openid 后跳回站内。"""
+    try:
+        nxt = payments.oauth_finish(state, code)
+        flag = "1"
+    except payments.OAuthError as exc:
+        nxt, flag = exc.next_path, "error"
+    sep = "&" if "?" in nxt else "?"
+    return RedirectResponse(f"{nxt}{sep}wxpay_oauth={flag}", status_code=302,
+                            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+@router.get("/purchase-orders/{order_no}")
+def purchase_status(order_no: str, user: dict = Depends(current_user)):
+    uid = int(user.get("id") or 0)
+    if not uid:
+        raise HTTPException(status_code=401, detail="请先登录")
+    try:
+        return {"ok": True, "order": payments.order_status(uid, order_no)}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/wechat/notify")
+async def wechat_notify(request: Request):
+    """微信支付结果回调：验签 + 解密 + 幂等核销。返回非 2xx 时微信会按策略重试。"""
+    raw = await request.body()
+    try:
+        result = payments.handle_notify(request.headers, raw)
+    except ValueError as exc:
+        return JSONResponse(status_code=400, content={"code": "FAIL", "message": str(exc)})
+    return {"code": "SUCCESS", "message": "成功", "order_no": result.get("order_no", "")}

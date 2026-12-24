@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#f5f9ff">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="description" content="kunai 会员邀请页，查看会员卡权益并联系管理员开通。">
-<title>kunai · 会员邀请</title>
+<meta name="description" content="kunai 邀请页：验证邀请并登录使用平台。">
+<title>kunai · 邀请</title>
 <link rel="stylesheet" href="/assets/invite.css">
 </head>
 <body>
-<a class="skip-link" href="#plans">跳到套餐</a>
+<a class="skip-link" href="#invite-main">跳到主要内容</a>
 <div class="invite-page">
 <header class="invite-top">
   <div class="invite-wrap invite-top-inner">
@@ -28,57 +28,27 @@
 <main id="invite-main">
   <section class="invite-hero">
     <div class="invite-wrap hero-copy">
-      <h1>kunai 科研会员</h1>
-      <p>按课题周期比较套餐和额度，选好后联系管理员开通。</p>
-      <ol class="invite-steps" aria-label="会员开通流程">
-        <li><a href="#plans">比较套餐</a></li>
+      <h1>kunai 科研平台邀请</h1>
+      <p>你收到了一个邀请。登录或注册后即可进入工作台；使用平台资源时再按需查看会员与积分方案。</p>
+      <ol class="invite-steps" aria-label="使用流程">
+        <li><a href="/portal.html#register">注册 / 登录</a></li>
+        <li><a href="#status">验证邀请</a></li>
         <li><a href="#contact">联系管理员</a></li>
-        <li><a href="/portal.html#login">登录工作台</a></li>
+        <li><a href="/portal.html#login">进入工作台</a></li>
       </ol>
     </div>
   </section>
-  <section id="plans" class="plans-section">
+  <section id="status" class="plans-section">
     <div class="invite-wrap">
-      <div class="section-heading">
-        <h2>比较会员套餐</h2>
-        <p>基础额度按期发放，期末清零。开卡赠送额度在整张卡的有效期内可用。</p>
-      </div>
       <div id="offer-status" class="status-card" role="status">正在读取邀请信息…</div>
-      <div id="plans-grid" class="plans-grid" hidden></div>
-    </div>
-  </section>
-  <section id="points" class="plans-section points-section" hidden>
-    <div class="invite-wrap">
-      <div class="section-heading">
-        <h2>额度不够时充值积分</h2>
-        <p id="points-rate">会员额度用完后，按积分继续使用。积分永久有效，由管理员确认收款后到账。</p>
-      </div>
-      <div class="points-table-wrap">
-        <table class="points-table">
-          <thead><tr><th scope="col">充值金额</th><th scope="col">赠送</th><th scope="col">到账积分</th></tr></thead>
-          <tbody id="points-tiers"></tbody>
-        </table>
-      </div>
-      <p class="points-note" id="points-note"></p>
     </div>
   </section>
   <section id="contact" class="contact-section">
     <div class="invite-wrap contact-layout">
       <div class="contact-copy">
-        <h2 id="contact-title" tabindex="-1">联系管理员开通</h2>
-        <p>扫码添加管理员，发送开通信息。管理员确认开通后，使用账号登录工作台。</p>
-        <form id="selection" hidden>
-          <label for="selection-account">账号 ID、注册手机号或邮箱</label>
-          <input id="selection-account" name="account" autocomplete="username" maxlength="254" required
-                 placeholder="例如 #123 或 name@example.com">
-          <label for="selection-message">开通信息</label>
-          <div class="selection-row">
-            <textarea id="selection-message" rows="3" readonly></textarea>
-            <button class="btn primary" id="copy-selection" type="submit">复制信息</button>
-          </div>
-          <span id="copy-status" role="status"></span>
-        </form>
-        <div class="contact-actions"><a class="btn secondary" href="/portal.html#login">已开通，去登录</a></div>
+        <h2 id="contact-title" tabindex="-1">联系管理员</h2>
+        <p>开通账号、会员或充值积分请联系管理员。登录后在使用平台大模型等资源时，会按需显示对应的会员与积分方案。</p>
+        <div class="contact-actions"><a class="btn primary" href="/portal.html#login">已开通，去登录</a></div>
       </div>
       <div class="contact-qr"><img id="admin-qr" src="/assets/img/admin_wechat_qr.png" width="144" height="144" alt="管理员微信二维码"><strong>扫码添加管理员</strong><span>微信号 <b id="admin-wechat">tcmenglish</b></span></div>
     </div>

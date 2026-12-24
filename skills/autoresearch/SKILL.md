@@ -271,7 +271,7 @@ Summarize results to user:
 - **Don't cross-breed until each element has its own winner.** Premature cross-breeding creates incoherent combinations.
 
 ## 依赖
-依赖: medllm / medkg / 联网检索
+依赖: 联网检索 / `kunai_std`（`kunai_std.llm` 只依赖标准库 urllib，对接任何 OpenAI 兼容端点；知识图谱走 `kunai_std.kg`。旧版写 medllm / medkg——这两个包仍在 `packages/` 下，但已迁入 kunai_std）
 
 ## 输入
 输入: 研究主题或科学问题
@@ -282,3 +282,10 @@ Summarize results to user:
 ## 错误处理
 错误处理: 检索失败重试，结果不确定时标注置信度
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Autoresearch Skill」自动科研（自主研究循环：检索→实验→分析）。触发词：自动科研、自主研究、auto resea…。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。

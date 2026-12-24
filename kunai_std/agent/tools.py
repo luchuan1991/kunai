@@ -185,6 +185,400 @@ def builtin_registry() -> ToolRegistry:
                                       f"HL P={r.metrics.get('hosmer_lemeshow_p')}",
                 "run_dir": str(r.run.dir)}
 
+    # ---------------- 临床统计（论文高频入口，2026-12 补） ----------------
+    # 补这批的原因：registry 里 stats 有 106 个命令，智能体原先只能调到 4 个，
+    # 医生问"做个单因素多因素回归"时模型只能干看着。下面每个工具都对应
+    # registry 里的真实入口，参数名与函数签名一致（已逐个核对源码）。
+
+    @reg.register(
+        "stats_describe",
+        "统计描述 + 正态性检验（Shapiro/Lilliefors/D'Agostino/AD 四法并列）+ 分布图",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV/Excel 路径"},
+            "vars": {"type": "array", "required": False, "description": "要体检的列，默认全部"},
+            "by": {"type": "string", "required": False, "description": "分组列，出分组描述表"},
+        },
+    )
+    def _describe(data: str, vars: list | None = None, by: str | None = None) -> dict:
+        from ..stats.describe import describe_data
+
+        r = describe_data(_read(data), vars=list(vars) if vars else None, by=by)
+        return {"ok": True,
+                "summary": f"已描述 {r.metrics.get('n_vars', '全部')} 个变量，"
+                           f"正态性结果见 tables/；分布图 {len(r.figures)} 张",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_batch",
+        "分组批量差异性分析（简单版/完整版 + FDR 校正），可导出 Excel/Word",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV/Excel 路径"},
+            "by": {"type": "string", "required": True, "description": "分组列名"},
+            "vars": {"type": "array", "required": False, "description": "要比较的列，默认全部"},
+            "report": {"type": "string", "required": False, "description": "simple/full，默认 full"},
+        },
+    )
+    def _batch(data: str, by: str, vars: list | None = None, report: str = "full") -> dict:
+        from ..stats.compare import batch_compare
+
+        r = batch_compare(_read(data), by=by, vars=list(vars) if vars else None,
+                          report=report or "full")
+        return {"ok": True,
+                "summary": f"批量比较完成（{report}），FDR 校正已应用；"
+                           f"检验方法列可直接抄进 Methods",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_uni_multivar",
+        "一键单因素筛选 + 多因素校正回归（linear/logistic/cox），含整体 LRT 与 EPV 提示",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "y": {"type": "string", "required": False, "description": "结局列；cox 时可留空改用 time/event"},
+            "candidates": {"type": "array", "required": True, "description": "候选自变量列名列表"},
+            "family": {"type": "string", "required": False,
+                       "description": "logistic/linear/cox，默认 logistic"},
+            "time": {"type": "string", "required": False, "description": "cox 用：随访时间列"},
+            "event": {"type": "string", "required": False, "description": "cox 用：事件列（1=事件）"},
+            "p_enter": {"type": "number", "required": False, "description": "纳入标准 P 值，默认 0.1"},
+            "categorical": {"type": "array", "required": False, "description": "分类自变量列名列表"},
+        },
+    )
+    def _uni_multivar(data: str, candidates: list, y: str | None = None,
+                      family: str = "logistic", time: str | None = None,
+                      event: str | None = None, p_enter: float = 0.1,
+                      categorical: list | None = None) -> dict:
+        from ..stats.uni import uni_multivar
+
+        r = uni_multivar(_read(data), y=y, candidates=list(candidates),
+                         family=family or "logistic", time=time, event=event,
+                         p_enter=float(p_enter),
+                         categorical=list(categorical) if categorical else None)
+        epv = r.metrics.get("epv")
+        warn = ""
+        if epv is not None:
+            try:
+                warn = (f"；EPV={epv}（<10 有过拟合风险，变量数相对事件数过多）"
+                        if float(epv) < 10 else f"；EPV={epv}（≥10，可接受）")
+            except (TypeError, ValueError):
+                warn = f"；EPV={epv}"
+        return {"ok": True,
+                "summary": f"{family} 单因素+多因素完成：纳入 {r.metrics.get('n_entered')} 个变量"
+                           f"（{r.metrics.get('entered')}）{warn}",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_cox",
+        "Cox 比例风险模型：批量单因素 + 多因素 + 逐步 + 森林图 + R 复现代码",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "time": {"type": "string", "required": True, "description": "随访时间列"},
+            "event": {"type": "string", "required": True, "description": "事件列（1=事件）"},
+            "candidates": {"type": "array", "required": True, "description": "候选自变量列名列表"},
+            "stepwise": {"type": "string", "required": False,
+                         "description": "none/forward/backward/both，默认 none"},
+            "categorical": {"type": "array", "required": False, "description": "分类自变量列名列表"},
+        },
+    )
+    def _cox(data: str, time: str, event: str, candidates: list,
+             stepwise: str = "none", categorical: list | None = None) -> dict:
+        from ..stats.survival import cox_regression
+
+        r = cox_regression(_read(data), time=time, event=event,
+                           candidates=list(candidates), stepwise=stepwise or "none",
+                           categorical=list(categorical) if categorical else None)
+        return {"ok": True, "summary": "Cox 单因素+多因素完成，含森林图与 R 复现代码",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_km",
+        "KM 生存曲线：CI 带/删失标记/Log-rank P/风险表 + 中位生存时间（五种 CI 算法）",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "time": {"type": "string", "required": True, "description": "随访时间列"},
+            "event": {"type": "string", "required": True, "description": "事件列（1=事件）"},
+            "group": {"type": "string", "required": False, "description": "分组列"},
+        },
+    )
+    def _km(data: str, time: str, event: str, group: str | None = None) -> dict:
+        from ..stats.km import km_analysis
+
+        df = _read(data)
+        r = km_analysis(df, time=time, event=event, group=group)
+        # 分组时中位生存的键是 median_<组名>，不分组才是 median_survival。
+        # 只认数据里真实存在的组水平，避免把 median_method 这类配置键当成组名。
+        med = r.metrics.get("median_survival")
+        if med is None and group and group in df.columns:
+            levels = [str(v) for v in df[group].dropna().unique()]
+            meds = {lv: r.metrics[f"median_{lv}"] for lv in levels
+                    if f"median_{lv}" in r.metrics}
+            med = "；".join(f"{g}={v}" for g, v in meds.items()) if meds else "未达到"
+        return {"ok": True,
+                "summary": f"KM 完成；Log-rank P={r.metrics.get('logrank_p', 'NA')}，"
+                           f"中位生存 {med or '未达到'}，"
+                           f"风险表已附（缺 Number at risk 会被要求返修）",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_psm",
+        "倾向性评分匹配（logit 最近邻 + 卡钳 0.2×SD）+ 匹配前后均衡性（SMD<0.1）",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "treat": {"type": "string", "required": True, "description": "处理/暴露列（0/1）"},
+            "covariates": {"type": "array", "required": True, "description": "混杂因素列名列表"},
+            "caliper": {"type": "number", "required": False, "description": "卡钳（logit SD 倍数），默认 0.2"},
+            "ratio": {"type": "integer", "required": False, "description": "匹配比例，默认 1"},
+        },
+    )
+    def _psm(data: str, treat: str, covariates: list,
+             caliper: float = 0.2, ratio: int = 1) -> dict:
+        from ..stats.psm import psm
+
+        r = psm(_read(data), treat=treat, covariates=list(covariates),
+                caliper=float(caliper), ratio=int(ratio))
+        return {"ok": True,
+                "summary": f"PSM 完成：处理组 {r.metrics.get('n_treated_before')}→"
+                           f"{r.metrics.get('n_treated_matched')}，"
+                           f"匹配前最大 SMD={r.metrics.get('max_smd_before')}，"
+                           f"匹配后 {r.metrics.get('max_smd_after', '见 tables/')}",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_subgroup",
+        "亚组分析 + 森林图，含交互作用 LRT（亚组差异是否显著看交互 P，不看各亚组 P）",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "outcome": {"type": "string", "required": True, "description": "结局列"},
+            "exposure": {"type": "string", "required": True, "description": "焦点暴露列"},
+            "subgroups": {"type": "array", "required": True, "description": "亚组变量列名列表"},
+            "family": {"type": "string", "required": False,
+                       "description": "logistic/linear/cox，默认 logistic"},
+            "time": {"type": "string", "required": False, "description": "cox 用：随访时间列"},
+            "event": {"type": "string", "required": False, "description": "cox 用：事件列"},
+            "adjust": {"type": "array", "required": False, "description": "校正协变量列名列表"},
+        },
+    )
+    def _subgroup(data: str, outcome: str, exposure: str, subgroups: list,
+                  family: str = "logistic", time: str | None = None,
+                  event: str | None = None, adjust: list | None = None) -> dict:
+        from ..stats.subgroup import subgroup_analysis
+
+        r = subgroup_analysis(_read(data), outcome=outcome, exposure=exposure,
+                              subgroups=list(subgroups), family=family or "logistic",
+                              time=time, event=event,
+                              adjust=list(adjust) if adjust else None)
+        return {"ok": True,
+                "summary": f"亚组分析完成：总体效应 {r.metrics.get('overall_effect')} "
+                           f"（{r.metrics.get('overall_ci')}）；"
+                           f"交互作用显著 {r.metrics.get('n_sig_interaction')} 个",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_rcs",
+        "限制性立方样条（RCS）：总体关联 P + 非线性 P + 剂量-反应曲线",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "outcome": {"type": "string", "required": True, "description": "结局列"},
+            "exposure": {"type": "string", "required": True, "description": "连续暴露列"},
+            "family": {"type": "string", "required": False,
+                       "description": "linear/logistic/cox，默认 linear"},
+            "knots": {"type": "integer", "required": False, "description": "节点数 3-5，默认 4"},
+            "covariates": {"type": "array", "required": False, "description": "校正协变量列名列表"},
+        },
+    )
+    def _rcs(data: str, outcome: str, exposure: str, family: str = "linear",
+             knots: int = 4, covariates: list | None = None) -> dict:
+        from ..stats.trend import rcs_analysis
+
+        r = rcs_analysis(_read(data), outcome=outcome, exposure=exposure,
+                         family=family or "linear", knots=int(knots),
+                         covariates=list(covariates) if covariates else None)
+        return {"ok": True,
+                "summary": f"RCS 完成：总体 P={r.metrics.get('p_overall')}，"
+                           f"非线性 P={r.metrics.get('p_nonlinear')}"
+                           f"（非线性 P<0.05 才支持曲线关系）",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_mediation",
+        "中介分析：a/b/c/c′ 四路径 + Sobel + Bootstrap 间接效应 CI + 路径图",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "exposure": {"type": "string", "required": True, "description": "暴露列"},
+            "mediator": {"type": "string", "required": True, "description": "中介变量列"},
+            "outcome": {"type": "string", "required": True, "description": "结局列"},
+            "covariates": {"type": "array", "required": False, "description": "校正协变量列名列表"},
+            "family": {"type": "string", "required": False, "description": "linear/logistic，默认 linear"},
+        },
+    )
+    def _mediation(data: str, exposure: str, mediator: str, outcome: str,
+                   covariates: list | None = None, family: str = "linear") -> dict:
+        from ..stats.mediation import mediation_analysis
+
+        r = mediation_analysis(_read(data), exposure=exposure, mediator=mediator,
+                               outcome=outcome,
+                               covariates=list(covariates) if covariates else None,
+                               family=family or "linear")
+        return {"ok": True,
+                "summary": f"中介分析完成：间接效应 ACME={r.metrics.get('acme')}，"
+                           f"直接效应 ADE={r.metrics.get('ade')}，"
+                           f"中介比例={r.metrics.get('proportion_mediated')}，"
+                           f"Sobel P={r.metrics.get('sobel_p')}",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_corr",
+        "相关矩阵（Pearson/Spearman）+ P 值矩阵 + 下三角热图",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "cols": {"type": "array", "required": False, "description": "参与相关的列，默认全部数值列"},
+            "method": {"type": "string", "required": False,
+                       "description": "pearson（正态线性）/spearman（偏态单调），默认 pearson"},
+        },
+    )
+    def _corr(data: str, cols: list | None = None, method: str = "pearson") -> dict:
+        from ..stats.correlation import corr_matrix
+
+        r = corr_matrix(_read(data), cols=list(cols) if cols else None,
+                        method=method or "pearson")
+        return {"ok": True, "summary": f"{method} 相关矩阵完成，含 P 值矩阵与下三角热图",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_ols",
+        "线性回归：β/95%CI/标准化 β/VIF，分类变量自动哑变量",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "y": {"type": "string", "required": True, "description": "因变量列"},
+            "xs": {"type": "array", "required": True, "description": "自变量列名列表"},
+            "categorical": {"type": "array", "required": False, "description": "分类自变量列名列表"},
+        },
+    )
+    def _ols(data: str, y: str, xs: list, categorical: list | None = None) -> dict:
+        from ..stats.linear import ols
+
+        r = ols(_read(data), y=y, xs=list(xs),
+                categorical=list(categorical) if categorical else None)
+        return {"ok": True, "summary": "线性回归完成，含 VIF（共线性诊断）",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_three_line",
+        "把某条运行记录里的表排成规范三线表（.docx/.html/.csv，顶线 1.5pt 无竖线）",
+        {
+            "from_run": {"type": "string", "required": True,
+                         "description": "run_id 或 run 目录路径（用上一步返回的 run_dir）"},
+            "table_key": {"type": "string", "required": False,
+                          "description": "表名（不含 .csv），默认优先 table1"},
+            "title": {"type": "string", "required": False, "description": "表标题"},
+            "note": {"type": "string", "required": False, "description": "表注"},
+        },
+    )
+    def _three_line(from_run: str, table_key: str | None = None,
+                    title: str | None = None, note: str | None = None) -> dict:
+        from ..stats.three_line import three_line_table
+
+        r = three_line_table(from_run=from_run, table_key=table_key,
+                             title=title, note=note)
+        return {"ok": True,
+                "summary": f"三线表已导出：{r.metrics.get('files', '见 run 目录')}",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_sample_size",
+        "样本量计算：两率/两均数/单组率/单组均数/相关/病例对照/非劣效/生存/诊断",
+        {
+            "kind": {"type": "string", "required": True,
+                     "description": "proportions/means/one_proportion/one_mean/correlation/"
+                                    "case_control/noninferiority/survival/diagnostic"},
+            "params": {"type": "string", "required": False,
+                       "description": "JSON 字符串，如 {\"p1\":0.3,\"p2\":0.5,\"power\":0.8,\"alpha\":0.05}"},
+        },
+    )
+    def _sample_size(kind: str, params: str | None = None) -> dict:
+        import json as _json
+
+        from ..stats.samplesize import sample_size
+
+        kw = _json.loads(params) if params else {}
+        r = sample_size(kind=kind, **kw)
+        return {"ok": True, "summary": f"{kind} 样本量计算完成，见 tables/ 与 summary.md",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_meta",
+        "Meta 分析：固定/随机效应（DL）、I²/Q/τ²、森林图",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径，每行一个研究"},
+            "study": {"type": "string", "required": False, "description": "研究名列，默认 study"},
+            "effect": {"type": "string", "required": False, "description": "效应量列，默认 effect"},
+            "se": {"type": "string", "required": False, "description": "标准误列，默认 se"},
+            "measure": {"type": "string", "required": False, "description": "OR/RR/HR/MD/SMD，默认 OR"},
+            "model": {"type": "string", "required": False, "description": "random/fixed，默认 random"},
+        },
+    )
+    def _meta(data: str, study: str = "study", effect: str = "effect", se: str = "se",
+              measure: str = "OR", model: str = "random") -> dict:
+        from ..stats.meta import meta_analysis
+
+        r = meta_analysis(_read(data), study=study, effect=effect, se=se,
+                          measure=measure or "OR", model=model or "random")
+        return {"ok": True, "summary": f"Meta 分析完成（{model} 效应，{measure}），含 I²/Q/τ² 与森林图",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_missing",
+        "缺失数据报告：缺失率/缺失模式/与其它变量的关联（判断是否 MCAR）",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV/Excel 路径"},
+            "cols": {"type": "array", "required": False, "description": "要查的列，默认全部"},
+        },
+    )
+    def _missing(data: str, cols: list | None = None) -> dict:
+        from ..stats.missing import missing_report
+
+        r = missing_report(_read(data), cols=list(cols) if cols else None)
+        return {"ok": True, "summary": "缺失报告完成，含缺失模式与 MCAR 关联提示",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_diagnostic",
+        "诊断试验：DeLong AUC、约登/最近左上角切点、敏感度/特异度/似然比",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "gold": {"type": "string", "required": True, "description": "金标准结局列（0/1）"},
+            "test": {"type": "string", "required": True, "description": "待评价指标列"},
+            "rule": {"type": "string", "required": False,
+                     "description": "youden/closest/fixed，默认 youden"},
+            "direction": {"type": "string", "required": False,
+                          "description": "greater（越大越像有病）/less，默认 greater"},
+        },
+    )
+    def _diagnostic(data: str, gold: str, test: str, rule: str = "youden",
+                    direction: str = "greater") -> dict:
+        from ..stats.diagnostic import diagnostic_test
+
+        r = diagnostic_test(_read(data), gold=gold, test=test,
+                            rule=rule or "youden", direction=direction or "greater")
+        return {"ok": True, "summary": "诊断试验评价完成，含 DeLong AUC CI 与最佳切点",
+                "run_dir": str(r.run.dir)}
+
+    @reg.register(
+        "stats_dca",
+        "决策曲线分析（DCA）：净收益 vs 阈值概率，模型须为 0-1 预测概率列",
+        {
+            "data": {"type": "string", "required": True, "description": "CSV 路径"},
+            "outcome": {"type": "string", "required": True, "description": "真实结局列（0/1）"},
+            "models": {"type": "array", "required": True, "description": "预测概率列名列表（取值须在 0-1）"},
+        },
+    )
+    def _dca(data: str, outcome: str, models: list) -> dict:
+        from ..stats.prediction import dca
+
+        r = dca(_read(data), outcome=outcome, models=list(models))
+        return {"ok": True,
+                "summary": "DCA 完成；模型须在某段阈值区间内高于全干预线才有临床价值",
+                "run_dir": str(r.run.dir)}
+
     # ---------------- 机器学习 ----------------
     @reg.register(
         "ml_train",

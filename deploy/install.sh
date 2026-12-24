@@ -77,6 +77,15 @@ else
     "$APP_DIR/.venv/bin/pip" install -q -e "$APP_DIR/webapp"
 fi
 
+# 4.5 运行时补齐：R 统计栈 + plotly/shap + 中文字体，全部走国内镜像。
+# 不用 set -e 保护——这一步失败不该阻断 Web 服务上线，最后体检会报出来。
+if [[ -f "$APP_DIR/deploy/setup-runtime.sh" ]]; then
+    log "补齐运行时（R 包 / 可视化 / 中文字体，国内镜像）"
+    bash "$APP_DIR/deploy/setup-runtime.sh" || warn "运行时补齐未全部成功，见 /var/log/kunai-setup-runtime.log"
+else
+    warn "缺少 deploy/setup-runtime.sh，跳过 R 与可视化依赖补齐"
+fi
+
 # ---------------------------------------------------------------------
 # 5. 环境变量
 # ---------------------------------------------------------------------

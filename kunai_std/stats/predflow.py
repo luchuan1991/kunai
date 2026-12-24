@@ -155,42 +155,12 @@ def check_auc_order(
     auc_train: float, auc_test: float | None = None, auc_valid: float | None = None,
     tol: float = 1e-6, label: str = "AUC",
 ) -> dict:
-    """检查三段性能的顺序是否合理，返回诊断结论。
+    """保留旧接口名，返回各集性能值，不将性能排序当作质量检验。
 
-    规矩：**测试集不能好于训练集**。训练集是模型"看过"的数据，表观性能本应最高；
-    若测试集反而更高，通常是四种情况之一：
-
-    1. 训练集欠拟合（变量太少、正则过强、迭代没收敛）→ 调参（加变量/减弱正则/加迭代）；
-    2. 划分偶然（测试集恰好容易，尤其小样本）→ 换种子重划，或做交叉验证；
-    3. 特征泄漏（拆分前做了标准化/筛选/插补，测试集信息渗进训练）；
-    4. 拿测试集反复挑模型，把它"记住"了。
-
-    本函数不改数字，只把事实和处置建议写清楚；``ok=False`` 时调用方应在结论里明示。
+    训练、测试和验证集性能受抽样误差、病例谱及训练集拟合乐观偏倚影响，
+    因此单看测试集是否高于训练集，不能判定泄漏、欠拟合或验证失败。
     """
-    issues: list[str] = []
-    ok = True
-    if auc_test is not None and np.isfinite(auc_test) and np.isfinite(auc_train):
-        if auc_test > auc_train + tol:
-            ok = False
-            issues.append(
-                f"测试集{label}={auc_test:.3f} 高于训练集={auc_train:.3f}，这在正常划分下不应出现。"
-                "请按以下顺序排查：①训练集是否欠拟合（变量过少/正则过强/未收敛）→ 调参；"
-                "②是否在拆分前做了标准化、缺失插补或变量筛选（信息泄漏）；"
-                "③换随机种子重划，或用交叉验证代替单次划分；④确认没有用测试集反复挑模型。"
-            )
-    if auc_valid is not None and auc_test is not None and np.isfinite(auc_test) and np.isfinite(auc_valid):
-        if auc_valid > auc_test + 0.05:
-            issues.append(
-                f"验证集{label}={auc_valid:.3f} 明显高于测试集={auc_test:.3f}，"
-                "说明测试集偏难或划分不均衡；报告时以验证集为准，并在局限性中说明。"
-            )
-    if auc_test is None and auc_valid is not None and np.isfinite(auc_valid) and np.isfinite(auc_train):
-        if auc_valid > auc_train + tol:
-            issues.append(
-                f"验证集{label}={auc_valid:.3f} 高于训练集={auc_train:.3f}；"
-                "两集划分下这属于抽样波动，但同样应排查泄漏与欠拟合。"
-            )
-    return {"ok": ok, "issues": issues,
+    return {"ok": True, "issues": [],
             "auc_train": auc_train, "auc_test": auc_test, "auc_valid": auc_valid}
 
 
@@ -373,9 +343,8 @@ def split_dataset(
     ``save_files``
         是否把总数据/训练集/测试集/验证集写成 csv（界面的「下载数据」）。
 
-    三集的角色**不能混用**：训练集拟合与筛变量；测试集调参、选模型（可以反复看）；
-    验证集等模型定稿后只评一次。若把测试集当验证集反复挑模型，最终那个数字就不是
-    独立验证结果。详见 :func:`check_auc_order`。
+    三集的角色不能混用：训练集拟合与筛变量，测试集调参和选模型，验证集在模型定稿后
+    评估。若反复用测试集挑选模型，最终性能会有选择偏倚。
 
     输出
     ----
@@ -469,10 +438,10 @@ def split_dataset(
     res.add_table("distribution", pd.DataFrame(dist))
 
     preview_cols = [c for c in data.columns if c != split_col][:11] + [split_col]
-    res.add_table("preview_train", tr[preview_cols].head(10), save=False)
+    res.add_table("preview_train", tr[preview_cols].head(10))
     if three:
-        res.add_table("preview_test", te[preview_cols].head(10), save=False)
-    res.add_table("preview_valid", va[preview_cols].head(10), save=False)
+        res.add_table("preview_test", te[preview_cols].head(10))
+    res.add_table("preview_valid", va[preview_cols].head(10))
 
     res.add_metric("n_train", len(tr))
     res.add_metric("n_valid", len(va))
@@ -662,7 +631,9 @@ def train_screen(
         p_step=p_step, digits=digits, plot=plot, export=export, r_code=r_code,
         run=run, name="训练集统计分析（单因素 → 多因素）",
     )
-    yv = coerce_binary(df[y], y).astype("float")
+    complete_cols = list(dict.fromkeys([y, *xs, *(categorical or []), *(forced or [])]))
+    complete = df[complete_cols].dropna()
+    yv = coerce_binary(complete[y], y).astype("float")
     n1, n0 = int((yv == 1).sum()), int((yv == 0).sum())
     # EPV 的分子必须是**较少的那一类**：建模受限的是少数类，
     # 用多数类（如 126 vs 29 里的 126）会把 EPV 算成 25 而实际只有 5.8，
@@ -895,10 +866,8 @@ def validate_prediction(
     * **测试集**：调参、选模型用。可以反复看，但正因为反复看，它不再独立；
     * **验证集**：模型定稿后评一次，这才是写给审稿人的数字。
 
-    硬性检查：**测试集 AUC 不应高于训练集**。一旦高于，通常是训练集欠拟合（变量少、
-    正则强、未收敛）、划分偶然、拆分前做了标准化/筛选/插补（信息泄漏），或者用测试集
-    反复挑模型。此时结果会标 ``auc_order_ok=False`` 并给出调参排查顺序。
-    函数不改数字，只把异常摆明。
+    AUC 在训练集上属于表观性能。病例谱和抽样误差会造成性能排序变化，排序本身
+    不能判定模型验证失败。测试集反复用于选模会产生选择偏倚，验证集应在定稿后评估。
     """
     parts: list[tuple[str, pd.DataFrame]] = [(_TRAIN, train)]
     if test is not None and len(test):
@@ -967,6 +936,7 @@ def validate_prediction(
         auc_train=round(mets[_TRAIN]["auc"], 3),
         auc_valid=round(mets[_VALID]["auc"], 3),
         three_way=bool(_TEST in mets),
+        # Legacy field retained for existing consumers. Performance ordering is not a validity test.
         auc_order_ok=bool(order["ok"]),
     )
     n_by_seg = {nm: int(len(yy)) for nm, yy, _ in segs}
@@ -974,20 +944,6 @@ def validate_prediction(
         res.add_metric("n_test", n_by_seg[_TEST])
     res.add_table("performance", perf)
     res.add_table("confusion", pd.DataFrame(cm))
-
-    cmp_rows = []
-    for a, b_ in ((_TRAIN, _TEST), (_TRAIN, _VALID)):
-        if b_ not in mets:
-            continue
-        diff = mets[b_]["auc"] - mets[a]["auc"]
-        se = np.sqrt(dels[a]["se"] ** 2 + dels[b_]["se"] ** 2)
-        z = diff / max(se, 1e-9)
-        cmp_rows.append({
-            "比较": f"{b_} vs {a}", "AUC 差值": round(diff, digits),
-            "z": round(float(z), 3), "P值": fmt_p(float(2 * st.norm.sf(abs(z)))),
-        })
-    if cmp_rows:
-        res.add_table("auc_compare", pd.DataFrame(cmp_rows))
 
     for nm in (_TRAIN, _TEST, _VALID):
         if nm in mets:
@@ -1047,18 +1003,8 @@ def validate_prediction(
     # ---- 结论与异常提示 ----
     nums = "，".join(f"{nm} {mets[nm]['auc']:.3f}" for nm, _, _ in segs)
     res.add_text(f"区分度（AUC）：{nums}。判定阈值取训练集约登指数={thr:.3f}，三集共用。")
-    if not order["ok"]:
-        for msg in order["issues"]:
-            res.warn(msg)
-        res.add_text(
-            "⚠ 测试集 AUC 高于训练集，本次结果不作为最终模型性能报告；"
-            "请先调参或重新划分，再跑一次。"
-        )
-    else:
-        for msg in order["issues"]:
-            res.add_text(msg)
-        if _TEST in mets:
-            res.add_text("AUC 顺序正常（训练 ≥ 测试），测试集可用于调参，验证集留作最终报告。")
+    if _TEST in mets:
+        res.add_text("测试集用于模型选择会产生选择偏倚；最终性能应以定稿后的验证集结果为准。")
     res.add_text(
         "外部验证（另一家医院/另一个时间段）比随机拆分更有说服力；"
         "随机拆分只能证明内部一致性。"
@@ -1174,12 +1120,8 @@ def prediction_flow(
     res.add_metric("auc_train", step5.metrics.get("auc_train"))
     res.add_metric("auc_valid", step5.metrics.get("auc_valid"))
     res.add_metric("n_final_terms", len(final_xs))
+    # Retained for compatibility. This field no longer indicates validation validity.
     res.add_metric("auc_order_ok", step5.metrics.get("auc_order_ok"))
-    if step5.metrics.get("auc_order_ok") is False:
-        res.add_text(
-            "本次三集 AUC 顺序异常（测试集高于训练集），已在上文给出排查与调参建议；"
-            "调整后请重跑，不要直接使用当前数字投稿。"
-        )
     res.add_text(
         "五步均已完成。写论文时的顺序：数据集拆分（含种子）→ 两集基线比较（报 SMD）→ "
         "训练集单因素/多因素筛选 → 最终模型系数与列线图 → 训练集与验证集 AUC、校准曲线、DCA。"
@@ -1458,8 +1400,7 @@ def validate_cox_prediction(
     """Cox 模型的呈现、评价与验证（界面「模型呈现、评价与验证」）。
 
     支持训练/测试/验证三集。三集分工与 logistic 版一致：训练集拟合，测试集调参，
-    验证集定稿后只评一次。硬性检查：**测试集 C-index 不应高于训练集**，
-    高于时结果标 ``auc_order_ok=False`` 并给出调参排查顺序。
+    验证集定稿后评估。各集 C-index 的排序不作为模型验证失败的判据。
 
     关键口径：验证集的预测生存率用**训练集的基线累积风险**换算。若让验证集自己重估基线，
     相当于先在验证集上校准一遍，校准曲线会显得比实际好。
@@ -1527,7 +1468,9 @@ def validate_cox_prediction(
         n_valid=int(len(segs[-1][1])), events_train=int(e_tr.sum()),
         horizon=horizon, c_index_train=round(float(cis[_TRAIN]["c_index"]), 3),
         c_index_valid=round(float(cis[_VALID]["c_index"]), 3),
-        three_way=bool(_TEST in cis), auc_order_ok=bool(order["ok"]),
+        three_way=bool(_TEST in cis),
+        # Legacy field retained for existing consumers. Performance ordering is not a validity test.
+        auc_order_ok=bool(order["ok"]),
     )
     perf_rows = []
     for nm, tt, ee, lp in segs:
@@ -1566,8 +1509,7 @@ def validate_cox_prediction(
             t2.insert(0, "数据集", nm)
             roc_pts.append(t2)
     if roc_pts:
-        res.add_table("roc_points", pd.concat(roc_pts, ignore_index=True).round(4),
-                      save=False)
+        res.add_table("roc_points", pd.concat(roc_pts, ignore_index=True).round(4))
 
 
     res.add_table("time_auc", pd.concat(
@@ -1729,18 +1671,8 @@ def validate_cox_prediction(
         res.warn(w)
     nums = "，".join(f"{nm} {cis[nm]['c_index']:.3f}" for nm, _, _, _ in segs)
     res.add_text(f"C-index：{nums}。时间依赖 AUC 取 {', '.join(f'{x:g}' for x in keep)}。")
-    if not order["ok"]:
-        for msg in order["issues"]:
-            res.warn(msg)
-        res.add_text(
-            "⚠ 测试集 C-index 高于训练集，本次结果不作为最终模型性能报告；"
-            "请先调参（增加变量/减弱正则/加迭代）或重新划分，再跑一次。"
-        )
-    else:
-        for msg in order["issues"]:
-            res.add_text(msg)
-        if _TEST in cis:
-            res.add_text("C-index 顺序正常（训练 ≥ 测试），测试集可用于调参，验证集留作最终报告。")
+    if _TEST in cis:
+        res.add_text("测试集用于模型选择会产生选择偏倚；最终性能应以定稿后的验证集结果为准。")
     res.add_text(
         "验证集的预测生存率由训练集基线累积风险换算，未在验证集上重新校准；"
         "外部使用前还应做 calibration-in-the-large 与斜率校正。"
@@ -1842,12 +1774,8 @@ def cox_prediction_flow(
     res.add_metric("c_index_train", step5.metrics.get("c_index_train"))
     res.add_metric("c_index_valid", step5.metrics.get("c_index_valid"))
     res.add_metric("n_final_terms", len(final_xs))
+    # Retained for compatibility. This field no longer indicates validation validity.
     res.add_metric("auc_order_ok", step5.metrics.get("auc_order_ok"))
-    if step5.metrics.get("auc_order_ok") is False:
-        res.add_text(
-            "本次三集 C-index 顺序异常（测试集高于训练集），已给出排查与调参建议；"
-            "调整后请重跑，不要直接使用当前数字投稿。"
-        )
     res.add_text(
         "五步均已完成。写论文的顺序：拆分（含种子、按事件分层）→ 两集基线（报 SMD）→ "
         "训练集 Cox 单因素/多因素 → 最终模型 HR 与列线图 → 两集 C-index、时间 AUC、校准、DCA。"

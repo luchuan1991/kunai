@@ -251,7 +251,7 @@ Total = 0.10×Gate1 + 0.15×Gate2 + 0.25×Gate3 + 0.15×Gate4 + 0.15×Gate5 + 0.
 | `assets/quick_report_template.md` | 快速扫描报告模板 | 快速扫描模式时 |
 
 ## 依赖
-依赖: medstat / medcausal / 统计知识
+依赖: 统计知识 / `kunai_std`（旧版写 medstat / medcausal，核心方法已迁入 `kunai_std.stats` / `kunai_std.causal`，且这两个旧包带 statsmodels + lifelines 重依赖链）
 
 ## 输入
 输入: 论文 / 数据 / 结论

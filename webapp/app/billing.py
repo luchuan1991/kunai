@@ -39,6 +39,38 @@ CREATE TABLE IF NOT EXISTS orders (
     invoice_no  TEXT NOT NULL DEFAULT '',
     created_at  REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS wechat_payments (
+    order_no      TEXT PRIMARY KEY,
+    code_url      TEXT NOT NULL DEFAULT '',
+    transaction_id TEXT NOT NULL DEFAULT '',
+    created_at    REAL NOT NULL DEFAULT 0,
+    notified_at   REAL
+);
+CREATE TABLE IF NOT EXISTS wechat_refunds (
+    order_no     TEXT PRIMARY KEY,
+    refund_no    TEXT NOT NULL,
+    refund_id    TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL DEFAULT '',
+    amount       REAL NOT NULL DEFAULT 0,
+    reason       TEXT NOT NULL DEFAULT '',
+    admin_id     INTEGER NOT NULL DEFAULT 0,
+    created_at   REAL NOT NULL DEFAULT 0,
+    updated_at   REAL NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS wechat_jsapi_openids (
+    user_id    INTEGER NOT NULL,
+    app_id     TEXT NOT NULL,
+    openid     TEXT NOT NULL,
+    created_at REAL NOT NULL DEFAULT 0,
+    updated_at REAL NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, app_id)
+);
+CREATE TABLE IF NOT EXISTS wechat_oauth_states (
+    state      TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL,
+    next_path  TEXT NOT NULL DEFAULT '/',
+    expires_at REAL NOT NULL
+);
 """
 
 

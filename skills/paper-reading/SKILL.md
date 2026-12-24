@@ -75,7 +75,7 @@ The files under `references/` are deep references, not defaults. Open them on de
 - This structure mirrors `nature-writing` and `nature-polishing` so shared content lives in `nature-shared/`.
 
 ## 依赖
-依赖: PubMed / 联网检索 / medtools
+依赖: PubMed / 联网检索 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.datasets` + `radiomics.tools`）
 
 ## 输出
 输出: 文献列表 / BibTeX 引用

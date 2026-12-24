@@ -386,7 +386,7 @@ def check_claim_reference_consistency(text, papers):
 3. **禁止凭记忆补充文献**：用户提出「我记得有一篇文献说……」，必须先确认该文献的PMID/DOI，通过API验证后才可以引用。无法验证的，标记为「存疑」，建议用户提供原始出处。
 
 ## 依赖
-依赖: medstat / medcausal / 统计知识
+依赖: 统计知识 / `kunai_std`（旧版写 medstat / medcausal，核心方法已迁入 `kunai_std.stats` / `kunai_std.causal`，且这两个旧包带 statsmodels + lifelines 重依赖链）
 
 ## 输入
 输入: 论文 / 数据 / 结论

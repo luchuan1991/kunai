@@ -1,0 +1,10 @@
+[Unit]
+Description=kunai 每天 09:00 检查 /data 容量
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+OnBootSec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

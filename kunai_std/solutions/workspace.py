@@ -15,12 +15,16 @@
 """
 from __future__ import annotations
 
+import csv
 import itertools
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,7 +33,14 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 SOLUTIONS = ROOT / "solutions"
-STATE = ROOT / "_data" / "solutions"
+# 状态目录默认在仓库内 _data/solutions。部署到只读代码目录时（例如 systemd 下
+# 仓库属 root、运行用户无写权限），用 KUNAI_SOLUTIONS_STATE 指到数据盘，
+# 否则 workspace.list_projects() 一进来就 PermissionError，整个「研究路径」页 500。
+STATE = Path(os.environ.get("KUNAI_SOLUTIONS_STATE") or ROOT / "_data" / "solutions")
+EXAMPLE_FILE = "示例结果.json"
+EXAMPLE_DRAFT = "示例初稿.md"
+_registry_lock = threading.Lock()
+_output_lock = threading.Lock()
 
 #: 允许在界面上扫网格的参数（其余按方案原配置固定，避免把路径也扫进去）
 TUNABLE = {
@@ -65,8 +76,19 @@ def _load_registry() -> dict:
     return {}
 
 
+def _write_json(path: Path, data: dict) -> None:
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        pending = Path(tmp.name)
+    try:
+        pending.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False, indent=1),
+                           encoding="utf-8")
+        pending.replace(path)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
 def _save_registry(reg: dict) -> None:
-    _state_file().write_text(json.dumps(reg, ensure_ascii=False, indent=1), encoding="utf-8")
+    _write_json(_state_file(), reg)
 
 
 def _read_yaml(path: Path) -> dict:
@@ -110,6 +132,7 @@ def list_projects() -> list[dict]:
                 "%Y-%m-%d %H:%M:%S", time.localtime(d.stat().st_ctime)),
             "task": cfg.get("task_column") or cfg.get("label_col") or "",
             "modes": _modes(d),
+            "has_example": (d / EXAMPLE_FILE).is_file(),
             "tunable": _tunable_params(cfg),
             "n_runs": len(runs),
             "n_done": sum(1 for r in runs if r.get("status") == "done"),
@@ -151,10 +174,72 @@ def _tunable_params(cfg: dict) -> list[dict]:
     return items
 
 
+def _read_example(pid: str) -> dict | None:
+    path = _project_dir(pid) / EXAMPLE_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(data, dict) and data.get("id") == pid.rpartition("_")[0]:
+        return data
+    return None
+
+
+def _publish_files(staged: Path, names: list[str]) -> None:
+    """在同一目录内替换整批输出，任一文件被占用时恢复已发布的文件。"""
+    previous = staged / "previous"
+    previous.mkdir()
+    changed = []
+    try:
+        for name in names:
+            target = staged.parent / name
+            if target.exists():
+                shutil.copyfile(target, previous / name)
+            if (staged / name).exists():
+                (staged / name).replace(target)
+            else:
+                target.unlink(missing_ok=True)
+            changed.append(name)
+    except OSError:
+        for name in reversed(changed):
+            target = staged.parent / name
+            if (previous / name).exists():
+                (previous / name).replace(target)
+            else:
+                target.unlink(missing_ok=True)
+        raise
+
+
+def save_example(pid: str, example: dict, *, draft: str | None = None) -> None:
+    """只更新模板方案的本地演示结果，目录评估和队列统计各自独立。"""
+    if not example.get("id") or example["id"] != pid.rpartition("_")[0]:
+        raise ValueError("示例与方案模板不匹配")
+    project = _project_dir(pid)
+    if not project.is_dir():
+        raise KeyError(f"没有方案 {pid}")
+    with _output_lock:
+        if draft is None:
+            _write_json(project / EXAMPLE_FILE, example)
+            return
+        with tempfile.TemporaryDirectory(dir=project) as temp:
+            staged = Path(temp)
+            (staged / EXAMPLE_FILE).write_text(
+                json.dumps(example, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
+            (staged / EXAMPLE_DRAFT).write_bytes(draft.encode("utf-8"))
+            # 初稿可在本地编辑，保留替换前的版本。
+            existing = project / EXAMPLE_DRAFT
+            if existing.is_file() and existing.read_bytes() != (staged / EXAMPLE_DRAFT).read_bytes():
+                history = STATE / pid / "drafts"
+                history.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(existing, history / f"{time.time_ns()}.md")
+            _publish_files(staged, [EXAMPLE_DRAFT, EXAMPLE_FILE])
+
+
 def get_project(pid: str) -> dict:
     for p in list_projects():
         if p["id"] == pid:
             p["config"] = _read_yaml(_project_dir(pid) / "config.yaml")
+            p["example"] = _read_example(pid) if p["has_example"] else None
             return p
     raise KeyError(f"没有方案 {pid}")
 
@@ -195,7 +280,7 @@ def _write_text_files(dst, files: dict | None) -> list[str]:
 
 
 def create_project(name: str, template: str | None = None, note: str = "",
-                   files: dict | None = None) -> dict:
+                   files: dict | None = None, example: dict | None = None) -> dict:
     """新建方案：复制模板目录到 solutions/<新 id>，并登记备注。
 
     复制而不是软链：方案里会有缓存与结果文件，软链会让两个方案互相污染。
@@ -210,32 +295,38 @@ def create_project(name: str, template: str | None = None, note: str = "",
         raise FileExistsError(f"方案已存在：{name}")
     if template:
         src = _project_dir(template)
-        import shutil
-
         shutil.copytree(src, dst, ignore=shutil.ignore_patterns(
-            "__pycache__", "*.pyc", "runs", "_outputs", "outputs"))
+            "__pycache__", "*.pyc", "runs", "_outputs", "outputs", EXAMPLE_FILE, EXAMPLE_DRAFT))
     else:
         dst.mkdir(parents=True)
-        (dst / "config.yaml").write_text(
-            "task_column: label\ndataset_column: group\nmask_id: 1\n", encoding="utf-8")
-    written = _write_text_files(dst, files)
-
-    reg = _load_registry()
-    reg[name] = {"name": name, "note": note, "created": time.strftime("%Y-%m-%d %H:%M:%S"),
-                 "template": template or "", "docs": written}
-    _save_registry(reg)
+    try:
+        if not template:
+            (dst / "config.yaml").write_text(
+                "task_column: label\ndataset_column: group\nmask_id: 1\n", encoding="utf-8")
+        written = _write_text_files(dst, files)
+        if example is not None:
+            save_example(name, example)
+        with _registry_lock:
+            reg = _load_registry()
+            reg[name] = {"name": name, "note": note, "created": time.strftime("%Y-%m-%d %H:%M:%S"),
+                         "template": template or "", "docs": written}
+            _save_registry(reg)
+    except Exception:
+        shutil.rmtree(dst)
+        raise
     return get_project(name)
 
 
 def update_project(pid: str, note: str | None = None, name: str | None = None,
                    config: dict | None = None) -> dict:
-    reg = _load_registry()
-    item = reg.setdefault(pid, {})
-    if note is not None:
-        item["note"] = note
-    if name is not None:
-        item["name"] = name
-    _save_registry(reg)
+    with _registry_lock:
+        reg = _load_registry()
+        item = reg.setdefault(pid, {})
+        if note is not None:
+            item["note"] = note
+        if name is not None:
+            item["name"] = name
+        _save_registry(reg)
 
     if config:
         import yaml
@@ -312,7 +403,6 @@ def start_queue(pid: str, space: dict[str, list], mode: str = "train",
 
     立刻返回队列描述，执行在后台线程；进度通过 ``run.json`` 的 status 字段暴露。
     """
-    import threading
 
     proj = get_project(pid)
     combos = expand_grid(space)
@@ -433,6 +523,8 @@ def collect_metrics(pid: str) -> pd.DataFrame:
             continue
 
     for rec in _run_records(pid):
+        if rec["id"].endswith("-split"):
+            continue
         for item in rec["combos"]:
             if item["status"] != "done":
                 continue
@@ -457,14 +549,36 @@ def summarize(pid: str) -> dict:
                 best = {"指标": col, "值": float(df.loc[i, col]),
                         "来源": df.loc[i, "来源"]}
                 break
-    return {"project": pid, "n_rows": len(df),
+    preview = df.head(200).astype(object)
+    return {"project": pid, "n_rows": len(df), "example": _read_example(pid),
             "columns": list(df.columns), "best": best,
-            "table": df.head(200).to_dict("records")}
+            "table": preview.where(preview.notna(), None).to_dict("records")}
 
 
 # ---------------------------------------------------------------------------
 # 数据分发：Label CSV 划分
 # ---------------------------------------------------------------------------
+def _previous_partition(out: Path, group: str) -> bool:
+    """只清理与上次总表完全相符的分表，保留同名的独立数据。"""
+    part = out / f"{group}.csv"
+    combined = out / "labels_split.csv"
+    if not part.is_file() or not combined.is_file():
+        return False
+    try:
+        with combined.open(encoding="utf-8-sig", newline="") as src, \
+                part.open(encoding="utf-8-sig", newline="") as subset:
+            all_rows = csv.DictReader(src)
+            rows = csv.DictReader(subset)
+            if not all_rows.fieldnames or all_rows.fieldnames != rows.fieldnames:
+                return False
+            for row in all_rows:
+                if row.get("split") == group and next(rows, None) != row:
+                    return False
+            return next(rows, None) is None
+    except (UnicodeError, csv.Error):
+        return False
+
+
 def split_labels(pid: str, label_csv: str, out_dir: str, val_ratio: float = 0.2,
                  test_ratio: float = 0.0, center_col: str = "", seed: int = 42,
                  id_col: str = "ID", label_col: str = "label") -> dict:
@@ -473,16 +587,25 @@ def split_labels(pid: str, label_csv: str, out_dir: str, val_ratio: float = 0.2,
     与 ``tools/imaging/generate.py:split_dataset`` 同一套规则（多中心分中心划分），
     这里额外把划分结果登记到 run 记录，界面上能追溯到「这份划分是谁生成的」。
     """
+    started = time.time()
+    if not (0 <= val_ratio < 1 and 0 <= test_ratio < 1 and val_ratio + test_ratio < 1):
+        raise ValueError("验证集与测试集比例需为非负数，且总和小于 1")
     src = Path(label_csv)
-    if not src.exists():
+    if not src.is_file():
         raise FileNotFoundError(f"找不到 {label_csv}")
-    df = pd.read_csv(src)
-    for col in (id_col, label_col):
+    df = pd.read_csv(src, dtype={id_col: str})
+    if df.empty:
+        raise ValueError("输入表没有可划分的记录")
+    for col in (id_col, label_col, *([center_col] if center_col else [])):
         if col not in df.columns:
             raise KeyError(f"{label_csv} 缺少列 {col}；实际列 {list(df.columns)[:10]}")
+        if df[col].isna().any():
+            raise ValueError(f"{col} 列存在空值，请补齐后再划分")
 
     out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    if src.resolve().parent == out.resolve() and src.name.lower() in {
+            "train.csv", "val.csv", "test.csv", "labels_split.csv"}:
+        raise ValueError("输出文件与输入表重名，请更换输出目录")
     import numpy as np
 
     rng = np.random.default_rng(int(seed))
@@ -492,14 +615,14 @@ def split_labels(pid: str, label_csv: str, out_dir: str, val_ratio: float = 0.2,
         idx = np.array(idx)
         rng.shuffle(idx)
         n = len(idx)
-        n_va = int(round(n * float(val_ratio)))
-        n_te = int(round(n * float(test_ratio)))
-        n_tr = max(1, n - n_va - n_te)
+        n_va = min(round(n * val_ratio), n - 1)
+        n_te = min(round(n * test_ratio), n - 1 - n_va)
+        n_tr = n - n_va - n_te
         split.iloc[np.isin(df.index, idx[:n_tr])] = "train"
         split.iloc[np.isin(df.index, idx[n_tr:n_tr + n_va])] = "val"
         split.iloc[np.isin(df.index, idx[n_tr + n_va:])] = "test"
 
-    if center_col and center_col in df.columns:
+    if center_col:
         groups = df.groupby([df[center_col].astype(str), df[label_col].astype(str)])
         for _, g in groups:
             _assign(g.index)
@@ -510,15 +633,26 @@ def split_labels(pid: str, label_csv: str, out_dir: str, val_ratio: float = 0.2,
     res = df.copy()
     res["split"] = split.fillna("train").values
     dst = out / "labels_split.csv"
-    res.to_csv(dst, index=False, encoding="utf-8-sig")
-    for name in ("train", "val", "test"):
-        sub = res[res["split"] == name]
-        if len(sub):
-            sub.to_csv(out / f"{name}.csv", index=False, encoding="utf-8-sig")
-
     counts = res["split"].value_counts().to_dict()
-    rec = {"id": f"{time.strftime('%Y%m%d-%H%M%S')}-split", "project": pid,
-           "mode": "data", "status": "done", "started": time.time(),
+    if (val_ratio and not counts.get("val")) or (test_ratio and not counts.get("test")):
+        raise ValueError("分层后的样本量不足，请调整划分比例或减少分层")
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out) as temp:
+        staged = Path(temp)
+        res.to_csv(staged / dst.name, index=False, encoding="utf-8-sig")
+        names = []
+        for group in counts:
+            filename = f"{group}.csv"
+            names.append(filename)
+            res.loc[res["split"] == group].to_csv(staged / filename, index=False, encoding="utf-8-sig")
+        with _output_lock:
+            for group in ("val", "test"):
+                if group not in counts and _previous_partition(out, group):
+                    names.append(f"{group}.csv")
+            _publish_files(staged, [*names, dst.name])
+
+    rec = {"id": f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}-split", "project": pid,
+           "mode": "data", "status": "done", "started": started,
            "finished": time.time(), "n_total": 1, "n_done": 1, "n_fail": 0,
            "combos": [{"i": 0, "params": {"val_ratio": val_ratio,
                                           "test_ratio": test_ratio},

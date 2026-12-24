@@ -31,6 +31,43 @@ def _save(img, dst: Path) -> None:
     sitk.WriteImage(img, str(dst), True)
 
 
+def _read_roi_pair(image_path: Path, mask_path: Path):
+    sitk = _sitk()
+    image = sitk.ReadImage(str(image_path))
+    mask = sitk.ReadImage(str(mask_path))
+    if image.GetDimension() not in (2, 3) or image.GetSize() != mask.GetSize():
+        raise ValueError("请核对影像和掩膜的维度与尺寸")
+    if image.GetNumberOfComponentsPerPixel() != 1 or mask.GetNumberOfComponentsPerPixel() != 1:
+        raise ValueError("请选择单通道影像和掩膜")
+    for label, a, b in (("体素间距", image.GetSpacing(), mask.GetSpacing()),
+                        ("原点", image.GetOrigin(), mask.GetOrigin()),
+                        ("方向", image.GetDirection(), mask.GetDirection())):
+        if not np.allclose(a, b, atol=1e-5, rtol=0):
+            raise ValueError(f"影像与掩膜的{label}不一致，请核对配对与配准结果")
+    labels = sitk.GetArrayViewFromImage(mask)
+    if not np.isfinite(labels).all() or labels.min() < 0 or not np.equal(labels, np.floor(labels)).all():
+        raise ValueError("掩膜必须为非负整数标签")
+    if not labels.any():
+        raise ValueError("掩膜没有前景")
+    return image, mask
+
+
+def inspect_roi_pair(image_path: Path, mask_path: Path, *, features: bool, min_voxels: int) -> dict:
+    """按裁剪与特征提取使用的空间规则检查一组输入。"""
+    sitk = _sitk()
+    image, mask = _read_roi_pair(image_path, mask_path)
+    foreground = sitk.GetArrayViewFromImage(mask) > 0
+    voxels = int(foreground.sum())
+    if voxels < min_voxels:
+        raise ValueError(f"掩膜前景仅 {voxels} 个体素，裁剪至少需要 {min_voxels} 个")
+    if features:
+        if image.GetDimension() != 3:
+            raise ValueError("计算 ROI 体积需要三维影像")
+        if not np.isfinite(sitk.GetArrayViewFromImage(image)[foreground]).all():
+            raise ValueError("ROI 内存在非有限强度值")
+    return {"size": list(image.GetSize()), "spacing": list(image.GetSpacing()), "voxels": voxels}
+
+
 def _pair_dirs(image_dir: Path, mask_dir: Path, suffix=NII_SUFFIX):
     """按去扩展名的文件名配对图像与掩膜，返回 (配对, 仅图像, 仅掩膜)。"""
     imgs = {stem_of(p): p for p in iter_files(image_dir, suffix)}
@@ -261,8 +298,8 @@ def crop_max_roi(image_dir: str, mask_dir: str, output_dir: str, margin: int = 1
 
     for key, ip, mp in pairs:
         try:
-            img = sitk.ReadImage(str(ip))
-            arr = sitk.GetArrayFromImage(sitk.ReadImage(str(mp)))
+            img, mask = _read_roi_pair(ip, mp)
+            arr = sitk.GetArrayViewFromImage(mask)
             fg = arr > 0
             if fg.sum() < int(min_voxels):
                 t.skip(ip, f"前景体素 {int(fg.sum())} 少于 {min_voxels}")
@@ -274,13 +311,12 @@ def crop_max_roi(image_dir: str, mask_dir: str, output_dir: str, margin: int = 1
             idx = np.array(np.where(fg))
             lo = np.maximum(idx.min(axis=1) - int(margin), 0)
             hi = np.minimum(idx.max(axis=1) + int(margin) + 1, np.array(fg.shape))
-            sl = tuple(slice(int(lo[i]), int(hi[i])) for i in range(len(fg.shape)))
-            crop_img = sitk.GetArrayFromImage(img)[sl]
-            crop_mask = arr[sl]
+            index = lo[::-1].tolist()
+            size = (hi - lo)[::-1].tolist()
             dst_img = mirror_path(ip, img_root, out_root).with_name(key + "_roi.nii.gz")
             dst_mask = mirror_path(mp, mask_root, out_root).with_name(key + "_roi_mask.nii.gz")
-            _save(sitk.GetImageFromArray(crop_img), dst_img)
-            _save(sitk.GetImageFromArray(crop_mask.astype(np.int16)), dst_mask)
+            _save(sitk.RegionOfInterest(img, size, index), dst_img)
+            _save(sitk.RegionOfInterest(mask, size, index), dst_mask)
             t.res.add_metric(f"roi_{key[:14]}",
                              "×".join(str(int(hi[i] - lo[i])) for i in range(len(lo))))
             t.ok(ip, dst_img)
@@ -474,19 +510,16 @@ def gen_habitat_cluster(feature_dir: str, mask_dir: str, output_dir: str,
 # 8/9. ROI 放射组学特征（单进程 / 多进程）
 # ---------------------------------------------------------------------------
 def _roi_features(img_path: Path, mask_path: Path) -> dict:
-    """ROI 内一阶统计 + 形状特征。
-
-    优先 pyradiomics（标准实现）；没有时用 numpy 算同口径的一阶统计量，
-    并标注 engine=numpy-simplified —— 不让人误以为等价于 IBSI 全套特征。
-    """
+    """按掩膜全部正标签计算 ROI 体积与一阶统计量。"""
     sitk = _sitk()
-    img = sitk.ReadImage(str(img_path))
-    mask = sitk.ReadImage(str(mask_path))
+    img, mask = _read_roi_pair(img_path, mask_path)
+    if img.GetDimension() != 3:
+        raise ValueError("计算 ROI 体积需要三维影像")
     iarr = sitk.GetArrayFromImage(img).astype(float)
     marr = sitk.GetArrayFromImage(mask) > 0
     vals = iarr[marr]
-    if vals.size == 0:
-        raise ValueError("mask 内没有前景")
+    if not np.isfinite(vals).all():
+        raise ValueError("ROI 内存在非有限强度值")
     voxel_vol = float(np.prod(np.array(mask.GetSpacing(), dtype=float)))
     hist = np.histogram(vals, bins=32)[0] / vals.size
     p = hist[hist > 0]
@@ -505,12 +538,7 @@ def _roi_features(img_path: Path, mask_path: Path) -> dict:
         "firstorder_Energy": float((vals ** 2).sum()),
         "firstorder_Entropy": float(-np.sum(p * np.log2(p + 1e-12))),
     }
-    try:
-        import radiomics  # noqa: F401
-
-        feats["engine"] = "pyradiomics"
-    except ImportError:
-        feats["engine"] = "numpy-simplified"
+    feats["engine"] = "numpy-simplified"
     return feats
 
 
@@ -527,6 +555,8 @@ def _save_roi_outputs(rows: dict, out_root: Path, t: ToolRun, plot: bool = False
     feat_names = [k for k in rows[keys[0]] if k != "engine"]
     mat = np.array([[rows[k][f] for f in feat_names] for k in keys], dtype=np.float32)
     np.save(out_root / "roi_features.npy", mat)
+    pd.DataFrame(mat, columns=feat_names, index=keys).to_csv(
+        out_root / "roi_features.csv", index_label="ID", encoding="utf-8-sig")
     (out_root / "feature_names.txt").write_text("\n".join(feat_names), encoding="utf-8")
     (out_root / "cases.txt").write_text("\n".join(keys), encoding="utf-8")
     t.res.add_metric("病例数", len(keys))
@@ -559,8 +589,7 @@ def _save_roi_outputs(rows: dict, out_root: Path, t: ToolRun, plot: bool = False
 
 @register(
     "gen_roi_rad_features", "生成 ROI 放射组学特征", "generate",
-    "读取图像目录和 mask 目录中的配对 nii 数据，提取 ROI 局部放射组学特征并保存为 "
-    "numpy 文件，可选生成特征可视化结果。",
+    "按配对的三维影像和掩膜计算 ROI 体积与一阶统计量，导出 CSV 和 NumPy 矩阵。",
     params=[
         {"key": "image_dir", "label": "图像目录", "type": "dir", "required": True},
         {"key": "mask_dir", "label": "mask 目录", "type": "dir", "required": True},
@@ -587,7 +616,7 @@ def gen_roi_rad_features(image_dir: str, mask_dir: str, output_dir: str, plot: b
         except Exception as exc:  # noqa: BLE001
             t.fail(ip, exc)
     if not rows:
-        raise ValueError("没有成功提取的病例")
+        raise ValueError(t.failed[0]["error"] if t.failed else "没有成功提取的病例")
     prev = _save_roi_outputs(rows, out_root, t, plot=plot)
     return t.finish(preview=prev,
                     note=f"引擎 {rows[sorted(rows)[0]]['engine']}；矩阵存 roi_features.npy。")
@@ -631,7 +660,7 @@ def gen_roi_rad_features_mt(image_dir: str, mask_dir: str, output_dir: str,
                 rows[key] = feats
                 t.ok(img_root / key, out_root)
     if not rows:
-        raise ValueError("全部提取失败")
+        raise ValueError(t.failed[0]["error"] if t.failed else "全部提取失败")
     _save_roi_outputs(rows, out_root, t, plot=False)
     return t.finish(note=f"{n} 进程；与单进程版口径一致。")
 

@@ -397,6 +397,37 @@ def test_resume_reruns_from_scratch_for_done_task(client, admin):
 
 
 
+def test_task_archive_and_delete(client, admin):
+    _store_mod.init_db()
+    tid = _store_mod.create_task(admin["user"]["id"], "归档删除测试")["id"]
+    _store_mod.set_status(tid, "done")
+    ids = lambda q="": {t["id"] for t in client.get(  # noqa: E731
+        "/api/agent/tasks" + q, headers=_h(admin)).json()["tasks"]}
+
+    assert client.post(f"/api/agent/tasks/{tid}/archive", json={"archived": True},
+                       headers=_h(admin)).status_code == 200
+    assert tid not in ids() and tid in ids("?archived=1")
+
+    assert client.post(f"/api/agent/tasks/{tid}/archive", json={"archived": False},
+                       headers=_h(admin)).status_code == 200
+    assert tid in ids() and tid not in ids("?archived=1")
+
+    r = provision(client, json={"phone": "13800008888", "password": "kunai123"})
+    other = {"Authorization": "Bearer " + r.json()["token"]}
+    assert client.delete(f"/api/agent/tasks/{tid}", headers=other).status_code == 403
+
+    ws = _store_mod.workspace(tid)
+    assert client.delete(f"/api/agent/tasks/{tid}", headers=_h(admin)).status_code == 200
+    assert _store_mod.get_task(tid) is None and not ws.exists()
+    assert client.delete(f"/api/agent/tasks/{tid}", headers=_h(admin)).status_code == 404
+
+
+def test_running_task_cannot_be_deleted(client, admin):
+    tid = _store_mod.create_task(admin["user"]["id"], "运行中删除测试")["id"]
+    _store_mod.set_status(tid, "running")
+    assert client.delete(f"/api/agent/tasks/{tid}", headers=_h(admin)).status_code == 409
+
+
 def test_task_requires_prompt(client, admin):
     r = client.post("/api/agent/tasks", json={"prompt": "   "}, headers=_h(admin))
     assert r.status_code == 400

@@ -65,7 +65,7 @@ node {baseDir}/scripts/ocr.js mixed.png --lang chi_sim+eng
 - For handwritten text, accuracy may vary
 
 ## 依赖
-依赖: medtools / 文档解析工具
+依赖: 文档解析工具 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.tools`）
 
 ## 输入
 输入: PDF / 文档文件

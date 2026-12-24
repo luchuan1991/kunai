@@ -30,15 +30,18 @@ agent_created: true
 
 ## 关联 kunai 资源
 
-- 核心库：medtools
-- 方案：sol58 临床数据清洗质控
+- 核心库：`kunai_std`（影像与数据处理走 `kunai-std radiomics`；旧版写 medtools，其功能已迁入 `kunai_std.radiomics.tools`）
+- 方案：现行方案库为 19 条**英文命名**（`kunai-std solutions library`），
+  `rad_clinical_binary` / `tabular_clinical` / `mechanism_plus` / `longitudinal_exposure` 等，
+  覆盖度 full 10 / partial 6 / blocked 3。旧版写的 sol 编号体系**已不存在**
+  （42 条原始方案按研究设计去重合并后改用 Zkey 英文命名）。
 
 ## 红线
 
 清洗规则须留痕可复现，不得静默删除关键变量
 
 ## 依赖
-依赖: medstat / medml / medradiomics
+依赖: `kunai_std`（`pip install -e .`）。核心只依赖 numpy / pandas / scipy。（旧版写 medstat / medml / medradiomics——这些包仍在 `packages/` 下，但核心方法已迁移进 kunai_std，且带重依赖链。新工作直接用 `kunai-std`。）
 
 ## 输入
 输入: 临床数据（Excel / CSV / 影像）
@@ -49,3 +52,10 @@ agent_created: true
 ## 错误处理
 错误处理: 数据缺失或格式错误时提示补全
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「medical-research-data-cleaning」五层质控 → 缺失值 → 异常值 → 长宽转换。触发词：数据清洗、质控、缺失值、异常值、数据…。
+
+本技能为提示词型，无需脚本；把材料与目标说清楚即可。

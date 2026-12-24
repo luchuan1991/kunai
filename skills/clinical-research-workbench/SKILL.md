@@ -44,7 +44,9 @@ merged_at: 2026-11-23
 
 **产出**：临床场景一句话 / 科学问题 / 现有方法三条局限 / 为什么是现在。
 **红线**：临床问题必须由临床医生最终确认，AI 只做辅助凝练；涉及患者信息须去标识化。
-**kunai 资源**：medstat；sol87 八维科研审视、sol57 科研选题量化评分。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：`kunai-std`（本阶段主要是文献与选题，不跑统计）。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
+八维科研审视、选题量化评分是本工作台的方法论步骤，由模型按本文件执行，**不依赖某个 sol 编号**
+（旧版写的 sol87 / sol57 在现行方案库里已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`）。
 
 ## 阶段 2 研究选题
 
@@ -68,7 +70,7 @@ merged_at: 2026-11-23
 **产出**：数据库 / 检索式 / 命中数 / 纳排标准 / 最终纳入清单。
 **红线**：所有引用必须真实可查（PMID/DOI），禁止凭记忆编造。
 **工具**：检索式、MeSH、批量下载、BibTeX 走 `literature-search`。
-**kunai 资源**：sol59 系统评价 PICOS、sol54 文献计量。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：系统评价 PICOS、文献计量。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
 
 ## 阶段 4 文献精读与知识库
 
@@ -80,7 +82,7 @@ merged_at: 2026-11-23
 
 **产出**：专题交接×9（研究背景 / 证据空白 / 机制假设 / 人群 / 变量 / 统计样本量 / 实施伦理 / 讨论素材 / 引用索引）。
 **红线**：区分事实与推断，引用须绑定来源。
-**kunai 资源**：medllm、medkg；sol59 系统评价、sol43 知识图谱。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：medllm、medkg；系统评价、知识图谱。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
 
 ## 阶段 5 研究设计
 
@@ -92,7 +94,7 @@ merged_at: 2026-11-23
 
 **产出**：研究类型 / 目标人群 / 纳排标准 / 终点 / 样本量及依据 / SAP 草案。
 **红线**：样本量计算须有明确依据，设计须经生物统计师确认。
-**kunai 资源**：sol62 中医 RCT 设计、sol60 量表信效度。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：中医 RCT 设计、量表信效度。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
 
 ## 阶段 6 课题申请
 
@@ -103,7 +105,9 @@ merged_at: 2026-11-23
 5. 产出《课题申请交接.md》
 
 **红线**：标书须过八维审视框架逐条自检（科学问题 / 方法必要性 / 数据可行性 / 概念映射 / 技术创新 / 对照验证 / 临床价值 / 积累量化）。
-**工具**：完整写作流程与模板走 `research-grants`；kunai sol86 协作协议与标书七段。
+**工具**：完整写作流程与模板走 `research-grants`；标书七段结构按本文件与 `research-grants` 执行。
+（旧版写的「kunai sol86 协作协议与标书七段」中的 sol 编号体系已不存在——方案库现为 19 条英文命名，
+见 `kunai-std solutions library`；标书写作是方法论步骤，不对应某条可执行方案。）
 
 ## 阶段 7 研究方案与启动材料
 
@@ -115,7 +119,7 @@ merged_at: 2026-11-23
 
 **产出**：正式 Protocol + CRF + SAP + 伦理注册材料。
 **红线**：涉及真实患者数据须先过伦理审查（IRB）。
-**kunai 资源**：sol84 报告规范核对器、sol73 AI SaMD 注册路径。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：报告规范核对器、AI SaMD 注册路径。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
 
 ## 阶段 8 合规启动与实施
 
@@ -126,7 +130,7 @@ merged_at: 2026-11-23
 5. 数据冻结（`05_数据冻结/`）→《研究实施总交接.md》
 
 **红线**：真实患者数据须去标识化 + 院内网关 + 伦理审查，禁止外传。
-**kunai 资源**：medtools；sol58 临床数据清洗质控、sol61 数据集建设。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：medtools；临床数据清洗质控、数据集建设。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
 
 ## 阶段 9 医学研究数据清洗
 
@@ -138,7 +142,7 @@ merged_at: 2026-11-23
 
 **产出**：质控规则 / 缺失统计 / 异常处理记录 / 变量字典对账。
 **红线**：清洗规则须留痕可复现，不得静默删除关键变量。
-**kunai 资源**：medtools；sol58。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：medtools；。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
 
 ## 阶段 10 统计分析
 
@@ -149,7 +153,9 @@ merged_at: 2026-11-23
 
 **产出**：分析代码路径 / 关键结果表图 / 与 SAP 差异 / 敏感性分析结论。
 **红线**：深度学习方案走 2 号机 GPU；结果须由统计师复核。
-**kunai 资源**：medstat、medml、medcausal、medbio；sol1 传统组学、sol14 生存分析、sol11 组学+DL 融合（sol1~sol39 全覆盖）。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：`kunai-std` 的 `stats` / `ml` / `causal` / `omics` 线。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
+统计方法选型先看 `kunai-stats-line` 技能，影像组学看 `kunai-radiomics-line`，建模看 `kunai-ml-line`。
+方案走 `kunai-std solutions library`（19 条：`tabular_clinical` / `rad_survival` / `mechanism_plus` 等）。
 **审查**：p 值、样本量、多重比较的统计报告审查走 `statistical-review`；出图走 `scientific-plotting` / `fig4sci`。
 
 ## 阶段 11 论文写作与投稿返修
@@ -161,7 +167,7 @@ merged_at: 2026-11-23
 
 **红线**：引用须真实可查；成稿须去 AI 痕迹。
 **工具**：写作 `scientific-writing`；引用核查 `reference-verifier`；去痕迹 `humanizer`；审稿预演 `paper-reviewer`；回复审稿人 `reviewer-response`。
-**kunai 资源**：sol79 论文写作与同行评审、sol83 学术出版规范。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：论文写作与同行评审、学术出版规范。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
 
 ## 阶段 12 学术汇报
 
@@ -172,7 +178,7 @@ merged_at: 2026-11-23
 
 **红线**：图表配色遵循科研规范，避免误导性可视化。
 **工具**：`scientific-slides`（PPT）、`scientific-plotting`（图）、`fig4sci`（出版级图）。
-**kunai 资源**：sol80 科普讲座叙事、sol88 Nature 风格可视化。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：科普讲座叙事、Nature 风格可视化。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
 
 ## 阶段 13 研究转化
 
@@ -183,13 +189,16 @@ merged_at: 2026-11-23
 5. 知识产权（`06_知识产权/`）→《研究转化交接.md》
 
 **红线**：临床实施须走医疗器械软件属性评估 + 伦理审批。
-**kunai 资源**：sol81 产品化变现、sol78 专利框架、sol73 AI SaMD 注册。
+**kunai 资源**：本阶段不跑统计/建模，属方法论步骤，由模型按本文件执行。涉及的工具：产品化变现、专利框架、AI SaMD 注册。。（旧版写的 sol 编号体系已不存在——方案库现为 19 条英文命名，见 `kunai-std solutions library`。）
 
 ---
 
 ## 依赖与输入输出
 
-- **依赖**：medstat / medml / medradiomics（阶段 9~10 亦用 medtools）
+- **依赖**：`kunai_std`（`pip install -e .`）。核心只依赖 numpy / pandas / scipy，
+  统计方法是自实现，不依赖 statsmodels / lifelines。阶段 9~10 的影像处理走 `kunai-std radiomics`。
+  > 旧版写「依赖 medstat / medml / medradiomics / medtools」——这些包仍在 `packages/` 下，
+  > 但核心方法已迁移进 kunai_std，且 medstat 带 statsmodels + lifelines 重依赖链。新工作直接用 `kunai-std`。
 - **输入**：临床数据（Excel / CSV / 影像）、研究主题、已有文献
 - **输出**：各阶段交接文档 + 分析结果表 + 图 + 报告
 - **错误处理**：数据缺失或格式错误时提示补全，不得凭空填补；阶段产出缺交接口时不进入下一阶段

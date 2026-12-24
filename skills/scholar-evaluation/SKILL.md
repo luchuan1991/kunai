@@ -302,7 +302,7 @@ This skill is based on the ScholarEval framework introduced in:
 **Abstract:** ScholarEval is a retrieval augmented evaluation framework that assesses research ideas based on two fundamental criteria: soundness (the empirical validity of proposed methods based on existing literature) and contribution (the degree of advancement made by the idea across different dimensions relative to prior research). The framework achieves significantly higher coverage of expert-annotated evaluation points and is consistently preferred over baseline systems in terms of evaluation actionability, depth, and evidence support.
 
 ## 依赖
-依赖: medstat / medcausal / 统计知识
+依赖: 统计知识 / `kunai_std`（旧版写 medstat / medcausal，核心方法已迁入 `kunai_std.stats` / `kunai_std.causal`，且这两个旧包带 statsmodels + lifelines 重依赖链）
 
 ## 输入
 输入: 论文 / 数据 / 结论

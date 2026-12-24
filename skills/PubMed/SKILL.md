@@ -1,5 +1,5 @@
 ---
-name: PubMed
+name: pubmed
 description: PubMed 文献检索。触发词：PubMed、文献检索、MeSH
 metadata:
   clawdbot:
@@ -92,7 +92,7 @@ agent_created: true
 - Extraordinary claims without extraordinary evidence
 
 ## 依赖
-依赖: PubMed / 联网检索 / medtools
+依赖: PubMed / 联网检索 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.datasets` + `radiomics.tools`）
 
 ## 输入
 输入: 检索关键词 / 研究主题
@@ -102,4 +102,3 @@ agent_created: true
 
 ## 错误处理
 错误处理: 检索无结果时扩展同义词与 MeSH 词
-

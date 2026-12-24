@@ -1,0 +1,7 @@
+[Unit]
+Description=kunai /data 容量哨兵
+After=kunai.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kunai/deploy/disk_guard.sh

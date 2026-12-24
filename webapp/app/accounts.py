@@ -344,6 +344,78 @@ def get_user(user_id: int) -> dict | None:
     return _row_to_user(row) if row else None
 
 
+def _check_password_row(conn, user_id: int, password: str) -> None:
+    row = conn.execute("SELECT password_hash, salt FROM users WHERE id=?", (user_id,)).fetchone()
+    if not row:
+        raise ValueError("账号不存在")
+    if not row["password_hash"]:
+        raise ValueError("该账号尚未设置密码，请联系管理员设置后再操作")
+    if not verify_password(password or "", row["salt"], row["password_hash"]):
+        raise ValueError("当前密码不正确")
+
+
+def update_nickname(user_id: int, nickname: str) -> dict:
+    """修改昵称：只改展示名，不影响账号标识、积分、会员或团队归属。"""
+    nickname = (nickname or "").strip()
+    if not nickname:
+        raise ValueError("昵称不能为空")
+    if len(nickname) > 40:
+        raise ValueError("昵称最多 40 个字")
+    with _conn() as conn:
+        conn.execute("UPDATE users SET nickname=? WHERE id=?", (nickname, int(user_id)))
+        conn.commit()
+    return get_user(int(user_id)) or {}
+
+
+def update_phone(user_id: int, new_phone: str, password: str) -> dict:
+    """更换手机号：原账号原地更新，不新建账号，积分/会员/团队/会话全部延续。"""
+    phone = normalize_phone(new_phone or "")
+    if not phone or len(phone.lstrip("+")) < 6:
+        raise ValueError("手机号格式不对")
+    uid = int(user_id)
+    h = phone_hash(phone)
+    with _conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        _check_password_row(conn, uid, password)
+        dup = conn.execute("SELECT id FROM users WHERE phone_hash=? AND id<>?", (h, uid)).fetchone()
+        if dup:
+            raise ValueError("该手机号已被其他账号使用")
+        dup2 = conn.execute(
+            "SELECT user_id FROM identities WHERE provider='phone' AND ident=? AND user_id<>?",
+            (h, uid)).fetchone()
+        if dup2:
+            raise ValueError("该手机号已被其他账号使用")
+        conn.execute("UPDATE users SET phone_hash=?, phone_tail=? WHERE id=?",
+                     (h, phone_tail(phone), uid))
+        conn.execute("DELETE FROM identities WHERE user_id=? AND provider='phone'", (uid,))
+        conn.execute("INSERT OR REPLACE INTO identities(provider,ident,tail,user_id,verified,created_at)"
+                     " VALUES('phone',?,?,?,1,?)", (h, phone_tail(phone), uid, time.time()))
+        conn.commit()
+    return get_user(uid) or {}
+
+
+def update_email(user_id: int, new_email: str, password: str) -> dict:
+    """绑定或更换邮箱：邮箱作为登录身份写入 identities，账号主体与权益不变。"""
+    email = normalize_email(new_email or "")
+    if not is_email(email):
+        raise ValueError("邮箱格式不对")
+    uid = int(user_id)
+    h = email_hash(email)
+    with _conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        _check_password_row(conn, uid, password)
+        dup = conn.execute(
+            "SELECT user_id FROM identities WHERE provider='email' AND ident=? AND user_id<>?",
+            (h, uid)).fetchone()
+        if dup:
+            raise ValueError("该邮箱已被其他账号绑定")
+        conn.execute("DELETE FROM identities WHERE user_id=? AND provider='email'", (uid,))
+        conn.execute("INSERT INTO identities(provider,ident,tail,user_id,verified,created_at)"
+                     " VALUES('email',?,?,?,1,?)", (h, email_tail(email), uid, time.time()))
+        conn.commit()
+    return get_user(uid) or {}
+
+
 def find_by_phone(phone: str) -> dict | None:
     with _conn() as conn:
         row = conn.execute("SELECT * FROM users WHERE phone_hash=?",

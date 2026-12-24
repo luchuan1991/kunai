@@ -97,7 +97,7 @@ The files under `references/` are deep references and the example library, not d
 - This structure mirrors `nature-polishing` so shared content can later be lifted into a `nature-shared/` layer used by both skills.
 
 ## 依赖
-依赖: medllm（LLM API）
+依赖: `kunai_std.llm`（只依赖标准库 urllib，对接任何 OpenAI 兼容端点，vLLM-Ascend / Ollama 均可）。旧版写 medllm（LLM API）——该包仍在 `packages/` 下，但 RAG / 提示模板 / JSON 智能体已迁入 kunai_std
 
 ## 输出
 输出: 润色或结构化文稿

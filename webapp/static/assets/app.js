@@ -527,17 +527,12 @@ async function boot() {
   // 图库计数（#nav-fig-count）都往侧栏节点里写值，节点不在就静默丢失。
   if (window.KWF) KWF.paintNav();
   wireModal();
-  // 顶栏通知铃铛已按需求隐藏：不再挂载，也不再每 60 秒轮询 /api/notify/count。
-  // 通知功能（后端 /api/notify* 与 notify_bell.js）保持完好，需要恢复时取消下面两行注释即可。
-  // if (window.NotifyBell) {
-  //   try {
-  //     NotifyBell.mount(document.getElementById('nb-host'));
-  //     NotifyBell.paintMarketCount();
-  //   } catch (e) { /* 忽略 */ }
-  // }
-  // 技能市场计数原本搭在 NotifyBell 里，隐藏铃铛后会连它一起丢掉，这里单独补上。
-  if (window.NotifyBell && NotifyBell.paintMarketCount) {
-    try { NotifyBell.paintMarketCount(); } catch (e) { /* 忽略 */ }
+  // 顶栏通知铃铛：管理员推送与系统通知落到 /api/notify，用户在这里看到未读红点和列表。
+  if (window.NotifyBell) {
+    try {
+      NotifyBell.mount(document.getElementById('nb-host'));
+      NotifyBell.paintMarketCount();
+    } catch (e) { /* 忽略 */ }
   }
   initSidebarToggle();
   loadNavUser();

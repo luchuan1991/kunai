@@ -44,7 +44,7 @@ h1, h2, h3, p { margin: 0; }
 .invite-steps a { color: var(--ink-soft); font-weight: 600; }
 .invite-steps a:hover { color: var(--blue-deep); text-decoration: underline; }
 .plans-section { padding: 36px 0 58px; background: #fff; }
-#plans, #contact { scroll-margin-top: 72px; }
+#plans, #pay, #contact { scroll-margin-top: 72px; }
 .section-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; margin-bottom: 18px; }
 .section-heading h2 { font-size: 25px; line-height: 1.3; }
 .section-heading > p { max-width: 31em; color: var(--ink-soft); }
@@ -109,6 +109,26 @@ h1, h2, h3, p { margin: 0; }
 .contact-qr img { display: block; padding: 7px; border-radius: 8px; background: #fff; }
 .contact-qr span { color: var(--ink-soft); font-size: 13px; }
 .contact-qr b { color: var(--ink); user-select: all; }
+
+/* 扫码付款 */
+.pay-section { padding: 40px 0 46px; background: #fff; }
+.pay-layout { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 40px; }
+.pay-copy h2 { font-size: 26px; line-height: 1.3; }
+.pay-copy > p { max-width: 36em; margin-top: 10px; color: var(--ink-soft); }
+.pay-em { color: #07813f; }
+.pay-tips { display: grid; gap: 7px; margin: 16px 0 0; padding: 0; list-style: none; color: #405675; font-size: 13.5px; }
+.pay-tips li { position: relative; padding-left: 20px; }
+.pay-tips li::before { content: ""; position: absolute; left: 4px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: #07c160; }
+.pay-tips b { color: var(--ink); }
+.pay-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.btn.wechat { background: #07c160; border-color: #07c160; color: #fff; }
+.btn.wechat:hover { background: #06ad56; border-color: #06ad56; box-shadow: 0 0 0 1px #06ad56; }
+.pay-qr { display: grid; justify-items: center; gap: 8px; margin: 0; padding: 16px 16px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 14px 40px rgba(24, 62, 125, .09); }
+.pay-qr img { display: block; width: 216px; height: auto; border-radius: 8px; }
+.pay-qr figcaption { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.pay-qr figcaption strong { font-size: 14px; }
+.pay-qr figcaption span { color: var(--ink-soft); font-size: 12.5px; }
+
 .invite-footer { padding: 24px 0 30px; color: #7c8ca3; font-size: 12px; }
 .invite-footer > div { display: flex; justify-content: space-between; gap: 20px; }
 .invite-footer a { color: var(--blue); }
@@ -124,6 +144,9 @@ h1, h2, h3, p { margin: 0; }
   .plans-grid { grid-template-columns: minmax(0, 1fr); gap: 15px; }
   .plan-tag { min-height: 0; }
   .contact-layout { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .pay-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .pay-qr { justify-self: start; padding: 12px 12px 10px; }
+  .pay-qr img { width: 190px; }
   .contact-qr { justify-self: start; justify-items: start; }
   .contact-qr img { width: 128px; height: 128px; }
 }

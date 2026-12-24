@@ -63,7 +63,7 @@ The files under `references/` are deep references, not defaults. Open them on de
 - This structure mirrors `nature-writing`, `nature-polishing`, `nature-reader`, and `nature-paper2ppt`.
 
 ## 依赖
-依赖: PubMed / 联网检索 / medtools
+依赖: PubMed / 联网检索 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.datasets` + `radiomics.tools`）
 
 ## 输入
 输入: 检索关键词 / 研究主题
@@ -74,3 +74,10 @@ The files under `references/` are deep references, not defaults. Open them on de
 ## 错误处理
 错误处理: 检索无结果时扩展同义词与 MeSH 词
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Nature Citation — Router」引文管理（参考文献格式化与核查）。触发词：引文、参考文献、citation。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。

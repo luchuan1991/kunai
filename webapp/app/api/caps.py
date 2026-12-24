@@ -435,3 +435,16 @@ def job_zip(job_id: str):
     except KeyError as exc:
         raise HTTPException(404, "任务不存在") from exc
     return FileResponse(path, filename=f"{job_id}.zip", media_type="application/zip")
+
+
+@router.get("/jobs/{job_id}/report")
+def job_report(job_id: str, format: str = "docx"):
+    """下载本次运行的结果报告（Word 或独立 HTML）。"""
+    from .. import stat_report
+    try:
+        path, filename, media = stat_report.build_report(job_id, format)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return FileResponse(path, filename=filename, media_type=media)

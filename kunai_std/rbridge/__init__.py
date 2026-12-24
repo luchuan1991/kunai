@@ -59,9 +59,19 @@ class REngineError(RuntimeError):
 
 
 def _find_rscript() -> str | None:
+    # 非 Windows 一定先走 PATH：上面的 _CANDIDATES 是 Windows 装路径，
+    # 在 Linux 上 Path("D:/...").exists() 会按相对路径 stat，cwd 不可读时抛
+    # PermissionError，整个包导入就崩（root 下跑 CLI 工具时很容易踩到）。
+    if os.name != "nt":
+        found = shutil.which("Rscript")
+        if found:
+            return found
     for c in _CANDIDATES:
-        if c and Path(c).exists():
-            return c
+        try:
+            if c and Path(c).exists():
+                return c
+        except OSError:
+            continue
     try:
         import winreg
 

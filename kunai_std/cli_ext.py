@@ -78,8 +78,21 @@ def cmd_uncertainty(args) -> int:
         return _show(ks.uncertainty.uncertainty_report(
             y_cal, p_cal, alpha=args.alpha, n_bins=args.bins), args.json)
     if args.action == "conformal":
-        out = ks.uncertainty.split_conformal(df[args.y], df[args.prob], df[args.prob],
+        # 保形的覆盖保证依赖"校准集与测试集独立"。早先这里把同一列同时当两者
+        # （split_conformal(y, prob, prob)），阈值 q 是在测试集上算的，报出的覆盖率
+        # 会偏乐观——论文里写"覆盖 0.90"实际不成立。改为按 test_size 切分。
+        n = len(df)
+        n_test = max(1, int(round(n * args.test_size)))
+        if n - n_test < 30:
+            raise SystemExit(
+                f"校准集只有 {n - n_test} 例，保形预测需要 ≥30 例才能稳住 1−α 分位数。"
+                f"请补充样本，或改用 uncertainty report（不需要留出集）。")
+        cal, test = df.iloc[:n - n_test], df.iloc[n - n_test:]
+        out = ks.uncertainty.split_conformal(cal[args.y], cal[args.prob], test[args.prob],
                                             alpha=args.alpha)
+        out["n_test"] = len(test)
+        out["note"] = (f"校准集 {len(cal)} 例 / 测试集 {len(test)} 例，"
+                       "两者不重叠；覆盖率按测试集报才有有限样本保证。")
         print(json.dumps({k: v for k, v in out.items() if k not in {"sets", "prob_test"}},
                          ensure_ascii=False, indent=2, default=str))
         return 0
@@ -778,6 +791,8 @@ def register(sub) -> None:
         sp.add_argument("--prob", required=True)
         sp.add_argument("--alpha", type=float, default=0.1)
         sp.add_argument("--bins", type=int, default=10)
+        sp.add_argument("--test-size", type=float, default=0.3, dest="test_size",
+                        help="conformal 用：留作测试集的比例（校准集与测试集必须不重叠）")
         sp.add_argument("--json", action="store_true")
         sp.set_defaults(func=cmd_uncertainty)
 

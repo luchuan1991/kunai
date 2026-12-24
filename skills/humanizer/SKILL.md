@@ -436,7 +436,7 @@ This skill is based on [Wikipedia:Signs of AI writing](https://en.wikipedia.org/
 Key insight from Wikipedia: "LLMs use statistical algorithms to guess what should come next. The result tends toward the most statistically likely result that applies to the widest variety of cases."
 
 ## 依赖
-依赖: medllm（LLM API）
+依赖: `kunai_std.llm`（只依赖标准库 urllib，对接任何 OpenAI 兼容端点，vLLM-Ascend / Ollama 均可）。旧版写 medllm（LLM API）——该包仍在 `packages/` 下，但 RAG / 提示模板 / JSON 智能体已迁入 kunai_std
 
 ## 输入
 输入: 论文草稿 / 写作要点

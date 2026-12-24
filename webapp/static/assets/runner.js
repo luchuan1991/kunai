@@ -872,9 +872,13 @@ Runner.prototype.renderResult = function (m, job) {
   const term = (key) => this.stats && Object.hasOwn(terms, key)
     ? '<span title="' + esc(key) + '">' + terms[key] + '</span>' : esc(key);
 
+  const reportBase = this.apiBase() + '/jobs/' + encodeURIComponent(this.job.id) + '/report';
   let html = '<div class="card"><div class="row spread"><h2 style="margin:0">结果</h2>'
+    + '<span class="row" style="gap:8px;align-items:center;flex-wrap:wrap">'
+    + '<a class="btn sm primary" href="' + reportBase + '?format=docx" download title="下载包含指标、图表和结果表的 Word 报告">下载报告（Word）</a>'
+    + '<a class="btn sm" href="' + reportBase + '?format=html" download title="下载可离线打开、可打印为 PDF 的 HTML 报告">下载 HTML</a>'
     + '<span class="sub">run_id ' + esc(m.run_id || (job && job.id) || '') + ' · '
-    + fmtDur(m.elapsed || 0) + '</span></div>';
+    + fmtDur(m.elapsed || 0) + '</span></span></div>';
   // 指标值可能是嵌套对象（样本量的"主要结果"、MR 的估计块），直接 esc 会显示 [object Object]
   const fmtMetric = (v) => {
     if (v === null || v === undefined) return '—';
@@ -947,7 +951,9 @@ Runner.prototype.renderResult = function (m, job) {
 
   if (m.run_dir) {
     html += '<div class="card tight"><div class="kv"><div class="k">产物目录</div><div class="mono">'
-      + esc(m.run_dir) + '</div></div><div class="row" style="margin-top:10px">'
+      + esc(m.run_dir) + '</div></div><div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">'
+      + '<a class="btn sm primary" href="' + reportBase + '?format=docx" download>下载报告（Word）</a>'
+      + '<a class="btn sm" href="' + reportBase + '?format=html" download>下载 HTML 报告</a>'
       + '<a class="btn sm" href="' + this.apiBase() + '/jobs/' + encodeURIComponent(this.job.id)
       + '/zip">打包下载</a></div></div>';
   }

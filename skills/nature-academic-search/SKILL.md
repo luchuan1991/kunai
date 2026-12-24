@@ -68,7 +68,7 @@ The files under `references/` (and `scripts/`) are deep references, not defaults
 - This structure mirrors the other nature-* skills (`nature-writing`, `nature-polishing`, `nature-reader`, `nature-paper2ppt`, `nature-citation`, `nature-response`, `nature-data`).
 
 ## 依赖
-依赖: PubMed / 联网检索 / medtools
+依赖: PubMed / 联网检索 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.datasets` + `radiomics.tools`）
 
 ## 输入
 输入: 检索关键词 / 研究主题

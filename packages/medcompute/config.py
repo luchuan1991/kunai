@@ -9,7 +9,7 @@
       "providers": {
         "compshare": {"public_key": "...", "private_key": "...", "image": "compshareImage-xxx"}
       },
-      "llm": {"provider": "deepseek", "api_key": "sk-..."},
+      "llm": {"provider": "deepseek", "key_enc": "..."},
       "policy": {"prefer_local": true, "allow_phi_cloud": false}
     }
 
@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 import os
-import stat
+from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -46,7 +46,6 @@ ENV_KEYS: dict[str, tuple[str, str]] = {
     "COMPSHARE_IMAGE": ("compshare", "image"),
     "COMPSHARE_REGION": ("compshare", "region"),
     "COMPSHARE_ZONE": ("compshare", "zone"),
-    "DEEPSEEK_API_KEY": ("llm", "api_key"),
 }
 
 
@@ -55,7 +54,7 @@ class ComputeConfig:
     """一份完整配置。"""
 
     providers: dict[str, dict[str, Any]] = field(default_factory=dict)
-    llm: dict[str, Any] = field(default_factory=dict)
+    llm: dict[str, Any] = field(default_factory=dict, repr=False)
     policy: dict[str, Any] = field(default_factory=dict)
     path: Path | None = None
 
@@ -76,6 +75,17 @@ class ComputeConfig:
             policy=dict(data.get("policy") or {}),
             path=p,
         )
+        if cfg.llm:
+            from kunai_std.llm import vault
+
+            migrated = False
+            for section, binding in cfg._model_sections(cfg.llm):
+                if "key_enc" in section:
+                    section["api_key"] = vault.unseal(section.pop("key_enc"), "compute", *binding)
+                elif section.get("api_key"):
+                    migrated = True
+            if migrated:
+                cfg.save()
         cfg._apply_env()
         return cfg
 
@@ -84,23 +94,32 @@ class ComputeConfig:
             value = os.environ.get(env)
             if not value:
                 continue
-            if section == "llm":
-                self.llm.setdefault("api_key", value)
-            else:
-                self.providers.setdefault(section, {})[key] = value
+            self.providers.setdefault(section, {})[key] = value
         provider = os.environ.get("KUNAI_LLM_PROVIDER")
         if provider:
             self.llm.setdefault("provider", provider)
 
+    @staticmethod
+    def _model_sections(llm):
+        yield llm, ("main", llm.get("provider", ""))
+        custom = llm.get("custom")
+        if isinstance(custom, dict):
+            yield custom, ("custom", custom.get("base_url", "").rstrip("/"))
+
     def save(self, path: str | Path | None = None) -> Path:
+        from kunai_std.llm import vault
         p = Path(path).expanduser() if path else (self.path or default_path())
         p.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"providers": self.providers, "llm": self.llm, "policy": self.policy}
-        p.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        try:
-            p.chmod(stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass
+        llm = deepcopy(self.llm)
+        for section, binding in self._model_sections(llm):
+            key = section.pop("api_key", "")
+            if key:
+                blob = vault.seal(key, "compute", *binding)
+                if vault.unseal(blob, "compute", *binding) != key:
+                    raise vault.KeyProtectionError()
+                section["key_enc"] = blob
+        payload = {"providers": self.providers, "llm": llm, "policy": self.policy}
+        vault.atomic_write(p, json.dumps(payload, ensure_ascii=False, indent=2).encode())
         self.path = p
         return p
 

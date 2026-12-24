@@ -120,3 +120,7 @@ Read only the file that matches the active mode.
 - "Run a pre-submission check on this NeurIPS cover letter and tell me what's missing."
 
 See `examples/` for complete request-to-command walkthroughs.
+
+## 依赖与限制
+
+依赖与边界以上文说明为准；正文未列出时，使用前先确认运行环境与外部服务是否可用。

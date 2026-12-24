@@ -43,6 +43,7 @@ PUBLIC: dict[str, str] = {
     "/api/health": "健康检查，用来判断服务是否活着，不能要求会话",
     "/api/account/captcha": "注册与找回密码的图形验证",
     "/api/account/email-code": "邮箱收件验证",
+    "/api/account/sms-code": "手机号短信验证",
     "/api/account/reset-password": "校验找回验证码并重设密码",
     "/api/account/register": "注册入口，必然匿名：注册时还没有账号",
     "/api/account/login": "登录入口，必然匿名：登录时还没有会话",
@@ -54,11 +55,20 @@ PUBLIC: dict[str, str] = {
     "/api/membership/offer": "邀请页在登录前展示套餐，由接口核验会员卡邀请码",
     "/api/membership/points-pricing": "积分充值价目表是公开信息，邀请页要给未登录用户看",
     "/api/billing/plans": "价目表是公开信息，门户要给未登录用户看",
+    "/api/billing/purchase-options": "购买页的会员卡与积分价目，公开信息",
+    "/api/billing/wechat/notify": "微信支付异步回调，靠微信平台签名验真伪，无会话",
+    "/api/billing/wechat/oauth/callback": "公众号网页授权回调：微信跳转回来时带一次性 state 换 openid，用户身份由 state 记录，无会话头",
     "/api/desktop/releases": "桌面端发布清单，门户下载区要能匿名读到",
     "/api/desktop/platform-stats": "门户首页的板块计数，纯数字、不含任何用户数据",
     "/api/wx/callback": "微信服务器回调，靠签名验真伪，没有会话",
     "/api/wx/token": "微信服务器取 access_token 的回调，靠签名验真伪，无会话",
     "/api/repro/preview": "链接预览：告诉用户这个链接能不能复现，注册前就该能看",
+}
+
+#: 任何模式下都允许匿名的**子路径**前缀。桌面端安装包是公开分发物，门户匿名可点下载；
+#: 文件本身不含任何用户数据，下载计数只按平台累加。
+PUBLIC_PREFIXES: dict[str, str] = {
+    "/api/desktop/download/": "桌面端安装包下载：门户下载区匿名可见，安装包是公开分发物",
 }
 
 #: 只在 `normal`（本地）模式放行的路径。`strict` 模式下照样要登录。
@@ -146,6 +156,8 @@ def mode() -> str:
 
 def _is_public(path: str, sec: str) -> bool:
     if path in PUBLIC:
+        return True
+    if any(path.startswith(pre) for pre in PUBLIC_PREFIXES):
         return True
     # 静态资源与门户：未登录也要能打开登录页
     if path.startswith("/portal.html") or path.startswith("/assets/"):

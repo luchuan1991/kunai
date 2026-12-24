@@ -103,6 +103,7 @@
           demoText = SAMPLE;
         }
       }
+      if (!view.querySelector('#qf-title')) return;   /* 异步返回时可能已切到别的卡片 */
       ta.value = demoText;
       paint();
     };

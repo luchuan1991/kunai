@@ -282,6 +282,7 @@ class TaskReq(BaseModel):
     roi_pairs: list[RoiPair] = Field(default_factory=list, max_length=6)
     clinical_link: ClinicalLink | None = None
     use_sample: bool | None = None
+    local: bool = False                # 桌面版本地执行（自有 Key + 本地 GPU，不走云算力，不扣费）
 
 
 def _task_inputs(req: TaskReq, uid: int) -> dict:
@@ -372,26 +373,60 @@ def create_task(req: TaskReq, user: dict = Depends(current_user)):
     if req.mode not in ("loop", "graph", "collab"):
         raise HTTPException(status_code=400, detail="mode 只能是 loop / graph / collab")
     uid = int(user.get("id") or 0)
-    if uid:
+    if uid and not req.local:
         from .. import membership, user_llm
 
         # 用自己的大模型 Key 的用户不受额度限制；其余要求会员额度 + 积分 > 0
+        # 桌面版本地执行（req.local，自有 Key + 本地 GPU）不消耗云资源，不做余额校验。
         if not user_llm.has_own_key(uid) and membership.balance(uid)["total"] <= 0:
-            raise HTTPException(status_code=402, detail=membership.exhausted_message())
+            raise HTTPException(status_code=402, detail=membership.exhausted_message(),
+                                headers={"X-Kunai-Purchase": "1"})
     interactive = (agent_config.INTERACTIVE_DEFAULT if req.interactive is None
                    else bool(req.interactive))
+    inputs = _task_inputs(req, uid)
+    if req.local:
+        inputs["local"] = True
+    # Use the selected server model for pricing, never a client-supplied discount tier.
+    model = agent_llm.default_model(uid) if uid and not req.local else req.model
     task = agent_store.create_task(uid, req.prompt.strip(), req.title, req.mode,
-                                   req.model, req.project_id, interactive=interactive,
-                                   inputs=_task_inputs(req, uid))
+                                   model, req.project_id, interactive=interactive,
+                                   inputs=inputs)
     agent_runner.launch(task["id"])
     return {"ok": True, "task": task}
 
 
 @router.get("/tasks")
-def tasks(limit: int = 50, user: dict = Depends(current_user)):
+def tasks(limit: int = 50, archived: int = 0, user: dict = Depends(current_user)):
+    """archived=0 未归档（默认），1 只看已归档。"""
     uid = int(user.get("id") or 0)
-    rows = agent_store.list_tasks(uid, limit)
+    rows = agent_store.list_tasks(uid, max(1, min(int(limit), 500)), archived=bool(archived))
     return {"ok": True, "tasks": rows}
+
+
+class ArchiveReq(BaseModel):
+    archived: bool = True
+
+
+@router.post("/tasks/{task_id}/archive")
+def archive_task(task_id: str, req: ArchiveReq, user: dict = Depends(current_user)):
+    task = agent_store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    _assert_owner(task, user)
+    agent_store.set_archived(task_id, req.archived)
+    return {"ok": True, "archived": req.archived}
+
+
+@router.delete("/tasks/{task_id}")
+def delete_task(task_id: str, user: dict = Depends(current_user)):
+    task = agent_store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    _assert_owner(task, user)
+    if agent_runner.is_running(task_id) or task.get("status") in ("queued", "running"):
+        raise HTTPException(status_code=409, detail="任务还在运行，请先暂停再删除")
+    agent_store.delete_task(task_id)
+    return {"ok": True}
 
 
 @router.get("/tasks/{task_id}")
@@ -424,6 +459,24 @@ def _assert_owner(task: dict, user: dict) -> None:
     if user.get("role") == "admin":
         return
     raise HTTPException(status_code=403, detail="无权访问该任务")
+
+
+@router.get("/tasks/{task_id}/report")
+def task_report(task_id: str, format: str = "docx", user: dict = Depends(current_user)):
+    """一键下载研究任务报告（Word 或独立 HTML）。"""
+    task = agent_store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    _assert_owner(task, user)
+    from .. import agent_report
+
+    try:
+        path, filename, media = agent_report.build_report(task_id, format)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"报告生成失败：{exc}") from exc
+    return FileResponse(path, filename=filename, media_type=media)
 
 
 @router.post("/tasks/{task_id}/resume")

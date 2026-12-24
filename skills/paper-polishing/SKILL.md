@@ -84,7 +84,7 @@ inspect rendered pages before and after — never judge layout from the `.tex` a
 - The router itself is short on purpose. Update fragments, not this file, when adding scope.
 
 ## 依赖
-依赖: medllm（LLM API）
+依赖: `kunai_std.llm`（只依赖标准库 urllib，对接任何 OpenAI 兼容端点，vLLM-Ascend / Ollama 均可）。旧版写 medllm（LLM API）——该包仍在 `packages/` 下，但 RAG / 提示模板 / JSON 智能体已迁入 kunai_std
 
 ## 输出
 输出: 润色或结构化文稿

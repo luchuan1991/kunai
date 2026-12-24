@@ -48,7 +48,7 @@ Inspect state → establish objective and evidence → execute → validate
 For a simple task, several stages may collapse into one. For a material task, do not omit validation or the durable record merely to finish faster.
 
 ## 依赖
-依赖: medllm / medkg / 联网检索
+依赖: 联网检索 / `kunai_std`（`kunai_std.llm` 只依赖标准库 urllib，对接任何 OpenAI 兼容端点；知识图谱走 `kunai_std.kg`。旧版写 medllm / medkg——这两个包仍在 `packages/` 下，但已迁入 kunai_std）
 
 ## 输入
 输入: 研究主题或科学问题
@@ -59,3 +59,10 @@ For a simple task, several stages may collapse into one. For a material task, do
 ## 错误处理
 错误处理: 检索失败重试，结果不确定时标注置信度
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Conducting Scientific Research」科学研究的规范实施流程（假设→实验→分析→结论）。触发词：科研实施、实验设计、研究流程。
+
+本技能为提示词型，无需脚本；把材料与目标说清楚即可。

@@ -166,6 +166,8 @@ _MIGRATIONS = [
     ("steps", "handoff_json", "TEXT NOT NULL DEFAULT '{}'"),
     ("steps", "memory_refs", "TEXT NOT NULL DEFAULT '[]'"),
     ("catalog_items", "examples", "TEXT NOT NULL DEFAULT ''"),
+    # 用户在历史列表里归档的时间；NULL = 未归档。归档只是从默认列表隐藏，数据不动。
+    ("tasks", "archived_at", "REAL"),
 ]
 
 
@@ -227,13 +229,20 @@ def task_materials(task_id: str) -> list[dict]:
     return json.loads(row["inputs_json"]).get("materials", []) if row else []
 
 
-def list_tasks(user_id: int | None = None, limit: int = 50) -> list[dict]:
+def list_tasks(user_id: int | None = None, limit: int = 50,
+               archived: bool | None = False) -> list[dict]:
+    """archived=False 只列未归档；True 只列已归档；None 全部。"""
     sql = ("SELECT id,user_id,project_id,title,prompt,mode,status,model,compute_spent,"
-           "resume_seq,interactive,error,created_at,started_at,ended_at FROM tasks")
+           "resume_seq,interactive,error,created_at,started_at,ended_at,archived_at FROM tasks")
+    where: list[str] = []
     args: tuple = ()
     if user_id is not None:
-        sql += " WHERE user_id=?"
+        where.append("user_id=?")
         args = (user_id,)
+    if archived is not None:
+        where.append("archived_at IS NOT NULL" if archived else "archived_at IS NULL")
+    if where:
+        sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY created_at DESC LIMIT ?"
     with _conn() as conn:
         rows = conn.execute(sql, args + (limit,)).fetchall()
@@ -244,6 +253,32 @@ def list_tasks(user_id: int | None = None, limit: int = 50) -> list[dict]:
         d["steps_done"] = _count(task_id=r["id"], done=True)
         out.append(d)
     return out
+
+
+def set_archived(task_id: str, archived: bool) -> None:
+    with _conn() as conn:
+        conn.execute("UPDATE tasks SET archived_at=? WHERE id=?",
+                     (time.time() if archived else None, task_id))
+        conn.commit()
+
+
+def delete_task(task_id: str) -> None:
+    """彻底删除任务：元数据、步骤（含历史轮次）、反馈、产物记录和工作区文件。
+
+    经验记忆（agent_memory）和工单里只留了 task_id 引用，不随任务删除。
+    """
+    with _conn() as conn:
+        for table in ("steps", "agent_feedback", "artifacts"):
+            conn.execute(f"DELETE FROM {table} WHERE task_id=?", (task_id,))
+        conn.execute("DELETE FROM tasks WHERE id=?", (task_id,))
+        conn.commit()
+    root = WORKSPACE_ROOT.resolve()
+    target = (WORKSPACE_ROOT / task_id).resolve()
+    # 只删工作区根目录下的直接子目录，防止异常 id 指到别处
+    if target.parent == root and target.is_dir():
+        import shutil
+
+        shutil.rmtree(target, ignore_errors=True)
 
 
 def _count(task_id: str, done: bool = False) -> int:

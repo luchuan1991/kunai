@@ -87,7 +87,7 @@ internal sealed class Studio : Form
             var settings = Path.Combine(stateDir, "workspace.txt");
             var prefs = File.Exists(settings) ? File.ReadAllLines(settings) : new string[0];
             address.Text = prefs.Length > 0 ? prefs[0] :
-                Environment.GetEnvironmentVariable("KUNAI_SERVER_URL") ?? "http://127.0.0.1:8000";
+                Environment.GetEnvironmentVariable("KUNAI_SERVER_URL") ?? "https://kunai.gz.cn";
             var work = prefs.Length > 1 && Directory.Exists(prefs[1]) ? prefs[1] :
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Kunai");
             status.Text = "正在启动";

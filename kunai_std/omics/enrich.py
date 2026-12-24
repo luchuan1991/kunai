@@ -145,6 +145,26 @@ def libraries() -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # ORA：过表征分析
 # ---------------------------------------------------------------------------
+#: Linux 单个文件名上限（字节）。超过就不可能是路径，不必再问文件系统。
+_FILENAME_MAX = 255
+
+
+def _looks_like_file(text: str) -> bool:
+    """判断一串输入是不是"真实存在的文件路径"。
+
+    不能直接 ``Path(text).is_file()``：前端常传 ``"TP53,EGFR,..."`` 这种逗号串，
+    几十个基因拼起来会超过 Linux 的 255 字节文件名上限，``is_file()`` 直接抛
+    ``OSError [Errno 36] File name too long``（Windows 不抛，所以本机测不出来）。
+    因此先按长度和换行短路，再问文件系统。
+    """
+    if len(text.encode("utf-8", "ignore")) > _FILENAME_MAX or "\n" in text:
+        return False
+    try:
+        return Path(text).is_file()
+    except OSError:
+        return False
+
+
 def ora(
     genes,
     gene_sets: dict[str, list[str]] | str,
@@ -172,7 +192,9 @@ def ora(
     # 但必须先区分"路径"和"一串基因"：前端常直接传 "TP53,EGFR,..." 这种逗号串，
     # 以前无条件当文件读，Path("TP53,EGFR").suffix 是 ".EGFR"，于是抛 FileNotFoundError。
     # 判据只有一条：**文件真的存在**才按文件读，否则交给下面的字符串分支去拆。
-    if isinstance(genes, str) and not Path(str(genes)).is_file():
+    # Linux 上文件名上限 255 字节，几十个基因拼成的逗号串会先让 is_file() 抛
+    # OSError [Errno 36] File name too long（Windows 不抛），所以要包一层。
+    if isinstance(genes, str) and not _looks_like_file(genes):
         pass  # 交给后面的 re.split，不在这里做文件读取
     elif isinstance(genes, (str, Path)):
         _p = Path(genes)

@@ -117,7 +117,7 @@ def test_admin_open_card_and_recharge(client, admin, user):
     assert _acc.get_user(uid)["compute"] == before + 2000
 
 
-def test_offer_visible_only_with_card_invite(client, admin):
+def test_offer_shows_three_cards_for_any_valid_invite(client, admin):
     assert client.get("/api/membership/offer").json()["offer"] is None
     assert client.get("/api/membership/offer?invite=NOPE").json()["offer"] is None
     inv = client.post("/api/membership/invites", json={"card": "year"}, headers=admin).json()["invite"]
@@ -130,7 +130,15 @@ def test_offer_visible_only_with_card_invite(client, admin):
     assert legacy.status_code == 302 and legacy.headers["location"] == inv["link"]
     ordinary = client.get("/portal.html?invite=NOPE", follow_redirects=False)
     assert ordinary.status_code == 200 and "/assets/invite.js" not in ordinary.text
+    # 夹具登录会留下会话 Cookie，直接测匿名会拿到 200；先清掉 Cookie 才是真匿名
+    client.cookies.clear()
     assert client.get("/api/membership/cards").status_code in (401, 403), "卡价表不对匿名开放"
+    # 普通注册邀请也算有效邀请码：门户 302 到邀请页，三档卡全部展示且不预选
+    plain = client.post("/api/rewards/invites", json={}, headers=admin).json()["invite"]
+    plain_offer = client.get("/api/membership/offer?invite=" + plain["code"]).json()["offer"]
+    assert plain_offer["card"] == "" and len(plain_offer["cards"]) == 3
+    jump = client.get("/portal.html?invite=" + plain["code"], follow_redirects=False)
+    assert jump.status_code == 302 and jump.headers["location"] == "/invite.html?invite=" + plain["code"]
 
 
 def test_me_shows_balance(client, user):

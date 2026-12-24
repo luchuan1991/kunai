@@ -56,3 +56,17 @@ $package = Join-Path $buildDir 'studio.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($stage.FullName, $package, [IO.Compression.CompressionLevel]::Optimal, $true)
 Copy-Item -LiteralPath $package -Destination $destination
 Get-FileHash -Algorithm SHA256 -LiteralPath $destination | Format-List
+
+# Installer: embed the portable zip into setup.exe compiled from Installer.cs.
+# Keep this file ASCII-only: Windows PowerShell 5.1 reads BOM-less scripts as ANSI,
+# and non-ASCII comments can swallow the following line.
+$versionFile = [IO.Path]::Combine($buildDir.FullName, 'version.txt')
+[IO.File]::WriteAllText($versionFile, $version, [Text.UTF8Encoding]::new($false))
+$setup = Join-Path $OutputDirectory "kunai-$version-win-x64-setup.exe"
+& $csc /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ `
+    "/out:$setup" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `
+    "/reference:System.IO.Compression.dll" "/reference:System.IO.Compression.FileSystem.dll" `
+    "/resource:$package,payload.zip" "/resource:$versionFile,version.txt" `
+    (Join-Path $PSScriptRoot 'Installer.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Kunai Windows installer compilation failed.' }
+Get-FileHash -Algorithm SHA256 -LiteralPath $setup | Format-List

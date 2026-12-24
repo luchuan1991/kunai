@@ -99,6 +99,14 @@ def test_public_and_local_only_do_not_overlap():
     assert not dup, f"重复登记：{dup}"
 
 
+def test_desktop_download_is_public_in_strict_mode():
+    """门户匿名可点桌面端下载：安装包下载子路径在 strict 模式下也必须放行。"""
+    for path, why in security.PUBLIC_PREFIXES.items():
+        assert why and len(why) >= 6, f"{path} 的白名单理由太短：{why!r}"
+        assert security._is_public(path + "win-x64", "strict")
+    assert not security._is_public("/api/desktop/downloads", "strict")
+
+
 # ---------------------------------------------------------------------------
 # 三档模式
 # ---------------------------------------------------------------------------

@@ -570,7 +570,7 @@ DRAW_SYSTEM = """你是医学示意图编辑器 kunai Figure 的绘图助手。�
 对齐各元素，避免箭头穿过正文。形状坐标表示左上角，文本坐标表示中心。
 
 硬规则：
-- 坐标原点在左上角，画布宽 {W} 高 {H}；所有图形必须落在画布内，单个图形不要超过画布宽度的 60%。
+- 坐标原点在左上角，所有图形必须落在画布内，单个图形不要超过画布宽度的 60%。
 - 只生成示意用的几何形状与文字，不要编造数据、剂量、基因名或文献。
 - 机制关系要正确：抑制用 semantics="inhibit"（不要用反向箭头代替）；间接用 "indirect"。
 - 文字用简洁中文，单个标签不超过 12 字。
@@ -636,8 +636,8 @@ def draw_chat(req: DrawChatReq, user: dict = Depends(current_user)) -> dict[str,
         return {"ok": False, "error": "请在模型设置中选择支持 Chat Completions 接口的模型"}
 
     c = req.scene.get("canvas") or {}
-    system = DRAW_SYSTEM.replace("{W}", str(c.get("w", 840))).replace("{H}", str(c.get("h", 630)))
-    system += "\n\n当前画布内容：\n" + _scene_brief(req.scene, req.selection)
+    system = DRAW_SYSTEM + f"\n\n画布宽 {c.get('w', 840)} 高 {c.get('h', 630)}。"
+    system += "\n当前画布内容：\n" + _scene_brief(req.scene, req.selection)
 
     msgs = [{"role": "system", "content": system}]
     for m in (req.messages or [])[-8:]:
@@ -662,8 +662,11 @@ def draw_chat(req: DrawChatReq, user: dict = Depends(current_user)) -> dict[str,
                                {"type": "image_url", "image_url": {"url": req.screenshot}}]
 
     limit = 3200
-    body = json.dumps({"model": model, "messages": msgs, "temperature": 0.2,
-                       "max_tokens": limit, "stream": False}, ensure_ascii=False).encode("utf-8")
+    payload = {"model": model, "messages": msgs, "temperature": 0.2,
+               "max_tokens": limit, "stream": False}
+    if not cfg["own"]:
+        llm_costing.cache_prefix(payload, base, "figure")
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if key:
         headers["Authorization"] = f"Bearer {key}"
@@ -673,7 +676,7 @@ def draw_chat(req: DrawChatReq, user: dict = Depends(current_user)) -> dict[str,
                                        model=model, max_tokens=limit, timeout=90,
                                        own_key=cfg["own"], has_images=bool(req.screenshot))
     except llm_costing.LLMUsageLimit as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": str(exc), "purchase": bool(exc.purchase)}
     except urllib.error.HTTPError as e:
         return {"ok": False, "error": f"模型请求失败（HTTP {e.code}）",
                 "hint": "请确认模型支持图片输入" if req.screenshot else "请检查模型配置"}

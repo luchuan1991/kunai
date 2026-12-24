@@ -1,5 +1,6 @@
 ---
 name: chinese-thesis-workbench
+version: 1.0.0
 description: Standardize, draft, revise, check, and package Chinese undergraduate thesis or graduation-design papers from school templates, task books, proposals, sample papers, source code, screenshots, databases, APIs, tests, literature PDFs, Word comments, and existing drafts. Use when the user asks to write, generate, refactor, polish, reduce AIGC style, verify, format, or deliver a Chinese thesis with evidence traceability, figure registries, workflow logs, chapter word control, screenshots, references, DOCX output, and appendix DOCX.
 ---
 
@@ -137,3 +138,7 @@ Deliver thesis artifacts under `paper-output/`:
 - `screenshots/`
 
 Report what was verified, what could not be verified, and what still needs human confirmation. If verification cannot run, state the command and the reason.
+
+## 输入
+
+按上文要求提供材料（Standardize, draft, revise, check, and package…）。正文未声明固定格式时，先在对话里说明数据来源、规模与目标。

@@ -29,6 +29,7 @@ T3 这一层是最容易做错的。很多人把模型权重打进安装包，�
 from __future__ import annotations
 
 import argparse
+import re
 import json
 import shutil
 import subprocess
@@ -129,6 +130,26 @@ def frontend_minify_cmd(src: str = "frontend/desktop", outdir: str = "build/web"
 # ---------------------------------------------------------------------------
 # 产物体检
 # ---------------------------------------------------------------------------
+def _credential_artifact(path: Path) -> bool:
+    name = path.name.casefold()
+    if (name in {"llm_settings.json", "compute.json", "account.db", "auth.json",
+                 ".env", "credentials.json"} or name.startswith((".env.", "account.db-", ".kunai-private-"))
+            or name.endswith((".key", ".pem", ".pfx", ".p12"))):
+        return True
+    # Native .NET string literals are typically UTF-16LE. Never report matched bytes.
+    patterns = (rb"(?<![a-zA-Z0-9_])sk-[a-zA-Z0-9_-]{20,}", rb"(?:dpapi1|aes1):[a-zA-Z0-9/+]{32,}",
+                rb"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----")
+    with path.open("rb") as stream:
+        overlap = b""
+        while chunk := stream.read(1024 * 1024):
+            buf = overlap + chunk
+            wide = re.sub(rb"([\x20-\x7e])\x00", rb"\1", buf)
+            if any(re.search(p, buf) or re.search(p, wide) for p in patterns):
+                return True
+            overlap = buf[-256:]
+    return False
+
+
 def audit(build_dir: Path) -> dict[str, object]:
     """检查产物里有没有低级泄露：残留源码、调试符号、明文密钥。"""
     findings: list[str] = []
@@ -136,10 +157,13 @@ def audit(build_dir: Path) -> dict[str, object]:
     pyc_files: list[str] = []
     big_files: list[dict[str, object]] = []
 
+    text_hits = []
     for path in build_dir.rglob("*"):
         if not path.is_file():
             continue
         rel = path.relative_to(build_dir).as_posix()
+        if _credential_artifact(path):
+            text_hits.append(f"{rel} ← 凭据文件或密钥特征")
         if path.suffix == ".py":
             py_files.append(rel)
         elif path.suffix in (".pyc", ".pyo"):
@@ -155,7 +179,6 @@ def audit(build_dir: Path) -> dict[str, object]:
     if any(".dist" in f or "dist/" in f for f in py_files):
         findings.append("发现 dist 目录：确认没有把 --onefile 的中间产物一起打包")
 
-    text_hits = []
     for pattern in ("api_key", "secret_key", "sk-", "BEGIN PRIVATE KEY"):
         for path in build_dir.rglob("*"):
             if path.is_file() and path.suffix in (".json", ".txt", ".js", ".ini", ".yaml"):

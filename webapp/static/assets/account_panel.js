@@ -72,7 +72,7 @@
           <span>${icon(symbol, 18)}${label}${ic('chevron', 15)}</span>
           <b>${value}</b><small>${detail}</small>
         </button>`).join('')}
-    </div>${!ownKey && b?.total === 0 ? '<p class="ap-warn">会员额度和积分已用完。可联系管理员充值，或接入自己的模型继续使用智能体。</p>' : ''}`;
+    </div>${!ownKey && b?.total === 0 ? '<p class="ap-warn">会员额度和积分已用完。<button type="button" class="btn sm primary" data-purchase data-focus="points">单独购买积分</button> 也可以接入自己的模型继续使用智能体。</p>' : ''}`;
   }
 
   function shortcuts(b, ownKey) {
@@ -88,6 +88,10 @@
           <span class="ap-symbol">${icon(symbol, 20)}</span>
           <span><b>${label}</b><small>${desc}</small></span>
         </button>`).join('')}
+      <button class="ap-service" data-purchase title="开通会员或充值积分（微信扫码支付）">
+        <span class="ap-symbol">${icon('market', 20)}</span>
+        <span><b>在线开通 / 充值</b><small>微信扫码支付，自动到账</small></span>
+      </button>
       <button class="ap-service ap-contact" data-copy="${esc(contact)}" title="复制管理员微信号"
         aria-label="开卡与充值，复制管理员微信号 ${esc(contact)}">
         <span class="ap-symbol">${icon('market', 20)}</span>
@@ -368,6 +372,13 @@
         const label = el.closest('.ap-contact') ? '微信号' : '链接';
         try { await navigator.clipboard.writeText(el.dataset.copy); say(label + '已复制'); }
         catch (e) { prompt('复制' + label, el.dataset.copy); }
+      };
+    });
+    host.querySelectorAll('[data-purchase]').forEach((el) => {
+      el.onclick = () => {
+        if (typeof window.openPurchase !== 'function') { say('在线支付暂不可用', true); return; }
+        close();
+        window.openPurchase('', null, { focus: el.dataset.focus || '' });
       };
     });
     const $ = (id) => host.querySelector('#' + id);

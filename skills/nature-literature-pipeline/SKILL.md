@@ -124,7 +124,7 @@ A config template is provided in `templates/literature-push-template.md`.
 5. **Cron locality**: Hermes cron is local, not cloud — machine must be running
 
 ## 依赖
-依赖: PubMed / 联网检索 / medtools
+依赖: PubMed / 联网检索 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.datasets` + `radiomics.tools`）
 
 ## 输入
 输入: 检索关键词 / 研究主题

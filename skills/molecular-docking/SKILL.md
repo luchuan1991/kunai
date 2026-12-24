@@ -182,3 +182,11 @@ alternatives (smina, gnina, AutoDock-GPU, covalent protocols).
 - gromacs-workflow → after: run the top poses; a pose that leaves the site in 10 ns was not a
   pose.
 - chembl-database → validation: known actives against your target, for decoy enrichment.
+
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「AutoDock Vina」AutoDock Vina and Vinardo docking through Meek…。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。

@@ -33,6 +33,37 @@ import time
 import os as _os
 from pathlib import Path as _Path
 
+
+def _load_dotenv() -> None:
+    """把 webapp/.env 里的 KUNAI_* 读进进程环境（仅 stdlib，不引入 python-dotenv）。
+
+    只补缺失的键：已经在环境里显式设置的变量优先级更高，容器/CI 注入不会被文件覆盖。
+    必须在 import app 之前调用——llm_costing 等模块在调用时才读环境，但 config
+    在导入期就会把路径类变量读死。
+    """
+    env_file = _Path(__file__).resolve().parent / ".env"
+    if not env_file.is_file():
+        return
+    try:
+        lines = env_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if not key.startswith("KUNAI_") or key in _os.environ:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        _os.environ[key] = value
+
+
+_load_dotenv()
+
 _ext = _Path(__file__).resolve().parent.parent / "data"
 if _ext.is_dir() and not _os.getenv("KUNAI_EXTERNAL_DATA"):
     _os.environ["KUNAI_EXTERNAL_DATA"] = str(_ext)

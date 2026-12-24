@@ -35,7 +35,11 @@ source: BioMedAgent (Nat Biomed Eng 2026, DOI 10.1038/s41551-026-01634-6)
 | R6 | 结果验证 | 成功率 CI + 配对消融 + 越界检查 | `r6_verdict.json` | `stats_method` | R7 |
 | R7 | 迭代与沉淀 | 记修正路径，抽三本记忆 | `r7_iteration_log.md` | — | 交接 |
 
-## 工具清单（注册表 17 个，按格白名单）
+## 工具清单（注册表 34 个，按格白名单）
+
+白名单是**代码级硬约束**（`kunai_std/agent/regimes.py` 的 `Regime.tools`）：
+未声明的工具在那一格调不动，同时它决定 system prompt 里只塞哪些工具。
+改白名单要改 `regimes.py`，只改本文档不生效。
 
 | 阶段 | 可用工具 |
 |---|---|
@@ -44,11 +48,21 @@ source: BioMedAgent (Nat Biomed Eng 2026, DOI 10.1038/s41551-026-01634-6)
 | R2 假设 | `llm_ask` `design_experiment` `mem_recall` |
 | R3 复现 | `data_profile` `ml_train` `mem_recall` `llm_ask` `radiomics_extract` |
 | R4 方案 | `design_experiment` `ml_train` `mem_recall` `llm_ask` |
-| R5 执行 | `stats_table1` `stats_compare` `stats_survival` `stats_logistic` `ml_train` `kg_query` `data_profile` `radiomics_extract` `dl_train` `omics_cluster` `omics_enrich` |
+| R5 执行 | `data_profile` `stats_table1` `stats_compare` `stats_survival` `stats_logistic` `stats_describe` `stats_batch` `stats_uni_multivar` `stats_cox` `stats_km` `stats_psm` `stats_subgroup` `stats_rcs` `stats_mediation` `stats_corr` `stats_ols` `stats_three_line` `stats_sample_size` `stats_meta` `stats_missing` `stats_diagnostic` `stats_dca` `ml_train` `kg_query` `radiomics_extract` `dl_train` `omics_cluster` `omics_enrich` |
 | R6 验证 | `ml_train` `verify_results` `design_experiment` `llm_ask` |
 | R7 沉淀 | `llm_ask` `mem_recall` |
 
 **R5 里没有 `verify_results`**：跑数据与判结果是两个角色，同一格兼裁判会在审稿时被攻击。
+补统计工具时也别把 `verify_results` 挪进 R5。
+
+### R5 的统计工具是 2026-12 补齐的
+
+原先 R5 只有 4 个统计工具（`stats_table1` `stats_compare` `stats_survival` `stats_logistic`），
+模型遇到"做个单因素多因素回归""PSM 匹配""亚组分析"这类论文高频需求只能干看着。
+现在补到 21 个统计入口，覆盖论文方法学段的大多数操作。
+
+选型上仍然建议：**先看 `kunai-stats-line` 技能的决策树**再挑工具，
+22 个工具全塞进 prompt 并不意味着模型该随机挑一个。
 
 ## 命令
 
@@ -102,7 +116,9 @@ regimes.record_handoff(run, "R1_read", note="人工备注")
 - 工具实现：`kunai_std/agent/research.py`（论断抽取/复现映射/方案/验证）、
   `kunai_std/agent/regimes.py`（八格与门禁）、`kunai_std/agent/memory.py`（三本记忆）
 - 评测三件套：`kunai_std/agent/bench.py`（任务集体检 / 轨迹评测 / 配对消融）
-- 方案库：`solutions/sol1…sol18`（论文方法映射到方案号）
+- 方案库：`kunai-std solutions library` 列 19 条（英文命名，如 `rad_clinical_binary` /
+  `tabular_clinical` / `mechanism_plus`；旧版的 sol1…sol18 编号体系已不存在，
+  42 条原始方案按研究设计去重合并后改用 Zkey 命名）
 - 前序阶段：`clinical-research-workbench` 第 3–5 阶段（文献检索/精读/设计）
 - 后序阶段：`clinical-research-manuscript-writing` 第 11 阶段（论文写作）
 
@@ -116,3 +132,11 @@ regimes.record_handoff(run, "R1_read", note="人工备注")
 - `omics_cluster` 输入 CSV 首列须为基因名；矩阵方向由 `_as_gene_rows` 还原，含非数值列直接报错。
 - `omics_enrich` 的 GSEA 至少 100 个排序基因（少于 100 时置换零分布不稳，会明确拒绝）。
 - `radiomics_extract` 的临床表 ID 列名只认 `ID/id/患者编号/病例号`。
+
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「paper-to-prototype-loop — 论文到原型验证闭环」论文→可跑原型→可交付成果的闭环：八格研究流程（入组裁决→论文解读→假设提炼→方法复现→实验…。
+
+本技能为提示词型，无需脚本；把材料与目标说清楚即可。

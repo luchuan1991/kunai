@@ -1,6 +1,6 @@
 ---
 name: protein-diagram
-description: 蛋白质结构图绘制。触发词：蛋白结构图
+description: 蛋白质结构与序列可视化：结构域图、二级结构注释、Ramachandran 图、残基接触图、MSA 着色与特征轨道；输入 PDB/FASTA，输出可投稿图片。触发词：蛋白结构图、domain map、Ramachandran、接触图、MSA 可视化
 category: figures
 license: MIT
 metadata:
@@ -248,3 +248,10 @@ python scripts/draw_features.py \
 ## 错误处理
 错误处理: 绘图失败时回退到基础图表并说明
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Protein Diagram」蛋白质结构与序列可视化：结构域图、二级结构注释、Ramachandran 图、残基接触图、M…。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。

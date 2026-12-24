@@ -8,7 +8,7 @@
 <title>科研工作台 · kunai</title>
 <link rel="stylesheet" href="assets/style.css?v=20261214audit3">
 <link rel="stylesheet" href="assets/gpu.css?v=20261214gpu2">
-<link rel="stylesheet" href="assets/studio.css?v=20261214connect">
+<link rel="stylesheet" href="assets/studio.css?v=20261216multi">
 <link rel="stylesheet" href="assets/opentools.css?v=20261207a">
 <link rel="stylesheet" href="assets/feed.css?v=20261214papers1">
 <link rel="stylesheet" href="assets/site-shell.css">
@@ -92,8 +92,8 @@
         <h1 id="title">科研工作台</h1>
       </div>
       <div class="row" id="top-actions">
-        <!-- 通知铃铛已隐藏（见 assets/app.js 的 boot）。保留容器便于恢复。 -->
-        <span id="nb-host" hidden></span>
+        <!-- 通知铃铛：未读红点 + 下拉列表（notify_bell.js），管理员推送在此展示。 -->
+        <span id="nb-host"></span>
         <a id="creator-link" class="btn sm" hidden></a>
         <span class="chip" id="conn" role="status">连接中…</span>
         <button class="btn sm" id="btn-refresh" title="重新加载页面（清掉 Cache API 缓存后重载）">
@@ -122,6 +122,8 @@
 
 <script src="assets/icons.js?v=20261214connect"></script>
 <script src="assets/core.js?v=20261214roiCheck"></script>
+<script src="assets/purchase.js?v=20261225pay1"></script>
+<link rel="stylesheet" href="assets/purchase.css?v=20261225pay1">
 <script src="assets/workflow.js?v=20261214creator"></script>
 <script src="assets/portal_art.js?v=20261208c"></script>
 <script src="assets/runner.js?v=20261214plan5"></script>
@@ -131,15 +133,16 @@
 <script src="/static/tools/lib/xlsx.js?v=20261213a"></script>
 <script src="/static/tools/lib/pack2d.js?v=20261130v"></script>
 <link rel="stylesheet" href="assets/figlab.css?v=20261214creator">
-<script src="assets/pages_studio.js?v=20261214creator"></script>
+<script src="assets/kmd.js?v=20261217md"></script>
+<script src="assets/pages_studio.js?v=20261218cache"></script>
 <script src="assets/account_panel.js?v=20261214account"></script>
-<script src="assets/llm_connect.js?v=20261214llm"></script>
+<script src="assets/llm_connect.js?v=20261216multi"></script>
 <script src="assets/export_bar.js?v=20261214fd1"></script>
 <script src="assets/notify_bell.js?v=20261207d"></script>
 <link rel="stylesheet" href="assets/market.css?v=20261213market2">
 <link rel="stylesheet" href="assets/pkg_detail.css?v=20261213a">
-<link rel="stylesheet" href="assets/admin_ui.css?v=20261214llm">
-<link rel="stylesheet" href="assets/admin_llm.css?v=20261214llm">
+<link rel="stylesheet" href="assets/admin_ui.css?v=20261218cache">
+<link rel="stylesheet" href="assets/admin_llm.css?v=20261216multi">
 <link rel="stylesheet" href="assets/jobs_ui.css">
 <link rel="stylesheet" href="assets/opentools_ui.css?v=20261214creator">
 <link rel="stylesheet" href="assets/admin_hide.css?v=20261214hide2">
@@ -217,8 +220,9 @@
   <script data-routes="market pkg" src="assets/pages_market.js?v=20261214study3"></script>
   <script data-routes="pkg" src="assets/pkg_detail.js?v=20261214market3"></script>
   <script data-routes="market datasets" src="assets/pages_lab.js?v=20261214market3"></script>
-  <script data-routes="admin" src="assets/pages_admin.js?v=20261214llm"></script>
-  <script data-routes="admin" src="assets/admin_llm.js?v=20261214llm"></script>
+  <script data-routes="admin" src="assets/pages_admin.js?v=20261218cache"></script>
+  <script data-routes="admin" src="assets/admin_llm_profiles.js?v=20261216multi2"></script>
+  <script data-routes="admin" src="assets/admin_teams.js?v=20261216teams"></script>
   <script data-routes="admin" src="assets/admin_ui.js?v=20261214"></script>
   <script data-routes="jobs" src="assets/jobs_ui.js?v=20261213a"></script>
   <script data-routes="my" src="assets/pages_account.js?v=20261214"></script>

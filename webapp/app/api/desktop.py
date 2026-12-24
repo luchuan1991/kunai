@@ -61,9 +61,9 @@ _PLATFORMS: list[dict[str, Any]] = [
     {
         "group": "win",
         "key": "win-x64",
-        "label": "下载 Windows 版",
-        "ext": "zip",
-        "match": ("win-x64", "windows-x64", "win64"),
+        "label": "下载 Windows 安装版",
+        "ext": "exe",
+        "match": ("win-x64-setup", "windows-x64-setup", "win64-setup", "win-x64", "windows-x64", "win64"),
         "hint": "Windows 10/11 x64",
     },
 ]
@@ -71,7 +71,7 @@ _PLATFORMS: list[dict[str, Any]] = [
 _PENDING = {
     "mac-arm64": "需在 macOS（Apple 芯片）构建机上产出",
     "mac-x64": "需在 macOS（Intel）构建机上产出",
-    "win-x64": "需在 Windows 构建机上执行 release/win/build.ps1",
+    "win-x64": "需在 Windows 构建机上执行 release/win/build-studio.ps1",
 }
 
 
@@ -108,11 +108,12 @@ def _scan() -> list[Path]:
 
 
 def _pick(files: list[Path], keys: tuple[str, ...]) -> Path | None:
-    """按关键词挑产物。命中多个取体积最大的（安装包 > 校验文件）。"""
-    hits = [f for f in files if any(k in f.name.lower() for k in keys)]
-    if not hits:
-        return None
-    return max(hits, key=lambda p: p.stat().st_size)
+    """按关键词挑产物：靠前的关键词优先（安装包优先于免安装 zip），同一关键词命中多个取体积最大的。"""
+    for key in keys:
+        hits = [f for f in files if key in f.name.lower()]
+        if hits:
+            return max(hits, key=lambda p: p.stat().st_size)
+    return None
 
 
 def releases() -> dict[str, Any]:

@@ -32,12 +32,17 @@ _FAMILY_SANS_EN = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"]
 _FAMILY_SANS_ZH = [
     "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Source Han Sans SC",
     "Source Han Sans CN", "PingFang SC", "Hiragino Sans GB", "WenQuanYi Zen Hei",
-    "SimSun", "DejaVu Sans",
+    "SimSun",
+    # Linux 服务器：matplotlib 只登记 .ttc 里的第一个族名，Noto CJK 在这里叫 JP；
+    # 汉字字形齐全，可作中文回退。Droid Sans Fallback 兜底。
+    "Noto Sans CJK JP", "Droid Sans Fallback", "AR PL UMing CN",
+    "DejaVu Sans",
 ]
 _FAMILY_SERIF_EN = ["Times New Roman", "Nimbus Roman", "Liberation Serif", "DejaVu Serif"]
 _FAMILY_SERIF_ZH = [
     "SimSun", "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC",
-    "Microsoft YaHei", "SimHei", "DejaVu Serif",
+    "Microsoft YaHei", "SimHei", "Noto Serif CJK JP", "Noto Sans CJK JP",
+    "Droid Sans Fallback", "DejaVu Serif",
 ]
 
 _LANG = "zh"

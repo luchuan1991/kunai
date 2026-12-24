@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from .. import accounts, admin_console, agent_files, billing, notify, rewards
+from .. import accounts, admin_console, agent_files, billing, notify, payments, rewards
 from ..auth_dep import admin_guard
 
 router = APIRouter(prefix="/api/admin", tags=["admin-console"])
@@ -414,8 +414,9 @@ def console_pay(order_id: int, req: PayReq, admin: dict = Depends(admin_guard)):
 
 @router.post("/console/orders/{order_id}/refund")
 def console_refund(order_id: int, req: RefundReq, admin: dict = Depends(admin_guard)):
+    """退款：微信支付的订单原路退回微信，其余订单走离线退款；成功后才回收权益。"""
     try:
-        return {"ok": True, "result": billing.refund(
+        return {"ok": True, "result": payments.refund_order(
             order_id, int(admin["id"]), req.reason, req.revoke)}
     except ValueError as exc:
         raise HTTPException(400, detail=str(exc)) from exc

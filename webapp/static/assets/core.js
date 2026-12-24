@@ -23,6 +23,8 @@ async function api(path, opts) {
   let data = null;
   try { data = await res.json(); } catch (e) { data = { ok: false, error: '返回不是 JSON' }; }
   if (!res.ok || data.ok === false) {
+    // 402 + X-Kunai-Purchase：非会员/积分不足调用平台大模型，直接弹购买页
+    if (typeof window.kunaiPaywall === 'function') window.kunaiPaywall(res, data && data.detail);
     const showDetail = /^\/api\/(research|tools)\//.test(String(path))
       || path === '/api/agent/tasks/roi-check' || path === '/api/agent/tasks';
     const detail = showDetail && typeof data?.detail === 'string' && res.status !== 401

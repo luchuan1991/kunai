@@ -1,0 +1,6 @@
+[Unit]
+Description=kunai 每日备份（数据 + 配置 + 环境清单 + 加密密钥）
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kunai/deploy/backup_kunai.sh --keep 7

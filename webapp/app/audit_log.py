@@ -43,6 +43,11 @@ EVENTS = {
     "purge": "数据销毁",
     # 管理员在后台点开明文凭据：不记值，只记「谁看了谁的那一条」
     "credential_view": "凭据查看",
+    # 智能体权限决策：只记规则、效果与目标，不记被访问的内容
+    "agent_policy": "智能体权限决策",
+    "agent_secret_blocked": "智能体输出含凭证被拦截",
+    "agent_secret_redacted": "智能体输出已脱敏",
+    "agent_model_route": "智能体模型路由",
 }
 
 #: 每条事件允许出现在 detail 里的字段（白名单，防止有人顺手把整行数据塞进来）
@@ -52,6 +57,9 @@ _DETAIL_KEYS = {
     "include_warn", "filename", "n_features", "n_events",
     "reason", "batch", "n_entries",
     "provider", "target_uid", "node_id", "kind", "target",
+    # 智能体权限决策用：规则名、效果、动作、角色、任务与模型路由信息
+    "rule", "effect", "action", "agent_role", "task_id", "patterns",
+    "purpose", "model", "fallback", "own_key",
 }
 
 

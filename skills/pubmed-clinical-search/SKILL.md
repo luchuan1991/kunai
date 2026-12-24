@@ -134,7 +134,7 @@ python scripts/pubmed_search.py analyze --pmid 38901234
 - 系统综述检索建议同时检索 EMBASE/Cochrane（此脚本仅覆盖 PubMed）
 
 ## 依赖
-依赖: PubMed / 联网检索 / medtools
+依赖: PubMed / 联网检索 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.datasets` + `radiomics.tools`）
 
 ## 输入
 输入: 检索关键词 / 研究主题

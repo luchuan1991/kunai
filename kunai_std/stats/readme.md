@@ -211,7 +211,7 @@
 | `poisson_fit` | 函数 | `poisson.py` | Poisson 回归 IRLS 拟合（log 链接）。 |
 | `nb_fit` | 函数 | `poisson.py` | 负二项（NB2）回归：θ 由剖面似然估计。 |
 | `poisson_regression` | 函数 | `poisson.py` | Poisson / 负二项回归主入口。 |
-| `check_auc_order` | 函数 | `predflow.py` | 检查三段性能的顺序是否合理，返回诊断结论。规矩：**测试集不能好于训练集**。训练集是模型"看过"的数据，表观性能本应最高； |
+| `check_auc_order` | 函数 | `predflow.py` | 兼容接口，返回训练/测试/验证各集性能值；性能排序不作为模型有效性判据。 |
 | `split_dataset` | 函数 | `predflow.py` | 把数据拆成训练集（/测试集/）验证集（界面「数据集拆分」）。 |
 | `compare_sets` | 函数 | `predflow.py` | 比较训练集与验证集的基线（界面「训练集和验证集的比较」）。输出每个变量的两集描述、**SMD** 与 P 值。判断可比性看 SMD（<0.1 视为均衡）， |
 | `train_screen` | 函数 | `predflow.py` | 只在训练集里做「单因素筛选 → 多因素 logistic」（界面「训练集统计分析」）。 |

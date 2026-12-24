@@ -1,0 +1,11 @@
+[Unit]
+Description=kunai 健康探针（HTTP 200 检查，连续失败自动重启）
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=kunai-watchdog.service
+
+[Install]
+WantedBy=timers.target

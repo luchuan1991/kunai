@@ -35,7 +35,9 @@ ADMIN_WECHAT = "tcmenglish"
 #: 一个完整科研任务（拆解、检索、统计、成稿、打包）约扣 54 积分，按 1 元 = 50 积分约合 1 元。
 #: 每期 6000 额度约合 110 个完整任务。``model`` 次数为 0：持卡用户改按 ``ai_yuan`` 每月的
 #: 平台模型费用上限计，超出后按积分扣（见 llm_costing）。上限按每月收入的一半左右定：
-#: 月卡 ¥99 → ¥30，季卡约 ¥90/月 → ¥30，年卡约 ¥75/月 → ¥40。
+#: 月卡 ¥99 → ¥30、季卡 ¥269（约 ¥90/月）→ ¥30、年卡 ¥999（约 ¥83/月）→ ¥30。
+#: 年卡不再额外抬高平台模型上限：再叠加每期 10 GPU 标准时（¥2/时，满额成本 ¥20/月），
+#: 年卡满额直接成本约 ¥50/月，占收入约 60%，留出服务器、支付手续费和毛利空间。
 CARDS: dict[str, dict[str, Any]] = {
     "month": {"code": "month", "name": "月卡", "price": 99, "periods": 1, "days": 30,
               "plan": "member", "per_period": {"member": 6000, "gpu": 10, "model": 0},
@@ -43,9 +45,9 @@ CARDS: dict[str, dict[str, Any]] = {
     "quarter": {"code": "quarter", "name": "季卡", "price": 269, "periods": 3, "days": 90,
                 "plan": "member", "per_period": {"member": 6000, "gpu": 10, "model": 0},
                 "bonus": {"member": 2000}, "ai_yuan": 30, "tagline": "一个季度做完一篇论文的分析"},
-    "year": {"code": "year", "name": "年卡", "price": 899, "periods": 12, "days": 365,
+    "year": {"code": "year", "name": "年卡", "price": 999, "periods": 12, "days": 365,
              "plan": "member_y", "per_period": {"member": 6000, "gpu": 10, "model": 0},
-             "bonus": {"member": 12000}, "ai_yuan": 40, "tagline": "长期课题组，单价最低"},
+             "bonus": {"member": 12000}, "ai_yuan": 30, "tagline": "长期课题组，单价最低"},
 }
 
 #: 积分充值价格：1 元 = 50 积分。达到档位金额后按比例赠送，赠送部分同样永久有效。
@@ -154,11 +156,32 @@ def _card_until(conn, user_id: int, now: float) -> float:
     return float(row["m"] or 0)
 
 
-def has_platform_ai(conn, user_id: int, now: float) -> bool:
-    """Only an active card period grants AI, independently of its compute balance."""
+def _has_active_card(conn, user_id: int, now: float) -> bool:
     return bool(conn.execute(
         "SELECT 1 FROM grants WHERE user_id=? AND kind='member' AND ref LIKE 'card:%'"
         " AND starts_at<=? AND expires_at>? LIMIT 1", (user_id, now, now)).fetchone())
+
+
+def _team_owner_id(conn, user_id: int) -> int:
+    """用户所在课题组的组长 id（不在任何组返回 0）。老库没有 teams 表时安全返回 0。"""
+    try:
+        row = conn.execute(
+            "SELECT t.owner_id FROM team_members m JOIN teams t ON t.id=m.team_id"
+            " WHERE m.user_id=? LIMIT 1", (user_id,)).fetchone()
+    except Exception:  # noqa: BLE001
+        return 0
+    return int(row["owner_id"]) if row else 0
+
+
+def has_platform_ai(conn, user_id: int, now: float) -> bool:
+    """持卡用户，或所在课题组的组长持卡，即享有平台 AI 额度。
+
+    会员权益随席位走：导师开卡后，组内成员共享平台 AI 月度额度（见 teams）。
+    """
+    if _has_active_card(conn, user_id, now):
+        return True
+    owner = _team_owner_id(conn, user_id)
+    return bool(owner and owner != user_id and _has_active_card(conn, owner, now))
 
 
 def _active_card_plan(user_id: int) -> str:
@@ -250,7 +273,8 @@ def charge(user_id: int, amount: int, note: str, ref: str = "", own_key: bool = 
 
 
 def exhausted_message() -> str:
-    return f"会员额度和积分都已用完，请联系管理员充值（微信 {ADMIN_WECHAT}）。"
+    return (f"会员额度和积分都已用完，请单独购买积分后继续使用"
+            f"（或接入自己的模型 Key / 联系管理员微信 {ADMIN_WECHAT}）。")
 
 
 # ---------------------------------------------------------------------------
@@ -271,6 +295,27 @@ def _order(conn, user_id: int, plan_code: str, cycle: str, months: int, amount: 
     return order_no
 
 
+def grant_card(conn, user_id: int, card: str, price: float, start: float, order_no: str,
+               granted_by: int = 0, note: str = "") -> None:
+    """在调用方事务里发放一张会员卡的全部期次与赠送额度（后台开卡与微信支付共用）。"""
+    c = CARDS[card]
+    ref = f"card:{card}:{order_no}"
+    tag = f"{c['name']}（订单 {order_no}）"
+    for i, (d0, d1) in enumerate(period_bounds(card), 1):
+        for kind, amt in c["per_period"].items():
+            if amt:
+                rewards.insert_grant(conn, user_id, kind, amt, start + d0 * DAY,
+                                     start + d1 * DAY, f"{tag} 第 {i}/{c['periods']} 期",
+                                     granted_by, ref)
+    for kind, amt in c["bonus"].items():
+        if amt:
+            rewards.insert_grant(conn, user_id, kind, amt, start, start + c["days"] * DAY,
+                                 f"{tag} 赠送", granted_by, ref)
+    _ledger_note(conn, user_id, "card", 0,
+                 f"开通{c['name']} ¥{price:g}" + (f"（{note}）" if note else "")
+                 + (f" · admin#{granted_by}" if granted_by else " · 微信支付"), ref)
+
+
 def open_card(user_id: int, card: str, admin_id: int, paid: float | None = None,
               note: str = "") -> dict:
     """开卡或续费。续费从当前卡的到期日往后接，不覆盖剩余天数。"""
@@ -288,20 +333,7 @@ def open_card(user_id: int, card: str, admin_id: int, paid: float | None = None,
         now = time.time()
         start = max(now, _card_until(conn, user_id, now))
         order_no = _order(conn, user_id, f"card_{card}", card, c["periods"], price, "offline")
-        ref = f"card:{card}:{order_no}"
-        tag = f"{c['name']}（订单 {order_no}）"
-        for i, (d0, d1) in enumerate(period_bounds(card), 1):
-            for kind, amt in c["per_period"].items():
-                if amt:
-                    rewards.insert_grant(conn, user_id, kind, amt, start + d0 * DAY,
-                                         start + d1 * DAY, f"{tag} 第 {i}/{c['periods']} 期", admin_id, ref)
-        for kind, amt in c["bonus"].items():
-            if amt:
-                rewards.insert_grant(conn, user_id, kind, amt, start, start + total_days * DAY,
-                                     f"{tag} 赠送", admin_id, ref)
-        _ledger_note(conn, user_id, "card", 0,
-                     f"开通{c['name']} ¥{price:g}" + (f"（{note}）" if note else "")
-                     + f" · admin#{admin_id}", ref)
+        grant_card(conn, user_id, card, price, start, order_no, admin_id, note)
         conn.commit()
     plan = sync_plan(user_id)
     _notify(user_id, "会员已开通",
@@ -374,13 +406,14 @@ def create_card_invite(admin_id: int, card: str, note: str = "") -> dict:
 
 
 def invite_offer(code: str) -> dict | None:
-    """邀请页用：码有效才返回三种卡与价格；码无效返回 None（门户什么都不显示）。"""
+    """邀请页用：任意有效邀请码都返回月/季/年三档卡，由访客自己选。
+    card 只是发码时登记的卡种（记账用），不再作为推荐项；无效码返回 None。"""
     ensure_schema()
     with accounts._conn() as conn:  # noqa: SLF001
         row = conn.execute("SELECT code, card, used_by FROM invites_v2 WHERE code=?",
                            ((code or "").strip().upper(),)).fetchone()
-    if not row or not row["card"]:
+    if not row:
         return None
-    return {"code": row["code"], "card": row["card"], "used": bool(row["used_by"]),
+    return {"code": row["code"], "card": row["card"] or "", "used": bool(row["used_by"]),
             "cards": cards_public(), "points": points_pricing(), "admin_wechat": ADMIN_WECHAT,
             "qr": "/assets/img/admin_wechat_qr.png"}

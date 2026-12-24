@@ -12,6 +12,8 @@ WorkingDirectory=/opt/kunai
 
 # 环境变量单点来源，权限 600，只有 kunai 用户可读
 EnvironmentFile=/opt/kunai/.env.prod
+# 让探测与脚本能找到 venv 里 pip 装的命令行工具（snakemake/multiqc/deeptools…）
+Environment=PATH=/opt/kunai/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # 用虚拟环境里的解释器，不依赖系统 python。
 #

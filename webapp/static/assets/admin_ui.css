@@ -149,6 +149,15 @@
 .admin-summary:not(:empty) { padding: 10px 0 21px; }
 .admin-summary b { margin-left: 6px; font-size: 17px; color: var(--desk-ink); }
 .admin-summary .low { color: #af4b16; }
+.adm-cache-report { flex: 1 0 100%; min-width: 0; }
+.adm-cache-report summary { cursor: pointer; line-height: 2; color: var(--desk-ink); }
+.adm-cache-report summary b { margin-right: 18px; color: #087967; }
+.adm-cache-report > div { overflow-x: auto; margin-top: 10px; }
+.adm-cache-report table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.adm-cache-report :is(th, td) { padding: 9px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid #dce6eb; }
+.adm-cache-report th:first-child { text-align: left; }
+.adm-cache-report thead { background: #f1f6f9; }
+.adm-cache-report p { margin: 10px 0 0; line-height: 1.7; }
 #adm-count { font-size: 13px; color: var(--desk-sub); }
 #adm-kpi { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-bottom: 24px; }
 .adm-metric {

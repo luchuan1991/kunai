@@ -170,7 +170,7 @@ Use sources in this order:
 If a user asks for policy-level certainty beyond this local source, state the limit instead of improvising broader journal policy.
 
 ## 依赖
-依赖: medstat / medcausal / 统计知识
+依赖: 统计知识 / `kunai_std`（旧版写 medstat / medcausal，核心方法已迁入 `kunai_std.stats` / `kunai_std.causal`，且这两个旧包带 statsmodels + lifelines 重依赖链）
 
 ## 输入
 输入: 论文 / 数据 / 结论
@@ -181,3 +181,10 @@ If a user asks for policy-level certainty beyond this local source, state the li
 ## 错误处理
 错误处理: 证据不足时明确标注，不臆造结论
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Nature Reviewer Assessment Skill」论文审稿（Nature 级模拟审稿）。触发词：审稿、论文评审、reviewer。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。

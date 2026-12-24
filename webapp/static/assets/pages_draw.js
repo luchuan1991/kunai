@@ -1855,7 +1855,10 @@ async function dAiSend() {
       body: JSON.stringify({ messages, scene: { canvas: scene.canvas, objects }, selection, screenshot }),
     });
     const data = await response.json();
-    if (!data.ok) throw new Error([data.error || data.detail || '生成失败', data.hint].filter(Boolean).join(' · '));
+    if (!data.ok) {
+      if (data.purchase && typeof window.openPurchase === 'function') window.openPurchase(data.error || '');
+      throw new Error([data.error || data.detail || '生成失败', data.hint].filter(Boolean).join(' · '));
+    }
     const ops = data.ops || [];
     const draft = JSON.parse(source);
     const changes = dApplyOps(ops, draft);

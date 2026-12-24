@@ -108,6 +108,56 @@ class PasswordReq(BaseModel):
     new: str
 
 
+class NicknameReq(BaseModel):
+    nickname: str = Field(min_length=1, max_length=40)
+
+
+class PhoneReq(BaseModel):
+    phone: str = Field(min_length=5, max_length=24)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class EmailReq(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/profile/nickname")
+def change_nickname(req: NicknameReq, user: dict = Depends(current_user)):
+    """修改昵称。"""
+    if not user.get("id"):
+        raise HTTPException(status_code=401, detail="请先登录")
+    try:
+        u = accounts.update_nickname(int(user["id"]), req.nickname)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "user": u}
+
+
+@router.post("/profile/phone")
+def change_phone(req: PhoneReq, user: dict = Depends(current_user)):
+    """更换手机号：原账号与全部权益延续，需验证当前密码。"""
+    if not user.get("id"):
+        raise HTTPException(status_code=401, detail="请先登录")
+    try:
+        u = accounts.update_phone(int(user["id"]), req.phone, req.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "user": u}
+
+
+@router.post("/profile/email")
+def bind_email(req: EmailReq, user: dict = Depends(current_user)):
+    """绑定或更换邮箱，需验证当前密码。"""
+    if not user.get("id"):
+        raise HTTPException(status_code=401, detail="请先登录")
+    try:
+        u = accounts.update_email(int(user["id"]), req.email, req.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "user": u}
+
+
 class InviteReq(BaseModel):
     source_tag: str = ""
 
@@ -208,6 +258,14 @@ class MailRequest(BaseModel):
     invite: str = Field("", max_length=64)
 
 
+class SmsRequest(BaseModel):
+    phone: str = Field(max_length=24)
+    challenge: str = Field(max_length=64)
+    answer: str = Field(max_length=12)
+    purpose: str = Field(pattern="^(register|reset)$")
+    invite: str = Field("", max_length=64)
+
+
 @router.get("/captcha")
 def captcha(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
@@ -220,22 +278,42 @@ def send_code(req: MailRequest, request: Request):
     return {"ok": True}
 
 
+@router.post("/sms-code")
+def send_sms_code(req: SmsRequest, request: Request):
+    registration.send_phone(_network(request), **req.model_dump())
+    return {"ok": True}
+
+
 @router.post("/register")
 def register(req: RegisterReq, resp: Response, request: Request):
     network = _network(request)
-    if not registration.policy(network)["allow_self_signup"]:
+    policy = registration.policy(network)
+    if req.phone and req.email:
+        raise HTTPException(400, "请只选择一种注册方式")
+    if req.phone:
+        if not policy["phone_signup"]:
+            raise HTTPException(403, "当前未开放手机号注册，请联系管理员")
+    elif not policy["allow_self_signup"]:
         raise HTTPException(403, "当前未开放自助注册，请联系管理员")
-    if req.phone or not req.accepted:
-        raise HTTPException(400, "请通过邮箱注册，并阅读同意用户协议与隐私政策")
-    result = registration.complete(network, req.email, req.code, req.password, "register",
-                                   req.invite, req.nickname)
+    if not req.accepted:
+        raise HTTPException(400, "请先阅读并同意用户协议与隐私政策")
+    complete = registration.complete_phone if req.phone else registration.complete
+    result = complete(network, req.phone or req.email, req.code, req.password, "register",
+                      req.invite, req.nickname)
     _set_cookie(resp, result["token"], secure=request.url.scheme == "https")
     return result
 
 
 @router.post("/reset-password")
 def reset_by_email(req: RegisterReq, request: Request):
-    return registration.complete(_network(request), req.email, req.code, req.password, "reset")
+    network = _network(request)
+    if req.phone and not req.email:
+        if not registration.policy(network)["phone_reset"]:
+            raise HTTPException(403, "手机号找回密码暂未开放")
+        return registration.complete_phone(network, req.phone, req.code, req.password, "reset")
+    if req.phone and req.email:
+        raise HTTPException(400, "请只选择一种找回方式")
+    return registration.complete(network, req.email, req.code, req.password, "reset")
 
 
 @router.post("/login")
@@ -438,10 +516,15 @@ def admin_reset_password(user_id: int, req: ResetPwdReq,
 class SignupSettings(BaseModel):
     config: registration.Settings
     password: str = Field("", max_length=512)
+    sms_password: str = Field("", max_length=512)
 
 
 class TestMail(BaseModel):
     email: str = Field(max_length=254)
+
+
+class TestSms(BaseModel):
+    phone: str = Field(max_length=24)
 
 
 @admin.get("/signup")
@@ -451,11 +534,17 @@ def registration_stats(user: dict = Depends(admin_guard)):
 
 @admin.post("/signup")
 def save_registration(req: SignupSettings, user: dict = Depends(admin_guard)):
-    registration.save(req.config, req.password, user["id"])
+    registration.save(req.config, req.password, user["id"], req.sms_password)
     return {"ok": True}
 
 
 @admin.post("/signup/test")
 def test_mail(req: TestMail, request: Request, user: dict = Depends(admin_guard)):
     registration.send(_network(request), req.email, "test")
+    return {"ok": True}
+
+
+@admin.post("/signup/test-sms")
+def test_sms(req: TestSms, request: Request, user: dict = Depends(admin_guard)):
+    registration.send_phone(_network(request), req.phone, "test")
     return {"ok": True}

@@ -1351,7 +1351,8 @@ def main():
             if ref:
                 print(f"\n文献信息:")
                 print(f"  标题: {ref.get('title', 'Unknown')}")
-                print(f"  作者: {', '.join([f\"{a.get('family', '')} {a.get('given', '')}\" for a in ref.get('authors', [])])}")
+                authors = ", ".join(f"{a.get('family', '')} {a.get('given', '')}" for a in ref.get('authors', []))
+                print(f"  作者: {authors}")
                 print(f"  年份: {ref.get('year', 'Unknown')}")
                 print(f"  类型: {ref.get('type', 'Unknown')}")
                 print(f"  DOI: {ref.get('doi', 'Unknown')}")
@@ -1367,7 +1368,8 @@ def main():
             if ref:
                 print(f"\n图书信息:")
                 print(f"  标题: {ref.get('title', 'Unknown')}")
-                print(f"  作者: {', '.join([f\"{a.get('family', '')} {a.get('given', '')}\" for a in ref.get('authors', [])])}")
+                authors = ", ".join(f"{a.get('family', '')} {a.get('given', '')}" for a in ref.get('authors', []))
+                print(f"  作者: {authors}")
                 print(f"  年份: {ref.get('year', 'Unknown')}")
                 print(f"  ISBN: {ref.get('isbn', 'Unknown')}")
                 print(f"  出版社: {ref.get('publisher', 'N/A')}")
@@ -1389,7 +1391,8 @@ def main():
             print(f"\n找到 {len(results)} 篇文献:\n")
             for i, ref in enumerate(results, 1):
                 print(f"{i}. {ref.get('title', 'Unknown')} ({ref.get('year', 'Unknown')})")
-                print(f"   作者: {', '.join([f\"{a.get('family', '')} {a.get('given', '')}\" for a in ref.get('authors', [])[:3]])}")
+                authors3 = ", ".join(f"{a.get('family', '')} {a.get('given', '')}" for a in ref.get('authors', [])[:3])
+                print(f"   作者: {authors3}")
                 if len(ref.get('authors', [])) > 3:
                     print("   等")
                 print(f"   DOI: {ref.get('doi', 'N/A')}")

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -1394,6 +1395,26 @@ def test_roc_binary_marker_and_fixed_cutoff():
     assert r2.metrics["cutoff"] in (1.5,)
     files = r2.metrics["files"]
     assert any(f.endswith(".docx") for f in files) and any(f.endswith(".xlsx") for f in files)
+
+
+def test_binary_diagnostic_fixed_cutoff_is_applied_and_validated():
+    """固定阈值对二分类指标也应生效，规则配置错误时应明确报错。"""
+    _use_tmp_out()
+    df = _diag_demo()
+    r = ks.stats.diagnostic_test(df, "gold", "flag", cutoff=2, rule="fixed", plot=False)
+    assert r.metrics["sensitivity"] == 0
+    assert r.metrics["specificity"] == 1
+    supplied_with_auto_rule = ks.stats.diagnostic_test(
+        df, "gold", "flag", cutoff=2, rule="youden", plot=False)
+    assert supplied_with_auto_rule.metrics["cutoff"] == 2
+    assert supplied_with_auto_rule.metrics["sensitivity"] == 0
+
+    with pytest.raises(ValueError, match="需要提供 cutoff"):
+        ks.stats.diagnostic_test(df, "gold", "flag", rule="fixed", plot=False)
+    with pytest.raises(ValueError, match="切点规则"):
+        ks.stats.diagnostic_test(df, "gold", "flag", rule="optimal", plot=False)
+    with pytest.raises(ValueError, match="指标方向"):
+        ks.stats.diagnostic_test(df, "gold", "flag", direction="up", plot=False)
 
 
 def _auc_demo(seed: int = 11, n: int = 300) -> pd.DataFrame:

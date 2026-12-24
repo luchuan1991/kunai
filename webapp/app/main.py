@@ -1,9 +1,11 @@
 """FastAPI 应用工厂。"""
 
 from datetime import datetime
+import os
+from pathlib import Path
 from urllib.parse import urlencode
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 import re
 
@@ -55,6 +57,7 @@ from .api.cibersort import router as cibersort_router
 from .api.go import router as go_router
 from .api.microbiome import router as microbiome_router
 from .api.chat import router as chat_router
+from .api.llm_profiles import router as llm_profiles_router
 from .api.wb_ext import router as wb_ext_router
 from .api.datasets import router as datasets_router
 from .api.papers import router as papers_router
@@ -311,6 +314,8 @@ def create_app() -> FastAPI:
     app.include_router(microbiome_router)
     # 对话式科研助手：本地大模型流式对话（不落盘，只连本机端点）
     app.include_router(chat_router)
+    # 多厂商模型配置：同时启用多家、按用途路由（仅管理员）
+    app.include_router(llm_profiles_router)
     # 公开数据集目录：条目骨架 + 磁盘落位检测（只读）
     app.include_router(datasets_router)
     # 论文复现：经典论文条目 + 对应流水线（只读）
@@ -343,6 +348,9 @@ def create_app() -> FastAPI:
     from . import membership
     from .api.membership import router as membership_router
     app.include_router(membership_router)
+    # 课题组席位：管理员建组/扩容，所有者管理成员；成员共享组长会员卡权益
+    from .api.teams import router as teams_router
+    app.include_router(teams_router)
     # 用户自己的大模型 Key（按用户加密存储）
     from .api.user_llm import router as user_llm_router
     app.include_router(user_llm_router)
@@ -478,6 +486,20 @@ def create_app() -> FastAPI:
             "login_required": _require_login(),
             "sandbox": driver_status(),
         }
+
+    # 公众号「网页授权域名 / JS接口安全域名」验证文件：微信要求 https://域名/MP_verify_xxx.txt
+    # 直接可读。文件放在 KUNAI_WXPAY_JSAPI_VERIFY_DIR（默认 KUNAI_VAR_DIR/wxpay_verify）。
+    @app.get("/MP_verify_{token}.txt", include_in_schema=False)
+    def wechat_verify_file(token: str):
+        if not re.fullmatch(r"[A-Za-z0-9]{1,64}", token):
+            raise HTTPException(status_code=404)
+        verify_dir = Path(os.getenv("KUNAI_WXPAY_JSAPI_VERIFY_DIR", "").strip()
+                          or Path(os.getenv("KUNAI_VAR_DIR", "/data/kunai/var")) / "wxpay_verify")
+        path = verify_dir / f"MP_verify_{token}.txt"
+        if not path.is_file():
+            raise HTTPException(status_code=404)
+        return FileResponse(path, media_type="text/plain",
+                            headers={"Cache-Control": "no-store"})
 
     return app
 

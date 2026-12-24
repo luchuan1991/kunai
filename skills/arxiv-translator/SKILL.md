@@ -1,5 +1,6 @@
 ---
 name: arxiv-translator
+version: 1.0.0
 description: 把 arXiv 论文的 LaTeX 源码译成中文，在本机编译出中文 PDF。用户给出论文标题、arXiv 编号或链接，或说「翻译论文」「我想读中文版」时直接按四步执行，支持多篇；默认只译正文、附录保留原文。中英对照精读稿用 nature-reader，普通文章翻译用 baoyu-translate。
 ---
 
@@ -108,3 +109,11 @@ python3 ~/.clawsgo/skills/arxiv-translator/scripts/cleanup.py "$OUTPUT_DIR" "$OU
 
 ## 参考文件
 - `references/compile-errors.md`：编译常见错误及修复方法
+
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「arXiv 论文中文翻译」把 arXiv 论文的 LaTeX 源码译成中文，在本机编译出中文 PDF。用户给出论文标题…。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。

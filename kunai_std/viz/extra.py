@@ -650,7 +650,14 @@ def _umap(plt, df, p):
                    rasterized=True)
     ax.set_xlabel(str(x))
     ax.set_ylabel(str(y))
-    ax.set_title(f"UMAP 嵌入（n={len(df)}）", fontsize=11)
+    # 早先这里硬编码 "UMAP 嵌入（n=…）"，把调用方传的 title 丢掉了；
+    # 而 webapp 会在 _finish 之后把 title 再叠一层，结果两个标题压在一起。
+    # 改为：调用方给了 title 就用它（自动补 n），没给才用默认文案。
+    _t = (p.get("title") or "").strip()
+    if _t:
+        ax.set_title(f"{_t}（n={len(df)}）", fontsize=11)
+    else:
+        ax.set_title(f"UMAP 嵌入（n={len(df)}）", fontsize=11)
     ax.set_xticks([])
     ax.set_yticks([])
     for sp in ax.spines.values():
@@ -803,6 +810,10 @@ def _tree(plt, df, p):
                  "Bray-Curtis 距离 + average linkage，分支颜色按中位高度切分。")
 
 
+#: 自己消费 p["title"] 设 ax 标题的 handler。这些图不能再叠 suptitle，否则两个标题重叠。
+_TITLE_AWARE = {"umap"}
+
+
 # ---------------------------------------------------------------------------
 # 统一入口
 # ---------------------------------------------------------------------------
@@ -836,12 +847,14 @@ def extra(
         raise ValueError("数据为空，先上传 CSV/Excel 或选择示例数据")
     p = {"x": x, "y": y, "by": by, "cols": cols or [], "label": label,
          "value": value, "top": top, "cmap": cmap, "method": method,
-         "metric": metric, "threshold": threshold}
+         "metric": metric, "threshold": threshold, "title": title}
     plt = _plt()
     out = handler(plt, data.copy(), p)
     if isinstance(out, Result):
         return out
     fig, note = out
-    if title:
+    # 各 handler 若已经用 p["title"] 设了 ax 标题，就不要再叠 suptitle——两个标题会压在一起。
+    # _umap 已改为消费 p["title"]；其余 handler 仍走 suptitle，保持原样。
+    if title and kind not in _TITLE_AWARE:
         fig.suptitle(title, fontsize=11)
     return _finish(fig, kind, note, n=int(len(data)))

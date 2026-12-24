@@ -1,0 +1,7 @@
+[Unit]
+Description=kunai 健康探针单次执行
+After=kunai.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kunai/deploy/kunai-watchdog.sh

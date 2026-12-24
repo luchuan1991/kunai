@@ -28,6 +28,7 @@ from . import (  # noqa: E402,F401
     pathology,
     preprocess,
     registration,
+    structure,
 )
 
 __all__ = ["CATEGORIES", "TOOLS", "ToolSpec", "list_tools", "run_tool"]

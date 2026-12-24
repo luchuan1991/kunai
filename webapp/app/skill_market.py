@@ -63,7 +63,13 @@ ALLOWED_EXT = {".md", ".txt", ".py", ".js", ".sh", ".json", ".yaml", ".yml",
                ".csv", ".tsv", ".html", ".css", ".png", ".jpg", ".svg", ".bib",
                ".drawio",   # draw.io 图模板，纯 XML 文本
                ".mjs",      # ES module 脚本（Playwright 截图等）
-               ".tex", ".cls", ".sty"}   # LaTeX 源文件与样式（论文类技能的测试样本）
+               ".tex", ".cls", ".sty",   # LaTeX 源文件与样式（论文类技能的测试样本）
+               ".bst", ".aux",            # BibTeX 样式与 LaTeX 辅助文件，纯文本
+               ".j2",                     # Jinja 模板
+               ".nbib", ".ris",           # 文献检索导出格式，纯文本
+               ".mplstyle",               # matplotlib 样式表
+               ".example",                # .env.example 之类的样例配置
+               ".r"}                      # R 脚本（平台 R 引擎可用）
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS market_skills (

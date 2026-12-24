@@ -1,5 +1,6 @@
 ---
 name: clawsgo-figure
+version: 1.0.0
 description: "ClawsGO .figure bundles: code-generated, publication-grade scientific figures (科研绘图, journal-style plots) the user will iterate on, with versions and annotations. Read before creating or revising one; every render goes through render.py. Not for one-off charts (deliver a PNG) or AI-image art."
 ---
 
@@ -78,3 +79,19 @@ When asked to revise (typically "handle the open annotations in …"):
 The preset fixes the mechanics (fonts, spines, dpi, widths); the design sense is yours, and the bar is a figure that could ship in the journal itself: declutter ruthlessly (light or no gridlines, no redundant ink), direct-label lines and bars instead of a legend where feasible, size text for the final column width (axis labels ~7–8 pt at single-column, never postage-stamp small), keep one visual hierarchy — data ink dominant, annotations quiet, panel labels (a, b, c) consistent. Composed multi-panel figures share one font scale and one palette.
 
 Whatever the preset, follow the annotations and the user's explicit wording over the preset when they conflict.
+
+## 输入
+
+按上文要求提供材料（ClawsGO .figure bundles: code-generated, publi…）。正文未声明固定格式时，先在对话里说明数据来源、规模与目标。
+
+## 步骤
+
+按上文流程逐步执行；涉及脚本时使用文中给出的命令与参数。
+
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Scientific figures (.figure bundles)」ClawsGO .figure bundles: code-generated, publi…。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。

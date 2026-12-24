@@ -64,7 +64,7 @@ def nn_radiomics_features_agg(input_dir: str, output_dir: str, id_col: str = "ID
     cols = [c.strip() for c in str(include).replace("，", ",").split(",") if c.strip()]
     frames = []
     for p in files:
-        df = pd.read_csv(p)
+        df = pd.read_csv(p, dtype={id_col: "string"})
         if id_col not in df.columns:
             t.skip(p, f"缺少 ID 列 {id_col}")
             continue
@@ -217,10 +217,10 @@ def gen_feature_cluster(input_dir: str, output_dir: str, n_clusters: int = 3,
                 block = arr.astype(float)
                 ids = [f"{stem_of(p)}_{i}" for i in range(len(arr))]
             else:
-                df = pd.read_csv(p)
+                df = pd.read_csv(p, dtype={id_col: "string"} if id_col else None)
                 ids = df[id_col].astype(str).tolist() if id_col and id_col in df else \
                     [f"row{i}" for i in range(len(df))]
-                num = df.select_dtypes("number")
+                num = df.drop(columns=[id_col], errors="ignore").select_dtypes("number")
                 if num.empty:
                     t.skip(p, "无数值列")
                     continue

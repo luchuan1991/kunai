@@ -1,5 +1,6 @@
 ---
 name: argument-audit
+version: 1.0.0
 description: "Map and audit the logical structure of an academic paper's argument. Use when asked to check a paper's logic, find argument gaps, evaluate reasoning, or audit the inferential chain from evidence to conclusions. Covers the whole paper: argument map, internal consistency across sections, fallacies, gaps, steelman. Reconstructing and grading one argument in standard form goes to argument-analyst."
 allowed-tools: Read, Write, Grep, Glob, WebSearch, WebFetch
 ---
@@ -215,3 +216,11 @@ What would the paper look like if all gaps were filled?]
 - **Hidden assumptions matter most**: The claims the paper doesn't realize it's making are more dangerous than the ones it makes explicitly.
 - **Not all gaps are fatal**: Some gaps are easily filled, some are standard practice in the field. Focus on gaps that actually threaten the argument.
 - **Be specific**: "The logic is weak" is useless. "The inference from X to Y on page 4 assumes Z, which is contested by [source]" is useful.
+
+## 输入
+
+按上文要求提供材料（Map and audit the logical structure of an acad…）。正文未声明固定格式时，先在对话里说明数据来源、规模与目标。
+
+## 输出
+
+产物与格式见上文说明；执行后先核对输出是否符合预期，再用于后续环节。

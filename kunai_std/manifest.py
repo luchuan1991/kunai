@@ -10,7 +10,7 @@ gaps_driver 与 cap_driver 都要把 Result 变成前端能直接渲染的结构
       "run_id": "...", "run_dir": "...", "elapsed": 1.23,
       "metrics": {...},                       # 关键指标（float 保留 4 位）
       "tables": {"表名": {rows, cols, columns, preview, csv}},
-      "figures": [{name, rel, kb}],
+      "figures": [{name, rel, kb, svg}],
       "text": [...], "warnings": [...],
       "value": "非 Result 返回值的字符串形式"   # 可选
     }
@@ -37,6 +37,8 @@ def result_manifest(res, name: str = "", line: str = "", elapsed: float = 0.0,
         try:
             figures.append({"name": p.name, "rel": f"figures/{p.name}",
                             "kb": round(p.stat().st_size / 1024, 1)})
+            if p.suffix.lower() == ".png":
+                figures[-1]["svg"] = p.with_suffix(".svg").is_file()
         except OSError:
             figures.append({"name": p.name, "rel": f"figures/{p.name}", "kb": None})
     return {

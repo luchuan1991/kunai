@@ -254,13 +254,13 @@ function paintOrders() {
   $$('[data-o-refund]').forEach((b) => {
     b.onclick = async () => {
       const oid = b.getAttribute('data-o-refund');
-      const revoke = confirm('退款并回收额度？\n\n确定 = 退款并回收\n取消 = 只退款不回收');
+      const revoke = confirm('退款并回收额度？\n\n确定 = 退款并回收\n取消 = 只退款不回收\n\n（微信支付的订单会原路退回微信零钱）');
       const reason = prompt('退款原因（可留空）：', '') || '';
       try {
         const r = await admApi(`/api/admin/console/orders/${oid}/refund`, {
           method: 'POST', body: JSON.stringify({ reason, revoke }),
         });
-        toast('已退款 ' + fmtMoney(r.result.refunded));
+        toast((r.result.wechat_refund ? '已原路退回微信 ' : '已退款 ') + fmtMoney(r.result.refunded));
         await loadOrders(); await loadAdminSummary('orders');
       } catch (e) { toast('退款失败：' + e.message, true); }
     };
@@ -484,6 +484,26 @@ async function reload() {
   }
 }
 
+function cacheReport(usage) {
+  const ratio = (hits, total) => total ? (100 * hits / total).toFixed(1) + '%' : '—';
+  const yuan = value => '¥' + Number(value || 0).toFixed(5);
+  const rows = (usage.models || []).map(row => `<tr>
+    <th scope="row">${esc(row.model)}</th><td>${fmtBig(row.calls)}</td>
+    <td>${fmtBig(row.input_tokens)}</td><td>${fmtBig(row.cached_tokens)}</td>
+    <td>${ratio(row.cached_tokens, row.input_tokens)}</td><td>${fmtBig(row.cache_write_tokens)}</td>
+    <td>${yuan(row.cache_saved_yuan)}</td><td>${yuan(row.charged_yuan)}</td>
+    <td>${fmtBig(row.points)}</td></tr>`).join('');
+  if (!rows) return '';
+  return `<details class="adm-cache-report">
+    <summary>本月输入命中率 <b>${ratio(usage.cached_tokens, usage.input_tokens)}</b>
+      缓存净节省 <b>${yuan(usage.cache_saved_yuan)}</b> 估算调用 ${fmtBig(usage.estimated_calls)} 次</summary>
+    <div><table><thead><tr><th>模型</th><th>调用</th><th>输入</th><th>命中</th><th>命中率</th>
+      <th>写入</th><th>净节省</th><th>模型成本</th><th>用量积分</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <p>命中率按已结算输入 token 加权。净节省按普通输入价减去实际读写费用计算，负值表示写入增加了成本。用量积分仅统计模型扣费。</p>
+  </details>`;
+}
+
 async function loadAdminSummary(tab) {
   const host = $(tab === 'orders' ? '#adm-income' : '#adm-model-summary');
   try {
@@ -505,7 +525,7 @@ async function loadAdminSummary(tab) {
       const over = budget && Number(usage.month_spent_yuan) + Number(usage.month_reserved_yuan) >= budget;
       host.innerHTML += `<span>本月模型成本（含估算） <b>${fmtMoney(usage.month_spent_yuan)}</b></span>
         <span>已预留 <b>${fmtMoney(usage.month_reserved_yuan)}</b></span>
-        <span>月预算 <b class="${over ? 'low' : ''}">${budget ? fmtMoney(budget) : '未配置'}</b></span>`;
+        <span>月预算 <b class="${over ? 'low' : ''}">${budget ? fmtMoney(budget) : '未配置'}</b></span>${cacheReport(usage)}`;
     }
   } catch (e) { host.textContent = '概况读取失败：' + e.message; }
 }
@@ -520,8 +540,9 @@ function switchTab(tab) {
   if (tab === 'audit') loadAudit();
   if (tab === 'signup') loadSignup();
   if (tab === 'invoices') loadInvoices();
+  if (tab === 'teams' && window.AdminTeams) window.AdminTeams.load();
   if (tab === 'integrations') {
-    if (window.AdminLLM) AdminLLM.load();
+    if (window.AdminProfiles) AdminProfiles.load();
     loadIntegrations();
   }
   if (tab === 'tickets') Pages.ticketsAdminInto($('#adm-tickets'));
@@ -633,7 +654,7 @@ function paintIntegrations() {
 }
 
 const ADMIN_SECTIONS = [
-  ['users', '用户与资源'], ['tickets', '工单处理'], ['orders', '收款与退款'],
+  ['users', '用户与资源'], ['teams', '课题组'], ['tickets', '工单处理'], ['orders', '收款与退款'],
   ['invoices', '发票'], ['push', '推送消息'], ['integrations', '模型与算力'],
   ['signup', '注册与邮件'], ['audit', '操作审计'],
 ];
@@ -665,8 +686,9 @@ Pages.admin = function (view) {
       <div id="adm-users" class="adm-body"><div class="adm-empty">读取中…</div></div>
     </div>
     <div class="adm-panel" data-panel="signup" id="adm-signup" hidden></div>
+    <div class="adm-panel" data-panel="teams" hidden><div id="adm-teams" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="tickets" hidden><div id="adm-tickets"></div></div>
-    <div class="adm-panel" data-panel="integrations" hidden><div id="adm-model-summary" class="admin-summary"></div><div id="adm-platform-llm"></div><div id="adm-int" class="adm-body"></div></div>
+    <div class="adm-panel" data-panel="integrations" hidden><div id="adm-model-summary" class="admin-summary"></div><div id="adm-llm-profiles"></div><div id="adm-int" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="orders" hidden><div id="adm-income" class="admin-summary"></div><div id="adm-orders" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="invoices" hidden><div id="adm-invoices" class="adm-body"></div></div>
     <div class="adm-panel" data-panel="push" hidden><div id="adm-push"></div></div>
@@ -825,6 +847,8 @@ async function loadSignup() {
     ['今日注册', data.registrations + ' 人'],
     ['已发送 / 请求', data.sent + ' / ' + data.requests],
     ['邮件估算', '¥' + data.mail_cost.toFixed(4)],
+    ['短信已发 / 请求', data.sms_sent + ' / ' + data.sms_requests],
+    ['短信估算', '¥' + data.sms_cost.toFixed(4)],
     ['体验模型费用（含预留）', '¥' + data.trial_cost + ' / ' + cfg.daily_yuan],
     ['今日拦截', data.rejected + ' 次'],
   ];
@@ -863,18 +887,39 @@ async function loadSignup() {
         ${number('daily_mail', '每日请求上限（0 暂停）', 100000)}
         ${number('unit_price', '每封估算成本（元）', 1, 0.0001)}
         <p class="wide">验证码 5 分钟内有效，同一邮箱每 60 秒可获取一次，每 24 小时最多 5 次。错误 5 次后需重新获取。</p>
+      </section>
+      <section><h3>短信服务（手机号注册）</h3>
+        <label class="wide"><input type="checkbox" name="sms_signup"> 开放手机号注册（短信验证码）</label>
+        <p class="wide" id="sms-off-hint">未勾选时门户只显示邮箱注册，手机号注册与短信找回归接口拒绝；短信服务配置可先保存备用。</p>
+        <label class="wide">发送方式<select name="sms_transport"><option value="local">本机测试短信</option>
+          <option value="aliyun">阿里云短信服务</option></select></label>
+        <p class="wide" id="sms-local-hint">仅本机可用，验证码写入 webapp/var/accounts/test-sms 目录。</p>
+        <div class="wide" id="sms-options">
+          <label>短信签名<input name="sms_sign_name" maxlength="64" value="${esc(cfg.sms_sign_name)}" autocomplete="off"></label>
+          <label>模板编号<input name="sms_template_code" maxlength="64" value="${esc(cfg.sms_template_code)}" placeholder="SMS_123456" autocomplete="off"></label>
+          <label>AccessKey ID<input name="sms_access_key_id" maxlength="128" value="${esc(cfg.sms_access_key_id)}" autocomplete="off"></label>
+          <label>AccessKey Secret<input name="sms_password" type="password" autocomplete="new-password" placeholder="${data.sms_password_saved ? '已保存，留空沿用原密钥' : '填写 AccessKey Secret'}"></label>
+        </div>
+        ${number('daily_sms', '每日短信请求上限（0 暂停）', 100000)}
+        ${number('sms_unit_price', '每条短信估算成本（元）', 10, 0.001)}
+        <p class="wide">短信模板须包含变量 <code>\${code}</code>。同一手机号每 60 秒可获取一次，每 24 小时最多 5 次，验证码 5 分钟内有效。仅支持中国大陆 11 位手机号。</p>
         <button class="btn primary wide" type="submit">保存所有设置</button>
       </section>
     </form>
     <form id="signup-test"><label>测试收件邮箱<input type="email" required name="email" placeholder="${cfg.transport === 'local' ? 'demo@example.test' : '收件邮箱'}"></label>
       <button class="btn ghost" type="submit">按已保存配置测试发信</button></form>
+    <form id="signup-test-sms"><label>测试接收手机号<input type="tel" required name="phone" maxlength="11" placeholder="11 位手机号"></label>
+      <button class="btn ghost" type="submit">按已保存配置测试短信</button></form>
     <p id="signup-result" role="status"></p>
     <h3>最近注册与异常记录</h3>
     <div class="signup-history"><table><thead><tr><th>时间</th><th>事件</th><th>来源</th><th>详情</th><th>账号</th></tr></thead>
     <tbody>${rows || '<tr><td colspan="5">暂无记录</td></tr>'}</tbody></table></div>`;
   const form = $('#signup-config');
   const fields = form.elements;
-  for (const name of ['mode', 'transport', 'host']) fields[name].value = cfg[name];
+  for (const name of ['mode', 'transport', 'host', 'sms_transport']) fields[name].value = cfg[name];
+  fields.sms_signup.checked = Boolean(cfg.sms_signup);
+  fields.sms_signup.onchange = () => { $('#sms-off-hint').hidden = fields.sms_signup.checked; };
+  fields.sms_signup.onchange();
   fields.transport.onchange = () => {
     const local = fields.transport.value === 'local';
     $('#local-hint').hidden = !local;
@@ -882,6 +927,16 @@ async function loadSignup() {
     fields.sender.required = !local;
   };
   fields.transport.onchange();
+  fields.sms_transport.onchange = () => {
+    const local = fields.sms_transport.value === 'local';
+    $('#sms-local-hint').hidden = !local;
+    $('#sms-options').hidden = local;
+    ['sms_sign_name', 'sms_template_code', 'sms_access_key_id'].forEach(name => {
+      fields[name].required = !local;
+    });
+    fields.sms_password.required = !local && !data.sms_password_saved;
+  };
+  fields.sms_transport.onchange();
   host.querySelectorAll('[data-uid]').forEach(btn => {
     btn.onclick = () => openUser(Number(btn.dataset.uid));
   });
@@ -902,10 +957,15 @@ async function loadSignup() {
     const config = {};
     Object.keys(cfg).forEach(key => {
       const input = fields[key];
-      config[key] = input.type === 'number' ? input.valueAsNumber : input.value;
+      config[key] = input.type === 'number' ? input.valueAsNumber
+        : input.type === 'checkbox' ? input.checked : input.value;
     });
-    post(event, '/api/admin/signup', {config, password: fields.password.value}, '注册与邮件设置已生效。');
+    post(event, '/api/admin/signup', {
+      config, password: fields.password.value, sms_password: fields.sms_password.value,
+    }, '注册、邮件与短信设置已生效。');
   };
   $('#signup-test').onsubmit = event => post(event, '/api/admin/signup/test',
     {email: event.currentTarget.elements.email.value}, '测试邮件已发出，请检查收件箱。');
+  $('#signup-test-sms').onsubmit = event => post(event, '/api/admin/signup/test-sms',
+    {phone: event.currentTarget.elements.phone.value}, '测试短信已发出，请检查手机。');
 }

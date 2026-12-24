@@ -69,7 +69,7 @@ Run this skill when:
   it (use `openscience project merge` to pick a canonical root if duplicates exist).
 
 ## 依赖
-依赖: medllm / medkg / 联网检索
+依赖: 联网检索 / `kunai_std`（`kunai_std.llm` 只依赖标准库 urllib，对接任何 OpenAI 兼容端点；知识图谱走 `kunai_std.kg`。旧版写 medllm / medkg——这两个包仍在 `packages/` 下，但已迁入 kunai_std）
 
 ## 输入
 输入: 研究主题或科学问题
@@ -80,3 +80,10 @@ Run this skill when:
 ## 错误处理
 错误处理: 检索失败重试，结果不确定时标注置信度
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Initialize the Atlas Research Graph」初始化知识图谱（Atlas Graph）组织研究脉络。触发词：知识图谱、研究组织。
+
+本技能为提示词型，无需脚本；把材料与目标说清楚即可。

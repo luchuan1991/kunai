@@ -102,8 +102,9 @@ def missing_report(
     if overall > 0.1:
         res.warn("总体缺失率>10%，不建议直接完整病例分析；请用多重插补并做敏感性分析")
     if not assoc_df.empty:
-        res.warn("缺失与其它变量相关（P<0.1），提示非完全随机缺失（MAR/MNAR），"
-                 "完整病例分析可能偏倚")
+        res.warn("观察到缺失与已测量变量的关联（探索性筛查，P<0.1）。这可提示不符合 MCAR，"
+                 "但不能区分 MAR 与 MNAR；多重检验及样本量也会影响结果。完整病例分析可能有偏倚，"
+                 "需结合缺失机制假设、插补模型及敏感性分析判断。")
 
     if plot:
         plt = style()
@@ -122,8 +123,8 @@ def missing_report(
         f"共 {len(df)} 行 × {len(cols)} 列，总体缺失 {overall:.1%}；"
         f"{int(df[cols].isna().any(axis=1).sum())} 行至少缺 1 项。"
     )
-    res.add_text("下一步：缺失率 >5% 或缺失与其它变量相关时，用「多重插补（MICE）」入口"
-                 "做插补并与完整病例对照；不要直接 dropna。")
+    res.add_text("下一步：结合缺失机制假设选择分析方法。若采用多重插补，应让插补模型包含分析模型中的结局、"
+                 "暴露和辅助变量，并检查插补模型与收敛；通过敏感性分析评估对 MAR 假设的依赖。")
     _export_missing(res, export)
     res.save()
     return res
@@ -741,20 +742,20 @@ def impute_and_pool(
             })
         comparison = pd.DataFrame(rows)
         res.add_table("comparison", comparison)
-        # 结论是否被缺失处理改写：显著性与方向都要看
+        # 比较分析结果差异，但不能仅凭 P 值跨过 0.05 推断哪种分析有偏。
         flip = [r["变量"] for r in rows
                 if (float(str(r["MI P"]).replace("<", "").replace("*", "")) < 0.05)
                 != (float(str(r["完整病例 P"]).replace("<", "").replace("*", "")) < 0.05)]
         big = [r["变量"] for r in rows if r["相对变化"] not in ("-",)
                and abs(float(r["相对变化"].rstrip("%"))) > 20]
         if flip:
-            res.warn(f"插补改变了显著性判断的变量：{flip}。这正是完整病例分析的偏倚，"
-                     f"正文应以多重插补结果为主，并把完整病例作为敏感性分析")
+            res.warn(f"MI 与完整病例分析的 P<0.05 判断不同：{flip}。显著性变化本身不能证明偏倚；"
+                     f"请结合效应量、置信区间、缺失机制假设和插补模型诊断解释，并进行敏感性分析。")
         elif big:
             res.warn(f"系数相对变化超过 20% 的变量：{big}（显著性未变）")
         else:
-            res.add_text("多重插补与完整病例分析的系数与显著性基本一致，"
-                         "说明缺失处理没有实质影响结论。")
+            res.add_text("本次 MI 与完整病例分析的估计和显著性判断较接近；这不能验证缺失机制假设，"
+                         "仍需结合插补模型诊断和研究背景评估。")
 
     res.add_text(
         f"生成 {m} 份插补数据（{max_iter} 轮迭代，{method.upper()} / logistic / 众数），"

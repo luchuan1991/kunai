@@ -1,5 +1,5 @@
 ---
-name: web-search
+name: web-search-ex-skill
 description: 通用网络搜索技能，支持多引擎搜索（百度、必应、DuckDuckGo），无需API密钥即可获取实时信息
 version: 1.3.0
 author: yejinlei
@@ -137,7 +137,7 @@ result = main({
 - Graceful degradation when optional dependencies are missing
 
 ## 依赖
-依赖: PubMed / 联网检索 / medtools
+依赖: PubMed / 联网检索 / `kunai_std`（旧版写 medtools，其功能已迁入 `kunai_std.radiomics.datasets` + `radiomics.tools`）
 
 ## 输入
 输入: 检索关键词 / 研究主题
@@ -147,4 +147,3 @@ result = main({
 
 ## 错误处理
 错误处理: 检索无结果时扩展同义词与 MeSH 词
-

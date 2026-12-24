@@ -195,7 +195,11 @@ def run(spec: dict) -> int:
             val = params[pname]
             # 声明为 DataFrame 的参数（flows/edges/values/expr 等）允许前端传路径：
             # 图库里用户只会「上传一个文件」，不会理解"参数要 DataFrame"这回事。
-            if "DataFrame" in ann and isinstance(val, str) and val:
+            if entry == "kunai_std.causal.mr:multivariable_ivw" and pname in ("bx", "sx") and df is not None:
+                # 多暴露需要二维矩阵，兼容旧表单提交单个列名。
+                columns = [val] if isinstance(val, str) else val
+                kwargs[pname] = df[columns].to_numpy()
+            elif "DataFrame" in ann and isinstance(val, str) and val:
                 kwargs[pname] = _load_df(val)
             else:
                 bound = _column_for(df, val, ann)

@@ -155,6 +155,8 @@ def gen_paper(project_dir: str, output_dir: str, title: str = "", journal: str =
                 t.fail(cfg, exc)
 
     tables = iter_files(proj, {".csv", ".xlsx"})
+    # 旧版工作台将本地演示的训练集、验证集保存在方案内。
+    tables = [p for p in tables if p.parent != proj / "demo_split"]
     figures = iter_files(proj, {".png", ".jpg", ".jpeg", ".pdf", ".svg"})
     metrics_files = [p for p in proj.rglob("metrics.json")]
 

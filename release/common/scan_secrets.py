@@ -31,7 +31,12 @@ def scan_bytes(data: bytes) -> list[str]:
 
 def scan_zip(path: Path) -> list[str]:
     problems = []
-    with zipfile.ZipFile(path) as archive:
+    try:
+        archive = zipfile.ZipFile(path)
+    except zipfile.BadZipFile:
+        # 安装程序 .exe 等非 zip 产物：整文件按字节扫
+        return [f"{path.name}：{label}" for label in scan_bytes(path.read_bytes())]
+    with archive:
         for info in archive.infolist():
             if info.is_dir():
                 continue

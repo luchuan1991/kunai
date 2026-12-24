@@ -1,5 +1,5 @@
 ---
-name: researchwrite
+name: nature-proposal-writer
 description: 标书/基金申请撰写（科研项目申请书）。触发词：标书、基金申请、项目申请
 license: MIT
 metadata:
@@ -165,11 +165,10 @@ Gate 4: 评分阈值（分维度打分）
 首次使用告诉 agent 你的研究背景，agent 会调用 `professor` 建立领域专家知识。后续写作中专家审查会基于你的领域。
 
 ## 依赖
-依赖: medllm（LLM API）
+依赖: `kunai_std.llm`（只依赖标准库 urllib，对接任何 OpenAI 兼容端点，vLLM-Ascend / Ollama 均可）。旧版写 medllm（LLM API）——该包仍在 `packages/` 下，但 RAG / 提示模板 / JSON 智能体已迁入 kunai_std
 
 ## 输入
 输入: 论文草稿 / 写作要点
 
 ## 错误处理
 错误处理: 语言润色失败时回退原文并标注
-

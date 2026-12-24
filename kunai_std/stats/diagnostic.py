@@ -116,6 +116,14 @@ def diagnostic_test(
     （如白蛋白、补体）。选 less 时内部会把指标取负来算，但报告的切点仍是原始单位。
     """
     require_columns(df, [gold, test], "诊断试验")
+    if rule not in {"youden", "closest", "fixed"}:
+        raise ValueError("切点规则必须是 youden、closest 或 fixed")
+    if direction not in {"greater", "less"}:
+        raise ValueError("指标方向必须是 greater 或 less")
+    if rule == "fixed" and cutoff is None:
+        raise ValueError("fixed 切点规则需要提供 cutoff")
+    if cutoff is not None and not np.isfinite(float(cutoff)):
+        raise ValueError("cutoff 必须是有限数值")
     data = df[[gold, test]].dropna().copy()
     if len(data) < 20:
         raise ValueError("有效样本不足 20 例")
@@ -134,12 +142,10 @@ def diagnostic_test(
     tab = _roc_table(y, x) if not binary_test else pd.DataFrame(
         [{"cutoff": np.unique(x)[0], "sensitivity": np.nan, "specificity": np.nan, "youden": np.nan}])
 
-    if binary_test:
-        cut = float(np.unique(x)[-1])
-    elif cutoff is not None and rule == "fixed":
+    if cutoff is not None:
         cut = float(cutoff) * sign          # 用户填的是原始单位，先换算到内部尺度
-    elif cutoff is not None:
-        cut = float(cutoff) * sign
+    elif binary_test:
+        cut = float(np.unique(x)[-1])
     elif rule == "closest":
         d = np.sqrt((1 - tab["sensitivity"]) ** 2 + (1 - tab["specificity"]) ** 2)
         cut = float(tab.loc[d.idxmin(), "cutoff"])

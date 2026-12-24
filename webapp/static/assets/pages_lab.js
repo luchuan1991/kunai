@@ -30,6 +30,7 @@
   function stateLabel(i) {
     const m = i.manifest || {};
     if (m.provider) return m.available ? '已选用' : '未选用';
+    if (m.apply_url) return '需注册申请';
     if (m.refdata) return m.available ? '已检测到' : '缺少权重';
     if (m.available != null) return m.available ? '已就绪' : '缺少依赖';
     return '';
@@ -49,7 +50,9 @@
       return [i.name, i.slug, i.version, i.discipline, i.category, i.summary, i.code, m.modules, m.r_packages,
         m.refdata, m.provider, m.entry].join(' ').toLowerCase().includes(keyword);
     });
-    const groups = S.kind === 'model' ? ['本地权重', '推理组件', '模型服务'] : ['软件环境', '分析方法', '作图工具'];
+    const groups = (S.kind === 'model' ? ['本地权重', '推理组件', '模型服务'] : ['软件环境', '分析方法', '作图工具'])
+      .filter((key) => matches.some((i) => family(i) === key));
+    if (S.family && !groups.includes(S.family)) S.family = '';
     const tabs = document.getElementById('lab-groups');
     tabs.innerHTML = [filterButton('family', '', '全部', matches.length, S.family)]
       .concat(groups.map((key) => filterButton('family', key, key,
@@ -142,6 +145,11 @@
     if (i.links) return i.links.map((link) =>
       '<a class="lnk-go" href="' + esc(link.href) + '">' + esc(link.label) + '</a>').join('');
     if (i.href) return '<a class="lnk-go" href="' + esc(i.href) + '">' + esc(i.action) + '</a>';
+    // 需申请的公开数据库：跳对方官网申请，数据不预置在本平台。
+    if (m.apply_url) {
+      return '<a class="lnk-go" href="' + esc(m.apply_url) + '" target="_blank" rel="noopener noreferrer">'
+        + '前往申请</a>';
+    }
     if (m.provider && typeof chatShowConfig === 'function') {
       return '<button class="lnk-go" type="button" data-config>模型设置</button>';
     }
@@ -160,13 +168,15 @@
     const icon = icons[i.category] || icons[kind] || 'cpu';
     const info = m.refdata && !m.available
       ? '本机未检测到权重目录 ' + m.refdata + '，可通过 KUNAI_REFDATA 指定资源根目录。'
-      : [m.detail, m.hint].filter(Boolean).join(' · ');
+      : m.apply_url
+        ? '获取方式：' + (m.access || '需在对方官网注册申请') + '。本平台不预置该库数据。'
+        : [m.detail, m.hint].filter(Boolean).join(' · ');
     const detail = [i.version, info, summary].filter(Boolean).map((t) => '<div>' + esc(t) + '</div>').join('');
     return '<article class="lab-card">'
       + '<div class="lab-card-h"><span class="tc-ico" data-icon="' + esc(icon) + '">' + ic(icon, 19) + '</span>'
       + '<b title="' + esc(name) + '">' + esc(name) + '</b>'
-      + (state ? '<span class="lab-chip ' + (m.available ? 'ok' : 'muted') + '" title="' + esc(info)
-        + '">' + esc(state) + '</span>' : '') + '</div>'
+      + (state ? '<span class="lab-chip ' + (m.available ? 'ok' : 'muted') + '" title="'
+        + esc(info) + '">' + esc(state) + '</span>' : '') + '</div>'
       + '<p title="' + esc(summary) + '">' + esc(summary) + '</p>'
       + '<div class="tc-dep"><span class="mk-cat-tag">' + esc(i.category || kind) + '</span>'
       + (i.version ? '<span class="lab-ver" title="' + esc(i.version) + '">' + esc(i.version) + '</span>' : '') + '</div>'

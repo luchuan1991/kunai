@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kunai-webapp"
-version = "0.2.1"
+version = "0.2.2"
 description = "kunai 临床AI研究平台：教学导航壳 + FastAPI 后端"
 requires-python = ">=3.11"
 dependencies = [

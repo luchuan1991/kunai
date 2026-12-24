@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import io
+import json
 import os
 import sys
 import tempfile
@@ -151,14 +153,16 @@ def test_recharge_and_adjust_require_valid_input():
     assert _points(uid) == max(0, pts - 100)
 
 
-def test_card_invite_offer_only_for_card_codes():
+def test_every_valid_invite_shows_three_cards_for_visitor_to_pick():
     inv = membership.create_card_invite(1, "quarter")
     offer = membership.invite_offer(inv["code"])
     assert offer and offer["card"] == "quarter"
     assert {c["code"] for c in offer["cards"]} == {"month", "quarter", "year"}
     assert all(c["bonus_gpu"] == 0 and c["gpu_per_month"] == 10 for c in offer["cards"])
     plain = rewards.create_invite(1)
-    assert membership.invite_offer(plain["code"]) is None, "普通邀请码不显示价格"
+    plain_offer = membership.invite_offer(plain["code"])
+    assert plain_offer and plain_offer["card"] == "", "普通邀请码也展示三档卡，不预选卡种"
+    assert {c["code"] for c in plain_offer["cards"]} == {"month", "quarter", "year"}
     assert membership.invite_offer("NOPE") is None
 
 
@@ -268,6 +272,161 @@ def test_active_vip_ai_independent_of_model_grants(monkeypatch, card):
         reserve()
 
 
+@pytest.fixture
+def cache_account(monkeypatch):
+    from app import llm_costing as costs
+
+    uid = _user()
+    _acc.add_compute(uid, 2000, "adjust", "test", "cache")
+    costs.set_user_cap(uid, 0, 1)
+    monkeypatch.setenv("KUNAI_LLM_MONTHLY_BUDGET_YUAN", "200")
+    monkeypatch.setenv("KUNAI_LLM_MAX_CALL_YUAN", "20")
+    monkeypatch.setenv("KUNAI_LLM_PRICES_JSON", json.dumps({"sample": {
+        "input_yuan_per_million": 1000, "output_yuan_per_million": 2000,
+        "cached_input_yuan_per_million": 50, "cache_write_yuan_per_million": 1250,
+    }}))
+    monkeypatch.setenv("KUNAI_LLM_PRICE_MULTIPLIER_JSON", '{"sample":0.69}')
+
+    def reserve():
+        return costs.reserve_call(uid, "sample", "https://example.invalid", own_key=False,
+                                  input_bytes=2000, max_output_tokens=200)
+    return uid, reserve
+
+
+def test_cache_settlement_and_cost_floor(cache_account, monkeypatch):
+    from app import llm_costing as costs, user_model
+
+    uid, reserve = cache_account
+    initial = _points(uid)
+    assert user_model.factor("sample") == 0.69
+    held = reserve()
+    assert held["reserved_yuan"] == pytest.approx(3.06)
+    monkeypatch.setenv("KUNAI_LLM_PRICE_MULTIPLIER_JSON", '{"sample":0.11}')
+    usage = {"prompt_tokens": 1000, "prompt_cache_hit_tokens": 960, "completion_tokens": 0}
+    costs.settle_usage(held, usage)
+    costs.settle_usage(held, usage)
+    costs.cancel_call(held)
+    assert _points(uid) == initial - 69
+    costs.settle_usage(reserve(), usage)
+    assert _points(uid) == initial - 80
+    costs.settle_usage(reserve(), {"prompt_tokens": 1000, "completion_tokens": 0})
+    assert _points(uid) == initial - 180
+    with _acc._conn() as conn:
+        row = conn.execute("SELECT * FROM llm_usage WHERE id=?", (held["id"],)).fetchone()
+    assert row["charged_yuan"] == pytest.approx(0.088)
+    assert row["cache_saved_yuan"] == pytest.approx(0.912)
+    assert row["price_multiplier"] == 0.69
+
+
+def test_cache_unknown_price_and_partial_usage(cache_account, monkeypatch):
+    from app import llm_costing as costs
+
+    uid, reserve = cache_account
+    monkeypatch.setenv("KUNAI_LLM_PRICES_JSON", json.dumps({"sample": {
+        "input_yuan_per_million": 1000, "output_yuan_per_million": 2000}}))
+    initial = _points(uid)
+    costs.settle_usage(reserve(), {"prompt_tokens": 70, "prompt_cache_hit_tokens": 70,
+                                   "completion_tokens": 0})
+    assert _points(uid) == initial - 7
+    held = reserve()
+    costs.settle_usage(held, {"input_tokens": 55, "cache_read_input_tokens": 100})
+    with _acc._conn() as conn:
+        rows = conn.execute("SELECT * FROM llm_usage WHERE user_id=? ORDER BY id", (uid,)).fetchall()
+    assert rows[0]["cache_saved_yuan"] == 0
+    assert rows[1]["status"] == "estimated"
+    assert rows[1]["charged_yuan"] == held["reserved_yuan"]
+    assert rows[1]["cached_tokens"] == 0
+
+
+def test_cache_prefix_routes():
+    from app import llm_costing as costs
+
+    payload = {"model": "sample", "messages": [{"role": "user", "content": "private"}]}
+    costs.cache_prefix(payload, "https://api.deepseek.com", "agent")
+    assert "prompt_cache_key" not in payload
+    costs.cache_prefix(payload, "https://api.openai.com/v1", "agent")
+    assert payload["prompt_cache_key"] == "kunai:agent"
+    body = {"model": "sample", "system": "stable\nvariable",
+            "messages": [{"role": "assistant", "content": "context"},
+                         {"role": "user", "content": "new"}]}
+    costs.cache_prefix(body, "https://example.invalid", "chat", anthropic=True,
+                       stable_system="stable", price={"cache_control": True}, history=True)
+    assert body["system"][0]["text"] == "stable"
+    assert "cache_control" not in body["system"][1]
+    assert "cache_control" in body["messages"][0]["content"][0]
+    assert body["messages"][-1]["content"] == "new"
+
+
+def test_cache_restores_allowance(cache_account):
+    from app import llm_costing as costs
+
+    uid, reserve = cache_account
+    costs.set_user_cap(uid, 0.20, 1)
+    initial = _points(uid)
+    held = reserve()
+    assert _points(uid) < initial
+    costs.settle_usage(held, {"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 1000},
+                              "output_tokens": 10})
+    assert _points(uid) == initial
+    assert costs.user_cap(uid)["month_spent_yuan"] == pytest.approx(0.07)
+
+
+def test_stream_cache_accounting(cache_account, monkeypatch):
+    from app import llm_costing as costs
+    from app.api import chat
+
+    uid, reserve = cache_account
+    events = [{"type": "message_start", "message": {"usage": {
+        "input_tokens": 50, "output_tokens": 1, "cache_creation_input_tokens": 200,
+        "cache_read_input_tokens": 750}}},
+        {"type": "message_delta", "usage": {"output_tokens": 10}}, {"type": "message_stop"}]
+
+    def stream(*args, **kwargs):
+        return io.BytesIO("".join("data: " + json.dumps(e) + "\n" for e in events).encode())
+
+    monkeypatch.setattr(costs.vault, "open_model", stream)
+    base = "https://example.invalid"
+    list(chat._iter_anthropic({}, base, "", reserve()))
+    events[:] = [{"choices": [], "usage": {"prompt_tokens": 1000, "completion_tokens": 10,
+                 "prompt_tokens_details": {"cached_tokens": 750}}}]
+    list(chat._iter_completion({}, base, "", reserve()))
+    with _acc._conn() as conn:
+        rows = conn.execute("SELECT * FROM llm_usage WHERE user_id=? ORDER BY id", (uid,)).fetchall()
+    assert [r["input_tokens"] for r in rows] == [1000, 1000]
+    assert [r["charged_yuan"] for r in rows] == pytest.approx([0.3575, 0.3075])
+    assert rows[0]["cache_write_tokens"] == 200
+    assert rows[0]["cache_saved_yuan"] == pytest.approx(0.6625)
+    assert costs.usage_summary()["cache_hit_ratio"] > 0
+
+
+def test_agent_cache_prefix_and_write_cost(cache_account, monkeypatch):
+    from app import agent_llm, llm_costing as costs
+
+    uid, _ = cache_account
+    seen = []
+    monkeypatch.setattr(agent_llm, "effective", lambda *a: {
+        "model": "sample", "own": False, "ready": True, "key": "dummy",
+        "base_url": "https://example.invalid", "protocol": "anthropic"})
+
+    def response(req, timeout):
+        seen.append(json.loads(req.data))
+        return io.BytesIO(json.dumps({"content": [{"type": "text", "text": "ok"}],
+            "usage": {"input_tokens": 10, "cache_creation_input_tokens": 100,
+                      "cache_read_input_tokens": 0, "output_tokens": 1}}).encode())
+
+    monkeypatch.setattr(costs.vault, "open_model", response)
+    for prompt in ("first", "second"):
+        assert agent_llm.chat(prompt, system="stable", reference="shared", user_id=uid,
+                              max_tokens=5) == ("ok", 110, 1)
+    assert seen[0]["system"] == seen[1]["system"]
+    assert seen[0]["messages"][0]["content"][0]["cache_control"] == {"type": "ephemeral"}
+    assert seen[1]["messages"][0]["content"][1]["text"] == "second"
+    with _acc._conn() as conn:
+        row = conn.execute("SELECT * FROM llm_usage WHERE user_id=?", (uid,)).fetchone()
+    assert row["cache_saved_yuan"] == pytest.approx(-0.025)
+    assert row["charged_yuan"] == pytest.approx(0.137)
+
+
 def test_gpu_reservation_rolls_back_and_settles_once():
     from app import compute_jobs
 
@@ -299,7 +458,7 @@ def test_exhaustion_pauses_and_resumes_at_next_step(monkeypatch):
     monkeypatch.setattr(agent_runner, "_dispatch", dispatch)
     agent_runner._run_inner(task["id"])
     paused = agent_store.get_task(task["id"])
-    assert paused["status"] == "paused" and "充值" in paused["error"]
+    assert paused["status"] == "paused" and "购买积分" in paused["error"]
     planned = [step["tool"] for step in paused["plan"]["steps"]]
     assert len(planned) > 1
     assert ran == planned[:1]

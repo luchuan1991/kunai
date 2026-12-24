@@ -187,14 +187,13 @@ def threshold_analysis(
     theta_ci = (float("nan"), float("nan"))
     if n_boot and n_boot > 0:
         rng = np.random.default_rng(42)
-        coarse = np.linspace(lo_q, hi_q, max(12, n_grid // 3))
         vals = []
         for _ in range(int(n_boot)):
             idx = rng.integers(0, len(x), len(x))
             if np.unique(x[idx]).size < 5:
                 continue
             best_ll, best_th = -np.inf, float("nan")
-            for th in coarse:
+            for th in cand:
                 try:
                     ll = fit_at(float(th), idx)["loglik"]
                 except Exception:  # pragma: no cover

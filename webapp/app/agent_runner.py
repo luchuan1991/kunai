@@ -37,7 +37,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import accounts, agent_collab, agent_config, agent_memory, agent_research, agent_store
+from . import (accounts, agent_collab, agent_config, agent_guard, agent_memory,
+               agent_policy, agent_research, agent_store)
 from .sandbox import SandboxError, SandboxPolicy, make_driver
 
 #: 白名单已上移到 sandbox.py（driver 层强制），这里保留别名只为兼容旧引用。
@@ -529,6 +530,10 @@ def _charge(task: dict, compute: int, note: str) -> bool:
     if compute <= 0:
         return True
     uid = int(task.get("user_id") or 0)
+    # 桌面版本地执行：自有模型 Key + 本地 GPU，不经过云算力，不扣积分/会员额度。
+    if (task.get("inputs") or {}).get("local"):
+        agent_store.add_compute(task["id"], compute)
+        return True
     # 按用户选的模型版本加权：越强的版本每次扣得越多（见 user_model.MODEL_META）
     from . import user_model
 
@@ -551,6 +556,8 @@ def _has_balance(task: dict) -> bool:
     from . import membership, user_llm
 
     uid = int(task.get("user_id") or 0)
+    if (task.get("inputs") or {}).get("local"):
+        return True
     if uid <= 0 or user_llm.has_own_key(uid) or membership.balance(uid)["total"] > 0:
         return True
     agent_store.set_status(task["id"], "paused", membership.exhausted_message())
@@ -589,7 +596,39 @@ def _query_of(prompt: str) -> str:
 # ---------------------------------------------------------------------------
 # 步骤执行
 # ---------------------------------------------------------------------------
+def _principal(task: dict, role: str = "executor") -> "agent_policy.Principal":
+    """把任务表里的一行变成权限主体。
+
+    身份**只从任务记录取**（任务创建时已由 token 定死归属），不从提示词、
+    步骤参数或模型输出里取——那是攻击面，不是身份来源。
+    """
+    return agent_policy.Principal(
+        uid=int(task.get("user_id") or 0),
+        role=str(task.get("user_role") or "user"),
+        agent_role=role,
+        task_id=str(task.get("id") or ""),
+    )
+
+
 def _dispatch(task: dict, ws: Path, spec: dict):
+    """按白名单分发到具体步骤实现。
+
+    权限口径（见 :mod:`agent_policy`）：这里只做**能力级**判定——
+    这个角色能不能执行、这个工具在不在白名单里。路径级与输出级的判定
+    在各自的执行口做（``agent_guard.guard_path`` / ``guard_output``），
+    因为只有那里才知道具体要碰哪个文件。
+    """
+    role = str(spec.get("role") or "executor")
+    principal = _principal(task, role)
+    tool = spec.get("tool") or spec.get("kind") or ""
+
+    decision = agent_policy.decide(
+        principal, agent_policy.Action.EXECUTE,
+        agent_policy.Resource("workspace", ref=principal.task_id, owner=principal.uid))
+    if decision.effect is agent_policy.Effect.DENY:
+        agent_guard.audit("agent_policy", principal, decision, action="execute", target=tool)
+        raise PermissionError(f"[{decision.rule}] {decision.reason}")
+
     if spec.get("engine") and spec["tool"] in ("figure", "stats"):
         return agent_research.run_analysis(task, ws, spec)
     fn = {"materials": agent_research.read_materials, "structure": agent_research.structure_materials,
@@ -597,9 +636,9 @@ def _dispatch(task: dict, ws: Path, spec: dict):
           "solution": agent_research.build_solution, "synthesis": agent_research.synthesize,
           "pubmed": _step_pubmed, "make_dataset": _step_make_dataset, "stats": _step_stats,
           "robust": _step_robust, "figure": _step_figure, "latex": _step_latex,
-          "compile": _step_compile, "bundle": _step_bundle}.get(spec.get("tool") or spec["kind"])
+          "compile": _step_compile, "bundle": _step_bundle}.get(tool)
     if fn is None:
-        raise SkipStep(f"未知工具 {spec.get('tool')}")
+        raise SkipStep(f"未知工具 {tool}")
     return fn(task, ws, spec)
 
 
@@ -610,6 +649,9 @@ def _step_pubmed(task: dict, ws: Path, spec: dict):
 
     query = spec.get("detail") or task["prompt"]
     base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
+    # 出站主机白名单：这条链路的地址是本模块写死的，但守卫在这里而不是
+    # "反正地址固定"——固定地址会被后人改成变量，守卫不会自己长出来。
+    agent_guard.guard_network(base, _principal(task, "executor"))
     ids: list[str] = []
     try:
         q = urllib.parse.urlencode({"db": "pubmed", "term": query, "retmax": 20,
@@ -961,9 +1003,16 @@ def _run_plain(cmd: list[str], cwd: Path, timeout: int = 120) -> subprocess.Comp
 
 
 def sandbox_run(task_id: str, cmd: list[str], cwd: Path | None = None,
-                timeout: int = 300, network: bool = False):
-    """走 SandboxDriver 的统一执行口（P0=docker 或 local，P2=firecracker）。"""
+                timeout: int = 300, network: bool = False, task: dict | None = None):
+    """走 SandboxDriver 的统一执行口（P0=docker 或 local，P2=firecracker）。
+
+    进沙箱前先过 :func:`agent_guard.guard_command`：沙箱按可执行名白名单，
+    挡不住参数里的越权（``cat ../../../etc/passwd`` 的可执行名是合法的）。
+    两层各管一段，缺一层就有一半的洞。
+    """
     ws = agent_store.workspace(task_id)
+    principal = _principal(task or {"id": task_id, "user_id": 0}, "executor")
+    agent_guard.guard_command([str(c) for c in cmd], principal, workspace=ws)
     driver = make_driver(ws)
     return driver.run(cmd, timeout=timeout, cwd=cwd,
                       policy=SandboxPolicy(network=network, timeout=timeout))

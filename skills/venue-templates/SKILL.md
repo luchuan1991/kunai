@@ -693,7 +693,7 @@ The venue-templates skill provides comprehensive access to:
 Use this skill whenever you need venue-specific formatting guidance, writing style conventions, or templates for academic publishing.
 
 ## 依赖
-依赖: medllm（LLM API）
+依赖: `kunai_std.llm`（只依赖标准库 urllib，对接任何 OpenAI 兼容端点，vLLM-Ascend / Ollama 均可）。旧版写 medllm（LLM API）——该包仍在 `packages/` 下，但 RAG / 提示模板 / JSON 智能体已迁入 kunai_std
 
 ## 输入
 输入: 论文草稿 / 写作要点

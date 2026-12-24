@@ -213,7 +213,7 @@ class LLMClient:
             raise KeyError(f"未知大模型服务商：{provider}（可用：{sorted(PRESETS)}）")
         self.preset = PRESETS[provider]
         self.provider = provider
-        self.api_key = api_key or self.preset.api_key() or os.environ.get("KUNAI_LLM_KEY", "")
+        self.api_key = api_key or (self.preset.api_key() if provider != "custom" and not base_url else "")
         self.model = model or os.environ.get("KUNAI_LLM_MODEL") or self.preset.default_model
         self.base = normalize_base_url(base_url or self.preset.base_url)
         self.timeout = timeout
@@ -297,10 +297,12 @@ class LLMClient:
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"
+        from kunai_std.llm.vault import endpoint
+        endpoint(self.base)
         try:
             resp = self._s.post(
                 f"{self.base}/chat/completions",
-                json=body,
+                allow_redirects=False, json=body,
                 headers={
                     "Authorization": f"Bearer {self.api_key}",
                     "Content-Type": "application/json",
@@ -308,15 +310,15 @@ class LLMClient:
                 timeout=self.timeout,
             )
         except requests.RequestException as exc:
-            raise LLMError(f"网络请求失败：{exc}", "network", self.provider) from exc
+            raise LLMError("模型网络请求失败", "network", self.provider) from None
 
         if resp.status_code == 401:
             raise LLMError("鉴权失败", "auth", self.provider, raw={"status": 401})
         if resp.status_code in (402, 429):
-            raise LLMError(resp.text[:200], "balance", self.provider, raw={"status": resp.status_code})
-        if resp.status_code >= 400:
+            raise LLMError("模型余额或调用频率受限", "balance", self.provider, raw={"status": resp.status_code})
+        if resp.status_code >= 300:
             kind = "model" if "model" in resp.text.lower() else "unknown"
-            raise LLMError(resp.text[:300], kind, self.provider, raw={"status": resp.status_code})
+            raise LLMError(f"模型返回 HTTP {resp.status_code}", kind, self.provider, raw={"status": resp.status_code})
 
         try:
             data = resp.json()
@@ -449,7 +451,7 @@ def build_client(config: dict | None = None) -> LLMClient:
         custom = config.get("custom") or {}
         return LLMClient(
             "custom",
-            api_key=custom.get("api_key") or config.get("api_key") or None,
+            api_key=custom.get("api_key") or None,
             model=custom.get("model") or config.get("model") or None,
             base_url=custom.get("base_url") or None,
             tool_call=bool(custom.get("tool_call", True)),

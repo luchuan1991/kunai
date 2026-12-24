@@ -2619,6 +2619,7 @@ async function chatSend() {
     });
     if (!res.ok) {
       const detail = await res.json().catch(() => ({ detail: res.statusText }));
+      if (typeof window.kunaiPaywall === 'function') window.kunaiPaywall(res, detail.detail);
       throw new Error(detail.detail || res.statusText);
     }
     await chatReadStream(res, ai);

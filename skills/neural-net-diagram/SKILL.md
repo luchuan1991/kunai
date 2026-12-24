@@ -35,3 +35,11 @@ disable-model-invocation: true
 
 ## 错误处理
 错误处理: 缺 pdflatex 时提示安装 TeX Live/MiKTeX 或改用 SVG 备选；层块类型不支持时回退到通用 to_Conv / 自定义 TikZ 节点
+
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「neural-net-diagram — 神经网络结构图（PlotNeuralNet）」用 Python 生成 LaTeX/TikZ 代码，绘制期刊级神经网络结构图（PlotNeu…。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。

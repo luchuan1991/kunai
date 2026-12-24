@@ -449,7 +449,7 @@ This skill provides:
 Conduct AI-powered web searches to find current information, recent research, and grounded answers with source citations.
 
 ## 依赖
-依赖: medllm / medkg / 联网检索
+依赖: 联网检索 / `kunai_std`（`kunai_std.llm` 只依赖标准库 urllib，对接任何 OpenAI 兼容端点；知识图谱走 `kunai_std.kg`。旧版写 medllm / medkg——这两个包仍在 `packages/` 下，但已迁入 kunai_std）
 
 ## 输入
 输入: 研究主题或科学问题

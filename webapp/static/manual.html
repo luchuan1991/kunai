@@ -79,14 +79,32 @@ article ol.do > li::before {
 .ui::before { content: "「"; color: var(--faint); font-weight: 400; }
 .ui::after { content: "」"; color: var(--faint); font-weight: 400; }
 
+/* 配图：内联 SVG，随正文宽度缩放，打印时不分页 */
+article figure { margin: 18px 0 0; }
+article figure svg { display: block; width: 100%; height: auto; }
+article figcaption { margin-top: 8px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+article figure + p, article figure + h3 { margin-top: 18px; }
+
+/* 三类控件的说明表 */
+.kinds { margin-top: 16px; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; font-size: 15px; }
+.kinds > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); }
+.kinds > div + div { border-top: 1px solid var(--rule-soft); }
+.kinds b, .kinds span { padding: 12px 16px; }
+.kinds b { background: var(--wash); font-weight: 650; }
+.kinds span { line-height: 1.75; }
+.kinds em { font-style: normal; color: var(--muted); }
+
 @media (max-width: 800px) {
   .routes, .dodont { grid-template-columns: minmax(0, 1fr); }
   .stages > li { grid-template-columns: minmax(0, 1fr); padding-left: 12px; }
   .stages .where { grid-column: 1; }
   article ol.do > li { padding-left: 34px; }
+  .kinds > div { grid-template-columns: minmax(0, 1fr); }
+  .kinds b { padding-bottom: 0; background: none; }
+  .kinds span { padding-top: 4px; }
 }
 @media print {
-  .routes > div, .stages > li, .sheet, .dodont > div { break-inside: avoid; }
+  .routes > div, .stages > li, .sheet, .dodont > div, article figure, .kinds > div { break-inside: avoid; }
   .sheet { overflow: visible; }
 }
 </style>
@@ -117,7 +135,7 @@ article ol.do > li::before {
     <div class="reading-wrap">
       <h1>使用手册</h1>
       <p>写给临床科研人员和医学生。从登录、整理数据，到做统计、画图和导出成果，每一步都写明点哪里、看到什么。</p>
-      <div class="metadata">不需要写代码 <span>更新于 <time datetime="2026-12-14">2026 年 12 月 14 日</time></span></div>
+      <div class="metadata">不需要写代码 <span>更新于 <time datetime="2026-12-15">2026 年 12 月 15 日</time></span></div>
     </div>
   </div>
   <div class="reading-wrap layout">
@@ -129,10 +147,17 @@ article ol.do > li::before {
           <a href="#account">登录与账号</a>
           <a href="#map">认识工作台</a>
           <a href="#data">整理数据表</a>
-          <a href="#studio">把任务交给工作台</a>
+          <a href="#studio">把任务交给科研智能体</a>
+          <a href="#projects">研究方案</a>
+          <a href="#feed">论文推荐</a>
+          <a href="#papers">论文复现</a>
+          <a href="#datasets">数据集</a>
           <a href="#stats">做一次统计分析</a>
           <a href="#figures">作图与排版</a>
-          <a href="#export">导出与留存</a>
+          <a href="#export">运行记录与留存</a>
+          <a href="#market">技能市场</a>
+          <a href="#opentools">创作中心</a>
+          <a href="#gpu">GPU 节点</a>
           <a href="#rules">数据安全与学术规范</a>
           <a href="#faq">常见问题与求助</a>
         </nav>
@@ -179,8 +204,16 @@ article ol.do > li::before {
         </ul>
         <h3>忘记密码</h3>
         <p>在登录框点<span class="ui">忘记密码？</span>，用已绑定的邮箱验证后重设。只绑定了手机号的账号，请联系管理员重置。</p>
-        <h3>修改资料与密码</h3>
-        <p>登录后在工作台左侧栏底部点自己的头像，或进入<span class="ui">账号与工单</span>，可修改密码、头像，查看额度和工单。</p>
+        <h3>账号与工单里有什么</h3>
+        <p>登录后进<span class="ui">账号与工单</span>，左侧五个入口。</p>
+        <div class="kinds">
+          <div><b>概览</b><span>身份信息、会员余额、额度与积分、未读工单提醒，以及各项服务入口。额度和积分用完时这里会提示：可联系支持充值，或<strong>连接自己的模型</strong>继续使用智能体。</span></div>
+          <div><b>我的工单</b><span>提交问题、查看回复、追踪处理进度。有新回复时会有标记。</span></div>
+          <div><b>邀请同事</b><span>生成邀请方式，让同课题组成员开通账号。</span></div>
+          <div><b>发票</b><span>查看订单并申请发票。</span></div>
+          <div><b>资料与安全</b><span>修改密码、头像等个人资料与安全设置。</span></div>
+        </div>
+        <p class="notice"><strong>工单里不要写敏感信息</strong>描述问题时写明发生时间、所在页面和任务编号即可。截图和描述中请隐去患者信息、密码和密钥——工单会被人工处理，写进去就等于多了一处副本。</p>
       </section>
 
       <section id="map">
@@ -194,7 +227,9 @@ article ol.do > li::before {
           <li data-tone="curc"><b>5 产出与归档</b><p>每次运行的输入、参数、输出和耗时都记在这里，返修时不必从头跑。</p><span class="where">运行记录</span></li>
         </ol>
         <p>侧栏最上方的<span class="ui">科研工作台</span>是总入口，适合用一段话描述整个任务。侧栏下方的<span class="ui">技能市场</span>收录了更多专科分析工具，例如富集分析、分子对接、孟德尔随机化。</p>
+        <p>五个阶段之外，侧栏还有两组：<strong>扩展</strong>（技能市场、创作中心、GPU 节点）和<strong>账号</strong>（账号与工单）。它们不属于研究流程，但做研究离不开——装技能、接自己的显卡、提交工单都在这里。</p>
         <p>按 <kbd>Ctrl</kbd> + <kbd>B</kbd> 可以收起或展开侧栏，屏幕较小时更方便看结果。</p>
+        <p>本手册按侧栏顺序逐项说明：<a href="#projects">研究方案</a>、<a href="#feed">论文推荐</a>、<a href="#papers">论文复现</a>、<a href="#datasets">数据集</a>、<a href="#stats">临床统计</a>、<a href="#figures">作图与排版</a>、<a href="#export">运行记录</a>、<a href="#market">技能市场</a>、<a href="#opentools">创作中心</a>、<a href="#gpu">GPU 节点</a>、<a href="#account">账号与工单</a>。</p>
       </section>
       <section id="data">
         <h2>整理数据表</h2>
@@ -237,17 +272,340 @@ article ol.do > li::before {
         <p>上传前删除姓名、身份证号、住院号、电话、详细地址等列，文件名里也不要出现患者姓名。研究编号与真实身份的对照表留在本院，不要上传。详见<a href="/legal/use.html#prepare">上传前的检查</a>。</p>
       </section>
       <section id="studio">
-        <h2>把任务交给工作台</h2>
+        <h2>把任务交给科研智能体</h2>
         <p>不确定该用哪个方法，或任务包含检索、统计、作图多个环节时，用<span class="ui">科研工作台</span>。用一段话说清楚要做什么，平台会拆成步骤执行，并保留每一步的命令和产物。</p>
+
+        <h3>第一步：先选模式</h3>
+        <p>输入框上方有两个页签，它们是<strong>两种不同的工作方式</strong>，不是同一个东西的两种说法。</p>
+        <figure>
+          <svg viewBox="0 0 680 196" role="img" aria-labelledby="fig-mode-t fig-mode-d">
+            <title id="fig-mode-t">研究任务与科研问答的区别</title>
+            <desc id="fig-mode-d">研究任务会执行计算并保存产物文件；科研问答只回答问题，不创建计算任务，也不产出文件。</desc>
+            <rect x="20" y="14" width="310" height="168" rx="14" fill="#eaf2ff" stroke="#144acb" stroke-width="0.5"/>
+            <text x="44" y="48" font-size="17" font-weight="600" fill="#144acb">研究任务</text>
+            <text x="44" y="72" font-size="14" fill="#435874">拆解目标 → 分步执行 → 产出文件</text>
+            <line x1="44" y1="86" x2="306" y2="86" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="44" y="110" font-size="14.5" fill="#112442">会真的跑统计、出图表</text>
+            <text x="44" y="134" font-size="14.5" fill="#112442">产物存进运行记录，可下载</text>
+            <text x="44" y="158" font-size="14.5" fill="#112442">适合：要基线表、生存曲线、论文初稿</text>
+
+            <rect x="350" y="14" width="310" height="168" rx="14" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="0.5"/>
+            <text x="374" y="48" font-size="17" font-weight="600" fill="#112442">科研问答</text>
+            <text x="374" y="72" font-size="14" fill="#435874">结合资料回答问题</text>
+            <line x1="374" y1="86" x2="636" y2="86" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="374" y="110" font-size="14.5" fill="#112442">不创建计算任务</text>
+            <text x="374" y="134" font-size="14.5" fill="#112442">不产出任何文件</text>
+            <text x="374" y="158" font-size="14.5" fill="#112442">适合：问方法、问这段文献什么意思</text>
+          </svg>
+          <figcaption>最关键的差别：<strong>科研问答不会产出任何文件</strong>，它只是聊天。要出结果就必须用研究任务。</figcaption>
+        </figure>
+
+        <h3>第二步：认识输入区</h3>
+        <p>输入区有一排按钮，看起来像同一个层级，其实是<strong>三种不同性质的东西</strong>混在一起。分清之后就不乱了。</p>
+        <figure>
+          <svg viewBox="0 0 680 316" role="img" aria-labelledby="fig-ui-t fig-ui-d">
+            <title id="fig-ui-t">科研工作台输入区全貌</title>
+            <desc id="fig-ui-d">输入区自上而下：模式页签与技能工具、任务描述框、试试示例、资料来源按钮、模型与执行选项、开始任务按钮。</desc>
+            <rect x="16" y="12" width="648" height="292" rx="14" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+
+            <rect x="36" y="32" width="96" height="28" rx="8" fill="#eaf2ff" stroke="#144acb" stroke-width="0.5"/>
+            <text x="84" y="51" font-size="13.5" text-anchor="middle" fill="#144acb">研究任务</text>
+            <rect x="140" y="32" width="96" height="28" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="188" y="51" font-size="13.5" text-anchor="middle" fill="#60728b">科研问答</text>
+            <rect x="540" y="32" width="104" height="28" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="592" y="51" font-size="13.5" text-anchor="middle" fill="#435874">@ 技能与工具</text>
+
+            <rect x="36" y="70" width="608" height="66" rx="8" fill="#f5f8fd" stroke="#e7ecf0" stroke-width="1"/>
+            <text x="52" y="96" font-size="13.5" fill="#9aabb9">描述你的研究目标，或将数据表、参考文献拖到这里…</text>
+
+            <text x="36" y="166" font-size="13" fill="#60728b">试试</text>
+            <rect x="84" y="150" width="76" height="26" rx="7" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="122" y="168" font-size="13" text-anchor="middle" fill="#435874">基线表</text>
+            <rect x="168" y="150" width="76" height="26" rx="7" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="206" y="168" font-size="13" text-anchor="middle" fill="#435874">生存分析</text>
+            <rect x="252" y="150" width="88" height="26" rx="7" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="296" y="168" font-size="13" text-anchor="middle" fill="#435874">相关性热图</text>
+
+            <rect x="36" y="188" width="92" height="30" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="82" y="208" font-size="13" text-anchor="middle" fill="#435874">上传文件</text>
+            <rect x="136" y="188" width="108" height="30" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="190" y="208" font-size="13" text-anchor="middle" fill="#435874">我的云空间</text>
+            <rect x="252" y="188" width="92" height="30" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="298" y="208" font-size="13" text-anchor="middle" fill="#435874">参考文本</text>
+            <rect x="540" y="188" width="104" height="30" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <circle cx="562" cy="203" r="7" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="600" y="208" font-size="13" text-anchor="middle" fill="#435874">模拟数据</text>
+
+            <line x1="36" y1="232" x2="644" y2="232" stroke="#e7ecf0" stroke-width="1"/>
+
+            <rect x="36" y="246" width="160" height="34" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="116" y="268" font-size="13" text-anchor="middle" fill="#112442">DeepSeek Flash ▾</text>
+            <rect x="236" y="246" width="108" height="34" rx="8" fill="#eaf2ff" stroke="#144acb" stroke-width="0.5"/>
+            <text x="290" y="268" font-size="13" text-anchor="middle" fill="#144acb">多角色协作</text>
+            <rect x="352" y="246" width="108" height="34" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="406" y="268" font-size="13" text-anchor="middle" fill="#435874">先确认方案</text>
+            <rect x="548" y="246" width="96" height="34" rx="8" fill="#144acb"/>
+            <text x="596" y="268" font-size="13" text-anchor="middle" fill="#ffffff">开始任务 →</text>
+          </svg>
+          <figcaption>输入区全貌。按钮虽多，按性质只有三类，见下表。</figcaption>
+        </figure>
+
+        <div class="kinds">
+          <div><b>① 资料来源</b><span><em>告诉智能体拿什么数据。</em>三个入口可以同时用，单次任务最多 12 份资料。</span></div>
+          <div><b>② 方法与执行</b><span><em>决定怎么跑。</em>指定用哪个技能、要不要分角色、跑之前要不要先给你看方案。</span></div>
+          <div><b>③ 辅助</b><span><em>可选，不影响结果正确性。</em>没数据时演示流程、填示例句子、选哪家厂商的模型。</span></div>
+        </div>
+
+        <h3>① 资料来源：告诉它拿什么数据</h3>
+        <div class="kinds">
+          <div><b>上传文件</b><span>从电脑选<strong>新文件</strong>。会弹出<span class="ui">上传前检查</span>，列出每份文件的结构问题，可选<span class="ui">同意批量结构化</span>或<span class="ui">仅上传原始文件</span>，原件都会保留。</span></div>
+          <div><b>我的云空间</b><span>从<strong>已经传过</strong>的文件里挑，不用重传。未登录时这个按钮会显示成<span class="ui">本机资料空间</span>。</span></div>
+          <div><b>参考文本</b><span>粘贴一段文字（最多 3 万字），当<strong>参考资料</strong>用，不是数据表。适合贴研究背景、文献摘录、审稿意见。</span></div>
+        </div>
+        <p>一句话记法：<strong>表格和影像走前两个，文字走第三个。</strong></p>
+
+        <h3>② 方法与执行：决定怎么跑</h3>
+        <div class="kinds">
+          <div><b>技能与工具</b><span>往输入框里插一个 <code>@技能名</code>，明确指定用哪个技能或批处理工具。不指定时，平台按你的研究目标自己匹配。<em>科研问答模式下这个按钮会隐藏，因为问答不跑工具。</em></span></div>
+          <div><b>多角色协作</b><span>默认开启。由三个角色分工：规划者拆步骤、编码者写执行规格、执行者调用工具。关掉后退回按顺序一步步执行。</span></div>
+          <div><b>先确认方案</b><span>依赖多角色协作（关掉协作它会变灰）。开启后，规划完会<strong>停下来等你确认路线</strong>再往下跑。方向还没想清楚、怕它跑偏时用。</span></div>
+        </div>
+        <figure>
+          <svg viewBox="0 0 680 186" role="img" aria-labelledby="fig-role-t fig-role-d">
+            <title id="fig-role-t">多角色协作的三个角色</title>
+            <desc id="fig-role-d">规划者拆解步骤，编码者把步骤翻译成执行规格，执行者按规格调用白名单工具；前两个角色都不执行命令。</desc>
+            <rect x="40" y="36" width="170" height="104" rx="10" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="125" y="62" font-size="15" font-weight="600" text-anchor="middle" fill="#112442">规划者</text>
+            <text x="125" y="86" font-size="13" text-anchor="middle" fill="#435874">拆步骤、定工具顺序</text>
+            <text x="125" y="108" font-size="13" text-anchor="middle" fill="#c23b3b">不执行任何工具</text>
+
+            <line x1="214" y1="88" x2="240" y2="88" stroke="#9aabb9" stroke-width="1.5"/>
+            <path d="M234 83L241 88L234 93" fill="none" stroke="#9aabb9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <rect x="245" y="36" width="170" height="104" rx="10" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="330" y="62" font-size="15" font-weight="600" text-anchor="middle" fill="#112442">编码者</text>
+            <text x="330" y="86" font-size="13" text-anchor="middle" fill="#435874">把步骤译成执行规格</text>
+            <text x="330" y="108" font-size="13" text-anchor="middle" fill="#c23b3b">不执行命令</text>
+
+            <line x1="419" y1="88" x2="445" y2="88" stroke="#9aabb9" stroke-width="1.5"/>
+            <path d="M439 83L446 88L439 93" fill="none" stroke="#9aabb9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <rect x="450" y="36" width="170" height="104" rx="10" fill="#eaf2ff" stroke="#144acb" stroke-width="0.5"/>
+            <text x="535" y="62" font-size="15" font-weight="600" text-anchor="middle" fill="#144acb">执行者</text>
+            <text x="535" y="86" font-size="13" text-anchor="middle" fill="#435874">按规格调白名单工具</text>
+            <text x="535" y="108" font-size="13" text-anchor="middle" fill="#1d7a5f">唯一真正动手的角色</text>
+
+            <text x="340" y="166" font-size="13" text-anchor="middle" fill="#60728b">角色之间只通过交接单传递状态，每次交接都留痕，可回放</text>
+          </svg>
+          <figcaption>前两个角色只产出计划与规格，都不执行命令。这样出问题时能分清是「想错了」还是「跑错了」。</figcaption>
+        </figure>
+
+        <h3>③ 辅助：不影响结果正确性</h3>
+        <div class="kinds">
+          <div><b>模拟数据</b><span>没数据时用模拟表格把流程演示一遍，结果会标注「模拟数据 · 本次分析仅供演示」。<em>一旦你加了主分析表，它自动关闭；科研问答模式下也不显示。</em></span></div>
+          <div><b>试试</b><span>点一下只是<strong>往输入框填一句示例话</strong>，不是直接跑分析。填完还要自己改改再点<span class="ui">开始任务</span>。</span></div>
+          <div><b>模型下拉</b><span>选用哪家厂商的模型。平台可同时配置多家服务商，下拉里会列出全部已启用的模型并标明来源。</span></div>
+        </div>
+
+        <h3>第三步：开始与跟进</h3>
         <ol class="do">
           <li>在输入框描述研究目标。写清研究问题、分组、结局指标和想要的图表。</li>
-          <li>需要数据时，点<span class="ui">上传文件</span>，或把表格、参考文献直接拖进输入框。一次任务最多 12 份资料。</li>
-          <li>上传后会弹出<span class="ui">上传前检查</span>，列出每份文件的结构问题。可选择<span class="ui">同意批量结构化</span>或<span class="ui">仅上传原始文件</span>，原件都会保留。</li>
+          <li>按需要挂上资料、选好技能与执行方式。</li>
           <li>点<span class="ui">开始任务</span>，或按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>（Mac 用 <kbd>⌘</kbd> + <kbd>Enter</kbd>）。</li>
           <li>执行过程中可以在反馈框补充要求，例如「先只做统计，不要写论文」或「补一张生存曲线」。</li>
+          <li>中断后可以从断点续跑，已完成的步骤不会重跑。</li>
         </ol>
         <p class="notice"><strong>描述写得具体，结果更准</strong>例如：「比较 SGLT2 抑制剂组与对照组 2 年内 eGFR 下降 40% 的风险，校正年龄、性别和基线 eGFR，输出 Cox 回归三线表和 KM 曲线。」比「帮我分析一下这个数据」好得多。</p>
-        <p>登录后上传的文件保存在<span class="ui">我的云空间</span>，下次可直接选用；本地版未登录时保存在<span class="ui">本机资料空间</span>。</p>
+
+        <h3>三个典型场景</h3>
+        <div class="routes">
+          <div>
+            <h3>第一次用，想看看它能干嘛</h3>
+            <p class="for">还不需要自己的数据</p>
+            <ol class="do">
+              <li>勾上<span class="ui">模拟数据</span>。</li>
+              <li>点<span class="ui">试试</span>里的<span class="ui">基线表</span>。</li>
+              <li>点<span class="ui">开始任务</span>，看它怎么拆步骤。</li>
+            </ol>
+          </div>
+          <div>
+            <h3>有自己的数据表</h3>
+            <p class="for">已有病例表或随访数据</p>
+            <ol class="do">
+              <li>点<span class="ui">上传文件</span>传 CSV 或 Excel。</li>
+              <li>写一句「比较两组基线，输出三线表」。</li>
+              <li>点<span class="ui">开始任务</span>，产物在运行记录里下载。</li>
+            </ol>
+          </div>
+        </div>
+        <p>只想问问题、不需要出结果时，切到<span class="ui">科研问答</span>页签直接问。</p>
+
+        <h3>智能体能做什么、不能做什么</h3>
+        <p>平台对智能体有明确的权限边界。知道边界在哪，才不会把不该交给它的事交出去。</p>
+        <div class="dodont">
+          <div class="yes">
+            <h4>它会做</h4>
+            <ul>
+              <li>读写<strong>本次任务自己的工作区</strong></li>
+              <li>读取你为这次任务挂上的资料</li>
+              <li>调用已审核的技能、工具和数据源</li>
+              <li>访问白名单内的官方文献接口</li>
+              <li>把每一步的产物、参数和校验值留档</li>
+            </ul>
+          </div>
+          <div class="no">
+            <h4>它不会做</h4>
+            <ul>
+              <li>修改管理员建立的技能库、工具和平台配置</li>
+              <li>访问服务器上的部署目录和宿主机敏感文件</li>
+              <li>读取或透露任何密钥，也不碰其他用户的数据</li>
+              <li>改写你上传的原始数据</li>
+              <li>在你没勾选时把数据发到白名单之外的网站</li>
+            </ul>
+          </div>
+        </div>
+        <p>越权请求会被直接拒绝并留下审计记录。能降级处理的（例如输出里混进了手机号）会脱敏后继续，并在产物里标注；需要你补材料时会停下来问，不会自己猜一个继续跑。</p>
+      </section>
+
+      <section id="projects">
+        <h2>研究方案</h2>
+        <p>开题阶段用。目的是<strong>把研究问题写清楚、把方法定下来</strong>，再往下走。页面有三个页签，对应三种用法。</p>
+        <figure>
+          <svg viewBox="0 0 680 232" role="img" aria-labelledby="fig-pj-t fig-pj-d">
+            <title id="fig-pj-t">研究方案的三个页签与模板分类</title>
+            <desc id="fig-pj-d">方案模板按八类研究类型组织，可生成方案说明与示例初稿；按数据推荐方法按数据类型给建议；我的方案管理已建的方案。</desc>
+            <rect x="40" y="16" width="180" height="32" rx="8" fill="#eaf2ff" stroke="#144acb" stroke-width="0.5"/>
+            <text x="130" y="37" font-size="14" text-anchor="middle" fill="#144acb">方案模板</text>
+            <rect x="230" y="16" width="180" height="32" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="320" y="37" font-size="14" text-anchor="middle" fill="#435874">按数据推荐方法</text>
+            <rect x="420" y="16" width="180" height="32" rx="8" fill="#ffffff" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="510" y="37" font-size="14" text-anchor="middle" fill="#435874">我的方案</text>
+
+            <text x="40" y="80" font-size="13" fill="#60728b">八类研究类型</text>
+            <rect x="40" y="92" width="136" height="28" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="108" y="111" font-size="13" text-anchor="middle" fill="#435874">预测与诊断模型</text>
+            <rect x="186" y="92" width="136" height="28" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="254" y="111" font-size="13" text-anchor="middle" fill="#435874">医学影像与组学</text>
+            <rect x="332" y="92" width="104" height="28" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="384" y="111" font-size="13" text-anchor="middle" fill="#435874">因果推断</text>
+            <rect x="446" y="92" width="136" height="28" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="514" y="111" font-size="13" text-anchor="middle" fill="#435874">组学与网络分析</text>
+            <rect x="40" y="128" width="136" height="28" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="108" y="147" font-size="13" text-anchor="middle" fill="#435874">AI 评估与治理</text>
+            <rect x="186" y="128" width="84" height="28" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="228" y="147" font-size="13" text-anchor="middle" fill="#435874">中医药</text>
+            <rect x="280" y="128" width="156" height="28" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="358" y="147" font-size="13" text-anchor="middle" fill="#435874">生物力学与仿真</text>
+
+            <line x1="40" y1="176" x2="640" y2="176" stroke="#e7ecf0" stroke-width="1"/>
+            <text x="40" y="200" font-size="13.5" fill="#112442">选模板 → 生成「方案说明.md」，可一并生成「示例初稿.md」→ 进入「我的方案」</text>
+            <text x="40" y="222" font-size="13" fill="#60728b">「研究问题写作指南」在页签右侧，点开有写法示范</text>
+          </svg>
+          <figcaption>不知道选哪个模板时，用「按数据推荐方法」：按数据类型和研究目的给建议，再决定用哪个模板。</figcaption>
+        </figure>
+        <div class="kinds">
+          <div><b>方案模板</b><span>按研究类型浏览模板，左侧搜索，右侧看详情。选中后可生成一份<strong>方案说明</strong>，需要时连<strong>示例初稿</strong>一起生成。</span></div>
+          <div><b>按数据推荐方法</b><span>手上只有数据、还没定方法时用。按数据类型和研究目的给出建议，选定后可一键运行。</span></div>
+          <div><b>我的方案</b><span>管理已建的方案，可按研究类型和进度筛选（待分析 / 已有运行记录 / 已有初稿），也可直接搜索方案名或研究问题。</span></div>
+        </div>
+        <p class="notice"><strong>方案是后续一切的锚点</strong>统计、作图、成稿都挂在方案上。先把研究问题、纳排标准、变量和方法写清楚，后面每一步都有据可查；反过来，方案含糊时，后面每个数字都要回头猜它是怎么来的。</p>
+      </section>
+
+      <section id="feed">
+        <h2>论文推荐</h2>
+        <p>按你定的研究方向，每天推送新论文。看到合适的可以<strong>一键转入复现</strong>，不用自己再去找链接。</p>
+        <ol class="do">
+          <li>先填研究方向：最多 <strong>5 个关键词</strong>，每个不超过 24 个字符，不能重复。例：放射组学、肝细胞癌、免疫治疗、生存分析、单细胞测序。</li>
+          <li>保存后开始每日推送。列表按天分组。</li>
+          <li>对每篇论文可以<strong>读</strong>、<strong>忽略</strong>，或点<strong>一键复现</strong>直接送去复现。</li>
+          <li>右栏常驻复现进度，提交后不用跳走就能看到结果。</li>
+        </ol>
+        <p>关键词就填在这一页，不用去账号设置里找——看到推荐不相关时，第一反应就是改方向，这时候让你跳页你会直接放弃。</p>
+        <p class="notice"><strong>推送只是线索</strong>是否值得读、结论是否可靠，仍要你自己判断。平台不做「这篇适合你」之类的断言。</p>
+      </section>
+
+      <section id="papers">
+        <h2>论文复现</h2>
+        <p>把一篇论文的方法拆出来，在站内跑一遍，看能不能得到与原文一致的数值。页面分三块：<strong>发起复现</strong>、<strong>我的复现</strong>、<strong>经典论文参考</strong>。</p>
+        <h3>先检查，再决定</h3>
+        <p>贴论文链接或 DOI 后，平台会先告诉你<strong>能拿到哪一层内容</strong>，你再决定要不要开始。这一步是刻意的：复现要花算力，先看清边界比跑完才发现拿不到原文划算。</p>
+        <figure>
+          <svg viewBox="0 0 680 246" role="img" aria-labelledby="fig-pr-t fig-pr-d">
+            <title id="fig-pr-t">论文复现的内容层级与执行步骤</title>
+            <desc id="fig-pr-d">按能拿到的内容分四档：全文、仅摘要、仅元数据、无法识别；全文档走七步流水线，从解析来源到出报告。</desc>
+            <rect x="40" y="16" width="136" height="62" rx="10" fill="#edf7f3" stroke="#1d7a5f" stroke-width="0.5"/>
+            <text x="108" y="40" font-size="15" font-weight="600" text-anchor="middle" fill="#1d7a5f">全文</text>
+            <text x="108" y="62" font-size="12.5" text-anchor="middle" fill="#435874">走完整七步</text>
+            <rect x="188" y="16" width="136" height="62" rx="10" fill="#fff8ec" stroke="#a0620c" stroke-width="0.5"/>
+            <text x="256" y="40" font-size="15" font-weight="600" text-anchor="middle" fill="#a0620c">仅摘要</text>
+            <text x="256" y="62" font-size="12.5" text-anchor="middle" fill="#435874">只列复现清单</text>
+            <rect x="336" y="16" width="136" height="62" rx="10" fill="#fff8ec" stroke="#a0620c" stroke-width="0.5"/>
+            <text x="404" y="40" font-size="15" font-weight="600" text-anchor="middle" fill="#a0620c">仅元数据</text>
+            <text x="404" y="62" font-size="12.5" text-anchor="middle" fill="#435874">不建任务</text>
+            <rect x="484" y="16" width="136" height="62" rx="10" fill="#fdf0f0" stroke="#c23b3b" stroke-width="0.5"/>
+            <text x="552" y="40" font-size="15" font-weight="600" text-anchor="middle" fill="#c23b3b">无法识别</text>
+            <text x="552" y="62" font-size="12.5" text-anchor="middle" fill="#435874">改传 PDF</text>
+
+            <text x="40" y="110" font-size="13" fill="#60728b">拿到全文时的七个步骤</text>
+            <rect x="40" y="122" width="76" height="30" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="78" y="142" font-size="12.5" text-anchor="middle" fill="#435874">解析来源</text>
+            <rect x="124" y="122" width="88" height="30" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="168" y="142" font-size="12.5" text-anchor="middle" fill="#435874">抽取方法学</text>
+            <rect x="220" y="122" width="100" height="30" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="270" y="142" font-size="12.5" text-anchor="middle" fill="#435874">匹配复现方案</text>
+            <rect x="328" y="122" width="76" height="30" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="366" y="142" font-size="12.5" text-anchor="middle" fill="#435874">准备数据</text>
+            <rect x="412" y="122" width="76" height="30" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="450" y="142" font-size="12.5" text-anchor="middle" fill="#435874">跑流水线</text>
+            <rect x="496" y="122" width="76" height="30" rx="7" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="534" y="142" font-size="12.5" text-anchor="middle" fill="#435874">核对指标</text>
+            <rect x="580" y="122" width="60" height="30" rx="7" fill="#eaf2ff" stroke="#144acb" stroke-width="0.5"/>
+            <text x="610" y="142" font-size="12.5" text-anchor="middle" fill="#144acb">出报告</text>
+
+            <line x1="40" y1="172" x2="640" y2="172" stroke="#e7ecf0" stroke-width="1"/>
+            <text x="40" y="196" font-size="13.5" fill="#112442">结论分三档：已复现（数值与原文对齐）· 已按方法重建（数值未对齐）· 未完成（缺少必要条件）</text>
+            <text x="40" y="220" font-size="13" fill="#60728b">期刊、分区、影响因子未核对原文的条目标「待核」，不当作已确认信息</text>
+            <text x="40" y="240" font-size="13" fill="#60728b">预判只说明能拿到的内容层级，不承诺能复现出原文数值</text>
+          </svg>
+          <figcaption>知网、万方这类需要登录的库拿不到原文，平台不会建任务，直接引导你上传 PDF（30MB 以内）。</figcaption>
+        </figure>
+        <p>支持的来源：arXiv、bioRxiv、PMC、PubMed、PDF 直链、DOI。第一次用可以先点<span class="ui">打开论文推荐示例</span>，用本地合成示例走一遍完整流程。</p>
+        <h3>经典论文参考</h3>
+        <p>由平台维护的论文清单，每篇配好站内流水线。作用是<strong>看同类研究怎么设基线、怎么报告指标</strong>，不是让你照抄。</p>
+      </section>
+
+      <section id="datasets">
+        <h2>数据集</h2>
+        <p>数据准备阶段的总入口。页面按「找数据 → 接入 → 分析」分成三个分区。</p>
+        <figure>
+          <svg viewBox="0 0 680 176" role="img" aria-labelledby="fig-ds-t fig-ds-d">
+            <title id="fig-ds-t">数据集的三个分区</title>
+            <desc id="fig-ds-d">公开数据集提供外部库与平台预装库；我的数据管理自己上传的表；本地数据库提供中药、病案、方剂三个检索库。</desc>
+            <rect x="40" y="20" width="180" height="136" rx="12" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="130" y="50" font-size="15" font-weight="600" text-anchor="middle" fill="#112442">公开数据集</text>
+            <text x="130" y="76" font-size="13" text-anchor="middle" fill="#435874">外部公开库</text>
+            <text x="130" y="98" font-size="13" text-anchor="middle" fill="#435874">平台预装库</text>
+            <text x="130" y="128" font-size="12.5" text-anchor="middle" fill="#60728b">标注获取方式与许可</text>
+
+            <rect x="250" y="20" width="180" height="136" rx="12" fill="#eaf2ff" stroke="#144acb" stroke-width="0.5"/>
+            <text x="340" y="50" font-size="15" font-weight="600" text-anchor="middle" fill="#144acb">我的数据</text>
+            <text x="340" y="76" font-size="13" text-anchor="middle" fill="#435874">拖拽上传</text>
+            <text x="340" y="98" font-size="13" text-anchor="middle" fill="#435874">上传记录与预览</text>
+            <text x="340" y="128" font-size="12.5" text-anchor="middle" fill="#60728b">任何分析卡片都能引用</text>
+
+            <rect x="460" y="20" width="180" height="136" rx="12" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="550" y="50" font-size="15" font-weight="600" text-anchor="middle" fill="#112442">本地数据库</text>
+            <text x="550" y="76" font-size="13" text-anchor="middle" fill="#435874">中药 · 病案 · 方剂</text>
+            <text x="550" y="98" font-size="13" text-anchor="middle" fill="#435874">本机自有资产</text>
+            <text x="550" y="128" font-size="12.5" text-anchor="middle" fill="#60728b">可检索与导出</text>
+          </svg>
+          <figcaption>公开数据集的「已接入」状态由后端扫描磁盘得出：把文件放进对应目录，刷新即变成已接入，不需要改代码。</figcaption>
+        </figure>
+        <div class="kinds">
+          <div><b>公开数据集</b><span>外部公开库与平台预装库（如 scikit-learn、MeSH、hg38），每条都标注获取方式和许可。<em>用之前先看许可条款，尤其是能否用于发表。</em></span></div>
+          <div><b>我的数据</b><span>自己上传的表。拖进去就能传，有上传记录和预览，统计、作图和任何分析卡片都能直接引用。</span></div>
+          <div><b>本地数据库</b><span>三个可检索的离线库：<strong>中药属性库</strong>（药性、药味、归经、功能类别）、<strong>本地病案库</strong>（医案全文，可按疾病、证候、药味检索）、<strong>方剂检索与挖掘</strong>（检索、自拟方分析、配伍统计）。另有本机自有资产，只读。</span></div>
+        </div>
       </section>
 
       <section id="stats">
@@ -278,13 +636,103 @@ article ol.do > li::before {
         <p>机制图、技术路线图、实验设计图在<span class="ui">插图排版</span>里画，支持矢量导出。导出前可用<span class="ui">导出前做一次投稿体检</span>检查字号、分辨率等常见问题。</p>
       </section>
       <section id="export">
-        <h2>导出与留存</h2>
-        <p>每次运行都会在<span class="ui">运行记录</span>留下一条记录，包含输入数据、参数、输出文件和耗时。换参数重跑不会覆盖旧结果。</p>
+        <h2>运行记录与留存</h2>
+        <p><span class="ui">运行记录</span>是产出与归档阶段的总入口。<strong>所有任务与工具调用都在这里</strong>，每条带输入、输出和耗时——不只统计分析和作图，科研工作台跑的智能体任务也在。</p>
+        <h3>一条记录里有什么</h3>
+        <div class="kinds">
+          <div><b>输入</b><span>用了哪份数据、哪些参数。参数和软件版本可以直接用来写论文的统计方法段落。</span></div>
+          <div><b>输出</b><span>产出的表格、图片和文件，带校验值，可下载。</span></div>
+          <div><b>耗时</b><span>每一步花了多久。排查慢任务时先看这里。</span></div>
+        </div>
+        <h3>三条用法</h3>
         <ul>
           <li><strong>及时下载。</strong>分析工作台的上传文件和产物默认保留 14 天，到期自动清理。重要结果请下载到本地或机构存储。详见<a href="/legal/privacy.html#retention">留存与清理规则</a>。</li>
-          <li><strong>写方法学时引用运行记录。</strong>运行记录里的参数和软件版本可以直接用来写论文的统计方法段落。</li>
-          <li><strong>返修时从记录接手。</strong>审稿人要求补分析时，打开原来的运行记录，在原参数基础上修改再跑，前后结果可以对照。</li>
+          <li><strong>写方法学时引用运行记录。</strong>参数和软件版本照着抄，不必凭记忆重写。</li>
+          <li><strong>返修时从记录接手。</strong>审稿人要求补分析时，打开原来的记录，在原参数基础上改再跑，前后结果可以对照。换参数重跑不会覆盖旧结果。</li>
         </ul>
+      </section>
+
+      <section id="market">
+        <h2>技能市场</h2>
+        <p>扩展能力的地方。七个分区按「能装什么、能跑什么、要去哪」分开，避免把「要装的东西」和「已经装好的东西」混在一起。</p>
+        <figure>
+          <svg viewBox="0 0 680 232" role="img" aria-labelledby="fig-mk-t fig-mk-d">
+            <title id="fig-mk-t">技能市场的七个分区</title>
+            <desc id="fig-mk-d">技能可安装后被智能体调用；研究路径按问题找方案；分析工具在平台内运行；批处理工具目录进目录出；在线平台是外部网站；软件环境与预训练模型是平台预装资源。</desc>
+            <rect x="40" y="16" width="136" height="60" rx="10" fill="#eaf2ff" stroke="#144acb" stroke-width="0.5"/>
+            <text x="108" y="40" font-size="14.5" font-weight="600" text-anchor="middle" fill="#144acb">技能</text>
+            <text x="108" y="62" font-size="12.5" text-anchor="middle" fill="#435874">装好后智能体可调用</text>
+            <rect x="188" y="16" width="136" height="60" rx="10" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="256" y="40" font-size="14.5" font-weight="600" text-anchor="middle" fill="#112442">研究路径</text>
+            <text x="256" y="62" font-size="12.5" text-anchor="middle" fill="#435874">按问题找方案与技能</text>
+            <rect x="336" y="16" width="136" height="60" rx="10" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="404" y="40" font-size="14.5" font-weight="600" text-anchor="middle" fill="#112442">分析工具</text>
+            <text x="404" y="62" font-size="12.5" text-anchor="middle" fill="#435874">平台内可直接运行</text>
+            <rect x="484" y="16" width="136" height="60" rx="10" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="552" y="40" font-size="14.5" font-weight="600" text-anchor="middle" fill="#112442">批处理工具</text>
+            <text x="552" y="62" font-size="12.5" text-anchor="middle" fill="#435874">目录进目录出</text>
+
+            <rect x="40" y="88" width="136" height="60" rx="10" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="108" y="112" font-size="14.5" font-weight="600" text-anchor="middle" fill="#112442">在线平台</text>
+            <text x="108" y="134" font-size="12.5" text-anchor="middle" fill="#435874">外部网站，官网直达</text>
+            <rect x="188" y="88" width="136" height="60" rx="10" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="256" y="112" font-size="14.5" font-weight="600" text-anchor="middle" fill="#112442">软件环境</text>
+            <text x="256" y="134" font-size="12.5" text-anchor="middle" fill="#435874">预装的运行时与包</text>
+            <rect x="336" y="88" width="136" height="60" rx="10" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="404" y="112" font-size="14.5" font-weight="600" text-anchor="middle" fill="#112442">预训练模型</text>
+            <text x="404" y="134" font-size="12.5" text-anchor="middle" fill="#435874">基础模型与权重</text>
+
+            <line x1="40" y1="168" x2="640" y2="168" stroke="#e7ecf0" stroke-width="1"/>
+            <text x="40" y="192" font-size="13.5" fill="#112442">只有「技能」需要安装；后三类是平台已经装好的资源，点开就能用</text>
+            <text x="40" y="214" font-size="13" fill="#60728b">分区写在地址里（#/market?sec=analysis），刷新或分享链接都能回到同一处</text>
+          </svg>
+          <figcaption>装好的技能会出现在科研工作台的「技能与工具」里，可以在任务中用 <code>@技能名</code> 直接调用。</figcaption>
+        </figure>
+        <p>技能可以自己上传、从 GitHub 拉，或让智能体代做。上传的技能要<strong>经过审核</strong>才进市场——技能能被智能体调用来跑脚本、读文件，不审核等于把机器交出去。</p>
+      </section>
+
+      <section id="opentools">
+        <h2>创作中心</h2>
+        <p>把自己做的工具提交到平台上，供别人使用。普通用户和管理员看到的页签不同。</p>
+        <div class="kinds">
+          <div><b>浏览与提交</b><span>所有人可用。浏览可见范围内的工具，提交新工具或维护申请，并查看自己的提交进度。</span></div>
+          <div><b>待审核 / 工具管理 / 用户组</b><span>仅管理员。审核提交、上下架工具、配置哪些用户组能看到哪些工具。</span></div>
+        </div>
+        <p>工具的状态分五档：草稿、待审核、已发布、已驳回、已下架。可见范围分三档：所有人、指定用户组、指定用户。提交后要等审核通过才会对外可见。</p>
+      </section>
+
+      <section id="gpu">
+        <h2>GPU 节点</h2>
+        <p>需要显卡算力时用。可以登记<strong>自己的 AutoDL 实例</strong>，任务直接跑在它上面，<strong>不占平台 GPU 额度</strong>。</p>
+        <figure>
+          <svg viewBox="0 0 680 196" role="img" aria-labelledby="fig-gpu-t fig-gpu-d">
+            <title id="fig-gpu-t">GPU 节点页的两种算力来源</title>
+            <desc id="fig-gpu-d">本地计算环境用本机 CPU 试跑；远程节点登记自己的 AutoDL 实例 SSH，任务跑在它上面，不占平台额度。</desc>
+            <rect x="40" y="20" width="270" height="132" rx="12" fill="#f5f8fd" stroke="#d9e1e8" stroke-width="1"/>
+            <text x="175" y="50" font-size="15" font-weight="600" text-anchor="middle" fill="#112442">本地计算环境</text>
+            <text x="175" y="78" font-size="13" text-anchor="middle" fill="#435874">自动检测本机配置</text>
+            <text x="175" y="100" font-size="13" text-anchor="middle" fill="#435874">先打开 CPU 示例试跑</text>
+            <text x="175" y="128" font-size="12.5" text-anchor="middle" fill="#60728b">拿不准要多少资源时用「算力选型」</text>
+
+            <line x1="314" y1="86" x2="364" y2="86" stroke="#9aabb9" stroke-width="1.5"/>
+            <path d="M358 81L365 86L358 91" fill="none" stroke="#9aabb9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <rect x="370" y="20" width="270" height="132" rx="12" fill="#eaf2ff" stroke="#144acb" stroke-width="0.5"/>
+            <text x="505" y="50" font-size="15" font-weight="600" text-anchor="middle" fill="#144acb">远程节点</text>
+            <text x="505" y="78" font-size="13" text-anchor="middle" fill="#435874">登记自己的 AutoDL 实例</text>
+            <text x="505" y="100" font-size="13" text-anchor="middle" fill="#435874">SSH 密码或私钥，加密存储</text>
+            <text x="505" y="128" font-size="12.5" text-anchor="middle" fill="#1d7a5f">任务跑在它上面，不占平台额度</text>
+
+            <text x="40" y="178" font-size="13" fill="#60728b">登记后先点「测试连接」确认 SSH 和远程环境可用；本机没装 SSH 客户端时按钮不可用</text>
+          </svg>
+          <figcaption>凭据加密保存，页面只显示「已设置」而不回显。删除节点会一并删除已保存的凭据。</figcaption>
+        </figure>
+        <ol class="do">
+          <li>在 AutoDL 控制台启动实例，复制 SSH 登录指令。</li>
+          <li>在<span class="ui">远程节点</span>点<span class="ui">接入节点</span>，填主机、端口、用户名，选密码或私钥认证。</li>
+          <li>点<span class="ui">测试连接</span>，确认 SSH 和远程运行环境都通。</li>
+          <li>之后任务就可以指定在这个节点上跑。</li>
+        </ol>
       </section>
 
       <section id="rules">

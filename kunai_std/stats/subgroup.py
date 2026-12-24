@@ -114,7 +114,8 @@ def _interaction_p(df: pd.DataFrame, y: str, exposure: str, subgroup: str, adjus
     """
     df = _clean(df, _model_cols(y, exposure, adjust, family, time, event) + [subgroup])
     xs = [exposure, subgroup, *adjust]
-    X, names, _ = design_matrix(df, xs, categorical)
+    # 数字编码的亚组也按水平建模，交互项与分层展示使用同一组别定义。
+    X, names, _ = design_matrix(df, xs, [*(categorical or []), subgroup])
     e_idx = [i for i, nm in enumerate(names)
              if nm == exposure or nm.startswith(f"{exposure}=")]
     s_idx = [i for i, nm in enumerate(names) if nm.startswith(f"{subgroup}=")]

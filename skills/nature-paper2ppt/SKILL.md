@@ -86,3 +86,10 @@ When a real PPTX has been generated, run `scripts/audit_pptx_quality.py` unless 
 ## 错误处理
 错误处理: 绘图失败时回退到基础图表并说明
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Paper-to-PPTX — Router」论文转 PPT（论文内容转演示文稿）。触发词：论文转PPT、答辩PPT。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。

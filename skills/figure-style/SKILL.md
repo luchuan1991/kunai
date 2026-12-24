@@ -1,5 +1,6 @@
 ---
 name: figure-style
+version: 1.0.0
 description: "Correctness checklist for publication plots: excluded rows stay out of summaries, claim-titles hold for every row, n stated, label floor and ceiling, colour threading, CVD-safe hues, render-then-verify QA. Ships apply_figure_style() and matplotlib helpers. Iterated figures render via clawsgo-figure."
 license: Apache-2.0
 ---
@@ -344,3 +345,11 @@ A perceptual defect that passes §9.1 is still a defect.
 ---
 *When in doubt: fewer hues, more direct labels, raw data over summary stats, and
 state what is being measured before showing the result.*
+
+## 输入
+
+按上文要求提供材料（Correctness checklist for publication plots: e…）。正文未声明固定格式时，先在对话里说明数据来源、规模与目标。
+
+## 输出
+
+产物与格式见上文说明；执行后先核对输出是否符合预期，再用于后续环节。

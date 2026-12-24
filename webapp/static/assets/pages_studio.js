@@ -32,6 +32,7 @@ const Studio = {
   env: null,
   me: null,
   init: false,
+  flowReady: false,
 };
 
 const S_DISC_ICON = {
@@ -93,6 +94,12 @@ function sPaintShell(view) {
     + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
     + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>'
     + '    </div>'
+    + '    <div class="st-flow-bar">'
+    + '<b class="st-flow-title" id="st-flow-title">新对话</b>'
+    + '<button class="st-flow-btn" id="st-flow-hist" type="button" aria-expanded="false" title="查看历史对话">历史对话 <span id="st-flow-n"></span></button>'
+    + '<button class="st-flow-btn primary" id="st-flow-new" type="button" title="开始新对话，当前对话自动保存在历史对话里">＋ 新对话</button>'
+    + '</div>'
+    + '<div class="st-flow-list" id="st-flow-list" hidden></div>'
     + '    <button class="st-new" id="st-new" type="button">'
     + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"'
     + ' stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新任务</button>'
@@ -101,7 +108,9 @@ function sPaintShell(view) {
     + ' stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">'
     + '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>'
     + '<input id="st-q-task" placeholder="搜索任务" aria-label="搜索任务"></div>'
-    + '    <div class="st-side-sec"><span>最近任务</span><i id="st-task-count"></i></div>'
+    + '    <div class="st-side-sec"><span id="st-task-sec">最近任务</span><i id="st-task-count"></i>'
+    + '<button class="st-arch-tg" id="st-arch-tg" type="button" aria-pressed="false"'
+    + ' title="查看已归档的任务">已归档</button></div>'
     + '    <div class="st-tasks" id="st-tasks"></div>'
     // 当前任务的产物清单：像文件树一样按类型分组，点一下在右侧预览
     + '    <div class="st-files" id="st-files" hidden></div>'
@@ -136,6 +145,22 @@ function sPaintShell(view) {
     sResetCompose();
     $('#st-prompt').focus();
   };
+  $('#st-flow-new').onclick = () => sFlowNew();
+  $('#st-flow-hist').onclick = () => {
+    const list = $('#st-flow-list');
+    if (!list) return;
+    list.hidden = !list.hidden;
+    $('#st-flow-hist').setAttribute('aria-expanded', String(!list.hidden));
+    if (!list.hidden) sFlowPaintBar();
+  };
+  $('#st-flow-list').onclick = (e) => {
+    const b = e.target.closest('[data-flow]');
+    if (!b) return;
+    const list = $('#st-flow-list');
+    list.hidden = true;
+    $('#st-flow-hist').setAttribute('aria-expanded', 'false');
+    sFlowOpen(b.dataset.flow);
+  };
   view.querySelector('.studio').addEventListener('keydown', event => {
     if (event.key === 'Escape' && $('#st-side').classList.contains('open')) sDrawer(false);
   });
@@ -144,6 +169,16 @@ function sPaintShell(view) {
   $('#st-lab').onclick = () => { location.hash = '#/market'; };
   $('#st-acct').onclick = () => sOpenAccount();
   $('#st-q-task').oninput = (e) => sPaintTaskList(e.target.value.trim());
+  $('#st-arch-tg').onclick = () => {
+    Studio.showArchived = !Studio.showArchived;
+    const b = $('#st-arch-tg');
+    b.classList.toggle('on', Studio.showArchived);
+    b.setAttribute('aria-pressed', String(Studio.showArchived));
+    b.textContent = Studio.showArchived ? '返回最近' : '已归档';
+    b.title = Studio.showArchived ? '返回未归档的任务' : '查看已归档的任务';
+    $('#st-task-sec').textContent = Studio.showArchived ? '已归档任务' : '最近任务';
+    sLoadTasks();
+  };
   const tg = $('#st-side-tg');
   const applySide = (c) => {
     const side = $('#st-side');
@@ -205,6 +240,8 @@ function sLoadAll(shell) {
     if (upload) upload.dataset.tip = '检查并上传表格、影像、标注或参考文档到' + space;
     const note = shell.querySelector('#st-login-note');
     if (note) note.hidden = logged;
+    Studio.flowReady = true;
+    sLoadTasks(shell);
   });
   sLoadEnvironment(shell);
   sLoadTasks(shell);
@@ -229,14 +266,225 @@ document.addEventListener('kunai-model-changed', () => {
   if (shell) sLoadEnvironment(shell);
 });
 
-let taskListVersion = 0;
-async function sLoadTasks(shell = document.querySelector('.studio')) {
-  const version = ++taskListVersion;
-  const data = await api('/api/agent/tasks?limit=40').catch(() => null);
-  if (!shell?.isConnected || version !== taskListVersion) return;
-  Studio.tasks = data?.tasks || [];
-  sPaintTaskList();
-  if (shell.querySelector('#st-prompt')) sPaintRecent();
+// archived 不传时按侧栏当前视图加载；两个列表各自计版本，互不覆盖
+const taskListVersions = { false: 0, true: 0 };
+async function sLoadTasks(shell = document.querySelector('.studio'), archived = !!Studio.showArchived) {
+  const version = ++taskListVersions[archived];
+  const data = await api('/api/agent/tasks?limit=40' + (archived ? '&archived=1' : '')).catch(() => null);
+  if (!shell?.isConnected || version !== taskListVersions[archived]) return;
+  if (archived) Studio.archivedTasks = data?.tasks || [];
+  else {
+    // 合并保留已加载的任务：切换对话流时会按 flow 里的 id 补取旧任务，
+    // 不能被下一次 40 条的新列表覆盖丢掉。
+    const byId = new Map((Studio.tasks || []).map((t) => [t.id, t]));
+    (data?.tasks || []).forEach((t) => byId.set(t.id, t));
+    Studio.tasks = [...byId.values()].sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+  }
+  if (archived === !!Studio.showArchived) {
+    if (archived || Studio.flowReady) {
+      sFlowPaintBar();
+      sPaintTaskList(($('#st-q-task')?.value || '').trim());
+    }
+  }
+  if (!archived && shell.querySelector('#st-prompt')) sPaintRecent();
+}
+
+/* ---------------- 研究任务：对话流（本地分组） ----------------
+ * 研究任务按「对话流」组织：用户在同一个对话里连续发起多个任务，
+ * 点「新对话」开始空白对话，之前对话里的任务自动保留在「历史对话」中。
+ * 分组只存浏览器 localStorage（按账号分 key），任务与产物仍由后端保存。 */
+function sFlowKey() {
+  const uid = Studio.me && Studio.me.user && Studio.me.user.id;
+  return 'kunai.studio.flows.' + (uid || 'anon');
+}
+
+function sFlowLoad() {
+  try {
+    const v = JSON.parse(localStorage.getItem(sFlowKey()) || 'null');
+    if (v && Array.isArray(v.flows)) {
+      v.flows.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      return v;
+    }
+  } catch (e) { /* 损坏按空处理 */ }
+  return { cur: '', flows: [] };
+}
+
+function sFlowSave(store) {
+  store.flows = store.flows
+    .filter((f) => f.taskIds && f.taskIds.length)
+    .map((f) => ({ ...f, taskIds: [...new Set(f.taskIds)] }))
+    .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+    .slice(0, 100);
+  if (store.cur && !store.flows.some((f) => f.id === store.cur)) store.cur = '';
+  try { localStorage.setItem(sFlowKey(), JSON.stringify(store)); } catch (e) { /* 满了或隐私模式 */ }
+}
+
+function sFlowTitle(q) {
+  const t = String(q || '').replace(/\s+/g, ' ').trim();
+  return (t.length > 24 ? t.slice(0, 24) + '…' : t) || '新对话';
+}
+
+function sFlowWhen(ts) {
+  const d = new Date(ts || Date.now());
+  const now = new Date();
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  return d.toDateString() === now.toDateString() ? '今天 ' + hm : (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+}
+
+function sFlowCurrent(store) {
+  return (store.flows || []).find((f) => f.id === store.cur) || null;
+}
+
+/* 首次打开：把服务器上已有任务迁成一条历史对话；
+ * 之后出现未归属任何对话的任务（例如别处新建）放进当前对话，保证都能看到。 */
+function sFlowSync() {
+  const key = sFlowKey();
+  const store = sFlowLoad();
+  const all = Studio.tasks || [];
+  let raw = null;
+  try { raw = localStorage.getItem(key); } catch (e) { raw = null; }
+  if (raw === null && all.length) {
+    const ids = all.map((t) => t.id);
+    const oldest = all[all.length - 1] || all[0];
+    const id = 'f' + (oldest.created_at || Date.now()).toString(36);
+    store.flows.push({ id, title: sFlowTitle(oldest.title || oldest.prompt || '历史任务'),
+      ts: (all[0].created_at || Date.now() / 1000) * 1000, taskIds: ids });
+    store.cur = id;
+    sFlowSave(store);
+    return store;
+  }
+  const known = new Set(store.flows.flatMap((f) => f.taskIds || []));
+  const orphans = all.filter((t) => !known.has(t.id));
+  if (orphans.length) {
+    let f = sFlowCurrent(store);
+    if (!f) {
+      const oldest = orphans[orphans.length - 1] || orphans[0];
+      f = { id: 'f' + (oldest.created_at || Date.now()).toString(36),
+            title: sFlowTitle(oldest.title || oldest.prompt || '新对话'), ts: Date.now(), taskIds: [] };
+      store.flows.unshift(f);
+      store.cur = f.id;
+    }
+    orphans.forEach((t) => { if (!f.taskIds.includes(t.id)) f.taskIds.push(t.id); });
+    f.ts = Math.max(f.ts || 0, ...orphans.map((t) => (t.created_at || 0) * 1000));
+    sFlowSave(store);
+  }
+  return store;
+}
+
+function sFlowPaintBar() {
+  const el = $('#st-flow-title');
+  if (!el) return;
+  const store = sFlowLoad();
+  const cur = sFlowCurrent(store);
+  el.textContent = cur ? cur.title : '新对话';
+  el.title = cur ? cur.title : '新对话';
+  const n = store.flows.length;
+  const hn = $('#st-flow-n');
+  if (hn) hn.textContent = n ? '(' + n + ')' : '';
+  const list = $('#st-flow-list');
+  if (list && !list.hidden) {
+    const flows = [...store.flows].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    list.innerHTML = n
+      ? flows.map((f) => '<button type="button" class="st-flow-item' + (f.id === store.cur ? ' on' : '')
+        + '" data-flow="' + sEsc(f.id) + '"><b>' + sEsc(f.title) + '</b><small>'
+        + sFlowWhen(f.ts) + ' · ' + f.taskIds.length + ' 个任务</small></button>').join('')
+      : '<div class="st-flow-empty">还没有历史对话</div>';
+  }
+}
+
+function sFlowAddTask(task) {
+  if (!task || !task.id) return;
+  const store = sFlowLoad();
+  let f = sFlowCurrent(store);
+  if (!f) {
+    f = { id: 'f' + Date.now().toString(36), title: sFlowTitle(task.title || task.prompt || ''), ts: Date.now(), taskIds: [] };
+    store.flows.unshift(f);
+    store.cur = f.id;
+  }
+  if (!f.taskIds.includes(task.id)) f.taskIds.push(task.id);
+  f.ts = Date.now();
+  sFlowSave(store);
+  sFlowPaintBar();
+}
+
+function sFlowForgetTask(id) {
+  const store = sFlowLoad();
+  store.flows.forEach((f) => { f.taskIds = (f.taskIds || []).filter((x) => x !== id); });
+  sFlowSave(store);
+  sFlowPaintBar();
+}
+
+function sFlowFocusTask(id) {
+  const store = sFlowLoad();
+  const hit = store.flows.find((f) => (f.taskIds || []).includes(id));
+  if (hit && hit.id !== store.cur) {
+    store.cur = hit.id;
+    sFlowSave(store);
+    sFlowPaintBar();
+  }
+}
+
+async function sFlowOpen(id) {
+  const store = sFlowLoad();
+  const f = store.flows.find((x) => x.id === id);
+  if (!f) return;
+  store.cur = id;
+  sFlowSave(store);
+  const have = new Map((Studio.tasks || []).map((t) => [t.id, t]));
+  const missing = (f.taskIds || []).filter((tid) => !have.has(tid));
+  for (const tid of missing.slice(0, 60)) {
+    try {
+      const d = await api('/api/agent/tasks/' + encodeURIComponent(tid));
+      if (d && d.task) have.set(tid, d.task);
+    } catch (e) { /* 任务可能已删除 */ }
+  }
+  Studio.tasks = [...have.values()].sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+  sFlowPaintBar();
+  sPaintTaskList(($('#st-q-task')?.value || '').trim());
+  if (Studio.task && !(f.taskIds || []).includes(Studio.task.id)) sResetCompose();
+}
+
+function sFlowNew() {
+  const store = sFlowLoad();
+  store.cur = '';
+  sFlowSave(store);
+  const list = $('#st-flow-list');
+  if (list) list.hidden = true;
+  $('#st-flow-hist')?.setAttribute('aria-expanded', 'false');
+  sResetCompose();
+  sFlowPaintBar();
+  sPaintTaskList(($('#st-q-task')?.value || '').trim());
+  toast('已开始新对话，之前的任务保存在「历史对话」里');
+}
+
+async function sArchiveTask(id, archived) {
+  try {
+    await api('/api/agent/tasks/' + encodeURIComponent(id) + '/archive',
+      { method: 'POST', body: JSON.stringify({ archived }) });
+  } catch (e) { toast(e.message, true); return; }
+  toast(archived ? '已归档，可在「已归档」里找回' : '已取消归档');
+  if (archived && Studio.task && Studio.task.id === id) sResetCompose();
+  // sLoadTasks 会合并保留旧任务，归档后要显式从当前列表移除，否则会残留
+  if (archived) Studio.tasks = (Studio.tasks || []).filter((t) => t.id !== id);
+  // 两个列表都会变；未归档列表还驱动首屏「最近任务」
+  const shell = document.querySelector('.studio');
+  sLoadTasks(shell, false);
+  sLoadTasks(shell, true);
+}
+
+async function sDeleteTask(id, title) {
+  if (!confirm('删除任务「' + (title || id) + '」？\n\n步骤记录和所有产物文件会一起删除，无法恢复。'
+    + '\n只想从列表里收起来的话，用「归档」。')) return;
+  try {
+    await api('/api/agent/tasks/' + encodeURIComponent(id), { method: 'DELETE' });
+  } catch (e) { toast(e.message, true); return; }
+  toast('任务已删除');
+  if (Studio.task && Studio.task.id === id) sResetCompose();
+  Studio.tasks = (Studio.tasks || []).filter((t) => t.id !== id);
+  Studio.archivedTasks = (Studio.archivedTasks || []).filter((t) => t.id !== id);
+  sFlowForgetTask(id);
+  sPaintTaskList(($('#st-q-task')?.value || '').trim());
+  if ($('#st-prompt')) sPaintRecent();
 }
 
 /* 工作台侧栏底部的环境信息。
@@ -279,29 +527,61 @@ function sPaintTaskList(q) {
   const host = $('#st-tasks');
   if (!host) return;
   const kw = (q || '').toLowerCase();
-  const rows = Studio.tasks.filter((t) => !kw
-    || (t.title || '').toLowerCase().includes(kw) || (t.prompt || '').toLowerCase().includes(kw));
+  const archivedView = !!Studio.showArchived;
+  const store = archivedView ? null : sFlowSync();
+  const curFlow = store ? sFlowCurrent(store) : null;
+  const flowIds = new Set(curFlow ? curFlow.taskIds : []);
+  if (!archivedView) sFlowPaintBar();
+  const src = (archivedView ? Studio.archivedTasks : Studio.tasks) || [];
+  // 正常视图只看当前对话流里的任务；搜索时跨全部未归档任务查
+  const rows = src.filter((t) => !kw || (t.title || '').toLowerCase().includes(kw) || (t.prompt || '').toLowerCase().includes(kw))
+    .filter((t) => archivedView || kw || flowIds.has(t.id));
   const cnt = $('#st-task-count');
   if (cnt) cnt.textContent = rows.length ? String(rows.length) : '';
   if (!rows.length) {
     host.innerHTML = '<div class="st-empty-sm">'
-      + (kw ? '没有匹配的任务。' : '还没有任务，写一句研究目标开始。') + '</div>';
+      + (kw ? '没有匹配的任务。' : archivedView ? '没有已归档的任务。'
+        : (!curFlow ? '新对话，还没有任务。写一句研究目标开始。'
+          : '这个对话中还没有任务，写一句研究目标开始。'))
+      + '</div>';
     return;
   }
+  const busy = (t) => t.status === 'queued' || t.status === 'running';
+  // 行本身不能是 <button>：按钮里不能再嵌按钮，所以外层用 div，打开/归档/删除各是一个按钮
   host.innerHTML = rows.map((t) => {
     const st = S_STATUS[t.status] || ['—', 'wait'];
     const active = Studio.task && Studio.task.id === t.id ? ' active' : '';
     const prog = t.steps_total ? Math.round(100 * t.steps_done / t.steps_total) : 0;
-    return '<button class="st-task' + active + '" data-id="' + t.id + '" title="' + sEsc(t.title) + '">'
+    return '<div class="st-task' + active + '" data-id="' + sEsc(t.id) + '">'
+      + '<button class="st-task-open" type="button" title="' + sEsc(t.title) + '">'
       + '<span class="st-task-h"><span class="st-task-dot ' + st[1] + '"></span>'
       + '<span class="st-task-t">' + sEsc(t.title) + '</span></span>'
       + '<span class="st-task-m"><span class="st-task-st ' + st[1] + '">' + st[0] + '</span>'
       + '<span>' + sAgo(t.created_at) + '</span>'
       + (t.steps_total ? '<span class="st-task-p">' + prog + '%</span>' : '') + '</span>'
-      + '</button>';
+      + '</button>'
+      + '<span class="st-task-acts">'
+      + '<button class="st-task-act" type="button" data-act="archive"'
+      + ' title="' + (archivedView ? '取消归档' : '归档') + '" aria-label="'
+      + (archivedView ? '取消归档 ' : '归档 ') + sEsc(t.title) + '">'
+      + (archivedView ? '还原' : '归档') + '</button>'
+      + '<button class="st-task-act del" type="button" data-act="delete"'
+      + (busy(t) ? ' disabled title="运行中的任务不能删除，先暂停"' : ' title="删除"')
+      + ' aria-label="删除 ' + sEsc(t.title) + '">删除</button>'
+      + '</span></div>';
   }).join('');
-  host.querySelectorAll('.st-task').forEach((b) => {
-    b.onclick = () => { sOpenTask(b.dataset.id); sDrawer(false); };
+  host.querySelectorAll('.st-task').forEach((row) => {
+    const id = row.dataset.id;
+    const t = rows.find((x) => x.id === id) || {};
+    row.querySelector('.st-task-open').onclick = () => { sOpenTask(id); sDrawer(false); };
+    row.querySelector('[data-act="archive"]').onclick = (e) => {
+      e.stopPropagation();
+      sArchiveTask(id, !archivedView);
+    };
+    row.querySelector('[data-act="delete"]').onclick = (e) => {
+      e.stopPropagation();
+      sDeleteTask(id, t.title);
+    };
   });
 }
 
@@ -650,7 +930,9 @@ async function sBindModelPick() {
     const n = $('#st-model-name');
     if (!n) return;
     const cur = d.model || d.effective || '';
-    const hit = (d.choices || []).find((c) => c.id === cur);
+    const curProfile = d.profile_id || '';
+    const hit = (d.choices || []).find((c) => c.id === cur && (c.profile_id || '') === curProfile)
+      || (d.choices || []).find((c) => c.id === cur);
     n.textContent = hit ? hit.name : (cur || '未配模型');
   };
   const load = async () => {
@@ -667,10 +949,32 @@ async function sBindModelPick() {
     if (!menu.hidden) { close(); return; }
     const d = await load();
     const cur = d.model || (d.effective || '');
-    menu.innerHTML = (d.choices || []).map((c) => '<button type="button" class="st-m-item'
-      + (c.id === cur ? ' on' : '') + '" role="option" data-m="' + sEsc(c.id) + '">'
-      + '<span>' + sEsc(c.name) + '</span><small>' + sEsc(c.tag || '') + (c.factor ? ' · ' + c.factor + '× 积分' : '')
-      + '</small></button>').join('') || '<div class="st-m-item">没有可选模型</div>';
+    const curProfile = d.profile_id || '';
+    const list = d.choices || [];
+    const plat = list.filter((c) => (c.source || 'platform') !== 'own');
+    const own = list.filter((c) => c.source === 'own');
+    const itemHtml = (c) => {
+      const pid = c.profile_id || '';
+      const on = c.id === cur && pid === curProfile;
+      const isOwn = c.source === 'own';
+      const meta = isOwn
+        ? (sEsc(c.tag || '自定义') + ' · 自己的 Key')
+        : (sEsc(c.tag || '') + (c.factor ? ' · ' + c.factor + '× 任务积分' : ''));
+      return '<button type="button" class="st-m-item' + (on ? ' on' : '') + '" role="option"'
+        + ' data-m="' + sEsc(c.id) + '" data-p="' + sEsc(pid) + '">'
+        + '<span>' + sEsc(c.name) + '</span><small>' + meta + '</small></button>';
+    };
+    let menuHtml = '';
+    if (plat.length) {
+      menuHtml += '<div class="st-m-head">平台模型 · 每个计费步骤至少 1 积分</div>'
+        + plat.map(itemHtml).join('')
+        + '<div class="st-m-head">模型额度用完后另计用量费，按配置倍率与实际成本折算积分取高。</div>';
+    }
+    if (own.length) {
+      menuHtml += '<div class="st-m-head">自定义模型 · 使用自己的 Key，不消耗积分</div>'
+        + own.map(itemHtml).join('');
+    }
+    menu.innerHTML = menuHtml || '<div class="st-m-item">没有可选模型</div>';
     if (!btn.isConnected) return;
     menu.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
@@ -680,7 +984,9 @@ async function sBindModelPick() {
       b.onclick = async (ev) => {
         ev.stopPropagation();
         try {
-          const r = await api('/api/my/model', { method: 'POST', body: JSON.stringify({ model: b.dataset.m }) });
+          const r = await api('/api/my/model', { method: 'POST', body: JSON.stringify({
+            model: b.dataset.m, profile_id: b.dataset.p || '',
+          }) });
           data = r;
           Studio.model = r.model;
           paintName(r);
@@ -1287,6 +1593,7 @@ async function sStartTask(checkOnly = false) {
     }
     if (checkOnly) return;
     const d = await api('/api/agent/tasks', { method: 'POST', body });
+    sFlowAddTask(d.task);
     await sLoadTasks();
     sOpenTask(d.task.id);
   } catch (e) {
@@ -1305,6 +1612,7 @@ async function sStartTask(checkOnly = false) {
 
 /* ============================ 任务详情 ============================ */
 async function sOpenTask(id, quiet) {
+  sFlowFocusTask(id);
   sCloseStream();
   const request = ++Studio.request;
   let d;
@@ -1325,7 +1633,20 @@ async function sOpenTask(id, quiet) {
   Studio.collab = d.collaboration || null;
   sPaintTaskList();
   sPaintTask();
+  sMaybePurchase(d.task);
   if (['queued', 'running'].includes(d.task.status) || d.running) sOpenStream(id);
+}
+
+/* 任务因会员额度 / 积分用完而暂停时，弹出购买页并高亮「单独购买积分」。每个任务只弹一次。 */
+function sMaybePurchase(t) {
+  if (!t || t.status !== 'paused' || typeof window.openPurchase !== 'function') return;
+  const err = String(t.error || '');
+  if (!(/积分/.test(err) && /(用完|不足)/.test(err))) return;
+  const key = String(t.id) + '|' + err;
+  Studio.purchaseShown = Studio.purchaseShown || {};
+  if (Studio.purchaseShown[key]) return;
+  Studio.purchaseShown[key] = true;
+  window.openPurchase(err, null, { focus: 'points' });
 }
 
 function sOpenStream(id) {
@@ -1413,6 +1734,7 @@ function sPollStream(id) {
       Studio.poll = null;
       sPaintTask();
       sLoadTasks();
+      sMaybePurchase(d.task);
       return;
     }
     Studio.poll = setTimeout(tick, 1500);
@@ -1504,6 +1826,10 @@ function sTaskActions(t) {
         + (t.status === 'done' ? '重新运行' : '断点续跑') + '</button>')
     + (t.status === 'waiting'
       ? '<button class="btn sm primary" data-act="fb-continue">按当前计划继续</button>' : '')
+    + '<a class="btn sm primary" href="/api/agent/tasks/' + encodeURIComponent(t.id)
+    + '/report?format=docx" download data-tip="下载 Word 版研究报告，含步骤、研究初稿、图表与产物清单">下载报告</a>'
+    + '<a class="btn sm ghost" href="/api/agent/tasks/' + encodeURIComponent(t.id)
+    + '/report?format=html" download data-tip="下载可离线打开、可打印为 PDF 的 HTML 报告">HTML</a>'
     + '<button class="btn sm ghost" data-act="zip">下载可复现包</button>';
 }
 
@@ -1692,7 +2018,9 @@ async function sShowStep(seq) {
     + (st.memory_refs && st.memory_refs.length
       ? '<div class="st-kv"><span>复用经验</span><b>'
         + sEsc(st.memory_refs.join('、')) + '</b></div>' : '')
-    + '<pre class="st-pre">' + sEsc(text || '（该步骤无附加输出）') + '</pre>'
+    + (window.KMd && text && /(^|\n)(#{1,6} |[-*] |\d+\. |```|\|.+\|)/.test(text)
+      ? '<div class="kmd st-prev-md">' + KMd.render(text) + '</div>'
+      : '<pre class="st-pre">' + sEsc(text || '（该步骤无附加输出）') + '</pre>')
     + '<div class="row"><button class="btn sm ghost" id="st-audit-x">收起</button></div>'
     + '</div>';
   const x = $('#st-audit-x');
@@ -1834,9 +2162,23 @@ async function sPreviewArtifact(id) {
         + (text.split(/\r?\n/).length > 60 ? '<p class="st-empty-sm">只显示前 60 行，完整内容请下载。</p>' : '');
       return;
     }
+    // Markdown 产物（报告、SKILL.md、README）按排版显示，代码保留行号
+    if (window.KMd && /\.(md|markdown)$/i.test(a.name)) {
+      box.innerHTML = '<div class="kmd st-prev-md">' + KMd.render(text) + '</div>';
+      return;
+    }
     const lines = text.split('\n');
-    box.innerHTML = '<pre class="st-pre st-pre-num"><code>'
+    const lang = (a.name.match(/\.(py|r|tex|json|js|sh|log|txt)$/i) || [, ''])[1].toLowerCase();
+    box.innerHTML = '<div class="kmd-code-h st-prev-codeh"><span>' + sEsc(lang || 'text') + ' · ' + lines.length + ' 行</span>'
+      + '<button type="button" class="kmd-copy-raw">复制全部</button></div>'
+      + '<pre class="st-pre st-pre-num"><code>'
       + lines.map((l, i) => '<span class="ln">' + (i + 1) + '</span>' + sEsc(l)).join('\n') + '</code></pre>';
+    const cp = box.querySelector('.kmd-copy-raw');
+    if (cp) cp.onclick = () => {
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(text).then(() => { cp.textContent = '已复制'; })
+        .catch(() => { cp.textContent = '复制失败'; });
+    };
   } catch (e) {
     const gone = /410/.test(e.message || '');
     box.innerHTML = '<div class="st-empty-sm">' + (gone
@@ -2132,7 +2474,9 @@ async function sReviewSkill(itemId) {
   el.id = 'st-review-box';
   el.className = 'st-review';
   el.innerHTML = '<h4>审核技能 · ' + sEsc(it ? it.name : itemId) + '</h4>'
-    + '<pre class="st-pre">' + sEsc((it && it.skill_md) || '（未读到 SKILL.md）') + '</pre>'
+    + (window.KMd && it && it.skill_md
+      ? '<div class="kmd st-prev-md">' + KMd.render(it.skill_md) + '</div>'
+      : '<pre class="st-pre">' + sEsc((it && it.skill_md) || '（未读到 SKILL.md）') + '</pre>')
     + '<input id="st-review-note" placeholder="审核意见（可选）">'
     + '<div class="row"><button class="btn sm primary" id="st-approve">通过</button>'
     + '<button class="btn sm ghost" id="st-reject">驳回</button></div>';
@@ -2404,9 +2748,10 @@ function bindAcct(k, u) {
     }
     const up = $id('st-upgrade');
     if (up) {
+      // 价格与二维码只在购买弹窗里维护：直接打开「开通会员 / 单独购买积分」
       up.onclick = () => {
-        // 订阅走门户的结账弹窗：价格与二维码只在那一处维护，不做第二份
-        window.open('/portal.html#plans', '_blank');
+        if (typeof window.openPurchase === 'function') window.openPurchase('');
+        else toast('在线支付暂不可用，请联系管理员', true);
       };
     }
   }
@@ -2670,23 +3015,186 @@ function oEsc2(s) {
  * 只搬"能直接问一句"的最小能力：输入 → 流式回答 → 附带研究标签推送。
  * 不搬 chatside 那一整套（会话列表/附件/提示词），因为工作台已经有"最近任务"侧栏，
  * 再来一套会话列表会让左栏同时出现两种历史，用户分不清该点哪个。
+ *
+ * 问答记录与 pages_chat.js 同一口径：只存浏览器 localStorage，服务端不落库，
+ * 避免病历摘要散进服务端。按账号分 key，同一台电脑换账号不会看到别人的记录。
  */
+const STC_MAX = 60;        // 每个对话最多保留的问答轮数
+const STC_MAX_CONVS = 50;  // 最多保留的对话数
+const STC_CTX_TURNS = 6;   // 发送时带上的历史轮数（让追问能接上文）
+
+function stQaUid() {
+  return (Studio.me && Studio.me.user && Studio.me.user.id) || 'anon';
+}
+
+/* 旧版只有一条记录（kunai.studio.qa.<uid>）；新版按对话存（kunai.studio.qa2.<uid>）。
+ * 第一次读到新版为空时，把旧记录迁成一条历史对话，用户之前问过的不会丢。 */
+function stQaLoadStore() {
+  const key = 'kunai.studio.qa2.' + stQaUid();
+  let store = null;
+  try { store = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { store = null; }
+  if (!store || !Array.isArray(store.convs)) {
+    store = { cur: '', convs: [] };
+    try {
+      const old = JSON.parse(localStorage.getItem('kunai.studio.qa.' + stQaUid()) || '[]');
+      if (Array.isArray(old) && old.length) {
+        const id = 'c' + (old[0].ts || Date.now()).toString(36);
+        store.convs.push({ id, title: stQaTitle(old[0].q), ts: old[old.length - 1].ts || Date.now(), rows: old });
+        store.cur = id;
+      }
+    } catch (e) { /* 旧记录损坏就不迁 */ }
+  }
+  return store;
+}
+
+function stQaSaveStore(store) {
+  store.convs = store.convs
+    .filter((c) => c.rows && c.rows.length)
+    .map((c) => ({ ...c, rows: c.rows.slice(-STC_MAX) }))
+    .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+    .slice(0, STC_MAX_CONVS);
+  try {
+    localStorage.setItem('kunai.studio.qa2.' + stQaUid(), JSON.stringify(store));
+    localStorage.removeItem('kunai.studio.qa.' + stQaUid());
+  } catch (e) { /* 满了或隐私模式 */ }
+}
+
+function stQaTitle(q) {
+  const t = String(q || '').replace(/\s+/g, ' ').trim();
+  return (t.length > 28 ? t.slice(0, 28) + '…' : t) || '未命名对话';
+}
+
+function stQaWhen(ts) {
+  const d = new Date(ts || Date.now());
+  const now = new Date();
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  return d.toDateString() === now.toDateString() ? '今天 ' + hm : (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+}
+
+/* 回答按 Markdown 渲染（标题、列表、加粗、表格、代码块）。原文另存在 dataset 里，
+ * 存历史、带上下文时用原文，不用渲染后的 HTML。kmd.js 没加载时退回纯文本。 */
+function stQaPaint(el, raw) {
+  el.dataset.raw = raw || '';
+  if (window.KMd) { el.classList.add('kmd'); el.innerHTML = KMd.render(raw || ''); }
+  else el.textContent = raw || '';
+}
+
+function stQaRow(log, q, files) {
+  const qd = document.createElement('div');
+  qd.className = 'stc-q';
+  qd.innerHTML = sEsc(q) + (files && files.length ? '<br><small>' + sEsc(files.join('、')) + '</small>' : '');
+  log.appendChild(qd);
+  const ans = document.createElement('div');
+  ans.className = 'stc-a';
+  log.appendChild(ans);
+  return ans;
+}
+
 function stMountChat(host) {
   if (host.dataset.mounted === '1') return;
   host.dataset.mounted = '1';
   host.innerHTML = ''
     + '<div class="stc">'
+    + '  <div class="stc-bar">'
+    + '    <b class="stc-title" id="stc-title">新对话</b>'
+    + '    <button type="button" class="stc-btn" id="stc-hist" aria-expanded="false" title="查看历史对话">' + ic('jobs', 14) + '历史记录 <span id="stc-hist-n"></span></button>'
+    + '    <button type="button" class="stc-btn primary" id="stc-new" title="开始新对话，当前对话自动保存到历史记录">＋ 新对话</button>'
+    + '  </div>'
+    + '  <div class="stc-hlist" id="stc-hlist" hidden></div>'
     + '  <div class="stc-log" id="stc-log"></div>'
     + '  <div class="stc-in">'
     + '    <textarea id="stc-input" rows="2" placeholder="直接问，例如：'
     + 'LASSO 和 Elastic Net 在我这种 n=180、p=1200 的数据上该怎么选？"></textarea>'
     + '    <button class="btn primary" id="stc-go" data-tip="发送问题，结合本次资料回答">发送 ' + ic('arrowRight', 16) + '</button>'
     + '  </div>'
-    + '  <div class="hint" id="stc-hint">问答会参考文档摘录和表格字段。需要计算或出图时，请切换到「研究任务」。</div>'
+    + '  <div class="stc-foot"><span class="hint" id="stc-hint">问答会参考文档摘录和表格字段。需要计算或出图时，请切换到「研究任务」。</span>'
+    + '<button class="stc-clear" id="stc-clear" type="button" hidden title="记录只存在这个浏览器里">删除本对话</button></div>'
     + '</div>';
   const input = host.querySelector('#stc-input');
   const go = host.querySelector('#stc-go');
   const log = host.querySelector('#stc-log');
+  const clear = host.querySelector('#stc-clear');
+  const titleEl = host.querySelector('#stc-title');
+  const histBtn = host.querySelector('#stc-hist');
+  const histN = host.querySelector('#stc-hist-n');
+  const hlist = host.querySelector('#stc-hlist');
+  const newBtn = host.querySelector('#stc-new');
+  let store = { cur: '', convs: [] };
+  let curId = '';      // 空串 = 还没发第一句的新对话
+  const current = () => store.convs.find((c) => c.id === curId) || null;
+
+  const paintList = () => {
+    const n = store.convs.length;
+    histN.textContent = n ? '(' + n + ')' : '';
+    if (hlist.hidden) return;
+    hlist.innerHTML = n
+      ? store.convs.map((c) => '<div class="stc-hi' + (c.id === curId ? ' on' : '') + '" data-c="' + sEsc(c.id) + '">'
+        + '<button type="button" class="stc-hi-open" data-open="' + sEsc(c.id) + '"><b>' + sEsc(c.title) + '</b>'
+        + '<small>' + stQaWhen(c.ts) + ' · ' + c.rows.length + ' 轮</small></button>'
+        + '<button type="button" class="stc-hi-del" data-del="' + sEsc(c.id) + '" title="删除这条对话">删除</button></div>').join('')
+      : '<div class="stc-hi-empty">还没有历史对话</div>';
+  };
+  const paintConv = () => {
+    const c = current();
+    log.innerHTML = '';
+    (c ? c.rows : []).forEach((r) => { stQaPaint(stQaRow(log, r.q, r.files), r.a || ''); });
+    titleEl.textContent = c ? c.title : '新对话';
+    clear.hidden = !c;
+    log.scrollTop = log.scrollHeight;
+    paintList();
+  };
+  const reload = () => { store = stQaLoadStore(); curId = store.cur || ''; paintConv(); };
+  // 账号信息可能还没回来；等它回来再定 key，否则登录用户的记录会读成匿名那份
+  fetchCurrentAccount().catch(() => null).then((me) => {
+    if (me) Studio.me = me;
+    if (host.isConnected) reload();
+  });
+  const openConv = (id) => {
+    if (go.disabled) { toast('请等当前回答完成'); return; }
+    curId = id;
+    store.cur = id;
+    stQaSaveStore(store);
+    paintConv();
+  };
+  newBtn.onclick = () => {
+    if (go.disabled) { toast('请等当前回答完成'); return; }
+    // 当前对话已在每轮回答后存盘，这里只切到空白对话
+    curId = '';
+    store.cur = '';
+    stQaSaveStore(store);
+    hlist.hidden = true;
+    histBtn.setAttribute('aria-expanded', 'false');
+    paintConv();
+    input.focus();
+    toast('已开始新对话，之前的对话在「历史记录」里');
+  };
+  histBtn.onclick = () => {
+    hlist.hidden = !hlist.hidden;
+    histBtn.setAttribute('aria-expanded', String(!hlist.hidden));
+    paintList();
+  };
+  hlist.onclick = (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      if (!confirm('删除这条对话？记录只存在这个浏览器里，删除后无法恢复。')) return;
+      store.convs = store.convs.filter((c) => c.id !== del.dataset.del);
+      if (curId === del.dataset.del) { curId = ''; store.cur = ''; }
+      stQaSaveStore(store);
+      paintConv();
+      return;
+    }
+    const open = e.target.closest('[data-open]');
+    if (open) openConv(open.dataset.open);
+  };
+  clear.onclick = () => {
+    const c = current();
+    if (!c || !confirm('删除当前对话？记录只存在这个浏览器里，删除后无法恢复。')) return;
+    store.convs = store.convs.filter((x) => x.id !== c.id);
+    curId = '';
+    store.cur = '';
+    stQaSaveStore(store);
+    paintConv();
+  };
   const send = async () => {
     const text = (input.value || '').trim();
     if (!text || go.disabled) return;
@@ -2695,27 +3203,53 @@ function stMountChat(host) {
     const items = Studio.materials;
     input.value = '';
     go.disabled = true;
-    log.innerHTML += '<div class="stc-q">' + sEsc(text)
-      + (items.length ? '<br><small>' + sEsc(items.map((m) => m.name).join('、')) + '</small>' : '') + '</div>';
-    const ans = document.createElement('div');
-    ans.className = 'stc-a';
+    const files = items.map((m) => m.name);
+    // 本对话最近几轮作为上下文，追问能接上前文；新对话不带任何旧内容
+    const prev = current();
+    const ctx = [];
+    (prev ? prev.rows.slice(-STC_CTX_TURNS) : []).forEach((r) => {
+      if (!r.q || !r.a || /^对话失败/.test(r.a)) return;
+      ctx.push({ role: 'user', content: r.q }, { role: 'assistant', content: r.a });
+    });
+    const convId = curId || ('c' + Date.now().toString(36));
+    const ans = stQaRow(log, text, files);
     ans.textContent = '…';
-    log.appendChild(ans);
+    let raw = '';   // 模型原文（Markdown）；存盘与上下文都用它，显示时再渲染
+    log.scrollTop = log.scrollHeight;
     try {
       const res = await fetch('/api/chat/stream', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: [{ role: 'user', content: text }],
+          messages: [...ctx, { role: 'user', content: text }],
           file_ids: items.filter((m) => m.file_id).map((m) => m.file_id),
           attachment: items.filter((m) => m.text).map((m) => m.text).join('\n\n'),
         }),
       });
-      if (!res.ok || !res.body) throw new Error('对话接口不可用（' + res.status + '）');
+      if (!res.ok || !res.body) {
+        // 402 是平台计费闸门，400/413 是参数问题，后端 detail 里写了具体原因
+        let why = '';
+        try {
+          const j = await res.json();
+          const d = j && j.detail;
+          why = (d && (d.message || d)) || '';
+          if (typeof why !== 'string') why = JSON.stringify(why);
+        } catch (e) { /* 非 JSON 响应，退回状态码 */ }
+        if (typeof window.kunaiPaywall === 'function') window.kunaiPaywall(res, why);
+        throw new Error('对话失败：' + (why || ('接口不可用（' + res.status + '）')));
+      }
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
+      raw = '';
       ans.textContent = '';
+      // 流式时每帧最多重绘一次，长回答不会卡
+      let pending = false;
+      const paint = () => {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(() => { pending = false; stQaPaint(ans, raw); log.scrollTop = log.scrollHeight; });
+      };
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -2730,19 +3264,36 @@ function stMountChat(host) {
           if (payload === '[DONE]') continue;
           try {
             const j = JSON.parse(payload);
-            if (j.error) { ans.textContent = j.error; continue; }
+            if (j.error) { raw = String(j.error); paint(); continue; }
             const d = (j.choices && j.choices[0] && j.choices[0].delta
               && j.choices[0].delta.content) || j.delta || j.text || '';
-            if (d) ans.textContent += d;
+            if (d) { raw += d; paint(); }
           } catch (e) { /* 非 JSON 行忽略 */ }
         }
-        log.scrollTop = log.scrollHeight;
       }
-      if (!ans.textContent) ans.textContent = '（模型未返回内容，请检查模型设置）';
+      if (!raw) raw = '（模型未返回内容，请检查模型设置）';
     } catch (e) {
-      ans.textContent = '对话失败：' + e.message;
+      raw = '对话失败：' + e.message;
     } finally {
+      stQaPaint(ans, raw);
+      log.scrollTop = log.scrollHeight;
       go.disabled = false;
+      // 成功和失败都记下来：刷新后用户能看到自己问过什么、为什么没答上。
+      // 先重读一次存储，别的标签页可能也写过。
+      store = stQaLoadStore();
+      let conv = store.convs.find((c) => c.id === convId);
+      if (!conv) {
+        conv = { id: convId, title: stQaTitle(text), ts: Date.now(), rows: [] };
+        store.convs.unshift(conv);
+      }
+      conv.rows.push({ q: text, a: raw, files, ts: Date.now() });
+      conv.ts = Date.now();
+      curId = convId;
+      store.cur = convId;
+      stQaSaveStore(store);
+      titleEl.textContent = conv.title;
+      clear.hidden = false;
+      paintList();
       // 对话里提到的主题也触发一次论文推送（与合并前的 chat 行为保持一致）
       stChatPushHint(text, log);
     }

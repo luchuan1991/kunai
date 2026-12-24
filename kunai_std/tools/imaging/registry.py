@@ -166,6 +166,51 @@ class ToolRun:
 # ---------------------------------------------------------------------------
 # 注册表
 # ---------------------------------------------------------------------------
+BITMAPS = {".jpg", ".jpeg", ".png", ".bmp"}
+VOLUMES = {".nii", ".nii.gz"}
+ROI_FEATURE_TOOLS = {"gen_roi_rad_features", "gen_roi_rad_features_mt"}
+ROI_PAIR_TOOLS = ROI_FEATURE_TOOLS | {"crop_max_roi"}
+AGENT_INPUTS = {
+    **{key: VOLUMES for key in ROI_PAIR_TOOLS},
+    "anon_dicom_headers": {".dcm"},
+    "convert2jpg": BITMAPS | {".dcm"},
+    "convert2nii": {".dcm"},
+    "convert_series2nii": {".dcm"},
+    "convert_nii2jpg": VOLUMES,
+    "convert_each_channel_nii": VOLUMES,
+    "standardize": VOLUMES | {".nrrd"},
+    "resample": VOLUMES,
+    "mask_padding": VOLUMES,
+    "mask_super_resolution": VOLUMES,
+    "split_roi_into_isolate": VOLUMES,
+    "wsi_crop2patch": {".svs", ".tif", ".tiff", ".png", ".jpg"},
+    "nn_radiomics_features_agg": {".csv"},
+    "gen_feature_cluster": {".csv"},
+    "gen_probability_map": {".csv"},
+    "nn_bias_field_correction": VOLUMES,
+    "patch_normalise": BITMAPS,
+    "patch_predict": BITMAPS,
+    "crop_jpg2patch": BITMAPS,
+    "convert_labelme2coco": {".json"},
+}
+
+AGENT_OPTIONS = {
+    "crop_max_roi": {"margin": 10, "min_voxels": 10},
+    "gen_roi_rad_features": {"plot": False},
+    "gen_roi_rad_features_mt": {"workers": 2},
+    "nn_bias_field_correction": {"shrink": 2, "iterations": "50,50,50", "mask_mode": "otsu"},
+    "patch_predict": {"mode": "tissue", "threshold": 0.05},
+    "crop_jpg2patch": {"patch_size": 256, "stride": 128, "min_tissue": 0.1, "drop_edge": False},
+    "resample": {"spacing": "1,1,1", "interpolator": "linear", "is_mask": False},
+    "mask_padding": {"label": 1, "radius": 2},
+    "mask_super_resolution": {"factor": 2.0},
+    "split_roi_into_isolate": {"unify_label": 0, "min_voxels": 1},
+    "wsi_crop2patch": {"patch_size": 256, "level": 0, "tissue_ratio": 0.05, "max_patches": 500},
+    "nn_radiomics_features_agg": {"id_col": "ID"},
+    "gen_feature_cluster": {"n_clusters": 2, "standardize": True, "id_col": "ID"},
+    "gen_probability_map": {"x_col": "x", "y_col": "y", "prob_col": "prob", "patch_size": 256, "threshold": 0.5},
+}
+
 CATEGORIES = {
     "convert": "影像数据格式转化",
     "preprocess": "影像数据处理",
@@ -195,6 +240,9 @@ class ToolSpec:
             "desc": self.desc, "params": self.params,
             "needs": list(self.needs), "missing": missing,
             "ready": not missing, "note": self.note,
+            "agent": self.id in AGENT_INPUTS or self.id == "structure_data",
+            "agent_formats": sorted(AGENT_INPUTS.get(self.id, ())),
+            "agent_options": AGENT_OPTIONS.get(self.id, {}),
         }
 
 

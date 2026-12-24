@@ -1,5 +1,6 @@
 ---
 name: argument-analyst
+version: 1.0.0
 description: "Systematically analyze arguments in text: reconstruct them in standard form, identify premises (explicit and implicit), evaluate validity and soundness, detect fallacies, assess inductive strength, and grade explanation quality. Use this skill whenever the user asks to \"analyze this argument,\" \"check my reasoning,\" \"find the fallacies,\" \"evaluate this claim,\" \"is this a good argument,\" \"what's wrong with this logic,\" \"stress-test this reasoning,\" \"steelman this,\" or presents any text (essay, article, debate transcript, op-ed, social media post, academic paper, policy proposal) and asks for logical evaluation. Also trigger when the user submits a passage and asks \"is this valid,\" \"is this sound,\" \"does this follow,\" \"what are the assumptions here,\" or \"what's the weakest point.\" Also trigger for unstated-premise work: \"what is this argument assuming,\" \"what's the hidden premise,\" \"resolve this enthymeme,\" \"what does the speaker take for granted,\" \"fill in the missing premise.\" Trigger proactively when reviewing any argumentative text. Scope: one argument or a few in a passage; a whole-paper consistency audit (argument map across sections, term drift, abstract-body mismatch) goes to argument-audit, and truth tables or formal proofs go to formal-logic-solver."
 ---
 

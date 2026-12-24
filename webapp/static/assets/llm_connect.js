@@ -362,7 +362,6 @@
         <div class="lc-heading"><h2 id="lc-title">连接大模型</h2><div class="lc-status"></div></div>
         <div class="lc-tabs" role="group" aria-label="配置范围" hidden>
           <button type="button" data-tab="mine">我的模型</button>
-          <button type="button" data-tab="platform">平台默认模型</button>
         </div>
         <button type="button" id="lc-x" aria-label="关闭" autofocus>${ic('close', 21)}</button>
       </div>
@@ -399,8 +398,10 @@
         pick: mine.configs?.find(c => c.active)?.provider || mine.providers[0].id,
         vipUntil: mine.vip_ai ? Number(mine.card_until) * 1000 : 0,
       };
-      const admin = me.user?.role === 'admin';
-      tabs.hidden = !admin;
+      // 平台侧模型统一在「管理后台 → 模型与算力 → 多厂商模型配置」里配，
+      // 这个对话框只管用户自己的 Key。旧「平台默认模型」页签已移除，
+      // 避免出现两套都能写平台配置、且其中一套改不到的地方。
+      tabs.hidden = true;
       let platform;
       let selectedTab;
       let platformRequest;
@@ -435,7 +436,7 @@
         const name = e.target.dataset.tab;
         if (name && name !== selectedTab) switchTab(name);
       };
-      await switchTab(admin && tab === 'platform' ? 'platform' : 'mine');
+      await switchTab('mine');
     } catch (err) {
       failed(err, () => { close(); open(tab); });
     }

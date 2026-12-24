@@ -175,7 +175,7 @@ Use this when the user needs external citations.
     *   **Fix:** Ensure you activated the venv and ran `pip install python-docx`.
 
 ## 依赖
-依赖: medllm（LLM API）
+依赖: `kunai_std.llm`（只依赖标准库 urllib，对接任何 OpenAI 兼容端点，vLLM-Ascend / Ollama 均可）。旧版写 medllm（LLM API）——该包仍在 `packages/` 下，但 RAG / 提示模板 / JSON 智能体已迁入 kunai_std
 
 ## 输入
 输入: 论文草稿 / 写作要点
@@ -186,3 +186,10 @@ Use this when the user needs external citations.
 ## 错误处理
 错误处理: 语言润色失败时回退原文并标注
 
+## 示例
+
+在对话里直接说明目标即可调用，例如：
+
+> 用「Academic Writer & LaTeX Composer」学术写作（论文/报告撰写）。触发词：学术写作、论文撰写、academic writing。
+
+带脚本时按上文命令执行（参数以「使用步骤」为准）。
