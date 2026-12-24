@@ -101,16 +101,17 @@ def set(user_id: int, model: str, profile_id: str = "") -> str:
 
 
 #: 可选模型：显示名与积分倍率。越强、越贵的版本每次调用扣得越多。
-#: 以 1.0 为标准档。国产模型的倍率按各家轻量版 / 标准版 / 旗舰版的相对价位估算，
-#: 上线后应按服务商实际价格调整。
+#: 以 1.0 为标准档。倍率按服务商实际单价拉开档次：
+#: DeepSeek（输入 2 / 输出 8 元每百万 token）明显低于 GPT（5 / 15）与 Claude（15 / 75），
+#: 同一任务里 GPT 系模型应比 DeepSeek 多消耗 3～6 倍积分。
 MODEL_META = {
-    "gpt-6.3-astra": ("GPT-6.3 Astra", 2.0),
-    "gpt-6.2-sol": ("GPT-6.2 Sol", 1.5),
-    "gpt-6.1-sol": ("GPT-6.1 Sol", 1.0),
-    "gpt-6-sol": ("GPT-6 Sol", 0.8),
-    "gpt-5.6-sol": ("GPT-5.6 Sol", 0.6),
-    "deepseek-flash": ("DeepSeek Flash", 0.5),
-    "deepseek-v4-pro": ("DeepSeek V4 Pro", 1.5),
+    "gpt-6.3-astra": ("GPT-6.3 Astra", 3.0),
+    "gpt-6.2-sol": ("GPT-6.2 Sol", 2.0),
+    "gpt-6.1-sol": ("GPT-6.1 Sol", 1.5),
+    "gpt-6-sol": ("GPT-6 Sol", 1.2),
+    "gpt-5.6-sol": ("GPT-5.6 Sol", 1.0),
+    "deepseek-flash": ("DeepSeek Flash", 0.3),
+    "deepseek-v4-pro": ("DeepSeek V4 Pro", 0.5),
     "qwen-turbo": ("通义 Turbo", 0.4),
     "qwen-plus": ("通义 Plus", 0.8),
     "qwen-max": ("通义 Max", 2.0),
@@ -131,7 +132,7 @@ MODEL_META = {
     "ernie-4.0-8k": ("文心 4.0", 1.5),
     "abab6.5s-chat": ("MiniMax abab6.5s", 0.8),
     "claude-opus-5-5": ("Claude Opus 5.5", 5.0),
-    "claude-sonnet-5-5": ("Claude Sonnet 5.5", 1.0),
+    "claude-sonnet-5-5": ("Claude Sonnet 5.5", 1.5),
     "claude-haiku-5-5": ("Claude Haiku 5.5", 0.3),
 }
 

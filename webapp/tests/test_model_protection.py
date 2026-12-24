@@ -44,6 +44,24 @@ def test_settings_migration_and_binding(cfg, provider):
         cfg.connection()
 
 
+def test_model_tiers_gpt_costs_more_than_deepseek(monkeypatch):
+    """分档倍率：DeepSeek 明显便宜，GPT 系每步消耗更高（按实际单价拉开档次）。"""
+    from app import user_model
+    monkeypatch.delenv("KUNAI_LLM_PRICE_MULTIPLIER_JSON", raising=False)
+    monkeypatch.delenv("KUNAI_LLM_PRICES_JSON", raising=False)
+    flash = user_model.factor("deepseek-flash")
+    pro = user_model.factor("deepseek-v4-pro")
+    sol = user_model.factor("gpt-6.1-sol")
+    astra = user_model.factor("gpt-6.3-astra")
+    assert flash < pro < sol < astra
+
+    def step(model):  # 研究任务每步基础 2 积分（见 agent_runner._charge）
+        return max(1, int(round(2 * user_model.factor(model))))
+
+    assert step("deepseek-flash") == 1 and step("deepseek-v4-pro") <= 2
+    assert step("gpt-6.1-sol") >= 3 and step("gpt-6.2-sol") >= 4 and step("gpt-6.3-astra") >= 6
+
+
 def test_provider_choices_follow_platform(cfg):
     from app import user_model
     cfg.save({"provider": "dashscope", "base_url": BASE, "model": "demo", "api_key": FAKE})

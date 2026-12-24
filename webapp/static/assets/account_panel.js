@@ -53,7 +53,11 @@
         </div>
         <small>${[loginLabel(u), member && b.card_until && day(b.card_until) + ' 到期'].filter(Boolean).join(' · ')}</small>
       </div>
-      ${admin ? `<button class="ap-admin" data-go="#/admin">管理后台 ${ic('arrowUpRight', 15)}</button>` : ''}
+      <div class="ap-head-actions">
+        <a class="ap-admin" href="/portal.html">返回门户</a>
+        <button type="button" class="ap-admin" id="ap-head-logout">退出登录</button>
+        ${admin ? `<button class="ap-admin" data-go="#/admin">管理后台 ${ic('arrowUpRight', 15)}</button>` : ''}
+      </div>
     </header>`;
   }
 
@@ -411,6 +415,12 @@
     };
     if ($('ap-logout')) $('ap-logout').onclick = async () => {
       await fetch('/api/account/logout', { method: 'POST', credentials: 'same-origin' });
+      location.href = '/portal.html';
+    };
+    const headLogout = $('ap-head-logout');
+    if (headLogout) headLogout.onclick = async () => {
+      headLogout.disabled = true;
+      try { await fetch('/api/account/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { /* 网络失败也回门户 */ }
       location.href = '/portal.html';
     };
     if ($('ap-logout-all')) $('ap-logout-all').onclick = async () => {

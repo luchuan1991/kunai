@@ -699,6 +699,11 @@ body.on-studio .tk-tipbox.on { max-width: min(320px, calc(100vw - 16px)); }
 .stc { display: grid; gap: 10px; }
 .stc-log { display: grid; gap: 8px; max-height: 46vh; overflow: auto; padding: 4px 2px; }
 .stc-log:empty { display: none; }
+/* 科研问答里的模型下拉：与「研究任务」共用 #st-model-hint，切到问答时移进这里 */
+.stc-model { display: flex; align-items: center; gap: 8px; min-height: 0; }
+.stc-model:empty { display: none; }
+.stc-model #st-model-pick { height: 32px; font-size: 12.5px; }
+.stc-model .st-m-menu { bottom: auto; top: calc(100% + 6px); }
 .stc-foot { display: flex; align-items: center; gap: 10px; }
 .stc-foot .hint { flex: 1; }
 .stc-clear { border: 0; background: transparent; color: #7a8494; font: inherit; font-size: 12px;
@@ -870,6 +875,9 @@ body:has(#ap-modal:not([hidden])) #toast { z-index: 101; max-width: calc(100vw -
 .ap-admin { margin-left: auto; font-size: 13px; white-space: nowrap; padding: 6px 10px;
   border: 1px solid #cfdde4; border-radius: 8px; }
 .ap-admin:hover { background: #f4f8fb; }
+.ap-head-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ap-head-actions .ap-admin { margin-left: 0; }
+a.ap-admin { text-decoration: none; }
 .ap-scroll { padding: 3px var(--ap-pad) 22px; overflow: auto; overscroll-behavior: contain; }
 
 /* 余额直达流水或对应的额度批次 */

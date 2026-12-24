@@ -827,16 +827,23 @@ function sResetCompose() {
       const pane = $('#st-chat-pane');
       const comp = body.querySelector('.st-composer');
       const inputs = $('#st-inputs');
+      const modelHint = $('#st-model-hint');
       if (chat) {
         // 对话模式：隐藏任务输入，显示聊天面板（复用 pages_chat 的能力）
         if (comp) comp.hidden = true;
         if (pane) { pane.hidden = false; stMountChat(pane); }
         pane.querySelector('.stc-in').before(inputs);
+        // 科研问答与「研究任务」共用同一个模型偏好：把模型下拉移进问答面板，
+        // 两处显示与切换的是同一个模型（/api/my/model），问答请求也按它计费。
+        const slot = pane.querySelector('#stc-model-slot');
+        if (slot && modelHint) slot.appendChild(modelHint);
       } else {
         comp.querySelector('.st-composer-bar').before(inputs);
         if (comp) comp.hidden = false;
         if (pane) pane.hidden = true;
         if (ta) ta.focus();
+        const bar = comp.querySelector('.st-composer-bar');
+        if (bar && modelHint) bar.insertBefore(modelHint, bar.firstChild);
       }
       inputs.classList.toggle('chat', chat);
       inputs.querySelector('#st-ref-add').textContent = chat ? '加入参考' : '加入本次任务';
@@ -3102,12 +3109,13 @@ function stMountChat(host) {
     + '  </div>'
     + '  <div class="stc-hlist" id="stc-hlist" hidden></div>'
     + '  <div class="stc-log" id="stc-log"></div>'
+    + '  <div class="stc-model" id="stc-model-slot"></div>'
     + '  <div class="stc-in">'
     + '    <textarea id="stc-input" rows="2" placeholder="直接问，例如：'
     + 'LASSO 和 Elastic Net 在我这种 n=180、p=1200 的数据上该怎么选？"></textarea>'
     + '    <button class="btn primary" id="stc-go" data-tip="发送问题，结合本次资料回答">发送 ' + ic('arrowRight', 16) + '</button>'
     + '  </div>'
-    + '  <div class="stc-foot"><span class="hint" id="stc-hint">问答会参考文档摘录和表格字段。需要计算或出图时，请切换到「研究任务」。</span>'
+    + '  <div class="stc-foot"><span class="hint" id="stc-hint">科研问答与「研究任务」共用同一个模型（在上方切换，两处同步）。问答会参考文档摘录和表格字段；需要计算或出图时，请切换到「研究任务」。</span>'
     + '<button class="stc-clear" id="stc-clear" type="button" hidden title="记录只存在这个浏览器里">删除本对话</button></div>'
     + '</div>';
   const input = host.querySelector('#stc-input');
