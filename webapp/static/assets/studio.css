@@ -964,6 +964,15 @@ a.ap-admin { text-decoration: none; }
 .ap-row .btn { min-height: 42px; font-size: 14px; padding-inline: 16px; justify-content: center; }
 .ap-kv span { flex: 0 0 76px; }
 .ap-h { margin: 18px 0 6px; font-size: 15px; }
+/* 登录设备列表（资料与安全页签） */
+.ap-sessions { margin-top: 4px; }
+.ap-sess { display: flex; align-items: center; gap: 10px; justify-content: space-between;
+  border-bottom: 1px solid var(--ap-line); padding: 10px 0; }
+.ap-sess.on { background: #f6fbf9; }
+.ap-sess-t { min-width: 0; }
+.ap-sess-t b { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.ap-sess-t small { display: block; margin-top: 3px; color: var(--ap-muted); font-size: 12.5px; line-height: 1.5; word-break: break-all; }
+.ap-sess .btn { flex: none; white-space: nowrap; }
 /* 头像选择 */
 .ap-pick { margin: 0 0 16px; padding: 14px 16px 12px; border: 1px solid var(--line);
   border-radius: 8px; background: #fbfcfe; }

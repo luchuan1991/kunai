@@ -504,7 +504,7 @@ def _finish_signup(conn, cfg, network, ident, uid, invitation, now):
     _event(conn, "注册", network, ident, uid=uid)
 
 
-def complete(network, email, code, password, purpose, invite="", nickname=""):
+def complete(network, email, code, password, purpose, invite="", nickname="", user_agent=""):
     email = validate_email(email)
     ident = accounts.email_hash(email)
     if len(password) < 8 or password.strip() != password:
@@ -541,11 +541,11 @@ def complete(network, email, code, password, purpose, invite="", nickname=""):
         conn.execute("INSERT INTO identities(provider,ident,tail,user_id,verified,created_at)"
                      " VALUES('email',?,?,?,1,?)", (ident, accounts.email_tail(email), uid, now))
         _finish_signup(conn, cfg, network, ident, uid, invitation, now)
-        token = accounts._insert_session(conn, uid, "register")
+        token = accounts._insert_session(conn, uid, "register", network, user_agent)
     return {"ok": True, "user": accounts.get_user(uid), "token": token}
 
 
-def complete_phone(network, phone, code, password, purpose, invite="", nickname=""):
+def complete_phone(network, phone, code, password, purpose, invite="", nickname="", user_agent=""):
     phone = validate_phone(phone)
     ident = accounts.phone_hash(phone)
     if len(password) < 8 or password.strip() != password:
@@ -581,7 +581,7 @@ def complete_phone(network, phone, code, password, purpose, invite="", nickname=
         conn.execute("INSERT INTO identities(provider,ident,tail,user_id,verified,created_at)"
                      " VALUES('phone',?,?,?,1,?)", (ident, tail, uid, now))
         _finish_signup(conn, cfg, network, ident, uid, invitation, now)
-        token = accounts._insert_session(conn, uid, "register")
+        token = accounts._insert_session(conn, uid, "register", network, user_agent)
     return {"ok": True, "user": accounts.get_user(uid), "token": token}
 
 

@@ -99,7 +99,7 @@ def exchange(site: Website, code: str) -> str:
     return accounts.wechat_hash(site.app_id, openid)
 
 
-def finish(ident: str, ip: str, bind_session: str) -> str:
+def finish(ident: str, ip: str, bind_session: str, user_agent: str = "") -> str:
     """绑定只接受发起时的有效会话。新建用户、积分、身份及会话在同一事务提交。"""
     with closing(accounts._conn()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -136,7 +136,7 @@ def finish(ident: str, ip: str, bind_session: str) -> str:
                          " VALUES('wechat',?,?,?)", (ident, uid, now))
         if bind_session:
             return ""
-        token = accounts._insert_session(conn, uid, "wechat-web")
+        token = accounts._insert_session(conn, uid, "wechat-web", ip, user_agent)
     if not identity:
         signup_guard.note_signup(ip)
     return token

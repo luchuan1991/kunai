@@ -26,6 +26,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -128,7 +129,10 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at REAL NOT NULL,
     expires_at REAL NOT NULL,
     device     TEXT NOT NULL DEFAULT '',
-    revoked    INTEGER NOT NULL DEFAULT 0
+    revoked    INTEGER NOT NULL DEFAULT 0,
+    ip         TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    last_seen  REAL NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS invites (
     code       TEXT PRIMARY KEY,
@@ -178,6 +182,7 @@ def init_db() -> None:
         conn.executescript("PRAGMA foreign_keys=OFF; BEGIN IMMEDIATE;\n"
                            + SCHEMA + registration.SCHEMA + rewards.SCHEMA)
         _migrate_users(conn)
+        _migrate_sessions(conn)
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone"
                      " ON users(phone_hash) WHERE phone_hash != ''")
         _backfill_identities(conn)
@@ -213,6 +218,18 @@ def _migrate_users(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE _users_new RENAME TO users")
     if (pending or legacy) and conn.execute("PRAGMA foreign_key_check(sessions)").fetchone():
         raise sqlite3.IntegrityError("账号迁移后存在无法关联的会话")
+
+
+def _migrate_sessions(conn: sqlite3.Connection) -> None:
+    """旧库的 sessions 表没有 ip / user_agent / last_seen 列，补上（幂等）。"""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()}
+    if not cols:
+        return
+    for name, decl in (("ip", "TEXT NOT NULL DEFAULT ''"),
+                       ("user_agent", "TEXT NOT NULL DEFAULT ''"),
+                       ("last_seen", "REAL NOT NULL DEFAULT 0")):
+        if name not in cols:
+            conn.execute(f"ALTER TABLE sessions ADD COLUMN {name} {decl}")
 
 
 def _backfill_identities(conn: sqlite3.Connection) -> None:
@@ -715,24 +732,79 @@ def ensure_admin_seed() -> None:
 # ---------------------------------------------------------------------------
 # 会话
 # ---------------------------------------------------------------------------
+#: 每个账号最多同时保留的登录设备数（浏览器、桌面端都算一台设备）。
+#: 新设备登录后按登录时间倒序保留最新的 MAX_SESSIONS 个，更早的会话自动吊销。
+MAX_SESSIONS = 3
+
+
+def device_label(user_agent: str) -> str:
+    """把 User-Agent 归纳成「系统 · 应用」，给登录设备列表展示。"""
+    ua = (user_agent or "").lower()
+    if not ua:
+        return "未知设备"
+    if "micromessenger" in ua:
+        app = "微信"
+    elif "edg/" in ua or "edgios" in ua or "edga/" in ua:
+        app = "Edge"
+    elif "firefox/" in ua or "fxios" in ua:
+        app = "Firefox"
+    elif "chrome/" in ua or "crios" in ua:
+        app = "Chrome"
+    elif "safari/" in ua:
+        app = "Safari"
+    elif "curl/" in ua or "python" in ua:
+        app = "程序调用"
+    else:
+        app = "浏览器"
+    if "iphone" in ua:
+        system = "iPhone"
+    elif "ipad" in ua:
+        system = "iPad"
+    elif "android" in ua:
+        system = "Android"
+    elif "windows" in ua:
+        system = "Windows"
+    elif "macintosh" in ua or "mac os x" in ua:
+        system = "macOS"
+    elif "linux" in ua:
+        system = "Linux"
+    else:
+        system = ""
+    return " · ".join(x for x in (system, app) if x) or "未知设备"
+
+
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def issue_session(user_id: int, device: str = "") -> str:
+def issue_session(user_id: int, device: str = "", ip: str = "", user_agent: str = "") -> str:
     with _conn() as conn:
-        return _insert_session(conn, user_id, device)
+        return _insert_session(conn, user_id, device, ip, user_agent)
 
 
-def _insert_session(conn: sqlite3.Connection, user_id: int, device: str) -> str:
+def _enforce_session_limit(conn: sqlite3.Connection, user_id: int, now: float) -> int:
+    """只保留最新 MAX_SESSIONS 个有效会话，超出的旧会话标记吊销（强制退出）。"""
+    rows = conn.execute(
+        "SELECT token_hash FROM sessions WHERE user_id=? AND revoked=0 AND expires_at>?"
+        " ORDER BY created_at DESC, rowid DESC", (int(user_id), now)).fetchall()
+    extra = rows[MAX_SESSIONS:]
+    for row in extra:
+        conn.execute("UPDATE sessions SET revoked=1 WHERE token_hash=?", (row["token_hash"],))
+    return len(extra)
+
+
+def _insert_session(conn: sqlite3.Connection, user_id: int, device: str,
+                    ip: str = "", user_agent: str = "") -> str:
     token = _b64(secrets.token_bytes(32))
     now = time.time()
     conn.execute(
-        "INSERT INTO sessions(token_hash,user_id,created_at,expires_at,device)"
-        " VALUES(?,?,?,?,?)",
-        (_token_hash(token), user_id, now, now + SESSION_TTL, device),
+        "INSERT INTO sessions(token_hash,user_id,created_at,expires_at,device,ip,user_agent,last_seen)"
+        " VALUES(?,?,?,?,?,?,?,?)",
+        (_token_hash(token), user_id, now, now + SESSION_TTL, device,
+         (ip or "")[:64], (user_agent or "")[:300], now),
     )
     conn.execute("UPDATE users SET last_seen=? WHERE id=?", (now, user_id))
+    _enforce_session_limit(conn, user_id, now)
     return token
 
 
@@ -740,11 +812,16 @@ def resolve_session(token: str | None) -> dict | None:
     """token → user。过期、被吊销、账号停用都返回 None（调用方统一当未登录处理）。"""
     if not token:
         return None
+    now = time.time()
     with _conn() as conn:
         row = conn.execute("SELECT * FROM sessions WHERE token_hash=?",
                            (_token_hash(token),)).fetchone()
-        if not row or row["revoked"] or row["expires_at"] < time.time():
+        if not row or row["revoked"] or row["expires_at"] < now:
             return None
+        if now - float(row["last_seen"] or 0) > 120:
+            # 最近活跃时间：节流写入，避免每个请求都写库
+            conn.execute("UPDATE sessions SET last_seen=? WHERE token_hash=?", (now, row["token_hash"]))
+            conn.commit()
         user = conn.execute("SELECT * FROM users WHERE id=?", (row["user_id"],)).fetchone()
     if not user or user["status"] != "active":
         return None
@@ -765,6 +842,43 @@ def revoke_all(user_id: int) -> int:
                            (user_id,))
         conn.commit()
         return cur.rowcount
+
+
+def list_sessions(user_id: int) -> list[dict]:
+    """该账号当前有效的登录设备（按最近活跃时间倒序）。id 是 token 哈希前 16 位，不能反推 token。"""
+    now = time.time()
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT token_hash, created_at, expires_at, device, ip, user_agent, last_seen"
+            " FROM sessions WHERE user_id=? AND revoked=0 AND expires_at>?"
+            " ORDER BY COALESCE(NULLIF(last_seen,0), created_at) DESC, rowid DESC",
+            (int(user_id), now)).fetchall()
+    out = []
+    for r in rows:
+        out.append({
+            "id": r["token_hash"][:16], "created_at": r["created_at"],
+            "last_seen": float(r["last_seen"] or r["created_at"]),
+            "device": r["device"], "ip": r["ip"] or "", "user_agent": r["user_agent"] or "",
+            "label": device_label(r["user_agent"] or ""),
+        })
+    return out
+
+
+def session_id(token: str | None) -> str:
+    return _token_hash(token)[:16] if token else ""
+
+
+def revoke_session_by_id(user_id: int, sid: str) -> bool:
+    """按设备 id（token 哈希前缀）吊销自己账号的一台设备。"""
+    sid = (sid or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{16}", sid):
+        return False
+    with _conn() as conn:
+        cur = conn.execute(
+            "UPDATE sessions SET revoked=1 WHERE user_id=? AND revoked=0 AND token_hash LIKE ?",
+            (int(user_id), sid + "%"))
+        conn.commit()
+        return cur.rowcount > 0
 
 
 # ---------------------------------------------------------------------------

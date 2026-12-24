@@ -63,7 +63,7 @@ def _sso_save(d: dict) -> None:
 
 
 @router.get("/sso", include_in_schema=False)
-def sso_login(code: str, next: str = "/", resp: Response = None):
+def sso_login(code: str, next: str = "/", resp: Response = None, request: Request = None):
     """用一次性票据登录。GET /api/account/sso?code=xxx&next=/portal.html"""
     import time
 
@@ -82,7 +82,9 @@ def sso_login(code: str, next: str = "/", resp: Response = None):
     # next 只允许站内相对路径，防止被当成开放重定向跳去外部
     dest = next if next.startswith("/") and not next.startswith("//") else "/"
     out = RedirectResponse(dest, status_code=302)
-    _set_cookie(out, accounts.issue_session(uid, "sso"))
+    ip = (request.client.host if request and request.client else "")
+    ua = request.headers.get("user-agent", "") if request else ""
+    _set_cookie(out, accounts.issue_session(uid, "sso", ip, ua))
     return out
 
 
@@ -233,7 +235,7 @@ def wechat_callback(request: Request, state: str = "", code: str = ""):
             return _wx_redirect("/")
         ident = wechat_login.exchange(site, code)
         ip = request.client.host if request.client else "unknown"
-        token = wechat_login.finish(ident, ip, bind_session)
+        token = wechat_login.finish(ident, ip, bind_session, request.headers.get("user-agent", ""))
         out = _wx_redirect("/#/my/profile?wechat=bound" if bind_session else "/")
         if token:
             _set_cookie(out, token, secure=True)
@@ -299,7 +301,7 @@ def register(req: RegisterReq, resp: Response, request: Request):
         raise HTTPException(400, "请先阅读并同意用户协议与隐私政策")
     complete = registration.complete_phone if req.phone else registration.complete
     result = complete(network, req.phone or req.email, req.code, req.password, "register",
-                      req.invite, req.nickname)
+                      req.invite, req.nickname, request.headers.get("user-agent", ""))
     _set_cookie(resp, result["token"], secure=request.url.scheme == "https")
     return result
 
@@ -336,9 +338,44 @@ def login(req: LoginReq, resp: Response, request: Request):
         raise HTTPException(status_code=400, detail="账号或密码不正确")
     if row["status"] != "active":
         raise HTTPException(status_code=403, detail="账号已停用，请联系管理员")
-    token = accounts.issue_session(user["id"], req.device or "web")
+    token = accounts.issue_session(user["id"], req.device or "web", _network(request),
+                                   request.headers.get("user-agent", ""))
     _set_cookie(resp, token, secure=request.url.scheme == "https")
     return {"ok": True, "token": token, "user": accounts.get_user(user["id"])}
+
+
+def _request_token(request: Request | None) -> str:
+    """当前请求携带的会话 token（与鉴权中间件同一口径：Bearer 优先，其次 cookie）。"""
+    if request is None:
+        return ""
+    auth = request.headers.get("authorization") or ""
+    if auth.lower().startswith("bearer "):
+        return auth.split(None, 1)[1].strip()
+    return request.cookies.get(COOKIE, "")
+
+
+@router.get("/sessions")
+def my_sessions(request: Request, user: dict = Depends(current_user)):
+    """当前账号的登录设备（最多 3 台）：IP、设备类型、登录/最近活跃时间。"""
+    uid = int(user.get("id") or 0)
+    if not uid:
+        raise HTTPException(status_code=401, detail="请先登录")
+    cur = accounts.session_id(_request_token(request))
+    rows = accounts.list_sessions(uid)
+    for r in rows:
+        r["current"] = bool(cur and r["id"] == cur)
+    return {"ok": True, "sessions": rows, "max": accounts.MAX_SESSIONS}
+
+
+@router.post("/sessions/{sid}/revoke")
+def revoke_device(sid: str, user: dict = Depends(current_user)):
+    """让指定设备下线（强制退出）。只能操作自己账号的设备。"""
+    uid = int(user.get("id") or 0)
+    if not uid:
+        raise HTTPException(status_code=401, detail="请先登录")
+    if not accounts.revoke_session_by_id(uid, sid):
+        raise HTTPException(status_code=404, detail="没有这个登录设备")
+    return {"ok": True}
 
 
 @router.post("/logout")

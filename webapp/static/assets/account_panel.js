@@ -168,7 +168,43 @@
       + '<button class="btn sm primary" id="ap-pw-go">修改密码</button></div>' : '')
       + '<h4 class="ap-h">登录设备</h4>'
       + '<div class="ap-row"><button class="btn sm" id="ap-logout">退出登录</button>'
-      + '<button class="btn sm danger" id="ap-logout-all">退出所有设备</button></div>';
+      + '<button class="btn sm danger" id="ap-logout-all">退出所有设备</button></div>'
+      + '<div class="ap-sessions" id="ap-sessions"><p class="ap-rule">正在读取登录设备…</p></div>';
+  }
+
+  const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false }) : '—');
+
+  /* 登录设备列表：IP、设备类型（系统 · 浏览器）、登录与最近活跃时间；可让某台设备下线。 */
+  async function loadSessions(host) {
+    const box = host.querySelector('#ap-sessions');
+    if (!box) return;
+    try {
+      const d = await get('/api/account/sessions');
+      if (!box.isConnected) return;
+      const rows = d.sessions || [];
+      box.innerHTML = '<p class="ap-rule">同一账号最多同时登录 ' + (d.max || 3)
+        + ' 台设备；新设备登录后，最早登录的那台会自动退出。</p>'
+        + (rows.length ? rows.map((s) => '<div class="ap-sess' + (s.current ? ' on' : '') + '">'
+          + '<div class="ap-sess-t"><b>' + esc(s.label || '未知设备')
+          + (s.current ? ' <span class="ap-chip ok">当前设备</span>' : '') + '</b>'
+          + '<small>IP ' + esc(s.ip || '未知') + ' · 登录于 ' + esc(when(s.created_at))
+          + ' · 最近活跃 ' + esc(when(s.last_seen)) + '</small></div>'
+          + (s.current ? '' : '<button class="btn sm" data-kick="' + esc(s.id) + '">退出该设备</button>')
+          + '</div>').join('') : '<p class="ap-rule">暂无登录设备记录。</p>');
+      box.querySelectorAll('[data-kick]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm('让这台设备退出登录？')) return;
+          b.disabled = true;
+          try {
+            await post('/api/account/sessions/' + encodeURIComponent(b.dataset.kick) + '/revoke');
+            say('已退出该设备');
+            loadSessions(host);
+          } catch (e) { say(e.message, true); b.disabled = false; }
+        };
+      });
+    } catch (e) {
+      if (box.isConnected) box.innerHTML = '<p class="ap-rule">登录设备读取失败：' + esc(e.message) + '</p>';
+    }
   }
   /* ---------------- 头像选择 ----------------
    * 点顶部头像展开：12 个预设任选、随机换一个、上传自己的图片（≤ 2 MB，服务端裁成正方形）。 */
@@ -355,6 +391,7 @@
     select(Object.hasOwn(panes, tab) ? tab : 'ledger', '', true);
     host.querySelector('#ap-av').onclick = () => openPicker(host, u);
     bind(host);
+    loadSessions(host);
   }
 
   function bind(host) {

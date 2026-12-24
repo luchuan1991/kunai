@@ -309,7 +309,7 @@ function sFlowLoad() {
   return { cur: '', flows: [] };
 }
 
-function sFlowSave(store) {
+function sFlowSave(store, skipCloud) {
   store.flows = store.flows
     .filter((f) => f.taskIds && f.taskIds.length)
     .map((f) => ({ ...f, taskIds: [...new Set(f.taskIds)] }))
@@ -317,6 +317,59 @@ function sFlowSave(store) {
     .slice(0, 100);
   if (store.cur && !store.flows.some((f) => f.id === store.cur)) store.cur = '';
   try { localStorage.setItem(sFlowKey(), JSON.stringify(store)); } catch (e) { /* 满了或隐私模式 */ }
+  if (!skipCloud) sFlowCloudPush(store);
+}
+
+/* ---------- 研究任务对话流：云端同步（登录后按账号存服务器，换设备也能看到历史对话） ---------- */
+let sFlowCloudState = 'idle';   // idle → pulling → ready；拉取完成前不向云端写，避免覆盖服务器上的历史
+let sFlowCloudUid = '';
+function sFlowCloudOn() {
+  return !!(Studio.me && Studio.me.user && Studio.me.user.id);
+}
+function sFlowCloudSend(store) {
+  if (!sFlowCloudOn()) return;
+  const payload = {
+    cur: store.cur || '',
+    flows: (store.flows || []).map((f) => ({ id: f.id, title: f.title || '', ts: f.ts || 0, taskIds: f.taskIds || [] })),
+  };
+  fetch('/api/studio/cloud/flows', {
+    method: 'PUT', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  }).catch(() => { /* 离线时本地仍有记录，下次打开再补 */ });
+}
+function sFlowCloudPush(store) {
+  if (sFlowCloudState !== 'ready') return;
+  sFlowCloudSend(store);
+}
+async function sFlowCloudPull() {
+  if (!sFlowCloudOn()) return null;
+  let remote = null;
+  try {
+    const r = await fetch('/api/studio/cloud/flows', { credentials: 'same-origin', cache: 'no-store' });
+    if (!r.ok) return null;
+    remote = await r.json();
+  } catch (e) { return null; }
+  const store = sFlowLoad();
+  const remoteFlows = (remote && remote.flows) || [];
+  if (!remoteFlows.length) {
+    // 云端还没有：把本机已有的分组传上去（升级前留下的历史对话）
+    if (store.flows.length) sFlowCloudSend(store);
+    return store;
+  }
+  const byId = new Map(store.flows.map((f) => [f.id, f]));
+  for (const rf of remoteFlows) {
+    const lf = byId.get(rf.id);
+    if (!lf) { byId.set(rf.id, rf); continue; }
+    const ids = [...new Set([...(lf.taskIds || []), ...(rf.taskIds || [])])];
+    byId.set(rf.id, { ...rf, ts: Math.max(lf.ts || 0, rf.ts || 0), taskIds: ids });
+  }
+  const merged = { cur: (remote && remote.cur) || store.cur || '', flows: [...byId.values()] };
+  if (merged.cur && !merged.flows.some((f) => f.id === merged.cur)) merged.cur = '';
+  sFlowSave(merged, true);
+  // 本机有、云端没有的分组（离线期间新增的）补传
+  const remoteIds = new Set(remoteFlows.map((f) => f.id));
+  if (merged.flows.some((f) => !remoteIds.has(f.id))) sFlowCloudSend(merged);
+  return merged;
 }
 
 function sFlowTitle(q) {
@@ -338,6 +391,19 @@ function sFlowCurrent(store) {
 /* 首次打开：把服务器上已有任务迁成一条历史对话；
  * 之后出现未归属任何对话的任务（例如别处新建）放进当前对话，保证都能看到。 */
 function sFlowSync() {
+  // 登录用户：首次进入先拉一次云端对话流，合并后再重绘（拉到之前不向云端写）
+  const uid = sFlowCloudOn() ? String(Studio.me.user.id) : '';
+  if (uid !== sFlowCloudUid) { sFlowCloudUid = uid; sFlowCloudState = 'idle'; }
+  if (uid && sFlowCloudState === 'idle') {
+    sFlowCloudState = 'pulling';
+    sFlowCloudPull().then((merged) => {
+      sFlowCloudState = 'ready';
+      if (merged && $('#st-flow-title')) {
+        sFlowPaintBar();
+        sPaintTaskList(($('#st-q-task')?.value || '').trim());
+      }
+    });
+  }
   const key = sFlowKey();
   const store = sFlowLoad();
   const all = Studio.tasks || [];
@@ -3023,8 +3089,8 @@ function oEsc2(s) {
  * 不搬 chatside 那一整套（会话列表/附件/提示词），因为工作台已经有"最近任务"侧栏，
  * 再来一套会话列表会让左栏同时出现两种历史，用户分不清该点哪个。
  *
- * 问答记录与 pages_chat.js 同一口径：只存浏览器 localStorage，服务端不落库，
- * 避免病历摘要散进服务端。按账号分 key，同一台电脑换账号不会看到别人的记录。
+ * 问答记录：登录用户的对话自动同步到云端（/api/studio/cloud/qa），换一台电脑登录同一账号也能看到；
+ * 同时保留一份在浏览器 localStorage（按账号分 key），离线或未登录时照常可用。
  */
 const STC_MAX = 60;        // 每个对话最多保留的问答轮数
 const STC_MAX_CONVS = 50;  // 最多保留的对话数
@@ -3064,6 +3130,67 @@ function stQaSaveStore(store) {
     localStorage.setItem('kunai.studio.qa2.' + stQaUid(), JSON.stringify(store));
     localStorage.removeItem('kunai.studio.qa.' + stQaUid());
   } catch (e) { /* 满了或隐私模式 */ }
+}
+
+/* ---------- 科研问答历史云端同步（登录后按账号存服务器，换电脑登录同一账号也能看到） ---------- */
+function stQaCloudOn() {
+  return !!(Studio.me && Studio.me.user && Studio.me.user.id);
+}
+function stQaCloudPushConv(c) {
+  if (!stQaCloudOn() || !c || !c.id) return;
+  fetch('/api/studio/cloud/qa/' + encodeURIComponent(c.id), {
+    method: 'PUT', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: c.title || '', ts: c.ts || 0, rows: c.rows || [] }),
+  }).catch(() => { /* 离线时本地仍有记录，下次打开再补传 */ });
+}
+function stQaCloudPushCur(cur) {
+  if (!stQaCloudOn()) return;
+  fetch('/api/studio/cloud/qa-cur', {
+    method: 'PUT', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cur: cur || '' }),
+  }).catch(() => {});
+}
+function stQaCloudDelete(id) {
+  if (!stQaCloudOn()) return;
+  fetch('/api/studio/cloud/qa/' + encodeURIComponent(id), {
+    method: 'DELETE', credentials: 'same-origin',
+  }).catch(() => {});
+}
+/* 拉取云端对话并与本机合并：同一 id 取较新的一份；本机独有的（升级前留下的）补传云端。 */
+async function stQaCloudPull() {
+  if (!stQaCloudOn()) return null;
+  let remote = null;
+  try {
+    const r = await fetch('/api/studio/cloud/qa', { credentials: 'same-origin', cache: 'no-store' });
+    if (!r.ok) return null;
+    remote = await r.json();
+  } catch (e) { return null; }
+  const store = stQaLoadStore();
+  const remoteConvs = (remote && remote.convs) || [];
+  const remoteById = new Map(remoteConvs.map((c) => [c.id, c]));
+  const byId = new Map(store.convs.map((c) => [c.id, c]));
+  for (const rc of remoteConvs) {
+    const lc = byId.get(rc.id);
+    if (!lc || (rc.ts || 0) >= (lc.ts || 0)) byId.set(rc.id, rc);
+  }
+  for (const lc of store.convs) {
+    const rc = remoteById.get(lc.id);
+    if (!rc || (lc.ts || 0) > (rc.ts || 0)) stQaCloudPushConv(lc);
+  }
+  const merged = { cur: (remote && remote.cur) || store.cur || '', convs: [...byId.values()] };
+  if (merged.cur && !merged.convs.some((c) => c.id === merged.cur)) merged.cur = '';
+  const missing = merged.convs.filter((c) => !remoteById.has(c.id));
+  if (missing.length) {
+    fetch('/api/studio/cloud/qa/import', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cur: merged.cur || '', convs: missing }),
+    }).catch(() => {});
+  }
+  stQaSaveStore(merged);
+  return merged;
 }
 
 function stQaTitle(q) {
@@ -3151,7 +3278,18 @@ function stMountChat(host) {
     log.scrollTop = log.scrollHeight;
     paintList();
   };
-  const reload = () => { store = stQaLoadStore(); curId = store.cur || ''; paintConv(); };
+  const reload = () => {
+    store = stQaLoadStore(); curId = store.cur || ''; paintConv();
+    // 登录用户：再拉一次云端历史，换设备登录同一账号也能看到之前的对话
+    stQaCloudPull().then((merged) => {
+      if (!merged || !host.isConnected || go.disabled) return;
+      store = merged;
+      if (!curId || !store.convs.some((c) => c.id === curId)) {
+        curId = store.cur || (store.convs[0] ? store.convs[0].id : '');
+      }
+      paintConv();
+    });
+  };
   // 账号信息可能还没回来；等它回来再定 key，否则登录用户的记录会读成匿名那份
   fetchCurrentAccount().catch(() => null).then((me) => {
     if (me) Studio.me = me;
@@ -3162,6 +3300,7 @@ function stMountChat(host) {
     curId = id;
     store.cur = id;
     stQaSaveStore(store);
+    stQaCloudPushCur(id);
     paintConv();
   };
   newBtn.onclick = () => {
@@ -3170,6 +3309,7 @@ function stMountChat(host) {
     curId = '';
     store.cur = '';
     stQaSaveStore(store);
+    stQaCloudPushCur('');
     hlist.hidden = true;
     histBtn.setAttribute('aria-expanded', 'false');
     paintConv();
@@ -3184,10 +3324,12 @@ function stMountChat(host) {
   hlist.onclick = (e) => {
     const del = e.target.closest('[data-del]');
     if (del) {
-      if (!confirm('删除这条对话？记录只存在这个浏览器里，删除后无法恢复。')) return;
+      if (!confirm('删除这条对话？删除后无法恢复（已同步到云端的也会一起删除）。')) return;
       store.convs = store.convs.filter((c) => c.id !== del.dataset.del);
       if (curId === del.dataset.del) { curId = ''; store.cur = ''; }
       stQaSaveStore(store);
+      stQaCloudDelete(del.dataset.del);
+      if (!store.cur) stQaCloudPushCur('');
       paintConv();
       return;
     }
@@ -3196,11 +3338,13 @@ function stMountChat(host) {
   };
   clear.onclick = () => {
     const c = current();
-    if (!c || !confirm('删除当前对话？记录只存在这个浏览器里，删除后无法恢复。')) return;
+    if (!c || !confirm('删除当前对话？删除后无法恢复（已同步到云端的也会一起删除）。')) return;
     store.convs = store.convs.filter((x) => x.id !== c.id);
     curId = '';
     store.cur = '';
     stQaSaveStore(store);
+    stQaCloudDelete(c.id);
+    stQaCloudPushCur('');
     paintConv();
   };
   const send = async () => {
@@ -3299,6 +3443,8 @@ function stMountChat(host) {
       curId = convId;
       store.cur = convId;
       stQaSaveStore(store);
+      stQaCloudPushConv(conv);
+      stQaCloudPushCur(convId);
       titleEl.textContent = conv.title;
       clear.hidden = false;
       paintList();

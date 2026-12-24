@@ -76,6 +76,7 @@ from .api.invoices import admin as invoices_admin_router
 from .api.agent import router as agent_router
 from .api.rewards import router as rewards_router
 from .api.billing import router as billing_router
+from .api.studio_cloud import router as studio_cloud_router
 from .api.tools_platform import router as tools_platform_router
 from .api.repro import router as repro_router
 from .api.feed import router as feed_router
@@ -196,6 +197,9 @@ def create_app() -> FastAPI:
         from . import user_model as _user_model
 
         _user_model.init_db()
+        from . import studio_cloud as _studio_cloud
+
+        _studio_cloud.init_db()
         from . import tool_platform as _tool_platform
 
         _tool_platform.init_db()
@@ -344,6 +348,7 @@ def create_app() -> FastAPI:
     app.include_router(rewards_router)
     # 订阅：月付/年付、订单、核销
     app.include_router(billing_router)
+    app.include_router(studio_cloud_router)
     # 会员卡（月/季/年）、积分充值与调整、带卡种的邀请链接；写操作全部仅管理员
     from . import membership
     from .api.membership import router as membership_router
