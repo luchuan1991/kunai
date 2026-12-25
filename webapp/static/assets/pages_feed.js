@@ -37,7 +37,8 @@
   const live = () => S.inbox.filter((p) => p.status !== 'dismissed');
   const unreadN = () => S.inbox.filter((p) => p.status === 'unread').length;
   const isRunning = (j) => !!j && (j.status === 'queued' || j.status === 'running');
-  const jobCls = (j) => (j.status === 'done' ? 'ok' : j.status === 'failed' ? 'err' : 'run');
+  const jobCls = (j) => (j.status === 'done' ? 'ok'
+    : j.status === 'failed' ? (j.err_code === 'abstract_only' ? 'warn' : 'err') : 'run');
 
   /* 推送的 day 字段是北京时间日期，这里也按北京时间算"今天" */
   function dayStr(offset) {
@@ -306,7 +307,9 @@
     if (S.busy.has(p.paper_id)) return '<button class="btn sm" disabled>正在提交…</button>';
     if (isRunning(j)) return '<button class="btn sm fd-b-run" data-act="job">复现中，看进度</button>';
     if (j && j.status === 'done') return '<button class="btn sm fd-b-ok" data-act="job">查看复现结果</button>';
-    if (j && j.status === 'failed') return '<button class="btn sm fd-b-err" data-act="job">复现失败，看原因</button>';
+    if (j && j.status === 'failed') return j.err_code === 'abstract_only'
+      ? '<button class="btn sm fd-b-warn" data-act="job">仅摘要，看说明</button>'
+      : '<button class="btn sm fd-b-err" data-act="job">复现失败，看原因</button>';
     if (p.url && p.url.indexOf('local-demo://') === 0) return '';
     return '<button class="btn sm primary" data-act="repro">一键复现</button>';
   }
@@ -441,7 +444,10 @@
         const k = S.jobs.findIndex((x) => x.id === jobId);
         if (k >= 0) S.jobs[k] = j; else S.jobs.unshift(j);
         if (!isRunning(j)) {
-          toast(j.status === 'done' ? '复现完成' : '复现失败：' + (j.err_cn || ''), j.status !== 'done');
+          const soft = j.err_code === 'abstract_only';
+          toast(j.status === 'done' ? '复现完成'
+            : (soft ? (j.err_cn || '仅获取到摘要') : '复现失败：' + (j.err_cn || '')),
+            j.status !== 'done' && !soft);
           paint();
           return;
         }
@@ -451,7 +457,8 @@
   }
 
   /* ---------------- 右栏：复现进度 ---------------- */
-  const LINK_ERRS = ['link_unreachable', 'paywall', 'not_paper', 'no_text_layer', 'insufficient_info'];
+  const LINK_ERRS = ['link_unreachable', 'paywall', 'not_paper', 'no_text_layer',
+    'insufficient_info', 'abstract_only'];
   function jobTitle(j) {
     const p = S.inbox.find((x) => x.paper_id === j.paper_id);
     return p ? p.title : (j.url || '论文 #' + j.paper_id);
@@ -468,8 +475,8 @@
         : '<ul class="fd-jobs">' + jobs.map((j) => '<li class="fd-job ' + jobCls(j) + '">'
           + '<button class="fd-job-t" data-job="' + j.id + '"><i class="fd-st" aria-hidden="true"></i>'
           + '<span><b>' + h(clip(jobTitle(j), 60)) + '</b>'
-          + '<small>' + h(JOB_CN[j.status] || j.status)
-          + (j.status === 'failed' && j.err_cn ? '：' + h(j.err_cn) : '')
+          + '<small>' + (j.err_code === 'abstract_only' ? h(j.err_cn || '仅获取到摘要')
+            : h(JOB_CN[j.status] || j.status) + (j.status === 'failed' && j.err_cn ? '：' + h(j.err_cn) : ''))
           + (j.status === 'done' && j.conclusion ? '：' + h(CONCL_CN[j.conclusion] || j.conclusion) : '')
           + '</small></span></button>'
           + (j.status === 'failed' && j.retryable
@@ -514,7 +521,8 @@
     const needLink = j.status === 'failed' && LINK_ERRS.includes(j.err_code);
     modal('<h2>复现详情</h2>'
       + '<p class="fd-m-sub">' + h(jobTitle(j)) + '</p>'
-      + '<div class="fd-m-state ' + jobCls(j) + '"><b>' + h(JOB_CN[j.status] || j.status) + '</b>'
+      + '<div class="fd-m-state ' + jobCls(j) + '"><b>'
+      + h(j.err_code === 'abstract_only' ? '仅摘要' : (JOB_CN[j.status] || j.status)) + '</b>'
       + (j.conclusion ? '<span>' + h(CONCL_CN[j.conclusion] || j.conclusion) + '</span>' : '')
       + (j.err_code ? '<span>' + h(j.err_cn || j.err_code) + (j.err_advice ? '。' + h(j.err_advice) : '')
         + '</span>' : '') + '</div>'

@@ -33,6 +33,8 @@ from typing import Any
 
 #: UA 用浏览器标识：PubMed/arXiv 对裸 python-requests 会限流，不是因为反爬
 _UA = "Mozilla/5.0 (compatible; kunai-repro/1.0; +https://kunai.local)"
+#: NCBI E-utilities：官方公开接口，比抓 PubMed 网页稳定（网页会对云主机返回 203/风控页）
+EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 MAX_BYTES = 12 * 1024 * 1024
 TIMEOUT = 25
 
@@ -98,6 +100,7 @@ class ParsedLink:
     journal: str = ""
     doi: str = ""
     pmid: str = ""
+    pmcid: str = ""
     abstract: str = ""
     fulltext: str = ""
     #: 论文方法学关键信息（由结构化步骤填充）
@@ -338,6 +341,12 @@ def parse(url: str, workdir: Path | None = None) -> ParsedLink:
     if kind == "doi":
         _fill_by_doi(p, url.strip())
         return p
+    if kind == "pubmed":
+        # 先走 E-utilities（官方接口，能拿摘要与 PMCID，有 PMC 记录时再取免费全文）；
+        # 网页本身经常被返回 203/风控页，抓网页做不了 PubMed。
+        pmid = _pmid_from_url(url)
+        if pmid and _fill_pubmed_eutils(p, pmid):
+            return p
     if kind == "unknown" and level == LEVEL_NONE:
         p.error = hint
         return p
@@ -369,7 +378,16 @@ def parse(url: str, workdir: Path | None = None) -> ParsedLink:
         _fill_arxiv(p, html, url)
     elif kind == "pubmed" or kind == "pmc":
         _fill_pubmed(p, html)
+        if kind == "pmc":
+            m = re.search(r"/(PMC\d+)", url, re.I)
+            if m and not p.fulltext:
+                _fill_pmc_fulltext(p, m.group(1).upper())
         if kind == "pubmed":
+            if not p.title and not p.abstract:
+                p.error = ("PubMed 页面未返回论文内容（可能被访问限制），"
+                           "请改用 PMC 链接或上传论文 PDF")
+                p.level = LEVEL_NONE
+                return p
             p.level = LEVEL_ABSTRACT
     elif kind == "biorxiv":
         _generic_fill(p, html)
@@ -438,6 +456,86 @@ def _fill_arxiv(p: ParsedLink, html: str, url: str) -> None:
     authors = re.findall(r'<meta[^>]+name=["\']citation_author["\'][^>]+content=["\']([^"\']*)',
                          html, re.I)
     p.authors = [_text_of(a.encode("utf-8", "ignore")) for a in authors][:20]
+
+
+def _pmid_from_url(url: str) -> str:
+    m = (re.search(r"pubmed\.ncbi\.nlm\.nih\.gov/(\d{6,9})", url)
+         or re.search(r"/(\d{6,9})/?\s*$", url))
+    return m.group(1) if m else ""
+
+
+def _node_text(node) -> str:
+    return re.sub(r"\s+", " ", "".join(node.itertext())).strip() if node is not None else ""
+
+
+def _fill_pubmed_eutils(p: ParsedLink, pmid: str) -> bool:
+    """走 NCBI E-utilities 取 PubMed 元数据、摘要与 PMCID。
+
+    PubMed 网页对云主机/非浏览器常返回 203 或风控页（抓网页会把文献误判成
+    "需要登录或无权限"）；E-utilities 是官方公开接口，能稳定拿到摘要与 PMCID，
+    有 PMC 记录时再自动取免费全文。
+    """
+    q = urllib.parse.urlencode({"db": "pubmed", "id": pmid, "retmode": "xml"})
+    raw, err = fetch(EUTILS + "efetch.fcgi?" + q)
+    if err or not raw:
+        return False
+    try:
+        import xml.etree.ElementTree as ET
+
+        root = ET.fromstring(raw)
+    except Exception:  # noqa: BLE001
+        return False
+    p.pmid = pmid
+    p.title = _node_text(root.find(".//ArticleTitle"))[:300] or p.title
+    parts = [_node_text(x) for x in root.iter("AbstractText")]
+    p.abstract = " ".join(x for x in parts if x)[:4000]
+    p.journal = _node_text(root.find(".//Journal/Title"))
+    p.year = (_node_text(root.find(".//JournalIssue/PubDate/Year"))
+              or _node_text(root.find(".//JournalIssue/PubDate/MedlineDate")))[:4]
+    ids = {a.get("IdType"): (a.text or "").strip() for a in root.iter("ArticleId") if a.text}
+    p.doi = ids.get("doi", "")
+    p.pmcid = ids.get("pmc", "")
+    p.authors = [
+        " ".join(x for x in (_node_text(a.find("LastName")),
+                             _node_text(a.find("Initials"))) if x)
+        for a in root.iter("Author")
+    ][:20]
+    p.authors = [a for a in p.authors if a]
+    if not p.title and not p.abstract:
+        return False
+    p.error = ""
+    if p.pmcid and _fill_pmc_fulltext(p, p.pmcid):
+        return True
+    p.level = LEVEL_ABSTRACT if len(p.abstract) > 200 else LEVEL_META
+    p.hint = ("PubMed 仅摘要（该记录没有 PMC 免费全文）；"
+              "上传论文 PDF 或提供 PMC 链接可做全文级复现"
+              if len(p.abstract) > 200 else "PubMed 仅元数据")
+    return True
+
+
+def _fill_pmc_fulltext(p: ParsedLink, pmcid: str) -> bool:
+    """从 PMC（NCBI efetch）取免费全文并转纯文本；失败时保留摘要级结果。"""
+    q = urllib.parse.urlencode({"db": "pmc", "id": pmcid, "retmode": "xml"})
+    raw, err = fetch(EUTILS + "efetch.fcgi?" + q)
+    if err or not raw:
+        return False
+    try:
+        import xml.etree.ElementTree as ET
+
+        root = ET.fromstring(raw)
+    except Exception:  # noqa: BLE001
+        return False
+    body = root.find(".//body")
+    if body is None:
+        return False
+    text = _text_of(ET.tostring(body, encoding="unicode"))
+    if len(text) < 400:
+        return False
+    p.fulltext = text[:200000]
+    p.pmcid = pmcid
+    p.level = LEVEL_FULL
+    p.hint = f"PubMed 记录，已自动获取 PMC 免费全文（{pmcid}）"
+    return True
 
 
 def _fill_pubmed(p: ParsedLink, html: str) -> None:

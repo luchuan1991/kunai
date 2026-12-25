@@ -274,13 +274,15 @@ def repro_one_click(req: ReproReq, user: dict = Depends(current_user)):
             report = runner.run(task["id"], url)
             conclusion = report.get("conclusion") or ""
             if conclusion == runner.BLOCKED:
+                level = report.get("content_level") or ""
+                err_code = "abstract_only" if level == lp.LEVEL_ABSTRACT else "insufficient_info"
                 feed.update_repro_job(
                     job["id"], status="failed", conclusion=conclusion,
-                    err_code="insufficient_info",
+                    err_code=err_code,
                     err_msg=(report.get("blocking_reason")
                              or "；".join((report.get("open_issues") or [])[:2])
                              or "信息不足"),
-                    retryable=0)
+                    retryable=1 if err_code == "abstract_only" else 0)
             else:
                 feed.update_repro_job(job["id"], status="done", conclusion=conclusion,
                                       err_code="", err_msg="", retryable=0)

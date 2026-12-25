@@ -107,6 +107,8 @@ ERROR_CODES = {
     "no_text_layer": ("PDF 无文字层（扫描件）", False, "请先 OCR 后再上传"),
     "parse_failed": ("解析失败", True, "可重试；若持续失败请改传 PDF"),
     "insufficient_info": ("信息不足，无法复现", False, "请补充全文 PDF"),
+    "abstract_only": ("仅获取到摘要（无免费全文）", False,
+                      "已按摘要给出方法学要点与可执行清单；上传论文 PDF 或提供 PMC 免费全文链接可做全文级复现"),
     "sandbox_error": ("执行环境异常", True, "可重试"),
     "quota_exceeded": ("算力不足", True, "签到或订阅后重试"),
     "internal": ("内部错误", True, "可重试，若持续失败请联系管理员"),

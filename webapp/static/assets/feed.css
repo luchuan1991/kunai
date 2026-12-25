@@ -126,6 +126,7 @@
 .fd-b-run { color: var(--accent); border-color: #c3d4ff; background: var(--accent-soft); }
 .fd-b-ok { color: var(--ok); border-color: #b9e6cf; background: var(--ok-soft); }
 .fd-b-err { color: var(--err); border-color: #f3c1c1; background: var(--err-soft); }
+.fd-b-warn { color: #8a5a00; border-color: #f0d59a; background: #fff8e6; }
 
 .feed-paper.gone { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
 .feed-paper.gone span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -157,6 +158,8 @@
 .fd-job.ok .fd-st { background: var(--ok); }
 .fd-job.err .fd-st { background: var(--err); }
 .fd-job.err small { color: var(--err); }
+.fd-job.warn .fd-st { background: #d99a1c; }
+.fd-job.warn small { color: #8a5a00; }
 .fd-job.run .fd-st { background: var(--accent); animation: fd-pulse 1.4s ease-in-out infinite; }
 @keyframes fd-pulse { 50% { opacity: .3; } }
 .fd-more { display: inline-block; margin-top: 6px; font-size: 12px; }
@@ -170,6 +173,7 @@
   background: var(--accent-soft); color: var(--accent); }
 .fd-m-state.ok { background: var(--ok-soft); color: var(--ok); }
 .fd-m-state.err { background: var(--err-soft); color: var(--err); }
+.fd-m-state.warn { background: #fff8e6; color: #8a5a00; }
 .fd-m-state span { color: #37414f; }
 .fd-m-msg { margin: 8px 0 0; font-size: 12px; color: var(--muted); word-break: break-word; }
 .fd-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; counter-reset: s; }

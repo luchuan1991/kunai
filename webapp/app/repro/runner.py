@@ -84,15 +84,21 @@ def run(task_id: str, url: str, on_event=None) -> dict:
     ``on_event`` 用于微信侧推送进度（每步回调一次）。
     """
     ws = agent_store.workspace(task_id)
-    steps = build_plan(agent_store.get_task(task_id).get("plan") or {})
-    base = agent_store.next_seq(task_id)
     ctx: dict[str, Any] = {"url": url, "artifacts": [], "gaps": [], "level": None}
 
     agent_store.set_status(task_id, "running")
-    for i, spec in enumerate(steps):
+    # 先只跑“解析”一步：后面能跑摘要级清单还是全文级数值流水线，取决于实际层级。
+    # 不能按任务里保存的 plan 排步骤——一键复现时 plan 为空，level 永远是 None，
+    # 结果摘要级不生成清单、全文级也从不跑数据与建模步骤，全部被判 BLOCKED。
+    pending = build_plan({})[:1]
+    base = agent_store.next_seq(task_id)
+    i = 0
+    while pending:
+        spec = pending.pop(0)
         seq = base + i
+        i += 1
         agent_store.start_step(task_id, spec["kind"], spec["name"],
-                               detail=f"第 {i + 1}/{len(steps)} 步", seq=seq)
+                               detail=f"第 {i} 步", seq=seq)
         t0 = time.time()
         try:
             payload, compute = _dispatch(task_id, ws, spec["tool"], ctx)
@@ -114,6 +120,8 @@ def run(task_id: str, url: str, on_event=None) -> dict:
                     on_event(seq, spec["name"], ctx)
                 except Exception:  # noqa: BLE001 —— 推送失败不能影响执行
                     pass
+        if spec["tool"] == "parse":
+            pending = build_plan(ctx.get("parsed") or {})[1:]
 
     report = ctx.get("report") or _fallback_report(ctx)
     agent_store.set_status(task_id, "done" if report.get("conclusion") != BLOCKED

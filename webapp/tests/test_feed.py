@@ -292,6 +292,34 @@ def test_oneclick_requires_login_and_ownership(client):
     assert client.get("/api/repro1click/999999", headers=_h(u)).status_code == 404
 
 
+def test_oneclick_abstract_only_has_dedicated_code(client, monkeypatch):
+    """仅有摘要、无免费全文：不显示成笼统的'信息不足'，而是明确状态与补全文建议。"""
+    import time
+
+    from app.repro import runner
+
+    u = _reg(client, email="oc5@x.cn")
+    pid, _ = feed.upsert_paper({"title": f"abstract only {u['user']['id']}",
+                                "doi": f"10.3/{u['user']['id']}",
+                                "url": "https://pubmed.ncbi.nlm.nih.gov/38111223/"})
+    monkeypatch.setattr(runner, "run", lambda tid, url: {
+        "conclusion": runner.BLOCKED, "content_level": "abstract",
+        "open_issues": ["只拿到摘要：方法细节、超参数、数据划分均不可见，无法复现具体数值"],
+        "blocking_reason": ""})
+    job = client.post("/api/repro1click/run", json={"paper_id": pid},
+                      headers=_h(u)).json()["job"]
+    d = job
+    for _ in range(50):
+        d = client.get(f"/api/repro1click/{job['id']}", headers=_h(u)).json()["job"]
+        if d["status"] in ("done", "failed"):
+            break
+        time.sleep(0.1)
+    assert d["status"] == "failed"
+    assert d["err_code"] == "abstract_only"
+    assert "摘要" in d["err_cn"]
+    assert "PDF" in d["err_advice"]
+
+
 def test_error_catalog_complete():
     """失败分类必须覆盖常见路径，且每项都有中文与建议。"""
     for code, (cn, retry, advice) in feed.ERROR_CODES.items():

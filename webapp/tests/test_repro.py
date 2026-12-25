@@ -113,6 +113,112 @@ def test_classify_non_paper():
         assert hint
 
 
+# ---------------------------------------------------------------------------
+# PubMed：走 NCBI E-utilities，有 PMC 时自动取免费全文
+# ---------------------------------------------------------------------------
+PUBMED_XML = """<?xml version="1.0"?>
+<PubmedArticleSet><PubmedArticle><MedlineCitation>
+<Article><Journal><JournalIssue><PubDate><Year>2024</Year></PubDate></JournalIssue>
+<Title>J Test</Title></Journal>
+<ArticleTitle>A radiomics nomogram for kidney cancer</ArticleTitle>
+<Abstract><AbstractText>We developed a radiomics model with n = 320 patients and external validation in two centers. AUC 0.86 with calibration and decision curve analysis. This sentence pads the abstract past the two-hundred-character abstract-level threshold used by the parser.</AbstractText></Abstract>
+<AuthorList><Author><LastName>Zhang</LastName><Initials>Y</Initials></Author></AuthorList>
+</Article></MedlineCitation>
+<PubmedData><ArticleIdList><ArticleId IdType="pubmed">38001234</ArticleId>
+<ArticleId IdType="doi">10.1/test</ArticleId>{pmc}</ArticleIdList></PubmedData>
+</PubmedArticle></PubmedArticleSet>"""
+
+PMC_XML = ("<pmc-articleset><article><body><sec><title>Methods</title><p>"
+           + "We enrolled 320 patients and built a radiomics model with LASSO. " * 20
+           + "</p></sec></body></article></pmc-articleset>")
+
+
+def test_pubmed_eutils_without_pmc_is_abstract(monkeypatch):
+    """PubMed 网页抓不到时用 E-utilities 取摘要；无 PMCID 时明确告知仅摘要。"""
+    calls = []
+
+    def fake_fetch(url, max_bytes=0):
+        calls.append(url)
+        if "db=pubmed" in url:
+            return PUBMED_XML.format(pmc="").encode(), ""
+        return None, "unexpected"
+
+    monkeypatch.setattr(lp, "fetch", fake_fetch)
+    p = lp.parse("https://pubmed.ncbi.nlm.nih.gov/38001234/")
+    assert p.kind == "pubmed" and p.pmid == "38001234"
+    assert p.title.startswith("A radiomics nomogram")
+    assert "320 patients" in p.abstract
+    assert p.level == lp.LEVEL_ABSTRACT
+    assert p.error == "", "不应把 PubMed 当成付费墙报错"
+    assert "PMC" in p.hint and "PDF" in p.hint
+    assert all("eutils" in u for u in calls)
+
+
+def test_pubmed_eutils_with_pmc_fetches_fulltext(monkeypatch):
+    def fake_fetch(url, max_bytes=0):
+        if "db=pubmed" in url:
+            return PUBMED_XML.format(
+                pmc='<ArticleId IdType="pmc">PMC7654321</ArticleId>').encode(), ""
+        if "db=pmc" in url and "PMC7654321" in url:
+            return PMC_XML.encode(), ""
+        return None, "unexpected"
+
+    monkeypatch.setattr(lp, "fetch", fake_fetch)
+    p = lp.parse("https://pubmed.ncbi.nlm.nih.gov/38001234/")
+    assert p.pmcid == "PMC7654321"
+    assert p.level == lp.LEVEL_FULL
+    assert "radiomics model with LASSO" in p.fulltext
+    assert "Methods" in p.fulltext
+    assert "PMC7654321" in p.hint
+
+
+def test_pubmed_falls_back_to_html_when_eutils_unavailable(monkeypatch):
+    html = ('<html><head><meta name="citation_title" content="Fallback title">'
+            '<meta name="citation_abstract" content="'
+            + ("Abstract text " * 30) + '"></head></html>')
+
+    def fake_fetch(url, max_bytes=0):
+        if "eutils" in url:
+            return None, "网络异常"
+        return html.encode(), ""
+
+    monkeypatch.setattr(lp, "fetch", fake_fetch)
+    p = lp.parse("https://pubmed.ncbi.nlm.nih.gov/38001234/")
+    assert p.title == "Fallback title"
+    assert p.level == lp.LEVEL_ABSTRACT
+
+
+def test_runner_plans_steps_by_actual_parsed_level(monkeypatch, tmp_path):
+    """一键复现任务 plan 为空时，也要按解析出的真实层级排后续步骤。"""
+    monkeypatch.setattr(agent_store, "AGENT_DIR", tmp_path / "agent")
+    monkeypatch.setattr(agent_store, "DB_PATH", tmp_path / "agent" / "agent.db")
+    monkeypatch.setattr(agent_store, "WORKSPACE_ROOT", tmp_path / "agent" / "workspaces")
+    agent_store.init_db()
+    full = lp.ParsedLink(url="https://pubmed.ncbi.nlm.nih.gov/38001234/", kind="pubmed",
+                         level=lp.LEVEL_FULL, title="A radiomics nomogram", pmid="38001234",
+                         abstract="abstract", pmcid="PMC7654321",
+                         fulltext="We enrolled 320 patients and built a radiomics model; AUC 0.86. " * 40)
+    monkeypatch.setattr(lp, "parse", lambda url, workdir=None: full)
+    task = agent_store.create_task(1, "复现论文：full", title="复现测试")
+    report = runner.run(task["id"], full.url)
+    assert report["content_level"] == lp.LEVEL_FULL
+    assert report["conclusion"] == runner.REBUILT
+    assert "repro_roc.png" in report["artifacts"]
+
+    abstract = lp.ParsedLink(url="https://pubmed.ncbi.nlm.nih.gov/38001235/", kind="pubmed",
+                             level=lp.LEVEL_ABSTRACT, title="A radiomics nomogram",
+                             pmid="38001235",
+                             abstract="We developed a radiomics model with n = 320 patients. AUC 0.86. " * 10)
+    monkeypatch.setattr(lp, "parse", lambda url, workdir=None: abstract)
+    task2 = agent_store.create_task(1, "复现论文：abstract", title="复现测试2")
+    report2 = runner.run(task2["id"], abstract.url)
+    assert report2["content_level"] == lp.LEVEL_ABSTRACT
+    assert report2["conclusion"] == runner.BLOCKED
+    assert "repro_outline.md" in report2["artifacts"]
+    names = [s["name"] for s in agent_store.steps(task2["id"])]
+    assert any("按摘要列出可执行步骤" in n for n in names)
+
+
 def test_extract_url_from_sentence():
     assert wechat.extract_url("帮我复现这个 https://arxiv.org/abs/1234.5678 谢谢") \
         == "https://arxiv.org/abs/1234.5678"
