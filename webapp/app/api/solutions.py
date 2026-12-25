@@ -112,6 +112,8 @@ def list_projects():
     projects = workspace.list_projects()
     for p in projects:
         p["design"] = study.design(p["id"])
+        if p["design"]:
+            p.update(study.example_status(p["id"]))
         report = study.latest(p["id"])
         if report:
             p["study"] = {"time": report["time"], "run": report["run"],
@@ -151,6 +153,8 @@ def get_project(pid: str):
              "n_total": r["n_total"], "n_done": r["n_done"], "n_fail": r["n_fail"],
              "started": r.get("started")} for r in workspace._run_records(pid)]
     proj["design"] = study.design(pid)
+    if proj["design"]:
+        proj.update(study.example_status(pid))
     proj["study"] = study.latest(pid)
     return {"ok": True, "project": proj, "runs": runs}
 

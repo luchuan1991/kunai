@@ -1568,13 +1568,14 @@ function showStudy(view, project, template, onChange) {
   function paint() {
     const r = project.study;
     const info = r || project.design;
+    const blocked = project.design && project.example_ready === false;
     const link = (name, text, id) => '<a class="btn ghost sm" id="' + id + '" download href="'
       + studyUrl(project, name) + '">' + text + '</a>';
     panel.innerHTML = `<div class="rp-start"><a href="#/projects?mode=mine">← 我的方案</a>
       <a href="#/market?sec=coverage">Kunai 研究路径 ↗</a></div>
       <div class="study-heading"><div><strong>${esc(project.design ? solQuestion(project) : info.question)}</strong>
       <p class="sub">${esc(studySource(info.source))}</p></div>
-      <button class="btn primary" id="rp-run">${r ? '重新运行示例' : '运行本地示例'}</button></div>
+      <button class="btn primary" id="rp-run"${blocked ? ' disabled title="' + esc(project.example_reason) + '"' : ''}>${r ? '重新运行示例' : '运行本地示例'}</button></div>
       ${project.design?.clinical ? `<div class="study-flow">
         <div><h3>临床终点</h3><p>${esc(project.design.clinical)}</p></div>
         <div><h3>工程验证计划</h3><p>${esc(project.design.validation)}</p></div></div>` : ''}
@@ -1603,6 +1604,7 @@ function showStudy(view, project, template, onChange) {
         + rpTools(template) + '</details>' : ''}`;
     const button = panel.querySelector('#rp-run');
     const status = panel.querySelector('.rp-status');
+    if (blocked) status.textContent = project.example_reason || '本机缺少该方案的示例数据，无法运行本地示例。';
     button.onclick = async () => {
       button.disabled = true;
       status.textContent = '正在读取本地数据、复算指标并生成图表和初稿…';

@@ -294,3 +294,33 @@ def test_study_figure_renders_chinese_with_shared_font_stack(tmp_path):
     assert list(rcParams["font.family"]) == fonts.font_stack("zh")
     missing = [str(w.message) for w in caught if "missing from font" in str(w.message)]
     assert not missing, missing
+
+
+SOL32 = "sol32.structured_data-Transformer-temporal-single_multi_center"
+SOL37 = ("sol37.2.5D_multichannel_deep_transfer_learning-"
+         "single_multi_center-radiomic_features-fusion-clinical")
+
+
+def test_example_status_reports_missing_cohort(monkeypatch, tmp_path):
+    """服务器未部署示例数据时要给出明确中文原因，而不是泄漏开发机路径。"""
+    monkeypatch.delenv("KUNAI_ONEKEY_DS", raising=False)
+    monkeypatch.setenv("KUNAI_COHORT_DIR", str(tmp_path / "missing"))
+    status = study.example_status(SOL37)
+    assert status["example_ready"] is False
+    assert "KUNAI_COHORT_DIR" in status["example_reason"]
+    with pytest.raises(ValueError, match="KUNAI_COHORT_DIR"):
+        study.compute(SOL32)
+
+    root = tmp_path / "cohort"
+    (root / "CT").mkdir(parents=True)
+    monkeypatch.setenv("KUNAI_COHORT_DIR", str(root))
+    status = study.example_status(SOL37)
+    assert status["example_ready"] is False
+    assert "CT/label_multicenter.csv" in status["example_reason"]
+    assert "CT/images" in status["example_reason"]
+    with pytest.raises(ValueError, match="CT/label_multicenter.csv"):
+        study.compute(SOL32)
+
+    for rel in study.required_data(SOL37):
+        (root / rel).mkdir(parents=True, exist_ok=True)
+    assert study.example_status(SOL37) == {"example_ready": True, "example_reason": ""}

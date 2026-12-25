@@ -143,11 +143,61 @@ def data_root():
     local = workspace.ROOT / "_data" / "datasets" / "kunai-cohort"
     override = os.environ.get("KUNAI_COHORT_DIR") or os.environ.get("KUNAI_ONEKEY_DS")
     if override:
-        return Path(override)
-    if (local / "kunai-manifest.json").is_file():
-        return local
-    from ..tools.feature_scan import COMP_ROOT
-    return COMP_ROOT.parent / "OnekeyDS"
+        root = Path(override)
+    elif (local / "kunai-manifest.json").is_file():
+        root = local
+    else:
+        from ..tools.feature_scan import COMP_ROOT
+        root = COMP_ROOT.parent / "OnekeyDS"
+    try:
+        available = root.is_dir()
+    except OSError:                 # Linux 上 Windows 风格路径可能报 EACCES 而非 ENOENT
+        available = False
+    if not available:
+        raise ValueError("未找到研究示例数据（Kunai 医工研究示例库）。"
+                         "请在服务器部署示例数据并设置 KUNAI_COHORT_DIR")
+    return root
+
+
+def required_data(pid):
+    """该编号方案的本机示例需要的数据（相对数据根目录），用来判断服务器是否已部署。"""
+    n = number(pid)
+    if n not in DESIGNS or n == 24:
+        return []
+    if n == 23:
+        return ["CT/label_multicenter.csv", "multi_modal_omics/pathology"]
+    taskfile = ("CT/label.csv" if n == 1 else "CT/survival.csv" if n in SURVIVAL
+                else "CT/label_multiclass_multicenter.csv" if n in MULTI
+                else "CT/label_multicenter.csv")
+    needed = [taskfile, "CT/clinical.csv"]
+    for key in [*DESIGNS[n][1].split(), *NETWORKS.get(n, ())]:
+        if key == "rad":
+            needed.append("CT/rad_features.csv")
+        elif key == "text":
+            needed.append("complaint.csv")
+        elif key in ("slide", "mil", "transformer"):
+            needed.append("multi_modal_omics/pathology")
+        elif key == "us":
+            needed.append("multi_modal_omics/US")
+        elif key in ("slice", "stack", "volume", "inside", "ring", "habitat", "mask",
+                     "cnn2", "cnn25", "cnn3", "unet"):
+            needed += ["CT/images", "CT/masks"]
+    return list(dict.fromkeys(needed))
+
+
+def example_status(pid):
+    """本机是否具备运行该方案示例的数据；缺失时给出中文原因，供界面禁用入口。"""
+    if number(pid) == 24:
+        return {"example_ready": True, "example_reason": ""}
+    try:
+        root = data_root()
+    except ValueError as exc:
+        return {"example_ready": False, "example_reason": str(exc)}
+    missing = [rel for rel in required_data(pid) if not (root / rel).exists()]
+    if missing:
+        return {"example_ready": False,
+                "example_reason": "本机缺少该方案的示例数据：" + "、".join(missing)}
+    return {"example_ready": True, "example_reason": ""}
 
 
 def _thumbnail(path):
@@ -454,8 +504,18 @@ def compute(pid):
     if n in NETWORKS or n == 22:
         # 先加载 PyTorch，确保首次运行也受线程限制。
         from . import study_networks  # noqa: F401
-    with threadpool_limits(limits=1):
-        result = _special(n, data_root()) if n in (22, 23, 24) else _prediction(n, data_root())
+    root = None if n == 24 else data_root()
+    try:
+        with threadpool_limits(limits=1):
+            result = _special(n, root) if n in (22, 23, 24) else _prediction(n, root)
+    except FileNotFoundError as exc:
+        missing = str(exc.filename or "")
+        if root is not None:
+            try:
+                missing = Path(missing).resolve().relative_to(root.resolve()).as_posix()
+            except (ValueError, OSError):
+                pass
+        raise ValueError(f"研究示例数据缺少文件：{missing}（该方案所需的示例数据尚未部署到服务器）") from exc
     result["rows"] = [[round(float(v), 5) if isinstance(v, (float, np.floating)) else v
                        for v in row] for row in result["rows"]]
     return {**profile, **result, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
