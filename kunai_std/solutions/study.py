@@ -476,10 +476,12 @@ def latest(pid):
 def _figure(result, target):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
-    from matplotlib.font_manager import FontProperties, fontManager
-    font = next((f.fname for f in fontManager.ttflist if f.name in
-                 {"Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "PingFang SC"}), None)
-    props = FontProperties(fname=font)
+
+    from ..core import fonts
+
+    # 用统一字体栈（含 Linux 上 matplotlib 实际登记的 Noto Sans CJK JP 等回退），
+    # 不能只按 Noto Sans CJK SC 等单个族名查，否则服务器上会退回 DejaVu 变成方框。
+    fonts.set_font("zh")
     frame = Figure(figsize=(7.5, 1.55 + len(result["rows"]) * 0.46), layout="constrained")
     FigureCanvasAgg(frame)
     ax = frame.subplots()
@@ -490,10 +492,10 @@ def _figure(result, target):
         ax.scatter(row[1], i, color="#433584", s=42, zorder=2)
         ax.annotate(f"{row[1]:.3f}", (row[1], i), xytext=(0, 7),
                     textcoords="offset points", ha="center", size=9)
-    ax.set_yticks(range(len(rows)), [str(row[0]) for row in rows], fontproperties=props)
+    ax.set_yticks(range(len(rows)), [str(row[0]) for row in rows])
     ax.set_ylim(len(rows)-0.45, -0.85)
     ax.margins(x=0.15)
-    ax.set_xlabel(result["columns"][1] + "   /   Local example", fontproperties=props)
+    ax.set_xlabel(result["columns"][1] + "   /   Local example")
     ax.spines[["right", "top", "left"]].set_visible(False)
     ax.grid(axis="x", alpha=0.18)
     frame.savefig(target, dpi=300)
@@ -502,6 +504,10 @@ def _figure(result, target):
 def _validation_figure(diagnostics, target):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
+
+    from ..core import fonts
+
+    fonts.set_font("zh")
     fig = Figure(figsize=(9, 3.5), layout="constrained")
     FigureCanvasAgg(fig)
     cal, dca = fig.subplots(1, 2)

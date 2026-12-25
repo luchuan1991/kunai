@@ -39,6 +39,26 @@ SOLUTIONS = ROOT / "solutions"
 STATE = Path(os.environ.get("KUNAI_SOLUTIONS_STATE") or ROOT / "_data" / "solutions")
 EXAMPLE_FILE = "示例结果.json"
 EXAMPLE_DRAFT = "示例初稿.md"
+
+
+def _projects_root() -> Path:
+    """新建方案落盘目录，必须在可写数据区。
+
+    ``solutions/`` 随代码分发（服务器上是 root 所有、服务以 kunai 运行），
+    往里面建目录会 PermissionError；状态目录 ``STATE`` 一定可写。
+    每次调用时再拼路径，测试替换 ``workspace.STATE`` 后立即生效。
+    """
+    return STATE / "projects"
+
+
+def _project_roots() -> list[Path]:
+    """方案查找顺序：新建方案目录在前，随包模板在后，同名时新建方案优先。"""
+    roots: list[Path] = []
+    for root in (_projects_root(), SOLUTIONS):
+        resolved = root.resolve()
+        if resolved not in roots:
+            roots.append(resolved)
+    return roots
 _registry_lock = threading.Lock()
 _output_lock = threading.Lock()
 
@@ -104,40 +124,47 @@ def _project_dir(pid: str) -> Path:
     """方案 ID 只允许字母数字与 . _ -，防止路径穿越。"""
     if not re.fullmatch(r"[A-Za-z0-9._-]+", pid):
         raise ValueError(f"非法方案 ID：{pid}")
-    p = (SOLUTIONS / pid).resolve()
-    if not str(p).startswith(str(SOLUTIONS.resolve())):
-        raise ValueError("路径越界")
-    return p
+    for root in _project_roots():
+        p = (root / pid).resolve()
+        if not p.is_relative_to(root):
+            raise ValueError("路径越界")
+        if p.is_dir():
+            return p
+    # 不存在时返回新建方案目录下的路径，调用方据 is_dir() 判断并报 KeyError。
+    return (_projects_root() / pid).resolve()
 
 
 def list_projects() -> list[dict]:
-    """扫描 solutions/ 下所有方案，合并注册表里的备注与运行统计。"""
+    """扫描新建方案目录与随包 solutions/，合并注册表里的备注与运行统计。"""
     reg = _load_registry()
     out = []
-    if not SOLUTIONS.exists():
-        return out
-    for d in sorted(SOLUTIONS.iterdir()):
-        if not d.is_dir() or d.name.startswith(("_", ".")):
+    seen: set[str] = set()
+    for root in _project_roots():
+        if not root.exists():
             continue
-        cfg_path = d / "config.yaml"
-        cfg = _read_yaml(cfg_path) if cfg_path.exists() else {}
-        meta = reg.get(d.name, {})
-        runs = _run_records(d.name)
-        out.append({
-            "id": d.name,
-            "name": meta.get("name") or d.name.split(".", 1)[-1].replace("-", " "),
-            "note": meta.get("note", ""),
-            "path": str(d),
-            "created": meta.get("created") or time.strftime(
-                "%Y-%m-%d %H:%M:%S", time.localtime(d.stat().st_ctime)),
-            "task": cfg.get("task_column") or cfg.get("label_col") or "",
-            "modes": _modes(d),
-            "has_example": (d / EXAMPLE_FILE).is_file(),
-            "tunable": _tunable_params(cfg),
-            "n_runs": len(runs),
-            "n_done": sum(1 for r in runs if r.get("status") == "done"),
-            "last_run": runs[-1]["id"] if runs else "",
-        })
+        for d in sorted(root.iterdir()):
+            if not d.is_dir() or d.name.startswith(("_", ".")) or d.name in seen:
+                continue
+            seen.add(d.name)
+            cfg_path = d / "config.yaml"
+            cfg = _read_yaml(cfg_path) if cfg_path.exists() else {}
+            meta = reg.get(d.name, {})
+            runs = _run_records(d.name)
+            out.append({
+                "id": d.name,
+                "name": meta.get("name") or d.name.split(".", 1)[-1].replace("-", " "),
+                "note": meta.get("note", ""),
+                "path": str(d),
+                "created": meta.get("created") or time.strftime(
+                    "%Y-%m-%d %H:%M:%S", time.localtime(d.stat().st_ctime)),
+                "task": cfg.get("task_column") or cfg.get("label_col") or "",
+                "modes": _modes(d),
+                "has_example": (d / EXAMPLE_FILE).is_file(),
+                "tunable": _tunable_params(cfg),
+                "n_runs": len(runs),
+                "n_done": sum(1 for r in runs if r.get("status") == "done"),
+                "last_run": runs[-1]["id"] if runs else "",
+            })
     return out
 
 
@@ -290,11 +317,13 @@ def create_project(name: str, template: str | None = None, note: str = "",
     if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
         raise ValueError("方案名只能用字母、数字、点、下划线、短横线")
     _check_files(files)                      # 名字先过校验，再创建目录
-    dst = SOLUTIONS / name
-    if dst.exists():
+    dst = _projects_root() / name
+    if dst.exists() or (SOLUTIONS / name).exists():
         raise FileExistsError(f"方案已存在：{name}")
     if template:
         src = _project_dir(template)
+        if not src.is_dir():
+            raise KeyError(f"没有模板 {template}")
         shutil.copytree(src, dst, ignore=shutil.ignore_patterns(
             "__pycache__", "*.pyc", "runs", "_outputs", "outputs", EXAMPLE_FILE, EXAMPLE_DRAFT))
     else:
@@ -319,15 +348,6 @@ def create_project(name: str, template: str | None = None, note: str = "",
 
 def update_project(pid: str, note: str | None = None, name: str | None = None,
                    config: dict | None = None) -> dict:
-    with _registry_lock:
-        reg = _load_registry()
-        item = reg.setdefault(pid, {})
-        if note is not None:
-            item["note"] = note
-        if name is not None:
-            item["name"] = name
-        _save_registry(reg)
-
     if config:
         import yaml
 
@@ -336,6 +356,14 @@ def update_project(pid: str, note: str | None = None, name: str | None = None,
         cur.update({k: v for k, v in config.items() if k in TUNABLE or k in cur})
         cfg_path.write_text(yaml.safe_dump(cur, allow_unicode=True, sort_keys=False),
                             encoding="utf-8")
+    with _registry_lock:
+        reg = _load_registry()
+        item = reg.setdefault(pid, {})
+        if note is not None:
+            item["note"] = note
+        if name is not None:
+            item["name"] = name
+        _save_registry(reg)
     return get_project(pid)
 
 

@@ -136,6 +136,8 @@ def create_project(body: CreateBody, user: dict = Depends(current_user)):
         raise HTTPException(400, str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(500, f"无法写入方案目录：{exc.strerror or exc}") from exc
     return {"ok": True, "project": proj}
 
 
@@ -278,6 +280,8 @@ def update_project(pid: str, body: UpdateBody, user: dict = Depends(current_user
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(409, f"方案配置写入失败：{exc.strerror or exc}") from exc
     return {"ok": True, "project": proj}
 
 

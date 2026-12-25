@@ -153,6 +153,18 @@ def create_app() -> FastAPI:
             return JSONResponse({"detail": "模型请求参数无效，请检查字段格式"}, status_code=422)
         return await request_validation_exception_handler(request, exc)
 
+    @app.exception_handler(Exception)
+    async def unhandled_error(request: Request, exc: Exception):
+        """未捕获异常也回 JSON：前端 api() 只解析 JSON，纯文本 500 会变成「返回不是 JSON」。"""
+        from starlette.responses import PlainTextResponse
+
+        if request.url.path.startswith("/api/"):
+            return JSONResponse(
+                {"ok": False, "error": f"服务器内部错误（{type(exc).__name__}）"},
+                status_code=500,
+            )
+        return PlainTextResponse("Internal Server Error", status_code=500)
+
     @app.exception_handler(vault.KeyProtectionError)
     async def key_error(request: Request, exc: vault.KeyProtectionError):
         return JSONResponse({"detail": str(exc)}, status_code=503)

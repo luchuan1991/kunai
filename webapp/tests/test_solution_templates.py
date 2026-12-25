@@ -14,6 +14,9 @@ from kunai_std.solutions import latex, manuscript, study, workspace  # noqa: E40
 
 NAME = 'tpl_test_omics_cluster'
 
+# 本模块只测方案工作台逻辑与接口返回格式；鉴权中间件由 test_security.py 覆盖。
+KUNAI_TEST_SECURITY = "off"
+
 
 @pytest.fixture()
 def project(tmp_path, monkeypatch):
@@ -28,8 +31,12 @@ def test_create_with_plan_doc(project):
     assert p['note'] == '模板：多组学整合分型'
     reg = workspace._load_registry().get(project, {})
     assert reg.get('docs') == ['方案说明.md']
-    written = (workspace.SOLUTIONS / NAME / '方案说明.md').read_text(encoding='utf-8')
+    # 新建方案落在可写状态目录，不写仓库里的 solutions/
+    directory = workspace._projects_root() / NAME
+    assert Path(p['path']) == directory.resolve()
+    written = (directory / '方案说明.md').read_text(encoding='utf-8')
     assert 'SNF 融合' in written
+    assert not (workspace.SOLUTIONS / NAME).exists()
 
 
 @pytest.mark.parametrize('bad', ['../evil.md', 'sub/plan.md', 'plan.txt', '.hidden.md'])
@@ -37,7 +44,7 @@ def test_reject_unsafe_filenames(project, bad):
     with pytest.raises(ValueError):
         workspace.create_project(project, None, '', {bad: 'x'})
     # 创建失败不该留下半个方案目录
-    assert not (workspace.SOLUTIONS / NAME).exists()
+    assert not (workspace._projects_root() / NAME).exists()
 
 
 def test_example_survives_reopen_and_stays_out_of_model_ranking(project):
@@ -54,7 +61,7 @@ def test_example_survives_reopen_and_stays_out_of_model_ranking(project):
     with pytest.raises(ValueError):
         workspace.save_example(pid, dict(example, rows=[["示例", float("nan")]]))
     assert workspace.get_project(pid)["example"] == latest
-    (workspace.SOLUTIONS / pid / "metrics.json").write_text('{"AUC": 0.74}', encoding="utf-8")
+    (workspace._project_dir(pid) / "metrics.json").write_text('{"AUC": 0.74}', encoding="utf-8")
     summary = workspace.summarize(pid)
     assert summary["example"] == latest
     assert summary["best"]["值"] == 0.74
@@ -64,7 +71,7 @@ def test_example_survives_reopen_and_stays_out_of_model_ranking(project):
 def test_reject_mismatched_example_before_registering(project):
     with pytest.raises(ValueError):
         workspace.create_project(project, example={"id": "other"})
-    assert not (workspace.SOLUTIONS / project).exists()
+    assert not (workspace._projects_root() / project).exists()
     assert project not in workspace._load_registry()
 
 
@@ -129,7 +136,7 @@ def test_rerun_updates_draft_and_rolls_back_on_write_failure(project, monkeypatc
     workspace.create_project(pid)
     example = {"id": "pred_model", "rows": [["A", 0.71]], "columns": ["模型", "AUC"]}
     workspace.save_example(pid, example, draft="初稿")
-    directory = workspace.SOLUTIONS / pid
+    directory = workspace._project_dir(pid)
     draft = directory / workspace.EXAMPLE_DRAFT
     assert draft.read_text(encoding="utf-8") == "初稿"
     draft.write_text("用户修改", encoding="utf-8")
@@ -175,3 +182,115 @@ def test_repeat_split_keeps_only_current_partitions(project, tmp_path):
         with pytest.raises((ValueError, KeyError)):
             workspace.split_labels(project, str(src), str(out), **options)
         assert before == (out / "labels_split.csv").read_bytes()
+
+
+def test_new_project_uses_writable_state_and_legacy_solutions_stay_readable(project):
+    """服务器上仓库 solutions/ 属 root 只读，新建方案必须写到 STATE，不能写回仓库。"""
+    src = workspace.SOLUTIONS / "tpl_src"
+    (src / "sub").mkdir(parents=True)
+    (src / "config.yaml").write_text("task_column: label\n", encoding="utf-8")
+    (src / "main.py").write_text("choices=['data','train','eval']\n", encoding="utf-8")
+    legacy = workspace.SOLUTIONS / "legacy_proj"
+    legacy.mkdir()
+    (legacy / "config.yaml").write_text("task_column: label\n", encoding="utf-8")
+    before = sorted(str(p.relative_to(workspace.SOLUTIONS)) for p in workspace.SOLUTIONS.rglob("*"))
+
+    created = workspace.create_project(project, template="tpl_src")
+
+    assert Path(created["path"]) == (workspace._projects_root() / project).resolve()
+    copied = workspace._projects_root() / project
+    assert (copied / "config.yaml").is_file() and (copied / "sub").is_dir()
+    assert sorted(str(p.relative_to(workspace.SOLUTIONS)) for p in workspace.SOLUTIONS.rglob("*")) == before
+
+    ids = {p["id"] for p in workspace.list_projects()}
+    assert {project, "legacy_proj", "tpl_src"} <= ids
+    assert workspace.get_project("legacy_proj")["id"] == "legacy_proj"
+    assert workspace.get_project(project)["modes"] == ["data", "train", "eval"]
+
+    # 与仓库内已有目录同名时不遮蔽，直接拒绝
+    with pytest.raises(FileExistsError):
+        workspace.create_project("legacy_proj")
+
+
+def test_new_project_root_prefers_state_copy_over_repo(project):
+    created = workspace.create_project(project)
+    legacy = workspace.SOLUTIONS / project
+    legacy.mkdir(parents=True)
+    (legacy / "config.yaml").write_text("task_column: label\n", encoding="utf-8")
+    assert Path(created["path"]) == (workspace._projects_root() / project).resolve()
+    found = [p for p in workspace.list_projects() if p["id"] == project]
+    assert len(found) == 1
+    assert Path(found[0]["path"]) == (workspace._projects_root() / project).resolve()
+
+
+def test_research_api_always_answers_json(project, monkeypatch):
+    from app.main import app
+    from fastapi.testclient import TestClient
+
+    client = TestClient(app)
+    resp = client.post("/api/research", json={
+        "name": "omics_cluster_api", "note": "模板：多组学整合分型",
+        "files": {"方案说明.md": "# 多组学整合分型\n"},
+        "example": {"id": "omics_cluster", "time": "2026-12-25 20:00:00",
+                    "source": "三组学矩阵 · 180 例", "method": "SNF 分型，3 簇，K = 20",
+                    "summary": "各簇样本量 60 / 60 / 60",
+                    "columns": ["数据", "轮廓系数"], "rows": [["SNF 融合", 0.42]]}})
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("application/json")
+    body = resp.json()
+    assert body["ok"] is True
+    project_dir = (workspace._projects_root() / "omics_cluster_api").resolve()
+    assert Path(body["project"]["path"]) == project_dir
+    assert body["project"]["has_example"] is True
+    assert (project_dir / workspace.EXAMPLE_FILE).is_file()
+    assert (project_dir / "方案说明.md").is_file()
+
+    def denied(*args, **kwargs):
+        raise PermissionError(13, "Permission denied", "/opt/kunai/solutions/omics_cluster_x")
+
+    monkeypatch.setattr(workspace, "create_project", denied)
+    resp = client.post("/api/research", json={"name": "omics_cluster_api2", "note": ""})
+    assert resp.status_code == 500
+    assert resp.headers["content-type"].startswith("application/json")
+    assert "无法写入方案目录" in resp.json()["detail"]
+
+    # 其他未捕获异常也不再返回纯文本 500（前端会显示成「返回不是 JSON」）
+    monkeypatch.setattr(workspace, "list_projects", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    raw = TestClient(app, raise_server_exceptions=False)
+    resp = raw.get("/api/research")
+    assert resp.status_code == 500
+    assert resp.headers["content-type"].startswith("application/json")
+    assert resp.json()["ok"] is False
+
+
+def test_font_stack_recognizes_linux_noto_registered_as_jp(monkeypatch):
+    """服务器上 matplotlib 只登记 Noto Sans CJK JP，字体栈必须接受它。"""
+    from kunai_std.core import fonts
+
+    monkeypatch.setattr(fonts, "_installed", {"Liberation Sans", "Noto Sans CJK JP", "DejaVu Sans"})
+    stack = fonts.font_stack("zh")
+    assert "Noto Sans CJK JP" in stack
+    assert stack.index("Noto Sans CJK JP") < stack.index("DejaVu Sans")
+
+
+def test_study_figure_renders_chinese_with_shared_font_stack(tmp_path):
+    import warnings
+
+    from matplotlib import rcParams
+
+    from kunai_std.core import fonts
+
+    have = fonts._available()
+    if not any(f in have for f in fonts._FAMILY_SANS_ZH if f != "DejaVu Sans"):
+        pytest.skip("本机没有中文字体")
+    target = tmp_path / "figure.png"
+    data = {"columns": ["策略", "平均 AUC", "标准差"],
+            "rows": [["早期融合（拼接特征）", 0.8055, 0.0401],
+                     ["晚期融合（各自预测再平均）", 0.7873, 0.0503]]}
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        study._figure(data, target)
+    assert target.is_file() and target.stat().st_size > 1000
+    assert list(rcParams["font.family"]) == fonts.font_stack("zh")
+    missing = [str(w.message) for w in caught if "missing from font" in str(w.message)]
+    assert not missing, missing
