@@ -46,6 +46,24 @@ function sEsc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/* 多行输入框随内容自动增高，超过上限后改为内部滚动。
+ * 面板隐藏（display:none）时 scrollHeight 为 0，切回可见后要再调一次返回的 grow()。 */
+function stAutoGrow(ta, cap) {
+  if (!ta) return () => {};
+  const grow = () => {
+    if (!ta.isConnected) return;
+    const limit = typeof cap === 'function' ? cap() : cap;
+    ta.style.height = 'auto';
+    const want = ta.scrollHeight;
+    if (!want) return;
+    ta.style.height = Math.min(want, limit) + 'px';
+    ta.style.overflowY = want > limit + 1 ? 'auto' : 'hidden';
+  };
+  ta.addEventListener('input', grow);
+  grow();
+  return grow;
+}
+
 function sAgo(ts) {
   if (!ts) return '—';
   const d = Math.max(0, Date.now() / 1000 - ts);
@@ -854,6 +872,8 @@ function sResetCompose() {
     </div>`;
   stPaintHelix(body.querySelector('.st-hero canvas'));
   const prompt = $('#st-prompt');
+  // 输入框默认给足高度（约 6 行），并随内容自动长高，最多到视口 55%
+  const promptGrow = stAutoGrow(prompt, () => Math.round(Math.max(220, Math.min(window.innerHeight * 0.55, 560))));
   const mention = $('#st-mention-btn');
   mention.onclick = () => {
     prompt.focus();
@@ -899,6 +919,9 @@ function sResetCompose() {
         if (comp) comp.hidden = true;
         if (pane) { pane.hidden = false; stMountChat(pane); }
         pane.querySelector('.stc-in').before(inputs);
+        // 面板刚从 hidden 恢复可见，重新量一次高度（隐藏时 scrollHeight 为 0）
+        const chatIn = pane.querySelector('#stc-input');
+        if (chatIn && chatIn._stGrow) chatIn._stGrow();
         // 科研问答与「研究任务」共用同一个模型偏好：把模型下拉移进问答面板，
         // 两处显示与切换的是同一个模型（/api/my/model），问答请求也按它计费。
         const slot = pane.querySelector('#stc-model-slot');
@@ -907,6 +930,7 @@ function sResetCompose() {
         comp.querySelector('.st-composer-bar').before(inputs);
         if (comp) comp.hidden = false;
         if (pane) pane.hidden = true;
+        promptGrow();
         if (ta) ta.focus();
         const bar = comp.querySelector('.st-composer-bar');
         if (bar && modelHint) bar.insertBefore(modelHint, bar.firstChild);
@@ -3246,6 +3270,7 @@ function stMountChat(host) {
     + '<button class="stc-clear" id="stc-clear" type="button" hidden title="记录只存在这个浏览器里">删除本对话</button></div>'
     + '</div>';
   const input = host.querySelector('#stc-input');
+  input._stGrow = stAutoGrow(input, () => Math.round(Math.max(160, Math.min(window.innerHeight * 0.4, 320))));
   const go = host.querySelector('#stc-go');
   const log = host.querySelector('#stc-log');
   const clear = host.querySelector('#stc-clear');
@@ -3354,6 +3379,7 @@ function stMountChat(host) {
     if (!stCommitReference()) return;
     const items = Studio.materials;
     input.value = '';
+    if (input._stGrow) input._stGrow();
     go.disabled = true;
     const files = items.map((m) => m.name);
     // 本对话最近几轮作为上下文，追问能接上前文；新对话不带任何旧内容

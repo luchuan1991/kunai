@@ -238,6 +238,8 @@ body.on-studio .tk-tipbox.on { max-width: min(320px, calc(100vw - 16px)); }
 .studio #st-prompt, .studio #st-ref-text { display: block; width: 100%; resize: vertical;
   padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; font: inherit;
   font-size: 15.5px; line-height: 1.75; color: var(--st-ink); min-height: 84px; }
+/* 研究任务输入框：默认约 6 行高，随内容自动长高（pages_studio.js 的 stAutoGrow），超出上限后内部滚动 */
+.studio #st-prompt { min-height: 160px; resize: none; overflow-y: hidden; }
 .studio #st-prompt::placeholder { color: #8190a8; }
 .st-examples { gap: 8px; color: #71809b; font-size: 12px; flex-wrap: wrap; margin: 7px 0 3px; }
 .st-examples > span { margin-right: 2px; }
@@ -761,8 +763,9 @@ body.on-studio .tk-tipbox.on { max-width: min(320px, calc(100vw - 16px)); }
 .kmd-code code { background: transparent; color: #e6ebf3; padding: 0; font-size: 12.5px; line-height: 1.6; white-space: pre; }
 .stc-in { display: flex; gap: 8px; align-items: flex-end; border: 1px solid var(--line-2);
   border-radius: 10px; padding: 8px; background: #fff; }
-.stc-in textarea { flex: 1; border: none; outline: none; resize: vertical; font: inherit;
-  font-size: 13.5px; line-height: 1.6; min-height: 48px; padding: 4px 6px; background: transparent; }
+.stc-in textarea { flex: 1; border: none; outline: none; resize: none; font: inherit;
+  font-size: 13.5px; line-height: 1.6; min-height: 96px; padding: 4px 6px; background: transparent;
+  overflow-y: hidden; }
 
 /* ---------- 受控导出：结果区的一行工具条 ---------- */
 .xp { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
